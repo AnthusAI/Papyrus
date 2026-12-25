@@ -250,10 +250,10 @@ def test_a_bad_declaration_is_refused_when_it_is_read(bad):
         example_operations([], **bad)
 
 
-def test_every_operation_of_this_slice_is_admin_only():
+def test_only_the_thumbnail_capture_is_open_to_editors():
     operations = discovered_operations()
-    assert sorted(operations) == ["door.describe", "submission.mark_handled"]
-    assert {operation.least_role for operation in operations.values()} == {ADMIN}
+    assert {name: operation.least_role for name, operation in operations.items()} == {
+        "door.describe": ADMIN, "reference.capture_thumbnail": EDITOR, "submission.mark_handled": ADMIN}
 
 
 GRANTS = SOURCE.parent / "amplify/staff-operations/grants"
@@ -278,7 +278,7 @@ def test_every_granted_right_is_declared_by_an_operation_and_every_declared_righ
 
 def test_the_approved_lines_are_the_only_grants():
     lines = sorted(grant["line"] for file in GRANTS.glob("*.json") for grant in json.loads(file.read_text())["grants"])
-    assert lines == [1, 2, 3, 12, 13]
+    assert lines == [1, 2, 3, 12, 13, 34]
 
 
 FUNCTION_PROBE = r'''

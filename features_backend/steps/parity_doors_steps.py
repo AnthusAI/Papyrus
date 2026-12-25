@@ -120,11 +120,11 @@ def step_refused(context, code):
     assert context.door_world.updates == [] and context.door_world.records == {}
 
 
-@then("every operation is listed for admins only")
+@then("every operation is listed for admins only, but for the thumbnail capture")
 def step_listed(context):
     operations = context.door_answer["result"]["operations"]
     assert {entry["name"] for entry in operations} == set(discovered_operations())
-    assert {entry["leastRole"] for entry in operations} == {"admin"}
+    assert {entry["name"] for entry in operations if entry["leastRole"] != "admin"} == {"reference.capture_thumbnail"}
 
 
 @then("the door says the request was already received")

@@ -30,7 +30,7 @@ Feature: Two server doors do what used to need an AWS login
 
   Scenario: An admin asks what the doors can do here
     When an admin asks the admin door what it can do
-    Then every operation is listed for admins only
+    Then every operation is listed for admins only, but for the thumbnail capture
 
   Scenario Outline: A hold, or a hold that cannot be read, stops the door
     Given <hold>

@@ -1,12 +1,6 @@
 {
   "item": "B07",
   "verbs": {
-    "references capture-thumbnails": {
-      "category": "local",
-      "reason": "Stays command-line only. It fetches each video's thumbnail from YouTube or an oEmbed host, which refuse cloud addresses, and then puts the picture in the site's media bucket with the caller's identity-pool credentials. A hosted tool has neither a connection those platforms answer nor a bucket right. Moving it needs a new server door (an IAM grant s3:PutObject on the media/assets/reference-thumbnails/ prefix for a new staff operation, plus its own safe thumbnail fetch), which this item may not add.",
-      "lane": "cli",
-      "tracked": "PPY-d1e3bf"
-    },
     "references enrich-images": {
       "category": "move",
       "reason": "Not moved: it writes the preview ReferenceAttachment (createReferenceAttachment and updateReferenceAttachment), a model the site gives editors read access to only, and it fetches each Reference's page for its image. To move it needs the staff door operation reference.preview with four new AppSync grants (Query/getReference, Query/getReferenceAttachment, Mutation/createReferenceAttachment, Mutation/updateReferenceAttachment: grant 5 of the GW5 design), which this item may not add.",
