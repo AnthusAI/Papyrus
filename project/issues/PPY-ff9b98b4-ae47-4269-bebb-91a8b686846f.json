@@ -1,0 +1,20 @@
+{
+  "id": "PPY-ff9b98b4-ae47-4269-bebb-91a8b686846f",
+  "title": "4. Accept the neutral binding-changed text and move off publication_lab imports",
+  "description": "Match 'binding changed' as well as 'publication binding changed'. After Cyclotron releases its neutral Python names, import them instead of PublicationAccess, PublicationError, HTTPPublicationClient, create_publication_host and CAPABILITIES (publication_bff.py, curation_host.py, monitoring_routing.py, prospectus_publication_access.py). Prove: import-only change, full router and curation tests pass, no decision differs.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-be8bc5b7-9d36-42e1-bcc8-acf0a5aaab0c",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T15:26:53.031337Z",
+  "updated_at": "2026-12-25T15:26:53.031850Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,22 @@
+{
+  "id": "PPY-58692851-e420-47df-9c1e-f7121b84ee8c",
+  "title": "Group 1: procedures, monitors and reviews without AWS (adopt, update-automation, sync-schedules, catch-up, reviews raise)",
+  "description": "Agents and admins steer automations. Move onto the hosted route with the site sign-in; keep role checks, tenant limits and actor records.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T15:41:46.438156Z",
+  "updated_at": "2026-12-25T15:41:46.438710Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

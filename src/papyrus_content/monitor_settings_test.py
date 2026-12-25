@@ -150,12 +150,12 @@ def test_the_first_change_to_a_record_with_no_type_writes_its_type_and_mends_the
     assert refused["error"] == "invalid" and any("nonsense is not a setting" in p for p in refused["problems"]) and not any("limit" in p for p in refused["problems"])
 
 
-def test_a_site_admin_flips_policy_sending_in_its_own_routing_entry_and_the_rest_of_the_entry_is_kept(roster):
+def test_a_site_admin_flips_rubric_priming_in_its_own_routing_entry_and_the_rest_of_the_entry_is_kept(roster):
     handle(roster, who(("admin",), scope="all"), "create", {"id": "hn", "sourceType": "hn-rss", "settings": {}})
     mine = {"publicationId": "mine", "site": "mine.example.test", "corpusId": "knowledge-corpus-mine", "criteriaSince": "3", "appsyncEndpoint": ENDPOINT}
     handle(roster, who(("admin",), scope="all"), "update", {"id": "hn", "routing": mine})
-    assert handle(roster, who(("editor",)), "update", {"id": "hn", "routing": {"sendPolicyToCyclotron": True}})["error"] == "forbidden"
-    turned_on = handle(roster, who(("admin",)), "update", {"id": "hn", "routing": {"sendPolicyToCyclotron": True}})
-    assert turned_on["monitor"]["routing"][0]["sendPolicyToCyclotron"] is True and turned_on["monitor"]["routing"][0]["criteriaSince"] == "3"
-    turned_off = handle(roster, who(("admin",)), "update", {"id": "hn", "routing": {"sendPolicyToCyclotron": False}})
-    assert turned_off["monitor"]["routing"][0]["sendPolicyToCyclotron"] is False and turned_off["monitor"]["routing"][0]["criteriaSince"] == "3"
+    assert handle(roster, who(("editor",)), "update", {"id": "hn", "routing": {"primeCyclotronRubric": True}})["error"] == "forbidden"
+    turned_on = handle(roster, who(("admin",)), "update", {"id": "hn", "routing": {"primeCyclotronRubric": True}})
+    assert turned_on["monitor"]["routing"][0]["primeCyclotronRubric"] is True and turned_on["monitor"]["routing"][0]["criteriaSince"] == "3"
+    turned_off = handle(roster, who(("admin",)), "update", {"id": "hn", "routing": {"primeCyclotronRubric": False}})
+    assert turned_off["monitor"]["routing"][0]["primeCyclotronRubric"] is False and turned_off["monitor"]["routing"][0]["criteriaSince"] == "3"

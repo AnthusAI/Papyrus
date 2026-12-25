@@ -81,8 +81,9 @@ from .email_submission_authorization import (
     publication_ids_for_editor,
 )
 from .policy_location import policy_location
-from .cyclotron_policy import (FAILED, CriteriaPending, PolicyOperationNotAvailable, answer_says_criteria_are_pending, answer_says_operation_is_unknown, policy_row_sort_key, policy_text_from_context,
-                               send_policy_for_publication, sending_is_switched_on)
+from .cyclotron_machine_answers import CriteriaPending, OperationNotAvailable, answer_says_criteria_are_pending, answer_says_operation_is_unknown
+from .cyclotron_rubric import (FAILED, doctrine_from_context, prime_rubric_for_publication, priming_is_switched_on, rubric_from_sources,
+                               rubric_row_sort_key)
 from .cyclotron_item_text import (DEFAULT_SENDS_PER_RUN, FAILED as TEXT_FAILED, ITEM_NOT_RECEIVED_DETAIL, ITEM_NOT_RECEIVED_STATUS, TEXT_FIELDS_DIFFER_DETAIL, ItemNotReceived, LabRefused, TextFieldsDiffer, item_text_row_sort_key,
                                   send_item_text, sending_is_switched_on as text_sending_is_switched_on)
 from . import agent_wakes, request_meter, wake_keys
@@ -359,14 +360,14 @@ def feedback_partition(monitor_id: str) -> str:
 RETIRED_ROUTER_FIELDS = ("ceilings", "maxItemsPerRun", "feedback")   # limits and the feedback switch the router no longer has; stored copies are ignored
 
 
-def policy_sending_state(publication_id: str, entry: dict) -> dict:
-    """The site's own `sendPolicyToCyclotron` switch on its routing entry: true sends this site's written policy to its classifier, false stops."""
-    value = entry.get("sendPolicyToCyclotron")
+def rubric_priming_state(publication_id: str, entry: dict) -> dict:
+    """The site's own `primeCyclotronRubric` switch on its routing entry: true primes this site's classifier with a rubric written from its editorial texts, false stops."""
+    value = entry.get("primeCyclotronRubric")
     if value is None:
         return {}
     if not isinstance(value, bool):
-        raise ValueError(f"router publication {publication_id} sendPolicyToCyclotron must be true or false")
-    return {"sendPolicyToCyclotron": value}
+        raise ValueError(f"router publication {publication_id} primeCyclotronRubric must be true or false")
+    return {"primeCyclotronRubric": value}
 
 
 def text_sending_state(publication_id: str, entry: dict) -> dict:
@@ -576,7 +577,7 @@ def validate_router_publications(raw: dict) -> list[dict]:
             "researchAssignments": validate_research_assignments(publication_id, entry.get("researchAssignments")),
             "openaiKeyParameter": entry.get("openaiKeyParameter"),
             **site_routing_state(publication_id, entry),
-            **policy_sending_state(publication_id, entry),
+            **rubric_priming_state(publication_id, entry),
             **text_sending_state(publication_id, entry)})
     if not publications:
         raise ValueError("router needs at least one publication")
@@ -3792,11 +3793,11 @@ def read_lab(cyclotron: CyclotronClient, pid: str, operation: str) -> tuple[int 
         return None, {"reason": type(error).__name__}
 
 
-def send_policy_through(cyclotron: CyclotronClient, publication_id: str):
+def prime_rubric_through(cyclotron: CyclotronClient, publication_id: str):
     def send(body: dict) -> dict:
         status, payload = cyclotron._call("POST", f"/machine/bindings/{quote(publication_id)}/operations", body)
         if answer_says_operation_is_unknown(status, payload):
-            raise PolicyOperationNotAvailable()
+            raise OperationNotAvailable()
         if answer_says_criteria_are_pending(status, payload):
             raise CriteriaPending()
         if not 200 <= status < 300:
@@ -3805,45 +3806,59 @@ def send_policy_through(cyclotron: CyclotronClient, publication_id: str):
     return send
 
 
-def read_policy_text_from_site(publication: dict) -> str:
+def write_rubric_from_site(publication: dict) -> str:
     from .editorial_context import resolve_editorial_context
     endpoint = publication["appsyncEndpoint"]
-    pack = resolve_editorial_context(make_appsync_client(endpoint, publication.get("tenantId")), endpoint=endpoint,
+    pack = resolve_editorial_context(make_appsync_client(endpoint, None), endpoint=endpoint,
                                      publication_key=publication["corpusKey"], optional_publication_doctrine=True)
-    return policy_text_from_context(pack)
+    rows = make_appsync_client(endpoint, publication.get("tenantId")).safe_list_records("NewsroomSection")
+    sections = sorted((row for row in rows if row.get("enabled") is True), key=lambda row: (int(row.get("sortOrder") or 0), str(row["id"])))
+    return rubric_from_sources(doctrine=doctrine_from_context(pack), sections=sections)
 
 
-def run_policy_send(store, config: dict, cyclotron: CyclotronClient, *, monitor_id: str, now: float,
-                    read_policy_text: Callable[[dict], str] = read_policy_text_from_site,
-                    switched_on: Callable[[], bool] | None = None,
-                    time_left: Callable[[], float] = lambda: 1e9) -> dict:
-    """The `cyclotron-status` task's second job: hand each publication's current policy to the lab once per change.
-    Off unless the shared switch is on, quiet while the lab lacks the operation, and a failure here never touches the policy edit
-    or the status reads: the row keeps the failure and the next run tries again."""
-    shared_switch_on = switched_on() if switched_on is not None else sending_is_switched_on()
-    if not shared_switch_on and not any(publication.get("sendPolicyToCyclotron") is True for publication in config["publications"]):
+def read_live_rubric(cyclotron: CyclotronClient, publication: dict) -> str | None:
+    code, payload = read_lab(cyclotron, publication["publicationId"], "report")
+    report = report_of_output(payload, publication["output"]) if code == 200 else None
+    if report is None:
+        return None
+    return str((report.get("classifier") or {}).get("rubric") or "")
+
+
+def run_rubric_priming(store, config: dict, cyclotron: CyclotronClient, *, monitor_id: str, now: float,
+                       write_rubric: Callable[[dict], str] = write_rubric_from_site,
+                       read_rubric_in_use: Callable[[CyclotronClient, dict], str | None] = read_live_rubric,
+                       switched_on: Callable[[], bool] | None = None,
+                       time_left: Callable[[], float] = lambda: 1e9) -> dict:
+    """The `cyclotron-status` task's second job: prime each publication's classifier with a rubric written from its own editorial texts.
+    Off unless a switch is on, quiet while the lab lacks the operation, and never replacing a rubric votes have improved. A failure here never touches
+    the status reads: the row keeps the failure and the next run tries again."""
+    shared_switch_on = switched_on() if switched_on is not None else priming_is_switched_on()
+    if not shared_switch_on and not any(publication.get("primeCyclotronRubric") is True for publication in config["publications"]):
         return {"status": "disabled"}
     if config["mode"] != "live" or config["decisions"] != "cyclotron":
         return {"status": "skipped", "reason": "not a live Cyclotron monitor"}
     outcomes: dict = {}
     for publication in config["publications"]:
         publication_id = publication["publicationId"]
-        if not shared_switch_on and publication.get("sendPolicyToCyclotron") is not True:
+        if not shared_switch_on and publication.get("primeCyclotronRubric") is not True:
             outcomes[publication_id] = {"state": "disabled"}
             continue
         if time_left() < MIN_REMAINING_SECONDS:
             outcomes[publication_id] = {"state": "skipped", "reason": "time budget"}
             continue
         try:
-            policy_text = read_policy_text(publication)
+            rubric = write_rubric(publication)
         except Exception as error:
-            outcomes[publication_id] = {"state": FAILED, "reason": f"policy unreadable: {type(error).__name__}"}
+            outcomes[publication_id] = {"state": FAILED, "reason": f"rubric could not be written: {type(error).__name__}"}
             continue
-        row_key = policy_row_sort_key(publication_id)
-        stored_row = store.get_any(monitor_id, row_key)
-        outcome, new_row = send_policy_for_publication(
-            publication=publication, policy_text=policy_text, stored_row=stored_row, send=send_policy_through(cyclotron, publication_id),
-            contract_version=CONTRACT_VERSION, sent_at=_iso(now))
+        rubric_in_use = read_rubric_in_use(cyclotron, publication)
+        if rubric_in_use is None:
+            outcomes[publication_id] = {"state": FAILED, "reason": "the live rubric could not be read, so nothing was sent"}
+            continue
+        row_key = rubric_row_sort_key(publication_id)
+        outcome, new_row = prime_rubric_for_publication(
+            publication=publication, rubric=rubric, live_rubric=rubric_in_use, stored_row=store.get_any(monitor_id, row_key),
+            send=prime_rubric_through(cyclotron, publication_id), contract_version=CONTRACT_VERSION, sent_at=_iso(now))
         outcomes[publication_id] = outcome
         if new_row is not None:
             store.put_any(monitor_id, {**new_row, "pk": pk(monitor_id), "sk": row_key})
@@ -3854,7 +3869,7 @@ def send_item_text_through(cyclotron: CyclotronClient, publication_id: str):
     def send(body: dict) -> dict:
         status, payload = cyclotron._call("POST", f"/machine/bindings/{quote(publication_id)}/operations", body)
         if answer_says_operation_is_unknown(status, payload):
-            raise PolicyOperationNotAvailable()
+            raise OperationNotAvailable()
         if answer_says_criteria_are_pending(status, payload):
             raise CriteriaPending()
         if status == ITEM_NOT_RECEIVED_STATUS:   # a 409 is only an item the lab never received when it says so
@@ -4161,9 +4176,9 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
             # Its own task: no Router, no sweep, no feedback, no receipt, no lab-wide pause; the newsroom home page reads what it writes.
             done = (run_cyclotron_status(store, config, cyclotron, monitor_id=monitor_id, now=now, time_left=time_left) if cyclotron
                     else {"status": "skipped", "reason": "not a live Cyclotron monitor", "publications": {}, "reports": {}})
-            policy = run_policy_send(store, config, cyclotron, monitor_id=monitor_id, now=now, time_left=time_left) if cyclotron else {"status": "disabled"}
+            rubric = run_rubric_priming(store, config, cyclotron, monitor_id=monitor_id, now=now, time_left=time_left) if cyclotron else {"status": "disabled"}
             item_text = run_item_text_send(store, config, cyclotron, monitor_id=monitor_id, now=now, time_left=time_left) if cyclotron else {"status": "skipped"}
-            ongoing = {"policy": policy} if policy["status"] != "disabled" else {}
+            ongoing = {"rubric": rubric} if rubric["status"] != "disabled" else {}
             if any(name not in ("looked_at", "unchanged", "no_text") for name in item_text.get("counts", {})) or any(p.get("state") not in ("disabled", "complete") for p in item_text.get("publications", {}).values()):
                 ongoing["itemText"] = item_text
             return {"monitorId": monitor_id, "runId": run_id, **done, **ongoing}
