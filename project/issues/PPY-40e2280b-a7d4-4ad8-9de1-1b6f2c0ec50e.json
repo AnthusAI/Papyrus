@@ -10,9 +10,17 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c6cabb90-c65a-44f9-b293-ec9ca78d08db",
+      "author": "home",
+      "text": "Pull requests: AnthusAI/Papyrus#3155 (leave newsletter issues out of the shared-text check; close copy-edit only on resolved flags) and AnthusAI/Papyrus#3157 (the copy-edit flags screen with Dismiss and a reason, stacked on 3155). 3155 merges first, then 3157; both go out in the same release.",
+      "created_at": "2026-12-25T21:30:59.812361Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-25T21:10:04.196322Z",
-  "updated_at": "2026-12-25T21:10:08.198267Z",
+  "updated_at": "2026-12-25T21:30:59.827353Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
