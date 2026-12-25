@@ -160,4 +160,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [The assignment reads an agent makes run on the caller's own sign-in from both surfaces](parity-a18.feature)
 - [A procedure file is registered from the hosted tools](parity-b02-hosted.feature)
 - [Procedures are registered on an admin's own sign-in](parity-b02.feature)
+- [Editors skip a waiting item and catch an agent up on their own sign-in](parity-b01-skip-catch-up.feature)
 <!-- /generated:chapter-features -->

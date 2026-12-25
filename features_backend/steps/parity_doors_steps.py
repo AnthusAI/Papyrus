@@ -120,11 +120,12 @@ def step_refused(context, code):
     assert context.door_world.updates == [] and context.door_world.records == {}
 
 
-@then("every operation is listed, with only the preview and the thumbnail capture open to editors")
+@then("every operation is listed, with only the approved ones open to editors: the preview, the thumbnail capture, the trigger skip and the catch-up")
 def step_listed(context):
     operations = context.door_answer["result"]["operations"]
     assert {entry["name"]: entry["leastRole"] for entry in operations} == {
-        "door.describe": "admin", "reference.capture_thumbnail": "editor", "reference.preview": "editor", "submission.mark_handled": "admin"}
+        "catch_up.listeners": "editor", "catch_up.quiet_window": "editor", "catch_up.start": "editor", "door.describe": "admin", "reference.capture_thumbnail": "editor", "reference.preview": "editor", "submission.mark_handled": "admin",
+        "trigger.skip": "editor"}
     assert {entry["name"] for entry in operations} == set(discovered_operations())
 
 

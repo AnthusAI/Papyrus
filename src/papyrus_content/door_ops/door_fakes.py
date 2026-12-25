@@ -84,6 +84,37 @@ class DoorWorld:
         return DoorServices(self.read_hold, self.record_once, lambda: self, SITE, lambda: NOW)
 
 
+class MonitorRows:
+    """The monitoring table as the staff door may use it: one conditional update, and no way to read."""
+
+    def __init__(self) -> None:
+        self.rows: dict[tuple[str, str], dict[str, Any]] = {}
+        self.updates: list[dict[str, Any]] = []
+
+    def add(self, source: str, status: str, *, publication: str = SITE, procedure: str = "ruling-analysis", monitor: str = "ttab") -> dict[str, Any]:
+        row = {"pk": f"MONITOR#{monitor}", "sk": f"TRIGGER#{publication}#{procedure}#{source}", "publicationId": publication, "procedureKey": procedure, "sourceId": source,
+               "status": status, "request": {"wakeKey": "kept"}}
+        self.rows[(row["pk"], row["sk"])] = row
+        return row
+
+    def update_item(self, **arguments: Any) -> dict[str, Any]:
+        from botocore.exceptions import ClientError
+
+        self.updates.append(arguments)
+        assert arguments["ConditionExpression"].startswith("attribute_exists(pk) AND #s IN (")
+        values, names = arguments["ExpressionAttributeValues"], arguments["ExpressionAttributeNames"]
+        row = self.rows.get((arguments["Key"]["pk"], arguments["Key"]["sk"]))
+        waiting = {value for name, value in values.items() if name.startswith(":waiting")}
+        if row is None or row["status"] not in waiting:
+            stored = {"Item": {name: {"S": value} for name, value in row.items() if isinstance(value, str)}} if row else {}
+            raise ClientError({"Error": {"Code": "ConditionalCheckFailedException", "Message": "The conditional request failed"}, **stored}, "UpdateItem")
+        before = {"status": row["status"]}
+        for assignment in arguments["UpdateExpression"].removeprefix("SET ").split(", "):
+            name, _, value = assignment.partition(" = ")
+            row[names.get(name, name)] = values[value]
+        return {"Attributes": before}
+
+
 def door_event(door: str, operation: str, input_fields: Any, *, identity: Any, request_id: str = "request-0001", **arguments: Any) -> dict[str, Any]:
     given = {"op": operation, "requestId": request_id, "input": input_fields if isinstance(input_fields, str) or input_fields is None else json.dumps(input_fields), **arguments}
     return amplify_function_event("Mutation", f"{door}Operation", given, identity)
