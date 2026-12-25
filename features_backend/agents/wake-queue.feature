@@ -90,6 +90,67 @@ Feature: Every site has one wake queue, and the procedure runner consumes it
     When the runner takes the message once more
     Then the next delivery moves the message to the dead-letter queue
 
+  Scenario: The runner reads where the site is from the site's own record, not from the message
+    Given a wake on this site's queue that names no endpoint, tenant, bucket or key parameter
+    When the runner takes the message
+    Then the run used the endpoint, tenant, bucket and key of the site's own record
+    And the message is deleted
+
+  Scenario Outline: A message that names another newsroom's place is refused
+    Given a wake on this site's queue that names another newsroom's "<field>"
+    When the runner takes the message
+    Then the runner refuses it and makes no run record
+    And the procedure did not run
+    And the message is not deleted
+
+    Examples:
+      | field              |
+      | appsyncEndpoint    |
+      | tenantId           |
+      | siteBucket         |
+      | openaiKeyParameter |
+
+  Scenario: While records are not required yet, a site whose deploy has written none runs as before, with a warning
+    Given a wake on this site's queue that names the site's endpoint, tenant, bucket and key parameter
+    And the site's deploy has written no record of where the site is
+    And the runner does not require a site's record yet
+    When the runner takes the message
+    Then the run used the endpoint, tenant, bucket and key that the message names
+    And the runner's log warns that the site has no record and names the missing parameter
+    And the message is deleted
+
+  Scenario: Run now on a site with no record still has its model key, because its message keeps the key parameter
+    Given a wake on this site's queue that names the site's endpoint, tenant, bucket and key parameter
+    And the site's deploy has written no record of where the site is
+    And the runner does not require a site's record yet
+    When the runner takes the message
+    Then the run used the endpoint, tenant, bucket and key that the message names
+    And the message is deleted
+
+  Scenario: A message that carries the key parameter the site's record names is accepted
+    Given a wake on this site's queue that names the site's endpoint, tenant, bucket and key parameter
+    When the runner takes the message
+    Then the run used the endpoint, tenant, bucket and key of the site's own record
+    And the message is deleted
+
+  Scenario: A site whose record is malformed runs nothing, even while records are not required yet
+    Given a wake on the queue
+    And the site's record is malformed
+    And the runner does not require a site's record yet
+    When the runner takes the message
+    Then the runner refuses it and makes no run record
+    And the procedure did not run
+    And the message is not deleted
+
+  Scenario: Once records are required, a site whose deploy has written none runs nothing
+    Given a wake on the queue
+    And the site's deploy has written no record of where the site is
+    And the runner requires a site's record
+    When the runner takes the message
+    Then the runner refuses it and makes no run record
+    And the procedure did not run
+    And the message is not deleted
+
   Scenario: The dead-letter queue is empty when every wake ran
     When a monitor delivers two new decisions and the router puts their wakes on the queue
     And the runner takes and finishes every message

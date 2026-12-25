@@ -499,9 +499,12 @@ def test_the_runner_never_retries_and_stops_inside_its_lambda_timeout():
     assert {statement["Sid"] for statement in statements} == {
         "Logs", "FailedInvocations", "PublicationOpenAiKeys", "AgentModelKeyParameters", "TriggerOutcomes", "StageTriggerRows", "SiteDeployJobsRead",
         "ReadWakeQueues", "PutWakes", "PublicationNewsrooms", "SiteAgentPolicyBody", "SpendLedger", "ContinuationTimers", "PassSchedulerRole", "SiteBroadcastFunctions",
-        "AgentRuntimeLogs", "AgentRuntimeSwitch", "RunWakesOnTheAgentRuntime", "SiteCyclotronStore", "ListSiteCyclotronStore", "SiteListsDocument", "WakeDeadLetterQueuesRead"}
+        "AgentRuntimeLogs", "AgentRuntimeSwitch", "RunWakesOnTheAgentRuntime", "SiteCyclotronStore", "ListSiteCyclotronStore", "SiteListsDocument", "WakeDeadLetterQueuesRead",
+        "SiteRuntimeRecords"}
     assert all("*" != statement["Resource"] for statement in statements)
     by_sid = {statement["Sid"]: statement for statement in statements}
+    site_records = by_sid["SiteRuntimeRecords"]   # where each site is, written by its own deploy: read only
+    assert site_records["Action"] == "ssm:GetParameter" and site_records["Resource"][1].endswith(":parameter/papyrus/sites/*/runtime")
     dead_letters = by_sid["WakeDeadLetterQueuesRead"]   # the hygiene sweep reads how many wakes a site's dead-letter queue holds: no receive, no delete, no send
     assert set(dead_letters["Action"]) == {"sqs:GetQueueUrl", "sqs:GetQueueAttributes"} and dead_letters["Resource"][1].endswith("papyrus-*-agent-wakes-dead-letters.fifo")
     store = by_sid["SiteCyclotronStore"]   # the section agent's site cyclotron: its saved store and approved Section proof, and nothing else in a site's bucket

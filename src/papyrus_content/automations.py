@@ -870,7 +870,8 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
 
 
 def site_publication_from_environment(environment: Mapping[str, str]) -> dict[str, str]:
-    """What the site's own deploy names for a site-wide agent's run: the publication id, endpoint, tenant, bucket and model key name. What it does not name is left out."""
+    """What the site's own deploy names for a site-wide agent's run: the publication id, endpoint, tenant, bucket and model key name. What it does not name is left out.
+    The key's parameter is still sent until release 2 requires every site's own record (site_runtime_record.py), so a site with no record yet has a model key."""
     from .env import storage_bucket_from_amplify_outputs
 
     facts = {"publicationId": environment.get("PAPYRUS_AGENT_PUBLICATION_ID"), "appsyncEndpoint": environment.get("PAPYRUS_GRAPHQL_ENDPOINT"),

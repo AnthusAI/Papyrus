@@ -6,8 +6,9 @@ from unittest import mock
 
 import pytest
 
-from papyrus_content import agent_wakes, agentcore_host, graphql_authoring, procedure_runner
+from papyrus_content import agent_wakes, agentcore_host, graphql_authoring, procedure_runner, site_runtime_record
 from papyrus_content.images import round_wake
+from papyrus_content.site_runtime_record_fakes import records_of, site_record
 
 QUEUE_SITE = "distinctive"
 QUEUE_ARN = f"arn:aws:sqs:us-east-1:123456789012:papyrus-{QUEUE_SITE}-agent-wakes.fifo"
@@ -23,7 +24,7 @@ def wake_event(request, queue_arn=QUEUE_ARN):
 
 @pytest.fixture
 def runner(monkeypatch):
-    aws = mock.Mock()
+    aws = mock.MagicMock()
     monkeypatch.setitem(sys.modules, "boto3", aws)
     for name in ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANT_ID"):
         monkeypatch.setenv(name, "unused")
@@ -31,6 +32,7 @@ def runner(monkeypatch):
     site_client = mock.Mock()
     run = mock.Mock(return_value={"runStatus": "completed", "runId": "run-1", "outcome": "acted", "skipped": True})
     make_image_round = mock.Mock(return_value={"runStatus": "made"})
+    monkeypatch.setattr(site_runtime_record, "RECORDS", records_of(site_record(QUEUE_SITE, appsyncEndpoint=REQUEST["appsyncEndpoint"], openaiKeyParameter=None)))
     monkeypatch.setattr(graphql_authoring, "PapyrusGraphQLAuthoringClient", site_client)
     monkeypatch.setattr(procedure_runner, "run_procedure_request", run)
     monkeypatch.setattr(procedure_runner, "policy_for", mock.Mock())
@@ -91,6 +93,26 @@ def test_a_wake_that_declares_no_usable_site_is_refused(runner, declared):
     with pytest.raises(agent_wakes.WakeSiteRejected):
         procedure_runner.handler(wake_event({**REQUEST, "publicationId": declared}), None)
     assert_nothing_ran(runner)
+
+
+def test_a_site_without_a_record_runs_on_its_message_with_a_warning_until_records_are_required(runner, monkeypatch, capsys):
+    monkeypatch.setattr(site_runtime_record, "RECORDS", records_of())
+    monkeypatch.setattr(site_runtime_record, "SITE_RECORD_REQUIRED", False)
+    place = {"tenantId": QUEUE_SITE, "siteBucket": "distinctive-bucket", "openaiKeyParameter": "/amplify/shared/app/OPENAI_API_KEY"}
+    assert procedure_runner.handler(wake_event({**REQUEST, **place}), None)["runStatus"] == "completed"
+    ran = runner.run.call_args.args[0]
+    assert {name: ran[name] for name in site_runtime_record.SITE_FIELDS} == {"appsyncEndpoint": REQUEST["appsyncEndpoint"], **place}
+    warning = json.loads(capsys.readouterr().out.splitlines()[0])
+    assert warning["level"] == "WARNING" and warning["parameter"] == "/papyrus/sites/distinctive/runtime"
+
+    runner.run.reset_mock(), runner.site_client.reset_mock(), runner.aws.client.reset_mock()
+    with pytest.raises(agent_wakes.WakeSiteRejected, match="another-newsroom"):
+        procedure_runner.handler(wake_event({**REQUEST, "publicationId": "another-newsroom"}), None)
+    monkeypatch.setattr(site_runtime_record, "SITE_RECORD_REQUIRED", True)
+    with pytest.raises(agent_wakes.WakeSiteRejected, match="has no record"):
+        procedure_runner.handler(wake_event({**REQUEST, **place}), None)
+    assert_nothing_ran(runner)
+    assert logged_outcome(capsys)["outcomeReason"] == "wake_site_rejected"
 
 
 def test_an_image_round_wake_for_another_site_is_refused_too(runner):
