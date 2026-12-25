@@ -637,7 +637,7 @@ class AsynchronousPublishTest(LockTableCase):
         self.assertLess(result["oldestMinutes"], 10)
         self.assertEqual(self.scheduled[asked_before:], [{"task": "drain"}])
 
-    def _drain_the_scheduled_freshness_check_asks_for(self, environment: dict, unset: tuple = ()) -> list[dict]:
+    def _drain_the_scheduled_freshness_check_asks_for(self, environment: dict, tenant_acted_for: str | None, unset: tuple = ()) -> list[dict]:
         job, _joined = self.jobs.request("__item-pages__", None)
         self.jobs.start("__item-pages__", job["jobId"])
         self.jobs.pause("__item-pages__", job["jobId"], "story-5")
@@ -647,6 +647,7 @@ class AsynchronousPublishTest(LockTableCase):
         real_check = handler.freshness_check
         with mock.patch.object(handler, "schedule_projection_task", REAL_SCHEDULE_PROJECTION_TASK), \
                 mock.patch.dict("os.environ", {"AWS_LAMBDA_FUNCTION_NAME": "content-actions", **environment}), \
+                mock.patch.object(handler, "current_tenant_context", return_value=SimpleNamespace(tenant_id=tenant_acted_for)), \
                 mock.patch("boto3.client", return_value=lambda_client), \
                 mock.patch.object(handler, "freshness_check", side_effect=lambda jobs: real_check(jobs, clock=lambda: paused_at + 3 * 60)):
             for name in unset:
@@ -655,11 +656,11 @@ class AsynchronousPublishTest(LockTableCase):
         return invoked
 
     def test_the_scheduled_freshness_check_on_a_dedicated_stack_asks_for_the_drain_it_finds_waiting_as_the_stacks_fixed_tenant(self) -> None:
-        invoked = self._drain_the_scheduled_freshness_check_asks_for({"PAPYRUS_TENANT_ID": "dedicated-tenant", "PAPYRUS_TENANCY_MODE": "dedicated"})
+        invoked = self._drain_the_scheduled_freshness_check_asks_for({"PAPYRUS_TENANT_ID": "dedicated-tenant", "PAPYRUS_TENANCY_MODE": "dedicated"}, "dedicated-tenant")
         self.assertEqual(invoked, [{"projectionTask": {"task": "drain", "tenantId": "dedicated-tenant"}}])
 
     def test_the_scheduled_freshness_check_on_a_stack_with_no_tenant_asks_for_the_drain_with_none_named(self) -> None:
-        invoked = self._drain_the_scheduled_freshness_check_asks_for({}, unset=("PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE"))
+        invoked = self._drain_the_scheduled_freshness_check_asks_for({}, None, unset=("PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE"))
         self.assertEqual(invoked, [{"projectionTask": {"task": "drain"}}])
 
     def test_on_a_shared_stack_the_freshness_check_schedules_nothing_and_says_so_loudly(self) -> None:
