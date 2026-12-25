@@ -94,4 +94,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [A deploy render that cannot run yet is queued, never reported done](deploy-render-queued.feature)
 - [A page build that waits its turn is not a failure](busy-site-builds.feature)
 - [A person's single-page update gets a fair turn while the post-deploy drain runs](interactive-page-update-during-drain.feature)
+- [The check queue says on the pull request what failed, in one comment it keeps up to date](queue-comments-its-failures-on-the-pull-request.feature)
 <!-- /generated:chapter-features -->

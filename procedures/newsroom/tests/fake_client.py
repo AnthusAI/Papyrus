@@ -127,6 +127,9 @@ class FakeAuthoringClient(MemoryRunBodies):
         if self.tables.get("SemanticNode"):
             self.sync_concept_labels()
 
+    def list_row_owners(self, model_name: str, **ignored: Any) -> list[dict[str, Any]]:
+        return [{"id": row["id"], "tenantId": row.get("tenantId")} for row in self.tables.get(model_name, {}).values()]
+
     def sync_concept_labels(self) -> None:
         """What the stream consumer of the concept table writes: each concept's name rows. Idempotent; call it after adding concepts to a table by hand."""
         from papyrus_content.entity_labels.primary import sync_node

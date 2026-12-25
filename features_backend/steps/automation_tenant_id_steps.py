@@ -135,6 +135,23 @@ def operator_creates(context, automation_id):
                                           "trigger": {"kind": "schedule", "config": {}}}, actor="operator", now=NOW)
 
 
+@when('an operator who acts for no tenant creates the automation "{automation_id}"')
+def tenantless_operator_creates(context, automation_id):
+    context.mutations_before = context.api.mutations
+    context.error = None
+    try:
+        au.create_automation(tenant_client(context.api, None), {"id": automation_id, "title": automation_id, "procedureKey": "rate_items", "enabled": True,
+                                                                 "trigger": {"kind": "schedule", "config": {}}}, actor="operator", now=NOW)
+    except au.AutomationError as error:
+        context.error = error
+
+
+@then('the create is refused naming "{name}" and "{setting}"')
+def create_refused(context, name, setting):
+    assert isinstance(context.error, au.AutomationError), context.error
+    assert name in str(context.error) and setting in str(context.error), str(context.error)
+
+
 @when('an operator switches off the automation "{automation_id}"')
 def operator_disables(context, automation_id):
     au.update_automation(context.client, automation_id, {"enabled": False}, actor="operator", now=NOW)
@@ -237,6 +254,11 @@ def deploy_changed_once(context):
 def deploy_refused(context, name, command):
     assert isinstance(context.error, release.ReleaseError), context.error
     assert name in str(context.error) and command in str(context.error), str(context.error)
+
+
+@then('the build\'s refusal does not name "{command}"')
+def deploy_refusal_does_not_name(context, command):
+    assert command not in str(context.error), str(context.error)
 
 
 @then("no write was sent")

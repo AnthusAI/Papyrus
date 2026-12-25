@@ -126,8 +126,13 @@ def plan(client, definitions: list[Definition], procedures: set[str]) -> tuple[l
                 row = rows[adopted[0]]
         if row is None:
             if client.get_record("Automation", item.id) is not None:   # a point read: the row exists, so the tenantId index does not list it
-                problems.append(f"{item.id}: the automation {item.id} exists but carries no tenantId, so the site's tenantId index does not list it, and creating it again would fail. "
-                                "Stamp it first: papyrus content backfill-tenant-id --tenant <the site's tenant id> --models Automation (a dry run unless --apply).")
+                if getattr(client, "tenant_id", None):
+                    problems.append(f"{item.id}: the automation {item.id} exists but carries no tenantId, so this site's tenantId index does not list it, and creating it again would fail. "
+                                    f"Stamp it first: papyrus content backfill-tenant-id --tenant {client.tenant_id} --models Automation (a dry run unless --apply).")
+                else:
+                    problems.append(f"{item.id}: the automation {item.id} exists but carries a tenantId, and this site has no tenant: its deploy lists only rows with none, so it does not list it, "
+                                    "and creating it again would fail. Do not stamp anything and do not delete the row: it keeps its settings, schedule and history. Clear only its tenantId: "
+                                    f"papyrus system content clear-tenant-id --model Automation --ids {item.id} (a dry run unless --apply).")
                 continue
             entries.append(Entry(item.id, "new", 1, digest(item.data)))
             continue

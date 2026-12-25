@@ -203,6 +203,8 @@ VERBS: tuple[Verb, ...] = OPERATOR_AND_SESSION_VERBS + (
     _operator("content", "adopt-tenant-data", "content_adopt_tenant_data", "Adopt rows written before tenants into a tenant.", writes=True, options={"tenant": TEXT, "models": TEXT, "apply": SWITCH, "json": SWITCH}, required=("tenant",)),
     _operator("content", "backfill-tenant-id", "content_backfill_tenant_id", "Stamp the tenant id on rows written without one.", writes=True,
               options={"tenant": TEXT, "models": TEXT, "apply": SWITCH, "json": SWITCH}, required=("tenant",)),
+    _operator("content", "clear-tenant-id", "content_clear_tenant_id", "Clear the tenant id of named rows on a site that has no tenant.", writes=True,
+              options={"model": TEXT, "ids": TEXT, "apply": SWITCH, "json": SWITCH}, required=("ids",)),
     _operator("content", "convert-guideline-files", "content_convert_guideline_files", "Convert the writing guidelines to guideline files, once.", writes=True,
               options={"apply": SWITCH, "section": REPEATED_TEXT, "language": REPEATED_TEXT}),
     _operator("corpora", "check-local", "corpora_check_local", "Check a corpus's local folder and storage against the steering config.", writes=False, options=CORPUS_STATE_OPTIONS),
