@@ -1013,7 +1013,7 @@ def test_feedback_binding_changed_is_retried_next_run_instead_of_stopping_the_sw
     refs = {"reference-anth-us-101": ref("accepted", "user:s"), "reference-p-apyr-us-101": ref("accepted", "user:t")}
     cyclotron.feedback_override = (409, {"detail": "publication binding changed"})
     result = feedback_run(table, store, cyclotron, refs)
-    assert result["feedback"]["status"] == "complete" and result["feedback"]["failed"] == 2
+    assert result["feedback"]["status"] == "partial" and result["feedback"]["failed"] == 2
     assert not [k for k in table.items if k[1].startswith("FB#")]
     cyclotron.feedback_override = None
     assert feedback_run(table, store, cyclotron, refs, now=6000)["feedback"]["sent"] == 2
@@ -3884,3 +3884,43 @@ def test_the_feedback_pass_does_not_hold_the_route_lock(table):
     assert store.acquire_router_lock("hn", "feedback-pass", 5000, sk=mr.FEEDBACK_LOCK_SK)
     result = scheduled_run(table, store, cyclotron, two_votes(), start_feedback=lambda: None, now=5001)
     assert result["status"] != "locked"
+
+
+def run_feedback_task(table, store, cyclotron, references):
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    return run_router(store, "hn", now=5100, task="feedback", cyclotron=client, appsync=lambda e: FakeAppSync(references), deliver=Delivery(), time_left=lambda: 600)["feedback"]
+
+
+def test_a_vote_on_a_reference_nobody_delivered_is_counted_by_reason_and_not_hidden(table):
+    store, cyclotron = delivered_table(table)
+    references = {**two_votes(), "reference-anth-us-777": ref("accepted", "user:sub-3")}
+    feedback = run_feedback_task(table, store, cyclotron, references)
+    assert feedback["sent"] == 2 and feedback["skippedByReason"]["no_delivery_row"] >= 1 and set(feedback["skippedByReason"]) == {"no_delivery_row"}
+
+
+def test_a_vote_whose_delivery_has_no_item_revision_is_counted_and_the_pass_is_partial_not_complete(table):
+    store, cyclotron = delivered_table(table)
+    key = next(key for key in table.items if key[1] == "DELIV#anth-us#reference-anth-us-101")
+    table.items[key] = {**table.items[key], "source": {"revision": None}}
+    feedback = run_feedback_task(table, store, cyclotron, two_votes())
+    assert feedback["skippedByReason"]["no_item_revision"] == 1
+    assert feedback["sent"] == 1 and feedback["status"] == "partial"
+
+
+def test_a_publication_whose_votes_cannot_be_read_makes_the_pass_partial_and_the_others_still_send(table):
+    store, cyclotron = delivered_table(table)
+
+    class UnreadableForOneSite(FakeAppSync):
+        reads = 0
+
+        def list_by_index(self, index, key, *args, **kwargs):
+            UnreadableForOneSite.reads += 1
+            if UnreadableForOneSite.reads == 1:
+                raise OSError("read failed")
+            return super().list_by_index(index, key, *args, **kwargs)
+
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    feedback = run_router(store, "hn", now=5100, task="feedback", cyclotron=client, appsync=lambda e: UnreadableForOneSite(two_votes()), deliver=Delivery(), time_left=lambda: 600)["feedback"]
+    assert feedback["status"] == "partial" and feedback["failed"] == 1 and feedback["skippedByReason"]["votes_unreadable"] == 1

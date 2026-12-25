@@ -125,6 +125,7 @@ def in_decision_contract(body):
     return result
 ROUTER_CONFIG_SK = "CONFIG#router"
 ROUTER_LOCK_SK = "LOCK#router"
+FEEDBACK_SKIPS_THAT_LEAVE_VOTES_UNSENT = ("votes_unreadable", "no_item_revision")
 FEEDBACK_LOCK_SK = "LOCK#feedback"   # the feedback pass has its own lock: the route pass never holds it, and two passes of one monitor never send a vote together
 MONITOR_STORIES_LOCK_PREFIX = "LOCK#monitor-stories#"   # one lock per publication for a monitor-stories run that names one
 CYCLOTRON_STATUS_LOCK_SK = "LOCK#cyclotron-status"   # its own lock: reading status never waits for, or holds up, a routing sweep
@@ -3291,7 +3292,8 @@ class Router:
         """Send every editor's vote on a Reference this monitor delivered to the Cyclotron, with the editor's explanation. A vote that changed
         (another status, a new time or a new explanation) is a new request, so a changed mind reaches the Cyclotron as a correction; a vote
         already sent, or finally refused, is recognised by its receipt and costs one read. Bounded only by the run's remaining time."""
-        result = {"status": "complete", "sent": 0, "pending": 0, "skipped": 0, "failed": 0, "unchanged": 0, "unclassified": 0, "stoppedBy": None}
+        result = {"status": "complete", "sent": 0, "pending": 0, "skipped": 0, "failed": 0, "unchanged": 0, "unclassified": 0, "stoppedBy": None,
+                  "skippedByReason": {}}
         if self.config["mode"] != "live" or not self.config["feedback"]:
             return {**result, "status": "off"}
         if self.lab_paused():
@@ -3305,6 +3307,7 @@ class Router:
                 result["unclassified"] += unclassified
             except Exception as error:  # noqa: BLE001 - one publication's unreadable votes must not stop the others
                 result["failed"] += 1
+                self.count_feedback_skip(result, "votes_unreadable")
                 print(json.dumps({"feedback": "votes_unreadable", "publicationId": publication["publicationId"], "reason": short(error)}))
                 continue
             request_meter.add_units(len(votes))
@@ -3314,9 +3317,10 @@ class Router:
                     return result
                 row = self.store.get_any(self.monitor_id, f"DELIV#{publication['publicationId']}#{reference['id']}")
                 if row is None:
-                    continue   # another monitor delivered it; that monitor's router sends the vote
+                    self.count_feedback_skip(result, "no_delivery_row")   # another monitor delivered it, or nobody did; counted so a pile of them is visible
+                    continue
                 try:
-                    outcome = self.feedback_one(publication, row, reference)
+                    outcome = self.feedback_one(publication, row, reference, result["skippedByReason"])
                 except StopSweep as stop:
                     result.update(status="stopped", stoppedBy=stop.code)
                     return result
@@ -3325,7 +3329,15 @@ class Router:
                     print(json.dumps({"feedback": "failed", "publicationId": publication["publicationId"], "referenceId": row["referenceId"], "reason": short(error)}))
                     continue
                 result[outcome] += 1
+        if result["status"] == "complete" and any(result["skippedByReason"].get(reason) for reason in FEEDBACK_SKIPS_THAT_LEAVE_VOTES_UNSENT):
+            result["status"] = "partial"
+        if result["status"] == "complete" and result["failed"]:
+            result["status"] = "partial"
         return result
+
+    @staticmethod
+    def count_feedback_skip(result: dict, reason: str) -> None:
+        result["skippedByReason"][reason] = result["skippedByReason"].get(reason, 0) + 1
 
     def auto_accept(self, publication_id: str | None = None) -> dict:
         """Per publication: accept confident pending References nobody voted on (src/papyrus_content/auto_accept.py). On unless the
@@ -3605,7 +3617,7 @@ class Router:
                "gsi1sk": f"{_iso(self.now)}#{row['publicationId']}#{row['referenceId']}"}
         self.store.put_any(self.monitor_id, row)
 
-    def feedback_one(self, publication: dict, row: dict, reference: dict) -> str:
+    def feedback_one(self, publication: dict, row: dict, reference: dict, skipped_by_reason: dict | None = None) -> str:
         """Send one editor's vote on one delivered Reference. Returns the pass's outcome word: sent, unchanged (this vote already has a final
         receipt), skipped (it cannot be sent), failed or pending (try again next run: the request id stays the same).
 
@@ -3615,6 +3627,7 @@ class Router:
         and a vote without an explanation keeps the id it has always had."""
         status = reference.get("curationStatus")
         if status not in ("accepted", "rejected") or not is_person_vote(reference):
+            self.count_feedback_skip_into(skipped_by_reason, "not_a_counted_vote")
             return "skipped"
         actor = person_of_vote(reference)
         updated_at = str(reference.get("curationStatusUpdatedAt") or reference.get("updatedAt") or "")
@@ -3634,6 +3647,7 @@ class Router:
             return "unchanged"   # this exact vote has its final receipt
         if body["payload"]["itemRevision"] is None:
             print(json.dumps({"feedback": "no_item_revision", "publicationId": publication["publicationId"], "referenceId": row["referenceId"]}))
+            self.count_feedback_skip_into(skipped_by_reason, "no_item_revision")
             return "skipped"
         validate_request(body)
         current = str(self.config["cyclotron"]["bindingRevision"])
@@ -3651,6 +3665,7 @@ class Router:
                 "outcome": "stale", "code": "criteria changed since this vote", "votedUnder": str(row.get("bindingRevision")),
                 **basis, "sentAt": _iso(self.now), "runId": self.run_id})
             self.store.put_any(self.monitor_id, self.settled(row, "stale"))
+            self.count_feedback_skip_into(skipped_by_reason, "criteria_changed")
             return "skipped"
         receipt = {"pk": pk(self.monitor_id), "sk": f"FB#{body['requestId']}", "requestId": body["requestId"],
                    "publicationId": publication["publicationId"], "referenceId": row["referenceId"],
@@ -3681,6 +3696,11 @@ class Router:
                                                           and isinstance(response[k], (str, bool, int))}})
         self.store.put_any(self.monitor_id, self.settled(row, "sent") | {"feedbackRequestId": body["requestId"], "feedbackAt": _iso(self.now)})
         return "sent"
+
+    @staticmethod
+    def count_feedback_skip_into(skipped_by_reason: dict | None, reason: str) -> None:
+        if skipped_by_reason is not None:
+            skipped_by_reason[reason] = skipped_by_reason.get(reason, 0) + 1
 
     @staticmethod
     def settled(row: dict, state: str) -> dict:

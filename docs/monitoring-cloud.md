@@ -619,6 +619,7 @@ were still running when the route run ended and whose Decision Ready bell never 
 it asks only about overdue jobs). That schedule and the
 decision-ready doorbell follow their own stack parameter, `DecisionCollectionState`, not `ScheduleState`: collect posts nothing
 new, so the decisions on jobs already posted are delivered even while the monitors' schedules are off.
+The pass counts every vote it does not send, by reason, in `skippedByReason`: `no_delivery_row` (no delivery of this monitor for the Reference), `no_item_revision` (the delivery has no item revision to vote on), `not_a_counted_vote`, `criteria_changed` (a stale receipt is written) and `votes_unreadable` (a publication's votes could not be read). Its status is `complete` only when it was not stopped and nothing failed, was unreadable or lacked an item revision; otherwise `partial` or `stopped`.
 
 ## Hold settles what was already posted
 
