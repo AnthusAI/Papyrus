@@ -835,7 +835,8 @@ def build_item_job(client, context, jobs, item_id: str, job_id: str | None, *, u
     request_meter.add_units(1)   # the build budget grows with the Stories built in this invocation, never with the size of the site
     requested_at = None
     if jobs is not None:
-        requested_at = (jobs.status(item_id) or {}).get("requestedAt")
+        before_this_build = jobs.status(item_id) or {}
+        requested_at = None if before_this_build.get("state") == DONE else before_this_build.get("requestedAt")
         jobs.take(item_id)
         job_id = jobs.start(item_id, job_id)
     try:

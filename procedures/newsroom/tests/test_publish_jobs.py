@@ -688,6 +688,14 @@ class AsynchronousPublishTest(LockTableCase):
         self.assertGreaterEqual(built[0]["writtenAt"], built[0]["requestedAt"])
         self.assertIn("waitSeconds", built[0])
 
+    def test_a_rebuild_of_a_story_whose_last_build_is_done_logs_no_wait_from_the_old_request(self) -> None:
+        self.publish()
+        handler.handler({"projectionTask": self.scheduled[0]}, None)
+        printed: list[str] = []
+        with mock.patch("builtins.print", side_effect=lambda *args, **kwargs: printed.append(" ".join(map(str, args)))):
+            handler.handler({"projectionTask": {"task": "item", "itemId": "story-1"}}, None)
+        self.assertEqual([line for line in printed if "papyrus_story_pages_built" in line], [])
+
     def test_every_invocation_is_one_metered_run_named_after_what_it_does(self) -> None:
         self.assertEqual(handler.metered_caller({"fieldName": "publishItem"}), ("lambda:content-actions:publishItem", False))
         self.assertEqual(handler.metered_caller({"projectionTask": {"task": "item"}}), ("lambda:content-actions:item", False))
