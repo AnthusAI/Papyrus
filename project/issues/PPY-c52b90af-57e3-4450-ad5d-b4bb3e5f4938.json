@@ -1,0 +1,23 @@
+{
+  "id": "PPY-c52b90af-57e3-4450-ad5d-b4bb3e5f4938",
+  "title": "[J09] Topic and monitor jobs: curation cycle, rebuild roots, fit, monitor history, web queries",
+  "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key J09, phase 3, kind group, parallel group P3.\n\nVerbs (5): knowledge topics run-curation-cycle, knowledge topics rebuild-roots, topics fit, monitors backfill-history, monitors draft-web-queries\n\nMay touch: src/papyrus_content/parity/J09.py; src/papyrus_content/parity/J09_test.py; src/papyrus_content/data/cli_only/J09.json; features_backend/knowledge/parity-J09.feature; features_backend/steps/parity_J09_steps.py; src/papyrus_content/job_kinds/J09.py\nMust not touch: src/papyrus_content/command_registry.py; src/papyrus_content/command_runner.py; src/papyrus_content/grammar_cli.py; src/papyrus_content/mcp_tools.py; src/papyrus_content/hosted_commands.py; src/papyrus_content/registry_automation.py; src/papyrus_content/images/operations.py; src/papyrus_content/grammar/*.py (existing group modules); src/papyrus_content/data/cli_only/* of other items; amplify/data/schema.ts; amplify/data/resource.ts; amplify/site-backend.ts; amplify/functions/content-actions/handler.py; docs/operator-cli.md and every generated region; AGENTS.md; features_backend/*/README.md; project/ (the board); app/, components/, lib/ (web front end); the implementation modules of its verbs, except through a shim in its own parity file (a needed change is listed in the hand-off for the integrator)\n\nAcceptance: Starting the job from the CLI (signed in) and from papyrus_write returns a run id at once; the run is listed by procedures runs list/show on both; it runs under the runner's role with the site's AI budget checked before any paid call; a second start while one runs is refused; a caller below the stated role is refused. boto3 is poisoned in the caller's process for the whole test.\n\nRisk: draft-web-queries reads a search key and the monitoring table: the job's role, never the caller's. A shared monitor's source stays admin with --scope all.\nDepends on: GW4, GW6",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity",
+    "phase-3"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T16:11:29.367939Z",
+  "updated_at": "2026-12-25T16:11:29.368489Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
