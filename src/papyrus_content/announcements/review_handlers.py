@@ -143,7 +143,7 @@ def record_manual(client: Any, arguments: dict, caller: Caller, policy: AgentPol
 
 
 def correct(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, judge: Any = None, story: Any = None, environ: Mapping[str, str] | None = None,
-            removers: Callable[[Mapping[str, Any]], Any] | None = None) -> Outcome:
+            removers: Callable[[Mapping[str, Any]], Any] | None = None, budget: Any = None) -> Outcome:
     """Correct a Delivery that went: the words are checked as a new Delivery's are, then the next generation is written (``Deliveries.supersede``). Writes nothing when the
     words fail or the Delivery may not be corrected, and says why in plain words. Sends nothing: the new Delivery goes through the worker under its own review.
 
@@ -176,9 +176,17 @@ def correct(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
 
         return fact_check.llm_judge(openai_llm(model=DEFAULT_LLM_MODEL), model=DEFAULT_LLM_MODEL)
 
+    from .recheck_budget import BudgetStopped, CountedJudge, budget_from_environment, run_id_of
+
+    counted = budget or (None if judge is not None else budget_from_environment(client, environment))   # a judge given by the caller is a stand-in that makes no paid call
+    counting_judge = made_judge if counted is None else CountedJudge(counted, run_id_of(str(old["id"]), int(old["version"]), counted.clock()), made_judge)
     try:
         facts = story or (lambda: corrections.story_of(client, old["announcementId"], addresses=story_address.from_environment(environment)))
-        checks = corrections.check_words(old, arguments["text"], story=facts, site_origin=origin, judge=made_judge)
+        try:
+            checks = corrections.check_words(old, arguments["text"], story=facts, site_origin=origin, judge=counting_judge)
+        finally:
+            if counted is not None:
+                counting_judge.settle()
         by = caller.subject or "papyrus-cli"
         words = corrections.words(old, arguments["text"], story=facts, site_origin=origin)
         written = corrections.correct(deliveries, old, words, checks, by=by, drafted_by=by if caller.kind == "person" else "machine")
@@ -186,7 +194,7 @@ def correct(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
             Withdrawals(deliveries, Announcements(client, deliveries), removers).delete_superseded(old, by=by)
     except corrections.ChecksFailed as failed:
         raise ImageOperationError("checks_failed", str(failed), details={"checks": failed.checks}) from failed
-    except RecordError as refused:
+    except (RecordError, BudgetStopped) as refused:
         raise ImageOperationError("constraint_conflict", str(refused)) from refused
     return Outcome({"id": written["id"], "generation": int(written["generation"]), "supersedes": written["supersedes"], "state": written["state"], "approval": written["approval"],
                     "checks": [{"name": check["name"], "passed": check["passed"]} for check in checks]}, _publication(client))
@@ -433,7 +441,7 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
     handlers["announcements_withdraw"] = lambda arguments, caller: withdraw(client, arguments, caller, None, files, timers=timers)
     handlers["announcements_record_manual"] = lambda arguments, caller: record_manual(client, arguments, caller, None, files)
     # A correction's words are checked here, where the function's own model key and ``SITE_ORIGIN`` are (``environ``); the old post is not deleted (the door holds no X channel): the deliver side does it before it sends the new one.
-    handlers["announcements_correct"] = lambda arguments, caller: correct(client, arguments, caller, None, files, environ=environ)
+    handlers["announcements_correct"] = lambda arguments, caller: correct(client, arguments, caller, None, files, environ=environ, budget=check_budget)
     handlers["announcements_retry"] = lambda arguments, caller: retry_delivery(client, arguments, caller, None, files, timers)
     handlers["announcements_recheck"] = lambda arguments, caller: recheck_delivery(client, arguments, caller, None, files, environ=environ, timers=timers, budget=check_budget)
     handlers["announcements_resume_deliveries"] = lambda arguments, caller: resume_deliveries(client, arguments, caller, None, files, timers)
