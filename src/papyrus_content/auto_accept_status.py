@@ -67,6 +67,8 @@ def status_row_fields(result: Mapping[str, Any], prior: Mapping[str, Any] | None
         "delaySeconds": result["delaySeconds"], "delayLearned": result.get("delayLearned", True), "latencySamples": result["latencySamples"], "candidates": result["candidates"], "accepted": result["accepted"],
         "acceptedTotal": int(prior.get("acceptedTotal") or 0) + int(result["accepted"]), "trackedSince": prior.get("trackedSince") or checked_at,
         "olderPending": result["olderPending"], "unclassifiedVotes": result["unclassifiedVotes"], "reason": result.get("reason"),
+        "held": bool(result.get("held")), "holdReason": result.get("holdReason"), "holdLiftedBy": result.get("holdLiftedBy"),
+        "agreementAtBar": result.get("agreementAtBar"), "votesAtBar": result.get("votesAtBar"), "minimumAgreement": result.get("minimumAgreement"),
     }
 
 
@@ -85,7 +87,9 @@ def describe(row: Mapping[str, Any]) -> str:
     counted = f"{int(row['acceptedTotal'])} accepted automatically since {row['trackedSince']} ({int(row['accepted'])} in the last run)"
     left = f"{int(row['olderPending'])} pending from before {row['since']} left to editors"
     unclassified = f"{int(row['unclassifiedVotes'])} votes with no recorded decider left out of the count"
-    return f"{votes} {noun}, bar {_percent(bar)}; {move}. {wait} {counted}; {left}; {unclassified}."
+    agreement = (f" Held: {row['holdReason'][len('held: '):]}." if row.get("held") and row.get("holdReason") else
+                 f" The hold for low editor agreement was lifted by {row['holdLiftedBy']}." if row.get("holdLiftedBy") else "")
+    return f"{votes} {noun}, bar {_percent(bar)}; {move}. {wait}{agreement} {counted}; {left}; {unclassified}."
 
 
 def status_view(monitor_id: str, publication: Mapping[str, Any], row: Mapping[str, Any] | None, *, rule_monitor: bool) -> dict[str, Any]:

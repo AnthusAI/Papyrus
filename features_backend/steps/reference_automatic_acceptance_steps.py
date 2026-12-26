@@ -98,6 +98,13 @@ def add(context, *, status, actor, verdict, created_days_ago, voted_after_days=N
     return row
 
 
+TESTED_OVERRIDE = {"by": "ada@example.test", "reason": "the scenario is about something other than editors' agreement"}
+
+
+def policy_without_hold(publication):
+    return validate_auto_accept(publication, {"agreementOverride": TESTED_OVERRIDE})
+
+
 @given('a router with the publication "{publication}" and no autoAccept setting')
 def step_router(context, publication):
     table = tr.FakeTable()
@@ -105,6 +112,9 @@ def step_router(context, publication):
     run_collection(DynamoStore(table), "hn", fetch=lambda url: tr.FEED, now=1000)
     store, cyclotron = tr.setup_router(table)
     context.auto = type("State", (), {"table": table, "store": store, "cyclotron": cyclotron, "client": AutoClient(), "lines": [], "target": None})()
+    config = table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"]
+    config["publications"][0]["autoAccept"] = {"agreementOverride": TESTED_OVERRIDE}   # unless a scenario removes it, the hold for low agreement is lifted: the scenarios are about something else
+    table.items[("MONITOR#hn", "CONFIG#router")] = table._dec(config)
     set_since(context, publication, 30)   # unless a scenario says otherwise, the sliding scale went live on the site 30 days ago
 
 
@@ -220,7 +230,7 @@ def step_run_later(context):
 def step_dry_run(context, publication):
     held = world(context)
     pub = {"publicationId": publication, "corpusId": CORPUS, "positiveLabel": "include"}
-    held.result = run_auto_accept(held.client, pub, validate_auto_accept(publication, None), now=NOW, dry_run=True, since_row=SinceRow(held.store, "hn"))
+    held.result = run_auto_accept(held.client, pub, policy_without_hold(publication), now=NOW, dry_run=True, since_row=SinceRow(held.store, "hn"))
     held.lines = [{"autoAccept": held.result["status"], **held.result}]
 
 
@@ -346,7 +356,7 @@ def step_no_line(context, publication):
 @then("the autoAccept setting {setting} is accepted as written")
 def step_valid(context, setting):
     expected = {"enabled": True, "latencyQuantile": 0.9, "startBar": 0.98, "floorBar": 0.85, "halfLifeVotes": 75.0, **json.loads(setting)}
-    assert validate_auto_accept("anth-us", json.loads(setting)) == {key: float(value) if key != "enabled" else value for key, value in expected.items()}
+    assert validate_auto_accept("anth-us", json.loads(setting)) == {**{key: float(value) if key != "enabled" else value for key, value in expected.items()}, "minimumAgreement": 0.9, "agreementOverride": None}
 
 
 @then('the sites {sites} with no autoAccept setting all slide on the same curve')
@@ -586,3 +596,43 @@ def step_same_candidates(context):
     previewed = {example["referenceId"] for example in held.preview["examples"]}
     accepted = {row["id"] for row in held.client.rows.values() if row.get("curationStatusUpdatedBy") == "auto:cyclotron"}
     assert previewed == accepted and previewed, (previewed, accepted)
+
+
+@given("the publication has no agreement override")
+def step_no_override(context):
+    held = world(context)
+    config = held.table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"]
+    config["publications"][0]["autoAccept"] = {}
+    held.table.items[("MONITOR#hn", "CONFIG#router")] = held.table._dec(config)
+
+
+@given('an admin lifted the hold for low agreement as "{who}" because "{why}"')
+def step_override(context, who, why):
+    held = world(context)
+    config = held.table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"]
+    config["publications"][0]["autoAccept"] = {"agreementOverride": {"by": who, "reason": why}}
+    held.table.items[("MONITOR#hn", "CONFIG#router")] = held.table._dec(config)
+
+
+@then('the log line says the site is held because "{text}"')
+def step_held(context, text):
+    line = line_for(context, "anth-us")
+    assert line["held"] is True and text in line["holdReason"] and line["accepted"] == 0, line
+
+
+@then("the log line says the site is not held")
+def step_not_held(context):
+    line = line_for(context, "anth-us")
+    assert line["held"] is False and line["holdReason"] is None, line
+
+
+@then('the log line says the hold was lifted by "{who}"')
+def step_lifted(context, who):
+    line = line_for(context, "anth-us")
+    assert line["held"] is False and line["holdLiftedBy"] == who and line["holdReason"], line
+
+
+@then('its reason says the hold was lifted by "{who}" because "{why}"')
+def step_reason_lifted(context, who, why):
+    reason = target_row(context)["curationStatusReason"]
+    assert f"lifted by {who}: {why}" in reason, reason

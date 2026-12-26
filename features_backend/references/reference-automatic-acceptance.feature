@@ -69,7 +69,7 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     And the Reference stays pending
 
   Scenario: The preview of a monitor's pass reads what the router's pass reads and chooses the same References
-    Given the publication's autoAccept setting is {"startBar": 0.9, "floorBar": 0.85}
+    Given the publication's autoAccept setting is {"startBar": 0.9, "floorBar": 0.85, "agreementOverride": {"by": "ada@example.test", "reason": "preview scenario"}}
     And the sliding scale first ran on "anth-us" 10 days ago
     And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 93% confidence
     And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 95% confidence
@@ -247,6 +247,45 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     And the autoAccept setting {"enabled": "yes"} is refused
     And the autoAccept setting {"precision": 0.9} is refused
     And the autoAccept setting {"maximum": 10} is refused
+
+  Scenario: A site where editors agree with the Cyclotron too seldom at the bar accepts nothing
+    Given the publication has no agreement override
+    And the editors accepted 30 References the Cyclotron was 99% sure were relevant, each within 2 days
+    And the editors rejected 20 References the Cyclotron was 99% sure were relevant, each within 2 days
+    And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 99% confidence
+    When the router runs its automatic acceptance
+    Then the Reference stays pending
+    And the log line says the site is held because "30 of 50 votes (60%)"
+
+  Scenario: A site with too few editor votes at the bar to know their agreement accepts nothing
+    Given the publication has no agreement override
+    And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 99% confidence
+    When the router runs its automatic acceptance
+    Then the Reference stays pending
+    And the log line says the site is held because "0 votes at or above the bar"
+
+  Scenario: A site where editors agree 90% of the time at the bar accepts
+    Given the publication has no agreement override
+    And the editors accepted 45 References the Cyclotron was 99% sure were relevant, each within 2 days
+    And the editors rejected 5 References the Cyclotron was 99% sure were relevant, each within 2 days
+    And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 99% confidence
+    When the router runs its automatic acceptance
+    Then the Reference is accepted by "auto:cyclotron"
+    And the log line says the site is not held
+
+  Scenario: An admin's choice lifts the hold, and the Reference's reason says who and why
+    Given an admin lifted the hold for low agreement as "ada@example.test" because "Ryan asked for it on 2026-12-26"
+    And the editors accepted 30 References the Cyclotron was 99% sure were relevant, each within 2 days
+    And the editors rejected 20 References the Cyclotron was 99% sure were relevant, each within 2 days
+    And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 99% confidence
+    When the router runs its automatic acceptance
+    Then the Reference is accepted by "auto:cyclotron"
+    And the log line says the hold was lifted by "ada@example.test"
+    And its reason says the hold was lifted by "ada@example.test" because "Ryan asked for it on 2026-12-26"
+
+  Scenario: A hold needs both who and why to be lifted
+    Then the autoAccept setting {"agreementOverride": {"by": "ada@example.test"}} is refused
+    And the autoAccept setting {"minimumAgreement": 0} is refused
 
   Scenario: Every site uses the same rule
     Then the sites "anth-us", "threat-intelligence" and "machines-on-machines" with no autoAccept setting all slide on the same curve
