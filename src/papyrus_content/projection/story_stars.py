@@ -7,7 +7,8 @@ and reading each Story's versions on every run would cost a request per Story. S
 
 * ``story-stars#<scope>``: a map ``stars`` of ``{lineage id: stars}``, where 1 to 5 is a rating and 0 means "looked, nobody rated it". A Story missing
   from the map is simply not known yet: the next projection reads it once from its ``Item`` rows and records the answer, so a site starts with an empty
-  map and a newly published Story is picked up without any extra step.
+  map and a newly published Story is picked up without any extra step. Publishing a Story reads its rating again (``current_stars``), so an entry left
+  behind by a rating whose ``story-stars`` task was lost is corrected the next time the Story is updated.
 
 The map lives in the lock table and never beside the pages, because the site bucket is public and a rating is private. A rating change is one
 ``story-stars`` task (``amplify/functions/content-actions/handler.py``): it reads the one Item row that changed, sets its entry and re-renders the listing
@@ -135,3 +136,15 @@ def known_stars(store: Any, lineages: Iterable[str], read: Callable[[str], int])
             LOGGER.warning("could not remember %d Story ratings; they will be read again next time", len(fresh), exc_info=True)
         stored = {**stored, **fresh}
     return {lineage: stored[lineage] for lineage in wanted if stored.get(lineage, UNRATED) > UNRATED}
+
+
+def current_stars(store: Any, lineage: str, known: Mapping[str, int], read: Callable[[str], int]) -> dict[str, int]:
+    """``known`` with the rating ``lineage`` has now, read from its Item. A stored entry that had fallen behind is recorded again."""
+    stars = read(lineage)
+    if known.get(lineage, UNRATED) == stars:
+        return dict(known)
+    try:
+        store.record({lineage: stars})
+    except Exception:  # noqa: BLE001 - this render uses the rating it read, and the next publish of the Story reads it again
+        LOGGER.warning("could not remember the rating of %s; it will be read again when the Story is next published", lineage, exc_info=True)
+    return {**{key: value for key, value in known.items() if key != lineage}, **({lineage: stars} if stars > UNRATED else {})}

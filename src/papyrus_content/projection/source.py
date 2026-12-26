@@ -16,7 +16,7 @@ from ..publishing import published_item_id_for
 from ..published_reviewer import front_matter_with_recorded_reviewer
 from .body_cache import BodyCache, version_fingerprint
 from .model import ItemSummary, ProjectedItem, SiteIndex
-from .story_stars import known_stars, stars_of_lineage
+from .story_stars import current_stars, known_stars, stars_of_lineage
 from .site_relations import SiteRelations, read_site_relations
 from .stored import PROJECTION_METADATA_KEY, projection_metadata
 from ..item_language import bare_group_id, is_localization_of, item_language, item_language_group, localization_original
@@ -367,6 +367,15 @@ class PublishedContentSource:
         if self.star_store is None:
             return {}
         return known_stars(self.star_store, (summary.lineage_id for summary in summaries), lambda lineage: stars_of_lineage(self._client, lineage))
+
+    def with_current_stars(self, site: SiteIndex, lineage_id: str | None) -> SiteIndex:
+        """``site`` with the rating the Story ``lineage_id`` has now: the stored ratings can be behind when a rating's own task was lost (``story_stars.py``)."""
+        if self.star_store is None or not lineage_id:
+            return site
+        stars = current_stars(self.star_store, lineage_id, site.story_stars, lambda lineage: stars_of_lineage(self._client, lineage))
+        if stars == dict(site.story_stars):
+            return site
+        return dataclasses.replace(site, items=tuple(list(site.items)), story_stars=stars)   # a projector keeps what it planned for a site by its ``items`` tuple
 
     def site_relations(self, summaries) -> SiteRelations:
         """The ``based_on`` Reference addresses and concept links of the published Stories (``site_relations.py``): indexed reads, about ten requests for a site of 120 Stories."""
