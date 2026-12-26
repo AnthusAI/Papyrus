@@ -3974,7 +3974,7 @@ export const IMAGE_OPERATIONS = {
   stories_link_concepts: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories concepts link" },
   stories_record_review: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
   announcements_compose: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus images (no command offers it yet)" },
-  announcements_assemble_issue: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus images (no command offers it yet)" },
+  announcements_assemble_issue: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus images (no command offers it yet)" },
   announcements_deliver: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus images (no command offers it yet)" },
   stories_complete_step: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories steps complete" },
   stories_open_assignment: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus assignments create" },
