@@ -33,6 +33,9 @@ from .x_post_title import is_x_post, x_post_title
 
 PREVIEW_ROLE = "preview"
 PREVIEW_SORT_KEY = "002-preview"
+LISTING_PAGE_CEILING = 1000
+SMALLEST_BOUNDED_LISTING_PAGE = 25
+ROWS_READ_PER_PREVIEW_WANTED = 10
 
 
 def _iso(now: datetime) -> str:
@@ -206,6 +209,18 @@ def enrich_reference_previews(
 
     preview_one = preview_one or preview_with_this_clients_own_rights
     listing_options = listing_options or {}
+    counts = {"considered": 0, "alreadyHave": 0, "withImage": 0, "withoutImage": 0, "failed": 0, "written": 0}
+
+    def count_outcome_of(reference: dict[str, Any]) -> None:
+        outcome = preview_one(reference)
+        counts[outcome] += 1
+        if outcome in ("withImage", "withoutImage") and not dry_run:
+            counts["written"] += 1
+
+    if limit is not None and hasattr(client, "iter_record_pages") and hasattr(client, "list_by_index"):
+        _enrich_the_first_references_without_a_preview(client, counts, limit=limit, corpus=corpus, refresh=refresh, listing=listing_options.get("Reference", {}),
+                                                       preview_one=count_outcome_of)
+        return counts
     references = [
         row for row in client.list_records("Reference", **listing_options.get("Reference", {}))
         if (row.get("versionState") in (None, "current")) and _http_address(row.get("sourceUri"))
@@ -213,7 +228,7 @@ def enrich_reference_previews(
     ]
     existing = {row.get("referenceVersionKey") for row in client.list_records("ReferenceAttachment", **listing_options.get("ReferenceAttachment", {}))
                 if row.get("role") == PREVIEW_ROLE}
-    counts = {"considered": len(references), "alreadyHave": 0, "withImage": 0, "withoutImage": 0, "failed": 0, "written": 0}
+    counts["considered"] = len(references)
     attempted = 0
     for reference in references:
         if f"reference#{reference['id']}" in existing and not refresh:
@@ -222,11 +237,35 @@ def enrich_reference_previews(
         if limit is not None and attempted >= limit:
             break
         attempted += 1
-        outcome = preview_one(reference)
-        counts[outcome] += 1
-        if outcome in ("withImage", "withoutImage") and not dry_run:
-            counts["written"] += 1
+        count_outcome_of(reference)
     return counts
+
+
+def _enrich_the_first_references_without_a_preview(client: Any, counts: dict[str, Any], *, limit: int, corpus: str | None, refresh: bool, listing: Mapping[str, Any],
+                                                   preview_one: Callable[[dict[str, Any]], None]) -> None:
+    """The bounded read behind ``--limit``: References are read a small page at a time and each one's preview is asked from the index of its own attachments, so the run stops
+    after ``limit`` previews and never lists every Reference and every attachment of the site first. ``considered`` counts the References looked at, not the site's."""
+    page_size = min(int(listing.get("page_size") or LISTING_PAGE_CEILING), max(SMALLEST_BOUNDED_LISTING_PAGE, limit * ROWS_READ_PER_PREVIEW_WANTED))
+    reading = {key: value for key, value in listing.items() if key != "page_size"}
+    attempted = 0
+    for page in client.iter_record_pages("Reference", page_size=page_size, **reading):
+        for reference in page:
+            if not ((reference.get("versionState") in (None, "current")) and _http_address(reference.get("sourceUri"))
+                    and (corpus is None or reference.get("corpusId") == corpus)):
+                continue
+            counts["considered"] += 1
+            if not refresh and _has_a_preview(client, reference):
+                counts["alreadyHave"] += 1
+                continue
+            preview_one(reference)
+            attempted += 1
+            if attempted >= limit:
+                return
+
+
+def _has_a_preview(client: Any, reference: Mapping[str, Any]) -> bool:
+    rows = client.list_by_index("referenceAttachmentsByReferenceVersionAndSortKey", f"reference#{reference['id']}", fields="id referenceVersionKey role")
+    return any(row.get("role") == PREVIEW_ROLE for row in rows)
 
 
 def enrichment_options(flags: list[str]) -> dict[str, Any]:
