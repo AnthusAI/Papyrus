@@ -131,6 +131,8 @@ def missed(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStor
     return Outcome({"since": since, "missed": missed_announcements(rows, read_answer=read_answer, now=now, quiet_period=quiet)}, _publication(client))
 
 
+READS_THE_SITES_POLICY = ("announcements_explain", "announcements_missed")
+
 LIST_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_where": where, "announcements_recent": recent, "announcements_scheduled": scheduled, "announcements_explain": explain,
                                                     "announcements_missed": missed}
 
@@ -155,7 +157,7 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
     def wrap(name: str, function):
         def handler(arguments: dict, caller: Caller) -> Outcome:
             client = factory()
-            return function(client, arguments, caller, store(client) if name == "announcements_explain" else None, clock, functions)
+            return function(client, arguments, caller, store(client) if name in READS_THE_SITES_POLICY else None, clock, functions)
         return handler
 
     return {name: wrap(name, function) for name, function in LIST_HANDLERS.items()}
