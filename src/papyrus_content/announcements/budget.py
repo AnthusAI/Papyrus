@@ -41,10 +41,6 @@ def money_sum(*values: Any) -> Decimal:
     return sum((money(value) or Decimal(0) for value in values), Decimal(0))
 
 
-def spend_id(account_id: str, start: date) -> str:
-    return f"{account_id}#{start.isoformat()}"
-
-
 @dataclass(frozen=True)
 class Standing:
     spent: Decimal

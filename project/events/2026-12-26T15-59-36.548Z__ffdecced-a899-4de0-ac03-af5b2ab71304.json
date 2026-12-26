@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "event_id": "ffdecced-a899-4de0-ac03-af5b2ab71304",
+  "issue_id": "PPY-bef3a67f-2e7f-4e9e-aaed-18f197007b2a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T15:59:36.548Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Remove console components nothing imports: prompt-input.tsx and shimmer.tsx",
+    "description": "components/ai-elements/prompt-input.tsx (1,461 lines) and components/ai-elements/shimmer.tsx (76 lines) have no importer; only app/globals.css mentions the names. Console work: do it on the Mac with a type check and a build. The review's appendix D lists 118 more exported TypeScript names that nothing references.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+    "labels": [
+      "cleanup"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2"
+    }
+  }
+}

@@ -650,14 +650,6 @@ def seed_video_upload_metadata(article: dict[str, Any], asset: dict[str, Any]) -
     }
 
 
-def seed_edition_video_upload_metadata(payload: dict[str, Any], asset: dict[str, Any]) -> dict[str, Any]:
-    edition_slug = str(payload.get("slug") or payload.get("id") or "edition").strip()
-    return {
-        "storagePath": edition_video_storage_path(edition_slug),
-        "contentType": "video/mp4",
-    }
-
-
 def build_video_theme_variants_metadata(
     asset: dict[str, Any],
     *,
@@ -948,42 +940,6 @@ def seed_feature_composition(has_image: bool) -> dict[str, Any]:
             {"slot": "headline", "placement": left_title_span},
         ],
         "lead": lead,
-    }
-
-
-def seed_region_stack_page(page_number: int, region_specs: list[tuple]) -> dict[str, Any]:
-    return {
-        "id": f"page-{page_number}",
-        "pageNumber": page_number,
-        "presetId": "page.regionStack",
-        "grid": {"columns": {"min": 1, "preferred": 6, "max": 6}},
-        "regions": [
-            {
-                "id": region_id,
-                "type": "stack",
-                "role": role,
-                "size": {"ratio": 0.5},
-                "blocks": [
-                    (
-                        seed_page_article_block(item_id, page_number, media_spec(anchor, min_span, preferred_span, max_span, vertical, required))
-                        if block_kind == "page"
-                        else seed_continuation_block(item_id, page_number, media_spec(anchor, min_span, preferred_span, max_span, vertical, required))
-                    )
-                ],
-            }
-            for (
-                region_id,
-                role,
-                item_id,
-                block_kind,
-                anchor,
-                min_span,
-                preferred_span,
-                max_span,
-                vertical,
-                required,
-            ) in region_specs
-        ],
     }
 
 

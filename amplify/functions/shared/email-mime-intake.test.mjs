@@ -50,10 +50,10 @@ const { parseInboundMimeForIntake } = loadEmailMimeIntake(emailSubmission);
 
 function buildIphonePlainMime() {
   return [
-    "Return-Path: <rap@endymion.com>",
+    "Return-Path: <reader@example.com>",
     "Content-Type: text/plain; charset=us-ascii",
     "Content-Transfer-Encoding: 7bit",
-    "From: Ryan Porter <rap@endymion.com>",
+    "From: Example Reader <reader@example.com>",
     "Subject: arXiv test",
     "To: submissions@p.apyr.us",
     "",

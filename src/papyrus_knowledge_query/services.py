@@ -15,6 +15,10 @@ from typing import Any, Protocol
 from .tokens import TokenCounter
 from .uris import normalize_anchor_uri
 
+# This package ships to the knowledge-query function without papyrus_content, so it names the embedding model itself;
+# papyrus_content.model_defaults_test holds this to papyrus_content.model_defaults.DEFAULT_EMBEDDING_MODEL.
+DEFAULT_EMBEDDING_MODEL = "text-embedding-3-small"
+
 _cached_openai_api_key: str | None = None
 _openai_api_key_lock = threading.Lock()
 
@@ -339,7 +343,7 @@ class S3VectorsProvider:
     """
 
     vector_index_arn: str
-    embedding_model: str = "text-embedding-3-small"
+    embedding_model: str = DEFAULT_EMBEDDING_MODEL
     region_name: str | None = None
     name: str = "s3-vectors"
     _client: Any = field(default=None, init=False, repr=False, compare=False)
@@ -1122,7 +1126,7 @@ def _semantic_from_environment() -> SemanticSearchProvider | None:
             return None
         return S3VectorsProvider(
             vector_index_arn=vector_index_arn,
-            embedding_model=os.environ.get("PAPYRUS_EMBEDDING_MODEL", "text-embedding-3-small"),
+            embedding_model=os.environ.get("PAPYRUS_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL),
             region_name=os.environ.get("AWS_REGION"),
         )
     return None

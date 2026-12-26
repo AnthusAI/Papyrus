@@ -207,7 +207,7 @@ Alarms (SNS topic `papyrus-scheduled-job-knowledge-run-<publication>`, email sub
 - Execution failed, aborted or timed out: any of them in a 5-minute window.
 - Missed week: no successful execution in 8 days. CloudWatch cannot evaluate an alarm over more than 7 days, so a small daily Lambda (12:17 UTC) publishes the days since the last success as a metric and the alarm fires at 8 or more. If that Lambda stops, the alarm fires too.
 
-A new subscription must be confirmed once from the mailbox. A stack that has never run alarms for a missed week until its first success.
+A new subscription must be confirmed once from the mailbox. A stack that has never run alarms for a missed week until its first success, and so does one whose [state machine was replaced](#replacing-the-state-machine).
 
 ## Operating it
 
@@ -233,6 +233,60 @@ aws stepfunctions start-execution --state-machine-arn <StateMachineArn> \
 Inspect: the Step Functions console (one state per stage), the log group of the stack (`/aws/ecs/...`, one stream per task, each line prefixed by the command run), the ledger rows, and `runs/<week>/ai-review.json`. Change the schedule or pause it with `schedule` and `scheduleState` in `knowledgeRun`, then `cdk deploy`.
 
 Nothing needs seeding for a new publication, and nothing under `config/` is ever read from or written to the state. To carry cluster identity from an earlier workstation run, upload the whole workstation corpus to `corpus/` (its `knowledge-run.json` names the previous run, and that run's analysis must be in the corpus).
+
+### The state machine's name
+
+Each site's state machine is named `papyrus-<site>-knowledge-run`, such as `papyrus-shipped-knowledge-run`. The `<site>` is the `brand` in the site file, written as the site's
+[wake queue](procedure-runner.md#the-wake-queue) writes it (lower case, anything but letters, digits and hyphens becomes a hyphen, 40 characters at most), so the procedure runner can
+build the name from the queue alone. The stack, ledger and SSM names use the `siteId` instead. The two differ for Data Parade only: the machine is `papyrus-data-parade-knowledge-run` and
+the stack is `papyrus-scheduled-job-knowledge-run-dataparade`. `infra/scheduled-jobs/test/state-machine-names.json` pins the names for the TypeScript and Python tests.
+
+### Replacing the state machine
+
+A deploy that changes the state machine's name replaces the machine. The first deploy of a stack made before the names were fixed is such a deploy: the old machine is called
+`JobStateMachineE2E0FF72-<random letters>`. CloudFormation creates the new machine, points the schedule, the watchdog, the failure alarm, their roles and the `StateMachineArn` output at it,
+and deletes the old one last. If the update fails before that, it rolls back and the old machine stays. After it:
+
+- **The old execution history is gone.** The run ledger, the state bucket and the logs stay, so `papyrus knowledge runs list` shows the same runs as before.
+- **A run in flight is lost.** AWS ends the old machine's executions at their next state change, so later stages never run, and the failure alarm no longer watches that machine.
+- **The missed-week alarm can fire although nothing is wrong.** Every day at 12:17 UTC the watchdog asks for the newest succeeded execution of the new machine. Until there is one it publishes
+  999 days, and the alarm notifies at 8 or more. The next successful run brings the number down at the next 12:17, and the alarm clears within about a day of that. Leave the alarm on and do
+  not start a run only to clear it. For a site with a daily run, deploy soon after 12:17: if the next run succeeds before the following 12:17, the alarm does not fire. Machines on Machines
+  runs at 12:00, so its first run is normally not finished by 12:17 and it alarms once. A weekly site alarms until its next weekly run.
+
+Deploy one site at a time, away from its scheduled hour, and only when no run is in flight. First save the history, from the root of this repository (it needs `boto3`):
+
+```bash
+export AWS_PROFILE=papyrus-production
+SITE_ID=shipped
+python infra/knowledge-run/save_run_history.py --site $SITE_ID --output-directory ~/knowledge-run-history
+```
+
+The script only reads. It writes each execution's name, start, stop and status to a new JSON file named after the site, the machine and the time. It exits with 3 and says "Do not deploy" when
+an execution is running; the history is saved all the same. The check alone, which must print `[]`:
+
+```bash
+STACK=papyrus-scheduled-job-knowledge-run-$SITE_ID
+output() { aws cloudformation describe-stacks --stack-name $STACK --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+aws stepfunctions list-executions --state-machine-arn $(output StateMachineArn) --status-filter RUNNING --query 'executions[].name' --output json
+```
+
+Then deploy with the image tag the stack already runs, so that the image does not change in the same step:
+
+```bash
+IMAGE_TAG=$(aws ecs describe-task-definition --task-definition $(output TaskDefinitionArn) --query 'taskDefinition.containerDefinitions[0].image' --output text | sed 's/.*://')
+cd infra/scheduled-jobs && npm ci
+SITE=../amplify-app-shell/examples/$SITE_ID.site.json
+npx cdk diff -c site=$SITE -c imageTag=$IMAGE_TAG KnowledgeRun-$SITE_ID
+(cd ../.. && python infra/knowledge-run/save_run_history.py --site $SITE_ID --output-directory ~/knowledge-run-history) \
+  && npx cdk deploy -c site=$SITE -c imageTag=$IMAGE_TAG KnowledgeRun-$SITE_ID
+output StateMachineArn
+```
+
+The diff must mark only the state machine for replacement. Anything else in it is a change merged since the stack's last deploy: read it before you go on. The last command must print an
+ARN that ends in the new name. Wait for the site's next scheduled run to succeed before you deploy the next site.
+
+This stack is deployed by hand with `cdk deploy`. It is not in `infra/pipeline/stacks.json`, so the replacement needs no entry in `infra/pipeline/allowed-changes.json`.
 
 ### Committed settings
 

@@ -801,10 +801,6 @@ def _is_graph_reference_anchor_node(node: dict[str, Any]) -> bool:
     )
 
 
-def _is_graph_item_node(node: dict[str, Any]) -> bool:
-    return _is_graph_reference_anchor_node(node)
-
-
 def _graph_skipped_anchor_stats(skipped_reference_anchors: int) -> dict[str, int]:
     return {
         "skippedReferenceAnchors": skipped_reference_anchors,
