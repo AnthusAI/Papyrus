@@ -21,7 +21,7 @@ def test_the_narrow_function_runs_only_the_rubric_entry_point_with_a_short_time_
 
 
 def test_the_role_may_write_the_narrow_functions_log_and_only_the_two_log_actions_on_the_two_groups():
-    statement = TEMPLATE.split("              - Sid: OwnLogs\n")[1].split("              - Sid: FailedInvocations")[0]
+    statements = [block.split("              - Sid: FailedInvocations")[0] for block in TEMPLATE.split("              - Sid: OwnLogs\n")[1:]]
+    [statement] = [block for block in statements if "${PrimeRubricLogGroup.Arn}:*" in block and "${RouterLogGroup.Arn}:*" in block]
     assert "logs:CreateLogStream" in statement and "logs:PutLogEvents" in statement
-    assert "${RouterLogGroup.Arn}:*" in statement and "${PrimeRubricLogGroup.Arn}:*" in statement
     assert statement.count("logs:") == 2 and "logs:*" not in statement
