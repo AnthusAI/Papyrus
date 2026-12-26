@@ -248,6 +248,10 @@ jobs:
         if: matrix.shard == 0
         run: |
           poetry run pytest -q amplify/functions/content-actions/rules_migration_deploy_test.py amplify/functions/content-actions/story_command_test.py scripts/parity_integrate_test.py scripts/curation-review/flow_test.py
+      - name: Staff sign-in and Reference neighbour tests, every case
+        if: matrix.shard == 0
+        run: |
+          poetry run pytest -q amplify/functions/mcp-oauth/test_pending_staff.py amplify/functions/mcp-oauth/test_staff_provider.py amplify/functions/mcp-oauth/test_staff_renewal.py amplify/functions/content-actions/reference_neighbours_test.py
       # Explicit exclusions, each with a reason; nothing is skipped silently.
       #   test_content_cli_live          live: needs AWS credentials for the papyrus-authoring role, PAPYRUS_GRAPHQL_ENDPOINT and network
       # pytest-xdist: one worker per vCPU.
