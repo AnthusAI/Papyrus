@@ -37,7 +37,7 @@ assert.ok(!/staffOperations|adminOperations/.test(functionGrants), "no door is o
 const TABLE_ARN = "arn:aws:dynamodb:us-east-1:123456789012:table/Item-api123-NONE";
 const BUCKET_ARN = "arn:aws:s3:::example-media-bucket";
 
-function wired(options: { tenantId?: string; withItemTable?: boolean; monitoringTableName?: string; grants?: DoorGrant[]; knowledgeRunLedger?: KnowledgeRunLedger; hasAgents?: boolean } = {}) {
+function wired(options: { tenantId?: string; sharedStack?: boolean; withItemTable?: boolean; monitoringTableName?: string; grants?: DoorGrant[]; knowledgeRunLedger?: KnowledgeRunLedger; hasAgents?: boolean } = {}) {
   const stack = new Stack(new App(), "data", { env: { account: "123456789012", region: "us-east-1" } });
   const door = (id: string) => new LambdaFunction(stack, id, { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("def handler(e, c): pass") });
   const backend = {
@@ -52,7 +52,7 @@ function wired(options: { tenantId?: string; withItemTable?: boolean; monitoring
     },
   };
   const site = {
-    brandId: "example-site", tenantId: options.tenantId ?? "", bucketName: "example-media-bucket", bucketArn: BUCKET_ARN,
+    brandId: "example-site", tenantId: options.tenantId ?? "", sharedStack: options.sharedStack, bucketName: "example-media-bucket", bucketArn: BUCKET_ARN,
     monitoringTableName: options.monitoringTableName, knowledgeRunLedger: options.knowledgeRunLedger, hasAgents: options.hasAgents,
   };
   if (options.grants) wireStaffOperations(backend, site, options.grants);
@@ -98,6 +98,9 @@ const monitorRowUpdate = {
 };
 const monitoringTableNameRead = { Action: "ssm:GetParameter", Effect: "Allow", Resource: "arn:aws:ssm:us-east-1:123456789012:parameter/papyrus/monitoring/table-name" };
 const listenerIndexRead = { Action: "s3:GetObject", Effect: "Allow", Resource: `${BUCKET_ARN}/tenants/alpha/site/listeners/*` };
+const corporaRead = { Action: "s3:GetObject", Effect: "Allow", Resource: `${BUCKET_ARN}/corpora/*` };
+const corporaWrite = { Action: "s3:PutObject", Effect: "Allow", Resource: `${BUCKET_ARN}/corpora/*` };
+const corporaListing = (folder: string) => ({ Action: "s3:ListBucket", Condition: { StringLike: { "s3:prefix": [`${folder}/*`] } }, Effect: "Allow", Resource: BUCKET_ARN });
 const byAction = (statements: Record<string, unknown>[]) => [...statements].sort((left, right) => String(left.Action).localeCompare(String(right.Action)));
 
 const timerReadOf = (stack: Stack) => ({
@@ -109,7 +112,7 @@ const timerReadOf = (stack: Stack) => ({
 const site = wired();
 assert.deepEqual(byAction(site.statementsOf("StaffDoor")), [packetFields, siteFields, previewFields, jobRunFields, holdRead, monitorRowUpdate, thumbnailPut, auditPut("example-site"), timerReadOf(site.stack), monitoringTableNameRead],
   "with no tenant and no known site ID, the staff door holds lines 1, 2, 3, 4, 5, 6, 9, 11, 34 and 35 and nothing else");
-assert.deepEqual(byAction(site.statementsOf("AdminDoor")), [holdRead, auditPut("example-site")], "the admin door holds lines 12 and 13 and nothing else");
+assert.deepEqual(byAction(site.statementsOf("AdminDoor")), [holdRead, corporaRead, corporaListing("corpora"), corporaWrite, auditPut("example-site")], "the admin door holds lines 12, 13, 27 and 28 and nothing else");
 assert.equal(site.environmentOf("StaffDoor").PAPYRUS_GRAPHQL_ENDPOINT, "https://example.test/graphql");
 assert.equal(site.environmentOf("AdminDoor").PAPYRUS_GRAPHQL_ENDPOINT, undefined, "the admin door is not told of an API it may not call");
 assert.equal(site.environmentOf("StaffDoor").PAPYRUS_TENANT_ID, undefined);
@@ -121,7 +124,7 @@ const ledgerNameRead = { Action: "ssm:GetParameter", Effect: "Allow", Resource: 
 const siteWithLedger = wired({ knowledgeRunLedger: { publication: "example" } });
 assert.deepEqual(byAction(siteWithLedger.statementsOf("StaffDoor")),
   [packetFields, siteFields, previewFields, jobRunFields, holdRead, ledgerQuery, monitorRowUpdate, thumbnailPut, auditPut("example-site"), timerReadOf(siteWithLedger.stack), monitoringTableNameRead, ledgerNameRead], "a known site ID adds lines 8 and 36, the ledger and the parameter with its name");
-assert.deepEqual(byAction(siteWithLedger.statementsOf("AdminDoor")), [holdRead, auditPut("example-site")], "the admin door has no right on the ledger");
+assert.deepEqual(byAction(siteWithLedger.statementsOf("AdminDoor")), [holdRead, corporaRead, corporaListing("corpora"), corporaWrite, auditPut("example-site")], "the admin door has no right on the ledger");
 assert.equal(siteWithLedger.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_LEDGER_PARAMETER, LEDGER_PARAMETER);
 assert.equal(siteWithLedger.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_PUBLICATION, "example");
 assert.equal(siteWithLedger.environmentOf("AdminDoor").PAPYRUS_KNOWLEDGE_RUN_LEDGER_PARAMETER, undefined);
@@ -147,6 +150,13 @@ for (const [shorterSite, longerSite] of [["shipped", "shipped-news"], ["a", "a-b
   assert.ok(!iamGlobMatches(knowledgeRunLedgerTableNamePattern(shorterSite), ledgerTableNameOf(longerSite)), `the right of ${shorterSite} does not reach the ledger of ${longerSite}, whose name starts with it`);
   assert.ok(!iamGlobMatches(knowledgeRunLedgerTableNamePattern(longerSite), ledgerTableNameOf(shorterSite)), `the right of ${longerSite} does not reach the ledger of ${shorterSite}`);
 }
+
+const sharedTenantSite = wired({ tenantId: "alpha", sharedStack: true });
+assert.deepEqual(byAction(sharedTenantSite.statementsOf("AdminDoor")), [holdRead, { ...corporaRead, Resource: `${BUCKET_ARN}/corpora/alpha/*` }, corporaListing("corpora/alpha"), { ...corporaWrite, Resource: `${BUCKET_ARN}/corpora/alpha/*` }, auditPut("alpha")],
+  "on a shared stack the corpus rights, the prefix condition included, are the token's tenant's folder only");
+assert.throws(() => wired({ sharedStack: true }), /only its own tenant's corpus folder/);
+for (const door of ["StaffDoor"]) assert.ok(!JSON.stringify(sharedTenantSite.statementsOf(door)).includes("corpora"), "the staff door holds no corpus right");
+assert.ok(!JSON.stringify(site.statementsOf("AdminDoor")).includes("DeleteObject"), "the admin door can delete nothing");
 
 const noSiteFile = os.tmpdir();
 assert.deepEqual(resolveKnowledgeRunLedger({ PAPYRUS_SITE_ID: "example" }, noSiteFile), { publication: "example" });
@@ -174,7 +184,7 @@ const wakeSendOf = (stack: Stack) => ({ Action: "sqs:SendMessage", Effect: "Allo
 assert.deepEqual(byAction(siteWithAgents.statementsOf("StaffDoor")),
   [packetFields, siteFields, previewFields, jobRunFields, holdRead, ledgerQuery, monitorRowUpdate, listenerIndexRead, thumbnailPut, auditPut("alpha"), timerReadOf(siteWithAgents.stack), wakeSendOf(siteWithAgents.stack), monitoringTableNameRead, ledgerNameRead],
   "a site with agents adds line 7: sending to its own wake queue, and no other right on any queue");
-assert.deepEqual(byAction(siteWithAgents.statementsOf("AdminDoor")), [holdRead, auditPut("alpha")], "the admin door sends no wake and reads no run");
+assert.deepEqual(byAction(siteWithAgents.statementsOf("AdminDoor")), [holdRead, corporaRead, corporaListing("corpora"), corporaWrite, auditPut("alpha")], "the admin door sends no wake and reads no run");
 const wakeQueueAddress = JSON.stringify(siteWithAgents.environmentOf("StaffDoor").PAPYRUS_WAKE_QUEUE_URL);
 assert.match(wakeQueueAddress, /https:\/\/sqs\.us-east-1\./);
 assert.match(wakeQueueAddress, /\/123456789012\/papyrus-example-site-agent-wakes\.fifo/);
@@ -192,7 +202,7 @@ const procedureAction = fs.readFileSync(new URL("../amplify/functions/procedure-
 assert.equal((procedureAction.match(/^\s+refuseJobKey\(/gm) ?? []).length, 2, "a job's key is refused where a procedure is saved and where one is started");
 assert.match(backendSource, /if \(serverDoorsIncluded && tenancyMode !== "shared"\) \{\n\s+wireStaffOperations\(/, "a shared stack's doors are given no right");
 
-assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 34, 35, 36], "the approved lines and no other");
+assert.deepEqual([...new Set(readDoorGrants().map((grant) => grant.line))].sort((left, right) => left - right), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 27, 28, 34, 35, 36], "the approved lines and no other");
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "papyrus-door-grants-"));
 try {
   const file = path.join(directory, "X01.json");
@@ -227,12 +237,23 @@ try {
     { ...line, resources: ["knowledge-run-ledger-name"], action: "ssm:PutParameter" },
     { ...line, resources: ["knowledge-run-ledger-name"], action: "ssm:GetParametersByPath" },
     { ...line, resources: ["knowledge-run-ledger"], action: "ssm:GetParameter" },
+    { ...line, resources: ["corpus-files-read"], action: "s3:DeleteObject" },
+    { ...line, resources: ["corpus-files-read"], action: "s3:PutObject" },
+    { ...line, resources: ["corpus-files-write"], action: "s3:GetObject" },
+    { ...line, resources: ["corpus-listing"], action: "s3:GetObject" },
+    { ...line, resources: ["corpora/*"], action: "s3:GetObject" },
     { ...line, resources: [] },
     { ...line, operations: [] },
     { ...line, door: "side" },
     { ...line, note: "x" },
   ]) assert.throws(reading(refused), /X01\.json/, JSON.stringify(refused));
   assert.throws(reading(line, "X02"), /names its own work item/);
+  const two = (second: Record<string, unknown>) => { fs.writeFileSync(file, JSON.stringify({ item: "X01", grants: [line, second] })); return () => readDoorGrants(directory); };
+  assert.equal(two({ ...line, action: "s3:GetObject", resources: ["corpus-files-read"], door: "staff" })().length, 2, "one line may hold two actions in one file");
+  assert.throws(two({ ...line }), /repeats an action or a door/);
+  assert.throws(two({ ...line, door: "admin", action: "s3:GetObject", resources: ["corpus-files-read"] }), /repeats an action or a door/);
+  fs.writeFileSync(path.join(directory, "X00.json"), JSON.stringify({ item: "X00", grants: [line] }));
+  assert.throws(() => { fs.writeFileSync(file, JSON.stringify({ item: "X01", grants: [line] })); readDoorGrants(directory); }, /not a number of its own/);
 } finally {
   fs.rmSync(directory, { recursive: true, force: true });
 }
