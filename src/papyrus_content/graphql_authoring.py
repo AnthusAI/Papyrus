@@ -28,6 +28,7 @@ from .tenancy import (
     is_shared_stack,
     TENANT_LISTING_QUERIES,
     TENANT_MODELS,
+    TENANT_SCOPED_INDEX_FIELDS,
     TenantError,
     row_belongs_to_tenant,
     rows_for_tenant,
@@ -1725,6 +1726,25 @@ class PapyrusGraphQLAuthoringClient:
         if self.get_record(model_name, record_id) is None:
             raise TenantError(f"{model_name} {record_id} does not exist in tenant {self.tenant_id}.")
 
+    def _refuse_a_bare_index_key_on_a_tenant_row(self, model_name: str, input_payload: dict[str, Any], *, creating: bool = False) -> None:
+        """A client that names no tenant writes an index key (a head stage key, a type and status key) as the bare value. On a row that carries a
+        tenant the site reads those keys with the tenant in front, so the bare key takes the row out of every list the site reads. Such a write
+        stops here, whichever caller forgot the tenant. A site with no tenant has no such rows and is unchanged."""
+        if self.tenant_id or model_name not in TENANT_MODELS:
+            return
+        index_keys_in_the_write = [name for name in TENANT_SCOPED_INDEX_FIELDS if isinstance(input_payload.get(name), str)]
+        if not index_keys_in_the_write:
+            return
+        tenant_of_the_row = input_payload.get("tenantId")
+        if not tenant_of_the_row and not creating:
+            tenant_of_the_row = (self.get_record(model_name, input_payload["id"]) or {}).get("tenantId")
+        if tenant_of_the_row:
+            raise TenantError(
+                f"{model_name} {input_payload.get('id')} belongs to the tenant {tenant_of_the_row}, and this client names no tenant, so it would write "
+                f"{', '.join(index_keys_in_the_write)} without the tenant and the row would leave the lists the site reads. Nothing was written. "
+                "The caller must name the site's tenant."
+            )
+
     def _prepared_payload(self, model_name: str, input_payload: dict[str, Any], *, creating: bool = False) -> dict[str, Any]:
         stamped = tenant_stamped_payload(model_name, self.tenant_id, input_payload)
         if self.tenant_id and model_name in TENANT_FIELD_MODELS:
@@ -1756,6 +1776,7 @@ class PapyrusGraphQLAuthoringClient:
             raise ValueError(f"Unsupported model for create: {model_name}")
         if model_name == "Item":
             input_payload = with_item_language(input_payload, self._language_source(input_payload, None), self.primary_language())
+        self._refuse_a_bare_index_key_on_a_tenant_row(model_name, input_payload, creating=True)
         prepared = self._prepared_payload(model_name, input_payload, creating=True)
         self.graphql(MUTATIONS[model_name]["create"], {"input": prepared})
 
@@ -1764,6 +1785,7 @@ class PapyrusGraphQLAuthoringClient:
         was already taken, so another writer got there first; any other failure raises."""
         if model_name not in MUTATIONS:
             raise ValueError(f"Unsupported model for create: {model_name}")
+        self._refuse_a_bare_index_key_on_a_tenant_row(model_name, input_payload, creating=True)
         prepared = self._prepared_payload(model_name, input_payload, creating=True)
         try:
             self.graphql(MUTATIONS[model_name]["create"], {"input": prepared})
@@ -1787,6 +1809,7 @@ class PapyrusGraphQLAuthoringClient:
         if model_name not in MUTATIONS:
             raise ValueError(f"Unsupported model for update: {model_name}")
         self._require_row_in_tenant(model_name, input_payload["id"])
+        self._refuse_a_bare_index_key_on_a_tenant_row(model_name, input_payload)
         prepared = self._prepared_payload(model_name, input_payload)
         self.graphql(MUTATIONS[model_name]["update"], {"input": prepared})
 
@@ -1796,6 +1819,7 @@ class PapyrusGraphQLAuthoringClient:
         if model_name not in MUTATIONS:
             raise ValueError(f"Unsupported model for update: {model_name}")
         self._require_row_in_tenant(model_name, input_payload["id"])
+        self._refuse_a_bare_index_key_on_a_tenant_row(model_name, input_payload)
         prepared = self._prepared_payload(model_name, input_payload)
         mutation = (f"mutation Update{model_name}If($input: Update{model_name}Input!, $condition: Model{model_name}ConditionInput) "
                     f"{{ update{model_name}(input: $input, condition: $condition) {{ id }} }}")
