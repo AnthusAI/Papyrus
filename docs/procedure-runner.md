@@ -231,7 +231,7 @@ The warning is one JSON line in the runner's log (`/aws/lambda/papyrus-procedure
    `sync-schedules` step fails.
 3. Bump each site to release 1. Its production build writes the record. For a site that is not bumped yet, an operator runs release 1's
    `papyrus procedures sync-schedules --brand <brand>` as the site's operator from the site's checkout, first with `--dry-run`. This also reconciles the site's schedules, as its build does.
-4. Resolve every warning the step prints. From the moment a site has a record, a router publication that names another key parameter has its wakes refused.
+4. A router publication that names another key parameter, endpoint, tenant or bucket than the site's record stops the step with the field and the `papyrus monitors update <monitor> --routing` fix, because the runner refuses its wakes. A refused wake writes its reason on the Run-now or trigger row.
 5. Check that each site has its record: `aws ssm get-parameter --name /papyrus/sites/<site>/runtime`. Then watch the runner's log until no `site_record_missing` line has appeared
    for as long as the least frequent agent takes to run. A quiet site logs nothing, so the log alone does not prove that every site is seeded.
 

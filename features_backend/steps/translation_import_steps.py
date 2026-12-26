@@ -7,6 +7,7 @@ import json
 import re
 import sys
 import tempfile
+from datetime import datetime, timedelta, timezone
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -131,6 +132,13 @@ def step_is_translation(context, lineage, story):
 def step_in_progress(context, language, story):
     record = desired_state.want(context.client, source=context.primary, language=language, requested_by="cli")
     desired_state.record_outcome(context.client, record, state="started", run_key="run-1")
+
+
+@given('a translation run for "{language}" was started for "{story}" two hours ago and nothing has touched it since')
+def step_abandoned(context, language, story):
+    step_in_progress(context, language, story)
+    long_ago = (datetime.now(timezone.utc) - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    context.client.update_record(desired_state.MODEL, {"id": desired_state.request_id(context.primary["lineageId"], language), "updatedAt": long_ago})
 
 
 # --- running the command ------------------------------------------------------------------------------------------------------------------
