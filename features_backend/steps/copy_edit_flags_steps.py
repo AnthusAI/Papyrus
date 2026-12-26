@@ -13,24 +13,51 @@ for entry in (REPO_ROOT / "src", REPO_ROOT / "features_backend" / "steps"):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from published_reviewer_steps import SIGNED_IN_SUB, _client, _content_actions_handler  # noqa: E402
-from story_checklist_steps import lineage_of  # noqa: E402
-from story_procedure_steps import finished_run  # noqa: E402
-from tenant_support import dedicated_call  # noqa: E402
 
-SIGNED_IN_EVENT = {"identity": {"sub": SIGNED_IN_SUB, "issuer": "https://cognito.example.test", "username": SIGNED_IN_SUB}}
+
+def _sibling(module_name: str):
+    """The other step modules are loaded when a step runs, not when this file is read: importing them here would register their steps before the
+    alphabetically earlier step files, and behave refuses a more general pattern registered ahead of a more specific one."""
+    import importlib
+
+    return importlib.import_module(module_name)
+
+
+def lineage_of(context):
+    return _sibling("story_checklist_steps").lineage_of(context)
+
+
+def finished_run(*arguments, **keywords):
+    return _sibling("story_procedure_steps").finished_run(*arguments, **keywords)
+
+
+def _client(context):
+    return _sibling("published_reviewer_steps")._client(context)
+
+
+def _content_actions_handler():
+    return _sibling("published_reviewer_steps")._content_actions_handler()
+
+
+def dedicated_call():
+    return _sibling("tenant_support").dedicated_call()
+
+
+def _signed_in_event() -> dict:
+    sub = _sibling("published_reviewer_steps").SIGNED_IN_SUB
+    return {"identity": {"sub": sub, "issuer": "https://cognito.example.test", "username": sub}}
 
 
 def _ids(text: str) -> list[str]:
     return [part.strip().strip('"') for part in text.replace(" and ", ",").split(",") if part.strip()]
 
 
-def _call(context, field: str, arguments: dict, event: dict = SIGNED_IN_EVENT) -> dict:
+def _call(context, field: str, arguments: dict, event: dict | None = None) -> dict:
     handler, client = _content_actions_handler(), _client(context)
     run = context.world.check_run
     with dedicated_call(), patch("papyrus_content.editorial_commands.read_item_check_run", lambda *_args, **_kwargs: run), \
             patch.object(handler, "create_authoring_client", lambda *_args, **_kwargs: (client, None)):
-        return getattr(handler, field)(arguments, event)
+        return getattr(handler, field)(arguments, event or _signed_in_event())
 
 
 def _flags(context) -> dict:
