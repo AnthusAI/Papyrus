@@ -31,6 +31,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
@@ -243,7 +244,7 @@ def import_translation(client, *, story: str, language: str, body: str, front_ma
         pairs=[{"block": number, "kind": s.kind, "english": s.text, "copy": c.text} for number, (s, c) in enumerate(pairs, start=1)],
         replaces=_replaces(current))
     existing = desired_state.current(client, source.lineage_id, request.language)
-    if existing is not None and existing.get("state") == "started":
+    if existing is not None and existing.get("state") == "started" and not desired_state.never_reported(existing, time.time()):
         raise ValueError(f"A translation run for {story} in {request.language} is in progress (its request is started). Wait for it to finish, then import.")
     if not apply:
         return result

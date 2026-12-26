@@ -104,7 +104,7 @@ def test_a_halt_says_why_and_who():
     raise AssertionError("a halt with no reason was accepted")
 
 
-def test_a_site_with_no_tenant_is_limited_under_its_policy_owner():
+def test_a_site_with_no_tenant_is_limited_under_its_name_behind_publication():
     from papyrus_content.spend_brake import SpendBrake
 
     seen = []
@@ -115,4 +115,4 @@ def test_a_site_with_no_tenant_is_limited_under_its_policy_owner():
         stop = SpendBrake(table=object()).stop_for({"policyOwner": "anth-us"}, decision=None)
     finally:
         brake_module.spend_ledger.halt_reason = original
-    assert seen == ["anth-us"] and stop is not None
+    assert seen == ["publication:anth-us"] and stop is not None
