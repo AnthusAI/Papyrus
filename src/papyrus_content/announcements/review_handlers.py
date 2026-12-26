@@ -420,7 +420,7 @@ def resume_deliveries(client: Any, arguments: dict, caller: Caller, policy: Any 
 
 def door_write_handlers(client: Any, files: Any = None, timers: Any = None, environ: Mapping[str, str] | None = None, settings: Callable[[Any], dict] | None = None,
                         account: Callable[[Any], str | None] | None = None, issue_persist: Callable[..., None] | None = None,
-                        lists: Callable[[Any], tuple[str, Any]] | None = None) -> dict[str, Handler]:
+                        lists: Callable[[Any], tuple[str, Any]] | None = None, check_budget: Any = None) -> dict[str, Handler]:
     """The door's handlers over the service function's own client. None of them reads the agent policy, so no policy store is opened; a Delivery's words are its own
     attachments (``deliveries.AttachmentFiles``), uploaded through presigned slots. ``timers`` are the site's follow-up timers for its Deliveries
     (``delivery_timers.DeliveryTimers``): a review change, a release, an edit or an unlock that moves a Delivery's due time moves its timer, so it is sent at its time."""
@@ -435,7 +435,7 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
     # A correction's words are checked here, where the function's own model key and ``SITE_ORIGIN`` are (``environ``); the old post is not deleted (the door holds no X channel): the deliver side does it before it sends the new one.
     handlers["announcements_correct"] = lambda arguments, caller: correct(client, arguments, caller, None, files, environ=environ)
     handlers["announcements_retry"] = lambda arguments, caller: retry_delivery(client, arguments, caller, None, files, timers)
-    handlers["announcements_recheck"] = lambda arguments, caller: recheck_delivery(client, arguments, caller, None, files, environ=environ, timers=timers)
+    handlers["announcements_recheck"] = lambda arguments, caller: recheck_delivery(client, arguments, caller, None, files, environ=environ, timers=timers, budget=check_budget)
     handlers["announcements_resume_deliveries"] = lambda arguments, caller: resume_deliveries(client, arguments, caller, None, files, timers)
     # The assembler's run for one list, on demand: it reads the Stories and writes the draft issue with this function's own role, on this function's SITE_ORIGIN and SITE_URLS_JSON.
     handlers["announcements_lists_assemble"] = lambda arguments, caller: lists_assemble(client, arguments, caller, None, files, timers, environ, lists, settings)
@@ -450,7 +450,7 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
         if name == "announcements_thread_start":
             function = partial(EDIT_HANDLERS[name], environ=environ, account=account)   # the Story's link is made on this function's own SITE_ORIGIN and SITE_URLS_JSON
         elif name == "announcements_draft":
-            function = partial(EDIT_HANDLERS[name], rechecker=rechecker_for(client, Deliveries(client, files, timers), environ=environ))   # the facts check runs on the words a person or an agent saves
+            function = partial(EDIT_HANDLERS[name], rechecker=rechecker_for(client, Deliveries(client, files, timers), environ=environ, budget=check_budget))   # the facts check runs on the words a person or an agent saves
         elif name == "announcements_thread_save":
             function = partial(EDIT_HANDLERS[name], environ=environ)   # the link a saved thread must carry is the Story's address on the same origin
         handlers[name] = (lambda function: lambda arguments, caller: function(client, arguments, caller, None, files, timers=timers))(function)

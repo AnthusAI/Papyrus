@@ -54,6 +54,7 @@ class Block:
         if name.split(".")[0] not in ALLOWED and not name.startswith("_"):
             raise ModuleNotFoundError(f"No module named '{name}'")
 sys.meta_path.insert(0, Block())
+from datetime import datetime, timezone
 from papyrus_content.announcements.review_handlers import door_write_handlers
 from papyrus_content.announcements import edit_handlers, delivery_versions, delivery_text, delivery_lock, deliveries
 from papyrus_content import model_attachments
@@ -135,9 +136,18 @@ from papyrus_content.list_cadence.store import ListState
 class ListsHere:
     def read(self, tenant):
         return ListState(1, state["lists"])
+class BudgetWithRoom:
+    def clock(self):
+        return datetime(2026, 12, 26, 14, 0, tzinfo=timezone.utc)
+
+    def set_aside(self, run_id):
+        pass
+
+    def count(self, run_id, *, model_call_made):
+        pass
 handlers = review_handlers.door_write_handlers(backend, files, None, {"SITE_ORIGIN": "https://machines.example", "SITE_URLS_JSON": '{"style": "clean"}'},
                                             settings=lambda client: {"spacing": {"x#mom": 30}, "prices": {}}, account=lambda client: "mom", issue_persist=memory_story_persist(backend),
-                                            lists=lambda client: ("mom", ListsHere()))
+                                            lists=lambda client: ("mom", ListsHere()), check_budget=BudgetWithRoom())
 caller = Caller(kind=state["caller"], subject="ada@example.test")
 answers = {}
 for operation in review_handlers.DOOR_WRITE_OPERATIONS:
