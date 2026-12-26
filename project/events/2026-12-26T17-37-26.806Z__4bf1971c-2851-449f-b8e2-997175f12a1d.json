@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "4bf1971c-2851-449f-b8e2-997175f12a1d",
+  "issue_id": "PPY-e5bc0844-cb29-4c24-8d98-916a6012bdd4",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T17:37:26.806Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Stop generated command docs from conflicting on every PR",
+    "description": "Every PR that adds or changes a command regenerates docs/mcp.md and docs/operator-cli.md (scripts/generate_command_docs.py), so each develop merge conflicts in those files and the PR must merge develop, regenerate and wait for another queue run of about 20 minutes. Seen on PR 3186, which needed three develop merges in one day. Options: (1) stop checking the generated regions in; generate them in the test step and at deploy, and keep command_docs_test checking the registry against the grammar only; (2) keep them checked in but add a merge driver that regenerates; (3) generate on merge to develop in one bot commit. Option 1 is the simplest and removes the conflicts; the cost is that the docs are not readable on GitHub until built, unless the docs build publishes them. Not started: waits for a go-ahead.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "board-reconcile-2026-12-26"
+    }
+  }
+}

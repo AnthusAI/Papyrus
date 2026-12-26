@@ -60,10 +60,6 @@ DEFAULT_MINIMUM_AGREEMENT = 0.9   # a site accepts automatically only while edit
 MINIMUM_VOTES_AT_BAR = 20   # editors' votes on verdicts at or above the bar that it takes to know their agreement; fewer holds the site
 
 
-def is_auto_actor(actor: Any) -> bool:
-    return str(actor or "").strip() in (AUTO_ACTOR, RULE_ACTOR, LINKED_ACTOR)
-
-
 def validate_auto_accept(publication_id: str, raw: Any) -> dict[str, Any] | None:
     """The normalized ``autoAccept`` policy of a router publication. Absent means ON with the defaults; ``{"enabled": false}`` turns it off."""
     defaults = {"enabled": True, "latencyQuantile": DEFAULT_LATENCY_QUANTILE, "startBar": DEFAULT_START_BAR, "floorBar": DEFAULT_FLOOR_BAR,

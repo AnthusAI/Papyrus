@@ -800,12 +800,6 @@ class UnsafeRewrite(ValueError):
     """A rewrite would touch a page the caller did not select; raised before anything is written."""
 
 
-def stale_listing_keys(context: ProjectionContext, only: Collection[str] | None = None) -> list[str]:
-    """The listing pages whose stored inputs digest differs from the projector's now; with ``only``, just those among that selection."""
-    stale = _stale_listing_keys(context, context.source.site_index())
-    return stale if only is None else [key for key in stale if key in only]
-
-
 def check_rewrite_selection(context: ProjectionContext, only: Collection[str]) -> None:
     """Raise :class:`UnsafeRewrite` when the projector would render any page outside ``only`` for that selection. Writes nothing."""
     pages = context.projector.listing_pages(context.source.site_index(), set(only))

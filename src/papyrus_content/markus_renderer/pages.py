@@ -67,10 +67,6 @@ def build_nav_items(articles: Sequence[tuple[str, str | None]]) -> list[NavItem]
     return nav_items
 
 
-def navigation_depends_on_articles(article_slugs: Iterable[str]) -> bool:
-    return ARTICLES_INDEX_SLUG not in set(article_slugs)
-
-
 def render_content_page(
     *,
     section: str,

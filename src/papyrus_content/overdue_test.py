@@ -104,7 +104,7 @@ NOW_FOR_AGE = datetime(2026, 12, 24, 6, 0, tzinfo=timezone.utc)
 def test_a_post_older_than_48_hours_that_no_person_released_is_left_for_a_person_whatever_its_moved_release_time():
     post = {"id": "d", "channel": "x", "createdAt": "2026-12-09T05:55:17Z", "dueAt": "2026-12-24T01:19:00Z", "approvedBy": "system"}
     assert overdue.left_for_a_person("Delivery", post, NOW_FOR_AGE)
-    assert not overdue.left_for_a_person("Delivery", {**post, "approvedBy": "ryan@anth.us"}, NOW_FOR_AGE)
+    assert not overdue.left_for_a_person("Delivery", {**post, "approvedBy": "editor@example.org"}, NOW_FOR_AGE)
     assert not overdue.left_for_a_person("Delivery", {**post, "createdAt": "2026-12-23T12:00:00Z"}, NOW_FOR_AGE)
 
 

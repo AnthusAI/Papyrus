@@ -1,0 +1,26 @@
+{
+  "id": "PPY-b97811ea-1c31-45f6-bc2c-a9315fbeaf0f",
+  "title": "Remove the hosted inbound email workflow that still runs on pull requests",
+  "description": ".github/workflows/inbound-email-tests.yml still runs on GitHub's runners for pull requests and pushes to main, although hosted test triggers were removed on purpose and the local gate decides merges. Everything it runs is already in the gate. release.yml also still lists a 5.41.x branch: check whether that branch is still wanted.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "labels": [
+    "cleanup"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T15:59:38.281416Z",
+  "updated_at": "2026-12-26T15:59:38.282399Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}

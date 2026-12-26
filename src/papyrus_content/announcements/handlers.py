@@ -230,11 +230,16 @@ def _caller_name(caller: Caller) -> str:
     return caller.subject or "papyrus-cli"
 
 
+from .recheck_budget import BudgetStopped
+
+
 def dry_run(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
     try:
         return Outcome(operations.preview(services, arguments["story"]), _publication(client))
     except ValueError as error:
         raise ImageOperationError("not_found", str(error)) from error
+    except BudgetStopped as stopped:
+        raise ImageOperationError("constraint_conflict", str(stopped)) from stopped
 
 
 def pause(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
@@ -398,6 +403,11 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, environ:
             if uses_write_door(name, client_factory, door):   # a Delivery is the pipeline's record: a person's retry is written by the announcements write door
                 return through_write_door(name, arguments, caller, client)
             services = build_services(client, environ, model=drafts, llm=llm, judge=judge, guidelines_text=guidelines_text, files=files, functions=functions, now=now)
+            if drafts and llm is None and judge is None:   # a stand-in model makes no paid call
+                from .counted_model_calls import CountedModelCalls
+                from .recheck_budget import budget_from_environment
+
+                services = CountedModelCalls(budget_from_environment(client, environ if environ is not None else os.environ), f"announcement-draft:{name}").services(services)
             if uses_write_door("announcements_resume_deliveries", client_factory, door):   # putting Deliveries back after a pause or a bigger budget writes them: through the door
                 services.resume_through = lambda ids, by, at: through_write_door("announcements_resume_deliveries", {"deliveries": ids, "now": at}, caller, client).result["resumed"]
             return function(client, arguments, caller, services)
