@@ -869,6 +869,8 @@ def run_wake(event, context):
         return result   # the policy started nothing, or the run was settled unknown: no run happened: no story is advanced and no stage trigger fires for a run that did not happen
     if table is not None and isinstance(trigger, dict) and trigger.get("event") == "story.stage_entered":
         finish_story_stage_run(table, trigger, result)
+    if isinstance(trigger, dict) and str(trigger.get("event") or "").startswith("item."):
+        flag_held_change_run(trigger, result)
     if table is not None:
         fire_story_triggers_after_run(table, trigger, result)
     return result
@@ -886,6 +888,17 @@ def fire_story_triggers_after_run(table, trigger: dict | None, result: dict) -> 
                           writer=MonitoringWriter(table), invoke=agent_wakes.wake_sender())
     except Exception as error:
         print(f"story triggers could not be delivered after the run: {type(error).__name__}: {error}")
+
+
+def flag_held_change_run(trigger: dict, result: dict) -> None:
+    """A run an agent's change wake started held the Story: one flag says so (story_triggers.flag_held_run). Never raises: the run's outcome is already recorded."""
+    try:
+        from .graphql_authoring import PapyrusGraphQLAuthoringClient
+        from .story_triggers import flag_held_run
+
+        flag_held_run(PapyrusGraphQLAuthoringClient(), trigger, result)
+    except Exception as error:
+        print(f"the flag for a held story could not be raised: {type(error).__name__}: {error}")
 
 
 def finish_story_stage_run(table, trigger: dict, result: dict) -> None:
