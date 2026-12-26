@@ -446,6 +446,12 @@ def routed_publications(publications: list[dict]) -> tuple[list[dict], bool]:
     return (active, True) if active else (publications, False)
 
 
+def entries_naming_no_site_identity(raw: dict) -> list[str]:
+    """The publication ids of a router config's entries that name neither a ``tenantId`` nor a ``policyOwner``. What such an entry files carries no tenant, so on a site that has one the
+    site's own lists never show it. The router cannot tell from the entry which kind of site it is; it says so each run, and the site's deploy compares with the site's record."""
+    return sorted(str(entry.get("publicationId")) for entry in raw.get("publications") or [] if not entry.get("tenantId") and not entry.get("policyOwner"))
+
+
 def validate_router_config(raw: dict) -> dict:
     config = _validate_router_config(raw)
     config["publications"], routes = routed_publications(config["publications"])
@@ -4382,6 +4388,8 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
     config = validate_router_config(raw)
     if not config["enabled"]:
         return {"monitorId": monitor_id, "runId": run_id, "status": "disabled"}
+    for publication_id in entries_naming_no_site_identity(raw):
+        print(json.dumps({"warning": "routing_entry_names_no_tenant_or_policy_owner", "monitorId": monitor_id, "publicationId": publication_id, "task": task}))
     if plan_id is not None and (task != "monitor-stories" or publication_id is None):
         return {"monitorId": monitor_id, "runId": run_id, "status": "error", "reason": "planId is only for one publication's monitor-stories task"}
     if task in FAN_OUT_TASKS and publication_id is None and fan_out is not None:
