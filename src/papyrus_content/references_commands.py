@@ -273,23 +273,23 @@ def references_auto_accept(flags: list[str]) -> None:
 
 
 def references_undo_auto_accept(flags: list[str]) -> None:
-    """``papyrus references undo-automatic-acceptance --site KEY --since ISO_TIME --reason TEXT [--corpus-key KEY] [--apply] [--json]``.
+    """``papyrus references undo-automatic-acceptance --corpus-key KEY --since ISO_TIME --reason TEXT [--apply] [--json]``.
 
     Returns to pending the References the automatic acceptance accepted at or after ``--since`` and nobody decided since (``auto_accept.automatic_acceptances_since``).
     Without ``--apply`` it only lists them. Each return is the signed-in person's own ``reopen`` with ``--reason`` as the note, so the site records who asked and why."""
     from .auto_accept import automatic_acceptances_since
     from .ideas.digest import parse_time
     options = parse_options(flags)
-    site = normalize_string(options.get("site"))
+    corpus_key = normalize_string(options.get("corpus-key"))
     since_text = normalize_string(options.get("since"))
     reason = normalize_string(options.get("reason"))
-    if not site or not since_text or not reason:
-        raise ValueError("references undo-automatic-acceptance needs --site KEY, --since ISO_TIME and --reason TEXT.")
+    if not corpus_key or not since_text or not reason:
+        raise ValueError("references undo-automatic-acceptance needs --corpus-key KEY, --since ISO_TIME and --reason TEXT.")
     since = parse_time(since_text)
     if since is None:
         raise ValueError("--since must be a time such as 2026-12-26T00:00:00Z.")
     apply = options.get("apply") is True
-    corpus_id = corpus_id_for_key(normalize_string(options.get("corpus-key")) or site)
+    corpus_id = corpus_id_for_key(corpus_key)
     client, _ = create_authoring_client()
     listed = automatic_acceptances_since(client, corpus_id, since)
     returned = []

@@ -41,7 +41,6 @@
    "references capture-transcripts",
    "references make-catalog",
    "references prove-priming",
-   "references undo-automatic-acceptance",
    "stories export-files",
    "stories localize-all",
    "stories suggest-associations",
@@ -81,11 +80,11 @@
   ]
  },
  "summary": {
-  "could_not_run_offline": 202,
+  "could_not_run_offline": 201,
   "could_not_run_offline_by_cause": {
    "ended_with_a_failure_exit_code": 1,
    "needs_a_file_the_example_does_not_supply": 3,
-   "raised_an_error": 30,
+   "raised_an_error": 29,
    "refused_before_running_operator_lane_needs_aws_credentials": 128,
    "stopped_with_exit_code_2_on_arguments_or_sign_in": 37,
    "tried_a_network_connection": 2,
@@ -2262,17 +2261,6 @@
     "outcome": "could_not_run_offline",
     "site_requests": 0
    },
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
-  "references undo-automatic-acceptance": {
-   "cause": "raised_an_error",
-   "error": "ValueError",
-   "example": "papyrus references undo-automatic-acceptance --site probe-value --since probe-value --reason probe-value",
-   "exit_code": null,
-   "expected_on_the_callers_token": true,
-   "ledger_category": "move",
-   "ledger_lane": "cli",
    "outcome": "could_not_run_offline",
    "site_requests": 0
   },
