@@ -257,6 +257,10 @@ def collect(client, *, story: str, language: str, judge, procedure_version: str,
     ``procedure_key`` (or the procedure of ``automation_id``) names the registered procedure whose earlier runs give the cost prediction; a caller that
     plans many Stories reads those runs once and passes them as ``history``, and one ``shared`` dict, in which what depends only on the site, the section and
     the language (the settings, the editing packs, the glossary, the register guidelines) is read once for the whole plan instead of once per Story."""
+    from ..read_memo import ReadsOnce
+
+    client = client if isinstance(client, ReadsOnce) else ReadsOnce(client)   # collect only reads: the guideline layers ask for the same records more than once
+
     def once(key, read):
         if shared is None:
             return read()
