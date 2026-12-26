@@ -9,6 +9,8 @@ import urllib.error
 import urllib.request
 from typing import Any, Literal
 
+from papyrus_content import model_usage, spend_estimates
+
 TavilyResearchModel = Literal["mini", "pro", "auto"]
 TavilyResearchOutputLength = Literal["short", "standard", "long"]
 TAVILY_RESEARCH_CREATE_URL = "https://api.tavily.com/research"
@@ -92,6 +94,7 @@ def create_tavily_research_task(
     if exclude_domains:
         payload["exclude_domains"] = [str(entry).strip() for entry in exclude_domains if str(entry).strip()][:20]
     status_code, body = _request("POST", TAVILY_RESEARCH_CREATE_URL, payload)
+    model_usage.record_charge(spend_estimates.TAVILY_RESEARCH, agent="tavily_research", provider="tavily")
     if status_code not in {200, 201}:
         raise TavilyResearchError(f"Unexpected Tavily create status {status_code}: {body}")
     request_id = str(body.get("request_id") or body.get("requestId") or "").strip()

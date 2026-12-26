@@ -204,11 +204,60 @@ def decision_model_identity(plan: RelevanceCyclotronPlan) -> str:
     raise ValueError(f"Unsupported decision model provider: {plan.decision_model['provider']}")
 
 
-def decision_model_from_environment(plan: RelevanceCyclotronPlan):
-    """The configured batched decision model, with its key read from the environment."""
+class UsageReportingModel:
+    """A decision model with each request's tokens reported to the run (``model_usage``), so every caller's decisions are counted the same way."""
+
+    def __init__(self, model: Any, *, tier: str = "bulk", agent: str = "decide_items"):
+        self.model, self.tier, self.agent = model, tier, agent
+
+    @property
+    def model_identity(self) -> str:
+        return self.model.model_identity
+
+    async def classify_many(self, configurations, target, training, **kwargs):
+        answers = await self.model.classify_many(configurations, target, training, **kwargs)
+        self._report(answers.model, answers.usage)
+        return answers
+
+    async def classify(self, *args, **kwargs):
+        result = await self.model.classify(*args, **kwargs)
+        self._report(None, None)
+        return result
+
+    def _report(self, model: str | None, usage: Mapping[str, Any] | None) -> None:
+        from . import model_usage, spend_estimates
+
+        used = usage or {}
+        model_usage.record({"agent": self.agent, "kind": spend_estimates.CYCLOTRON_DECISION, "tier": self.tier, "model": model or self.model_identity, "provider": "jev",
+                            "promptTokens": int(used.get("input_tokens") or 0), "completionTokens": int(used.get("output_tokens") or 0),
+                            "cachedTokens": int(used.get("cached_input_tokens") or 0)})
+
+
+class UsageReportingOptimizer:
+    """The optimizer's provider with each request's tokens reported to the run. Everything else (its call ceiling, its briefing size) is the provider's own."""
+
+    def __init__(self, provider: Any):
+        self._provider = provider
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._provider, name)
+
+    def __call__(self, messages):
+        from . import model_usage
+
+        reply = self._provider(messages)
+        used = reply.usage or {}
+        model_usage.record({"agent": "cyclotron_optimizer", "model": reply.model, "provider": "openai", "promptTokens": int(used.get("prompt_tokens") or 0),
+                            "completionTokens": int(used.get("completion_tokens") or 0),
+                            "cachedTokens": int((used.get("prompt_tokens_details") or {}).get("cached_tokens") or 0)})
+        return reply
+
+
+def decision_model_from_environment(plan: RelevanceCyclotronPlan, *, tier: str = "bulk", agent: str = "decide_items"):
+    """The configured batched decision model, with its key read from the environment and its usage reported to the run."""
     if plan.decision_model["provider"] == "jev":
         from decision_flywheel.adapters.jev import JevAdapter, JevConfiguration
-        return JevAdapter.from_environment(configuration=JevConfiguration(model=plan.decision_model["model"]))
+        return UsageReportingModel(JevAdapter.from_environment(configuration=JevConfiguration(model=plan.decision_model["model"])), tier=tier, agent=agent)
     raise ValueError(f"Unsupported decision model provider: {plan.decision_model['provider']}")
 
 
@@ -219,8 +268,8 @@ def optimizer_from_environment(plan: RelevanceCyclotronPlan):
     if plan.optimizer["provider"] == "openai":
         from decision_flywheel import OptimizerAgent
         from decision_flywheel.adapters.openai_optimizer import OpenAIOptimizer
-        return OptimizerAgent(OpenAIOptimizer.from_environment(model=plan.optimizer["model"],
-                                                               max_calls=plan.optimizer["maxCalls"]))
+        return OptimizerAgent(UsageReportingOptimizer(OpenAIOptimizer.from_environment(model=plan.optimizer["model"],
+                                                                                       max_calls=plan.optimizer["maxCalls"])))
     raise ValueError(f"Unsupported optimizer provider: {plan.optimizer['provider']}")
 
 

@@ -193,7 +193,7 @@ class Starter:
 
 @pytest.mark.parametrize("starter, code, words", [
     (Starter(spent="5"), "budget_reached", "$5.00 spent of $5.00"),
-    (Starter(spent="4.50", per_run=1), "budget_reached", "would be passed"),
+    (Starter(spent="4.50", per_run=1), "budget_reached", "would be exceeded"),
     (Starter(spent="3.50", per_run=1, wakes=2), "budget_reached", "expected to cost $2.00"),
     (Starter(readable=False), "spend_unreadable", "could not be read"),
 ])

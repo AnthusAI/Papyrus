@@ -1077,6 +1077,7 @@ Deployments, costs and site settings.
 | `papyrus system newsroom hold <action> --outputs VALUE [--profile VALUE] [--expect-account VALUE] [--region VALUE] [--json]` | Hold a newsroom for a move, lift the hold, or say whether it is held. | cli | CLI only |
 | `papyrus system deployments show [--limit N]` | Show the recent build and deploy jobs. | system read (site admins) | CLI only |
 | `papyrus system costs show [--period day|week|month] [--responsibility VALUE]` | Show what the site's AI work has cost this day, week and month. | system read (site admins) | CLI only |
+| `papyrus system costs impact` | Show which agents count as paid and whether a week fits the budget. | system read (site admins) | CLI only |
 | `papyrus system corpora show [--corpus-key VALUE]` | Show each corpus, its catalog file and whether it matches the records. | system read (site admins) | MCP and CLI |
 | `papyrus system config show` | Show the site's deployed configuration and settings. | system read (site admins) | MCP and CLI |
 | `papyrus system pages rerender [--dry-run] [--run] [--force-paths N] [--json] [--story VALUE] [--indexes] [--all] [--under VALUE] [--no-invalidate] [--status] [--on-instruction-of VALUE] [--quote VALUE]` | Rebuild pages from the deployed hooks, then purge what was written. | editorial | MCP and CLI |

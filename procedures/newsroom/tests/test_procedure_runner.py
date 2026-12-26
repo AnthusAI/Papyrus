@@ -206,7 +206,7 @@ def test_the_runner_materializes_skills_records_the_run_and_its_output(tmp_path)
 
     assert result == {"runId": "run-1", "procedureKey": REQUEST["procedureKey"], "wakeKey": REQUEST["wakeKey"], "versionId": "version-1",
                       "runStatus": "completed", "outcome": "acted", "outcomeReason": None, "seconds": 42, "error": None, "costUsd": None, "costRecorded": False,
-                      "responsibility": None, "spend": None, "output": {"title": "Wemby"}}
+                      "responsibility": None, "spend": None, "usageReported": False, "output": {"title": "Wemby"}}
     assert seen["skill"] == "# Example" and "Procedure {" in seen["source"] and seen["timeout"] == 840
     assert json.loads(client.started[0]["input"])["__papyrusExecutionMode"] == "external_cli"
     assert client.updates[0]["runStatus"] == "completed" and client.stored_body("run-1")["output"] == {"title": "Wemby"}
@@ -517,7 +517,7 @@ def test_the_runner_never_retries_and_stops_inside_its_lambda_timeout():
     assert set(rows["Action"]) == {"dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:Query"}
     assert rows["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["MONITOR#*"]
     ledger = by_sid["SpendLedger"]   # PPY-fa165c: the spend ledger rows of the shared table, and no other key
-    assert set(ledger["Action"]) == {"dynamodb:UpdateItem", "dynamodb:PutItem", "dynamodb:GetItem"}
+    assert set(ledger["Action"]) == {"dynamodb:UpdateItem", "dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:Query"}
     assert ledger["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["SPEND#*"]
     broadcast = by_sid["SiteBroadcastFunctions"]   # each site's X broadcast function, and no other function
     assert broadcast["Action"] == "lambda:InvokeFunction" and broadcast["Resource"][1].endswith(":function:papyrus-notifications-broadcast-*")
@@ -578,7 +578,7 @@ def test_a_run_the_spend_brake_stops_is_recorded_as_nothing_and_never_executed(t
     from papyrus_content.spend_brake import BUDGET_REACHED, Stop
 
     class Brake:
-        def stop_for(self, request, decision):
+        def stop_for(self, request, decision, *, estimate_usd):
             return Stop(BUDGET_REACHED, "The site's budget for this month is reached.")
 
     def never_executed(*arguments, **keywords):

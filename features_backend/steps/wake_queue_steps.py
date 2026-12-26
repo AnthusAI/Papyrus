@@ -166,7 +166,7 @@ def open_site(context, site, *, with_queue=True):
     patch(context, graphql_authoring, "PapyrusGraphQLAuthoringClient", lambda *a, **k: context.backend)
     patch(context, pr, "execute_in_child", execute)
     patch(context, pr, "policy_for", policy_for)
-    patch(context, pr, "SpendBrake", lambda table: type("SpendBrakeWithRoom", (), {"stop_for": lambda self, request, decision: None})())
+    patch(context, pr, "SpendBrake", lambda table: type("SpendBrakeWithRoom", (), {"stop_for": lambda self, request, decision, **_: None, "reserve": lambda self, request, decision, run_id, **_: None, "charge_unfinished": lambda self, request, run_id: None})())
     context.parameters = ParameterStore({tpr.KEY_PARAMETER: "test-key"})
     context.parameters.hold(site_record(site, appsyncEndpoint=tpr.ENDPOINT, openaiKeyParameter=tpr.KEY_PARAMETER, **SITE_PLACE))
     patch(context, site_runtime_record, "RECORDS", site_runtime_record.SiteRecords())

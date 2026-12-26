@@ -15,7 +15,12 @@ from behave import given, then, when
 from features_backend.fixtures.tool_session import connection_arguments
 from papyrus_content import agent_wakes
 from papyrus_content.command_runner import StaffReads
+from papyrus_content import spend_ledger
+from papyrus_content.agent_policy import PolicyState
 from papyrus_content.images import round_wake
+from papyrus_content.images.round_budget import RoundBudget
+from papyrus_content.monitor_stories_spend import SitePolicy
+from papyrus_content.spend_ledger_test import FakeLedgerTable
 from papyrus_content.images.candidates import InMemoryCandidateStore
 from papyrus_content.images.profile_fakes import FakeBackend, profile_copy
 from papyrus_content.images.providers import tiny_png
@@ -126,6 +131,32 @@ def already_spent(context, amount):
     context.store.save_candidate({"id": "earlier", "roundId": "earlier-round", "position": 0, "status": "ready", "costUsd": amount, "createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
 
 
+@given("the site's AI budget is {amount:d} dollars a month and {spent} dollars of it are spent")
+def ai_budget(context, amount, spent):
+    moment = datetime.now(timezone.utc)
+    context.spend_table = FakeLedgerTable()
+    spend_ledger.record_run(context.spend_table, tenant_id="ours", responsibility=None, run_id="earlier", period="month", cost_usd=spent, calls=1, unpriced_calls=0, moment=moment)
+    site_policy = SitePolicy("ours", PolicyState(1, {"site": {"budget": {"amountUsd": amount, "period": "month"}}, "agents": {}}))
+    context.round_budget = RoundBudget(context.spend_table, context.backend, site=lambda: site_policy, clock=lambda: moment)
+
+
+@then("no provider was asked for a picture")
+def nobody_asked(context):
+    assert context.posts == [], context.posts
+
+
+@then('every picture of the round failed with "{code}", saying "{one}" and "{other}"')
+def every_picture_failed(context, code, one, other):
+    rows = context.store.candidates_of(context.answers[-1]["result"]["roundId"])
+    assert rows and all(row["status"] == "failed" and row["error"]["code"] == code and one in row["error"]["message"] and other in row["error"]["message"] for row in rows), rows
+
+
+@then("the site's AI budget shows {amount} dollars spent and nothing set aside")
+def budget_shows(context, amount):
+    held = spend_ledger.spent(context.spend_table, tenant_id="ours", scope="ai", period="month", moment=datetime.now(timezone.utc))
+    assert str(held.usd) == amount and held.reservedMicroUsd == 0, held
+
+
 @given("the provider answers 500")
 def provider_500(context):
     context.provider_status = 500
@@ -166,7 +197,7 @@ def run_runner(context):
     request = context.wakes[-1]
     context.runner_result = round_wake.make_the_round(request[round_wake.IMAGE_ROUND]["roundId"], request[round_wake.IMAGE_ROUND]["provider"], client=context.backend,
                                                       api_key=lambda: "test-key-not-used-for-anything", seconds_available=840, make_store=lambda client: context.store,
-                                                      sleep=lambda seconds: None, post=fake_post(context))
+                                                      sleep=lambda seconds: None, post=fake_post(context), budget=getattr(context, "round_budget", None))
 
 
 @when("the site's runner picks up the wake")

@@ -18,7 +18,7 @@ sys.path.insert(0, str(TESTS))
 import test_procedure_runner as tpr  # noqa: E402
 from papyrus_content import agent_wakes, graphql_authoring, model_attachments, procedure_runner as pr, run_outcomes, spend_ledger, spend_stop  # noqa: E402
 from papyrus_content.agent_definitions import cli as agents_cli  # noqa: E402
-from papyrus_content.agent_policy import AgentPolicyStore, PolicyGate  # noqa: E402
+from papyrus_content.agent_policy import AgentPolicyStore, PolicyGate, free_work  # noqa: E402
 from papyrus_content.images.handlers import Caller  # noqa: E402
 from papyrus_content.site_store import SiteStore  # noqa: E402
 from papyrus_content.site_store_test import FakeS3, FakeTable  # noqa: E402
@@ -68,6 +68,13 @@ class BudgetSiteBackend(tpr.NewsroomClient):
         assert model == "ProcedureRun", model
         return self.records.get(record_id)
 
+    def get_record_with_fields(self, model, record_id, extra_fields):
+        return self.get_record(model, record_id)
+
+    def list_tenant_rows(self, model, fields):
+        assert model == "Automation"
+        return [self.automation]
+
     def create_record(self, model, record):
         assert model == "ReviewRequest"
         self.reviews[record["id"]] = dict(record)
@@ -105,7 +112,7 @@ def from_queue(body):
 def deliver(context, request):
     def execute(*args, **kwargs):
         context.executed.append(request["wakeKey"])
-        return {"success": True, "output": {"title": "rated"}, "seconds": 1}
+        return getattr(context, "run_outcome", None) or {"success": True, "output": {"title": "rated"}, "seconds": 1}
 
     brake = SpendBrake(context.ledger, default_budget=Decimal(str(getattr(context, "default_budget", 100))), clock=lambda: utc(context.clock))
     stop = spend_stop.SpendStop(timers=lambda _request: context.timers, send=context.send, now=lambda: context.clock)
@@ -140,6 +147,7 @@ def spent(context, amount, start):
 
 
 @given('the runner\'s clock reads "{moment}"')
+@when('the runner\'s clock reads "{moment}"')
 def clock(context, moment):
     context.clock = moment
 
@@ -147,6 +155,109 @@ def clock(context, moment):
 @given('the "{agent}" agent\'s registered definition says it is free')
 def free(context, agent):
     context.client.automation["definition"] = json.dumps({"id": agent, "paid": False})
+
+
+@given('an admin approved the "{agent}" agent\'s work as free')
+def approved_as_free(context, agent):
+    context.client.automation[free_work.APPROVAL_FIELD] = free_work.approval_of(context.client.automation)
+
+
+@then('the list of agents that count as paid until an admin approves them names "{agent}"')
+def listed_as_paid(context, agent):
+    assert [row["automationId"] for row in free_work.counted_as_paid(context.client)] == [agent]
+
+
+@given("the site's budget is raised so that {left} dollars of it are left")
+def budget_left(context, left):
+    held = spend_ledger.spent(context.ledger, tenant_id=TENANT, scope="ai", period="week", moment=utc(context.clock))
+    context.policy.set_value(TENANT, PEOPLE["admin"], "budget", {"amountUsd": float(held.usd + Decimal(left)), "period": "week"}, reason="Seed")
+
+
+@when('the paid wakes "{first}" and "{second}" arrive at the same moment')
+def arrive_together(context, first, second):
+    """The second wake is dealt with between the first one's read of the total and its write."""
+    def the_other_runner():
+        context.ledger.before_write = lambda: None
+        arrives(context, second)
+
+    context.ledger.before_write = the_other_runner
+    arrives(context, first)
+
+
+PRICED_CALL = {"model": "decision-model", "provider": "test", "costUsd": 0.03}
+RUN_ENDINGS = {
+    "succeeds and used 0.03 dollars": {"success": True, "output": {"title": "rated"}, "seconds": 1, "usage": [PRICED_CALL]},
+    "succeeds and used no model": {"success": True, "output": {"title": "rated"}, "seconds": 1, "usage": []},
+    "succeeds and does not say what it used": {"success": True, "output": {"title": "rated"}, "seconds": 1},
+    "fails after it used 0.03 dollars": {"success": False, "error": "the procedure failed", "seconds": 1, "usage": [PRICED_CALL]},
+    "fails before it used anything": {"success": False, "error": "the procedure failed", "seconds": 1, "usage": []},
+    "runs out of time after it used 0.03 dollars": {"success": False, "error": "timed out after 840 s", "seconds": 840, "usage": [PRICED_CALL]},
+}
+
+
+@when('the paid wake "{key}" arrives and its run "{ending}"')
+def arrives_and_ends(context, key, ending):
+    """The run and what the runner does with the ledger after it (procedure_runner.run_wake)."""
+    context.run_outcome = RUN_ENDINGS[ending]
+    arrives(context, key)
+    request, moment = {"tenantId": TENANT}, utc(context.clock)
+    pr.record_spend(context.ledger, context.client, context.result, moment=moment)
+    pr.settle_reservation(context.ledger, request, context.result, receive_count=1, moment=moment, client=context.client)
+
+
+@when('the queue delivers the wake "{key}" once more while its run is under way')
+def delivered_once_more(context, key):
+    arrives(context, key)
+    assert context.result.get("duplicate") is True, context.result
+    pr.settle_reservation(context.ledger, {"tenantId": TENANT}, context.result, receive_count=1, moment=utc(context.clock), client=context.client)
+
+
+@then("the ledger's week of {start} holds {spent_usd} dollars spent and {reserved_usd} dollars set aside")
+def week_holds(context, start, spent_usd, reserved_usd):
+    held = spend_ledger.spent(context.ledger, tenant_id=TENANT, scope="ai", period="week", moment=utc(f"{start}T12:00:00Z"))
+    assert (held.usd, held.reserved_usd) == (Decimal(spent_usd), Decimal(reserved_usd)), held
+
+
+@when('the budget report for the site is asked for at "{moment}"')
+def budget_report(context, moment):
+    from papyrus_content.agent_policy import usage_impact
+
+    before = json.dumps([context.client.records, context.client.automation, context.client.reviews], default=str, sort_keys=True)
+    context.budget_report = usage_impact.usage_impact(context.client, lambda client: context.policy.read(TENANT), now=utc(moment))
+    assert json.dumps([context.client.records, context.client.automation, context.client.reviews], default=str, sort_keys=True) == before, "the report only reads"
+
+
+@given('the "{agent}" agent ran {count:d} times in the 14 days before "{moment}" and each run cost {cost} dollars')
+def ran_before(context, agent, count, moment, cost):
+    from datetime import timedelta
+
+    at = (utc(moment) - timedelta(days=3)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    runs = [{"id": f"past-{number}", "automationId": agent, "runStatus": "completed", "requestedAt": at, "costUsd": float(cost)} for number in range(count)]
+    context.client.tenant_id = TENANT
+    context.client.list_by_index = lambda index, status, sort_condition=None, **_: [run for run in runs if run["runStatus"] == status]
+
+
+@then('it names "{agent}" as changing from free to paid, with {week} runs a week and {usd} dollars a week at the estimate')
+def names_change(context, agent, week, usd):
+    [row] = context.budget_report["changed"]
+    assert (row["automationId"], row["runsPerWeek"], row["weekAtEstimateUsd"]) == (agent, float(week), float(usd)), row
+
+
+@then('its result is "{verdict}"')
+def report_verdict(context, verdict):
+    assert context.budget_report["verdict"] == verdict, context.budget_report
+
+
+@then("{amount} dollars are set aside in the ledger for the week of {start}")
+def set_aside(context, amount, start):
+    held = spend_ledger.spent(context.ledger, tenant_id=TENANT, scope="ai", period="week", moment=utc(f"{start}T12:00:00Z"))
+    assert held.reserved_usd == Decimal(amount), held
+
+
+@then('its summary says "{one}" and "{other}"')
+def summary_says(context, one, other):
+    (run,) = context.client.records.values()
+    assert one in run["resultSummary"] and other in run["resultSummary"], run["resultSummary"]
 
 
 @when('the paid wake "{key}" arrives')
@@ -309,6 +420,7 @@ def one_flag(context, request_id, due):
     assert "budget for this week is reached" in flag["reason"] and "Free checks" in flag["reason"], flag
 
 
+@then('{count:d} run record is waiting for "{waiting_for}"')
 @then('{count:d} run records are waiting for "{waiting_for}"')
 def count_waiting(context, count, waiting_for):
     assert [run["waitingFor"] for run in context.client.records.values() if run["runStatus"] == "waiting"] == [waiting_for] * count, context.client.records

@@ -489,8 +489,22 @@ stored on that row.
 Spend is checked before a run, not only counted after it (`src/papyrus_content/spend_brake.py`). After the site's policy says a run may start and before anything is loaded, the runner asks the spend ledger. A run is refused, recorded as `nothing` with a reason code, and never executed when:
 
 * `halted`: a halt row is set for every site or for this site. This is the kill switch. Set it with `spend_ledger.set_halt(table, tenant_id=None | "<site>", reason=..., by=...)` or by putting an item with `pk = SPEND#HALT#ALL` (or `SPEND#HALT#<site>`), `sk = HALT` and a `reason` into the monitoring table; delete the item (`spend_ledger.clear_halt`) to start runs again.
-* `budget_reached`: the ledger's `ai` total for the site's current cycle is at or over `site.budget.amountUsd` in the agent policy. A site with no budget gets $10 a month (owner decision 2026-11-22) (`PROCEDURE_RUNNER_DEFAULT_BUDGET_USD` changes the default), so no site is unlimited. Only paid work reads the budget: a run whose registered definition says `paid: false` starts at the budget (a run with no registered definition counts as paid). A paid wake at the budget is not recorded as `nothing`: it waits (below).
+* `budget_reached`: the ledger's `ai` total for the site's current cycle and what is set aside for work under way are at `site.budget.amountUsd` in the agent policy, or would go over it with this job's estimate ([the spend ledger](spend-ledger.md)). A site with no budget gets $10 a month (owner decision 2026-11-22) (`PROCEDURE_RUNNER_DEFAULT_BUDGET_USD` changes the default), so no site is unlimited. Only paid work reads the budget: a run whose registered definition says `paid: false`, confirmed as below, starts at the budget (any other run counts as paid). `papyrus images generate` queues a round that comes under the same budget: a round with no room is not made, and each of its pictures says why. A paid wake at the budget is not recorded as `nothing`: it waits (below).
 * `spend_unreadable`: the ledger cannot be read or the runner has no table. The brake fails closed.
+
+### Free work is confirmed
+
+`paid: false` counts when the engine ships the definition that way (`hygiene`, `announce`) or when `Automation.freeWorkApproval` matches the row's procedure and definition. Admins and the deploy write that field: `apply-definitions` approves the free definitions a site keeps in Git, and an admin approves another with the command below. A changed procedure or definition needs a new approval. Without one the agent's runs count as paid.
+
+```
+python -m papyrus_content.agent_policy.free_work list                  # agents that say paid: false and count as paid
+python -m papyrus_content.agent_policy.free_work approve <id> [--apply]
+python -m papyrus_content.agent_policy.free_work --site <site> report [--json]
+```
+
+`report` only reads. It names each automation that would change from free to paid and why, its runs in the last 14 days, a normal week at the estimate and as recorded, and whether that week fits in the site's budget. It prints to the terminal.
+
+**Release order:** the site backend (which carries the field) goes out before `apply-definitions` writes approvals. Until both are done a site's own free agents count as paid, and `list` names them.
 
 ### At the budget, paid work waits (PPY-9376f8, slice G2)
 
@@ -502,7 +516,7 @@ Spend is checked before a run, not only counted after it (`src/papyrus_content/s
 * **Release.** When the timer's wake arrives and the budget allows paid work, it runs nothing itself: it reads the site's waiting runs from the run status index (`runStatus = waiting`, oldest request first) and puts each wake back on the queue, marked `trigger.releasedFrom: budget cycle`, in that order, each with its own deduplication id. A released wake finds its record waiting, sets it back to `started` and runs under its own key; a copy delivered again finds the record no longer waiting and is a duplicate. A released wake re-checks the budget, so one that is still reached waits again for the next cycle.
 * **Raising the budget** is an admin's decision, made by a person in the newsroom console or by an agent in an admin's session with `papyrus procedures set-budget --apply`: Administration, Automation (`/newsroom/administration/automations`), the AI budget card. It shows the budget now (or the $10 a month every site without one gets) and the wakes waiting for it, and has a form for the amount, the period and a required reason. **Preview the change** names the budget before and after, the policy version it would be and the waiting wakes, and writes nothing; **Save the budget** keeps it as a new policy version with who, when and why and puts every waiting wake back on the site's queue, oldest first. The console sends `agents_budget` and `agents_set_budget` (`apply` false for the preview) to the site's `agent-policy` function (`agent_policy/console_budget.py`), admins only and only through the console's own app client, and the function releases the wakes with its own role (it reads the run status index and sends to the site's own wake queue, as a resume does); a release that fails after the save says so and the budget stays saved. The command `papyrus --site SITE procedures set-budget --amount USD --period day|week|month --reason TEXT [--apply]` runs the same change, and an admin's CLI or MCP session, a person's or an agent's, applies it the same as the console does (Ryan, 2026-12-14). The per-agent figure (`--agent R --per-run USD`) is not in the console. The console does not show the spend so far this cycle: the ledger is not readable by the function.
 
-The check is before the run, so a run that starts under the budget can end over it by what was in flight. A site's own pause (`site.paused` in the agent policy) remains the per-site stop that needs no table access.
+A run is not stopped part way, so one that costs more than its estimate can end over the budget by the difference. A site's own pause (`site.paused` in the agent policy) remains the per-site stop that needs no table access.
 
 ### Unusual cost is flagged, never stopped (PPY-eef85d, slice G3)
 

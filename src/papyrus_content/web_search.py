@@ -38,6 +38,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
+from . import model_usage, spend_estimates
 from .model_defaults import DEFAULT_LLM_MODEL
 
 TIMEOUT_SECONDS = 60
@@ -300,11 +301,16 @@ class Provider:
         credential = self.credential()
         url, headers, payload = self.build(request, credential)
         body = self._call(url, headers, payload)
+        self.record_cost(body)
         response = self.parse(request, body)
         response.hits = apply_domain_filters(response.hits, request)[: max(1, request.limit)]
         response.provider = self.name
         response.date_bounded = self.supports_date_range and bool(request.start_date)
         return response
+
+    def record_cost(self, body: dict) -> None:
+        """Report this search to the run that made it: what the provider says it cost, or the set estimate for a search."""
+        model_usage.record_charge(spend_estimates.WEB_SEARCH, agent="web_search", provider=self.name)
 
     def search(self, query: str, *, limit: int = RESULTS_REQUESTED) -> list[SearchHit]:
         return self.run(SearchRequest(query, limit=limit)).hits
@@ -365,6 +371,14 @@ class TavilyProvider(Provider):
                                     "request_id": body.get("request_id")})
 
 
+    def record_cost(self, body):
+        usage = body.get("usage") if isinstance(body.get("usage"), dict) else {}
+        credits = usage.get("credits")
+        used = credits if isinstance(credits, (int, float)) and not isinstance(credits, bool) and credits > 0 else 1
+        each = spend_estimates.estimated_usd(spend_estimates.TAVILY_CREDIT)
+        model_usage.record_charge(spend_estimates.TAVILY_CREDIT, agent="web_search", provider=self.name, cost_usd=float(each) * used)
+
+
 class OpenAIProvider(Provider):
     """The Responses API ``web_search`` tool. The hits are the sources the model consulted, titled and excerpted from its citations."""
 
@@ -389,6 +403,10 @@ class OpenAIProvider(Provider):
         payload = {"model": self.model(), "input": request.query, "tools": [self.tool(request)], "tool_choice": "required",
                    "include": ["web_search_call.action.sources"]}
         return self.endpoint, {"Authorization": f"Bearer {credential}"}, payload
+
+    def record_cost(self, body):
+        super().record_cost(body)
+        model_usage.record_response(body, agent="web_search", model=self.model(), provider=self.name)
 
     def parse(self, request, body):
         text = output_text(body)

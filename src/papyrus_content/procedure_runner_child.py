@@ -33,11 +33,14 @@ class UsageCollector:
     def log(self, event) -> None:
         if not (hasattr(event, "prompt_tokens") and hasattr(event, "completion_tokens") and hasattr(event, "model")):
             return
+        from papyrus_content import model_usage
+
+        call = {"agent": getattr(event, "agent_name", None), "model": event.model, "provider": getattr(event, "provider", None),
+                "promptTokens": event.prompt_tokens, "completionTokens": event.completion_tokens,
+                "cachedTokens": getattr(event, "cache_tokens", None) or 0}
         self.cost_events.append(event)
-        self.calls.append({
-            "agent": getattr(event, "agent_name", None), "model": event.model, "provider": getattr(event, "provider", None),
-            "promptTokens": event.prompt_tokens, "completionTokens": event.completion_tokens,
-            "cachedTokens": getattr(event, "cache_tokens", None) or 0})
+        self.calls.append(call)
+        model_usage.write_log(call)
 
 
 def run(source_path: Path, inputs: dict, usage: UsageCollector | None = None) -> dict:

@@ -196,7 +196,7 @@ def refuse_what_the_budget_does_not_cover(starter: CatchUpStarter, wakes: Sequen
                 expected += expected_cost_of_one_run(starter.spend_table, tenant_id, decision)
         except Exception:
             raise DoorRefusal("spend_unreadable", "The site's budget or what is spent of it could not be read, so nothing was started. Try again.") from None
-        stop = brake.stop_for(wake, decision, expected_usd=expected)
+        stop = brake.stop_for(wake, decision, estimate_usd=expected)
         if stop is not None:
             raise DoorRefusal(stop.reason_code, f"Nothing was started. {stop.reason}")
 

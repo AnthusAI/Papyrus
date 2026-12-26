@@ -138,7 +138,7 @@ def test_config_show_combines_the_snapshot_editorial_settings_and_publish_approv
 
 
 def test_system_reads_refuse_a_non_admin_principal_and_allow_the_operator():
-    for method, arguments in (("system_config_show", {}), ("system_costs_summary", {}), ("system_corpora_status", {}), ("system_deployments_status", {})):
+    for method, arguments in (("system_config_show", {}), ("system_costs_summary", {}), ("system_costs_impact", {}), ("system_corpora_status", {}), ("system_deployments_status", {})):
         with pytest.raises(ToolForbidden, match="admin group"):
             getattr(staff(admin=False), method)(ADMIN, **arguments)
     assert staff(admin=False, amplify=Amplify()).system_deployments_status(OPERATOR)["targets"]
@@ -148,6 +148,7 @@ def test_the_configured_commands_follow_the_environment():
     assert configured_system_commands({}) == {"system config show", "system corpora show"}
     assert configured_system_commands({"PAPYRUS_CMS_AMPLIFY_APP_ID": "a"}) >= {"system deployments show"}
     assert "system costs show" not in configured_system_commands({"PAPYRUS_TENANT_ID": "t"})
+    assert "system costs impact" in configured_system_commands({"PAPYRUS_TENANT_ID": "t"})
     assert configured_system_commands(ENVIRONMENT) == SYSTEM_READ_COMMANDS
 
 
