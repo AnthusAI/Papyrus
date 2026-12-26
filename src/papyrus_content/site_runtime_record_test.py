@@ -156,7 +156,7 @@ def test_a_changed_or_malformed_record_is_replaced():
 def test_a_shell_without_the_backends_output_cannot_take_a_key_away():
     store = ParameterStore()
     store.hold(RECORD)
-    without_key = {**RECORD, "openaiKeyParameter": None}
+    without_key = {**RECORD, "openaiKeyParameter": None, "policyOwner": None}
     with pytest.raises(records.SiteRecordError, match="openaiKeyParameter"):
         records.write_record(store, without_key, apply=True, knows_the_backend=False)
     assert store.writes == []
@@ -201,3 +201,23 @@ def test_a_wake_cannot_claim_the_policy_of_another_site_than_its_record_names():
     assert store.request_at_its_site({"publicationId": SITE}, SITE)["policyOwner"] == SITE
     with pytest.raises(WakeSiteRejected):
         store.request_at_its_site({"publicationId": SITE, "policyOwner": "other"}, SITE)
+
+
+def test_the_record_of_the_endpoint_is_the_one_record_naming_it_and_none_when_two_do_or_it_cannot_be_read():
+    endpoint = "https://abc.appsync-api.us-east-1.amazonaws.com/graphql"
+
+    class Parameters:
+        def __init__(self, records):
+            self.records = records
+
+        def get_parameters_by_path(self, **options):
+            return {"Parameters": [{"Name": f"/papyrus/sites/{site}/runtime", "Value": json.dumps(record)} for site, record in self.records.items()]}
+
+    def record(site, tenant):
+        return {"version": records.RECORD_VERSION, "site": site, "appsyncEndpoint": endpoint, "siteBucket": f"{site}-bucket", "tenantId": tenant, "openaiKeyParameter": None, "policyOwner": None}
+
+    only_one = Parameters({"anth-us": record("anth-us", "anth-us")})
+    assert records.record_of_the_endpoint(endpoint, parameters=only_one)["tenantId"] == "anth-us"
+    assert records.record_of_the_endpoint(endpoint + "x", parameters=only_one) is None
+    assert records.record_of_the_endpoint(endpoint, parameters=Parameters({"a": record("a", "a"), "b": record("b", "b")})) is None
+    assert records.record_of_the_endpoint(endpoint, parameters=object()) is None

@@ -272,3 +272,18 @@ def owner_in_the_record_of_the_endpoint(endpoint: str | None, *, read_record: Ca
         record = read_record(endpoint)
         found = [record] if record else []
     return found[0]["policyOwner"] if len(found) == 1 else None
+
+
+def record_of_the_endpoint(endpoint: str | None, *, parameters: Any = None) -> dict[str, Any] | None:
+    """The record of the one site whose record names this endpoint, or None when no record or more than one does, or the records cannot be read."""
+    if not endpoint:
+        return None
+    try:
+        if parameters is None:
+            import boto3
+
+            parameters = boto3.client("ssm")
+        found = [record for record in records_of_every_site(parameters) if record["appsyncEndpoint"] == endpoint]
+    except Exception:
+        return None
+    return found[0] if len(found) == 1 else None

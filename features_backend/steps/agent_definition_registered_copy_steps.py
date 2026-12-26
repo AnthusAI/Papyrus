@@ -26,8 +26,12 @@ class Site:
 
     def __init__(self):
         self.rows, self.writes = {}, 0
+        self.tenant_id = None
         self.table = FakeTable()
         self.policy = AgentPolicyStore(SiteStore(FakeS3(), "bucket", self.table))
+
+    def list_row_owners(self, model, **ignored):
+        return [{"id": row["id"], "tenantId": row.get("tenantId")} for row in self.rows.values()]
 
     def get_record(self, model, record_id):
         return self.rows.get(record_id)
