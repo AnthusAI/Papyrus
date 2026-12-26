@@ -129,9 +129,10 @@ assert.ok(spendGrants.every((grant) => !grant.actions.includes("dynamodb:DeleteI
 assert.ok(spendGrants.every((grant) => grant.leadingKeys.every((key) => key.startsWith("SPEND#"))), "only spend rows");
 assert.ok(!spendGrants.flatMap((grant) => grant.leadingKeys).some((key) => key.includes("tenant-2")), "no other site's rows");
 
-// A site with no tenant is counted under its policy owner: the same rights, keyed by that name, and the agent policy of that owner is the only site document its function reads for the budget.
-assert.deepEqual(imageServiceSpendGrants("anthus"), [
-  { actions: ["dynamodb:GetItem"], leadingKeys: ["SPEND#HALT#anthus", "SPEND#HALT#ALL"] },
-  { actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"], leadingKeys: ["SPEND#anthus#ai*", "SPEND#anthus#reservations"] },
+// A site with no tenant is counted under its ledger name, publication:<owner> (policy_location.ledger_site_for): the same rights keyed by that name, and the agent policy of the bare owner is the only site document its function reads for the budget.
+assert.match(wire, /imageServiceSpendGrants\(`publication:\$\{followUps\.brandId\}`\)/, "an untenanted site's spend rows are keyed by its ledger name");
+assert.deepEqual(imageServiceSpendGrants("publication:anth-us"), [
+  { actions: ["dynamodb:GetItem"], leadingKeys: ["SPEND#HALT#publication:anth-us", "SPEND#HALT#ALL"] },
+  { actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"], leadingKeys: ["SPEND#publication:anth-us#ai*", "SPEND#publication:anth-us#reservations"] },
 ]);
-assert.equal(imageServiceBudgetPolicyObjectPattern("anthus"), "tenants/anthus/site/agents/*");
+assert.equal(imageServiceBudgetPolicyObjectPattern("anth-us"), "tenants/anth-us/site/agents/*");
