@@ -17,6 +17,8 @@ from typing import TYPE_CHECKING, Any, Callable
 from papyrus_content.editorial_context import hosted_publication
 from papyrus_content.images.handlers import Caller, Handler, ImageOperationError, Outcome
 from papyrus_content import story_address
+from .corrections import CannotCheck
+from .recheck_budget import BudgetStopped
 
 if TYPE_CHECKING:
     from papyrus_content.agent_policy import AgentPolicyStore
@@ -83,7 +85,7 @@ def _result(row: dict[str, Any], status: str, entry: dict[str, Any] | None = Non
             "blocks": [{"owner": block["owner"], "pinned": bool(block["pinned"])} for block in dt.json_list(shown.get("blocks"))] if shown else []}
 
 
-def draft(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None) -> Outcome:
+def draft(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None, rechecker: Any = None) -> Outcome:
     from .deliveries import Deliveries
     from .delivery_text import KEEP
     from .delivery_versions import Versions
@@ -107,7 +109,18 @@ def draft(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore
             saved = versions.save(row["id"], replaces=int(arguments["replaces"]), text=text, image_key=image if image is not None else KEEP, by=by, owner=owner, now=now)
     except RecordError as refused:
         raise _refused(refused) from refused
-    return Outcome(_result(saved.row, saved.status, saved.entry, saved.reason), _publication(client))
+    result = _result(saved.row, saved.status, saved.entry, saved.reason)
+    if rechecker is not None and owner != "machine" and saved.status == "saved" and text is not None and saved.row.get("channel") == "x":
+        try:
+            checked = rechecker(saved.row, versions.text(saved.row) or text, by=by)
+        except (BudgetStopped, CannotCheck, RecordError) as stopped:
+            result.update({"checks": {"version": int(saved.row["version"]), "passed": None, "stopped": str(stopped)}})
+            return Outcome(result, _publication(client))
+        except Exception as error:   # the words are already saved: a check that could not run must not make the save look failed, or a retry would save them twice
+            result.update({"checks": {"version": int(saved.row["version"]), "passed": None, "stopped": f"The check could not run ({type(error).__name__}: {error}). The words are saved; run announcements recheck to check them."}})
+            return Outcome(result, _publication(client))
+        result.update({"checks": {"version": checked.version, "passed": not checked.problems, "problems": checked.problems, "unblocked": checked.unblocked}})
+    return Outcome(result, _publication(client))
 
 
 def candidate_choose(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None) -> Outcome:

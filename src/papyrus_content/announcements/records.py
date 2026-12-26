@@ -191,6 +191,15 @@ def json_list(value: Any) -> list[Any]:
     return list(value) if isinstance(value, list) else []
 
 
+CHECKED_VERSION = "checked_version"
+
+
+def version_the_checks_judged(row: Mapping[str, Any]) -> int:
+    """The version of the words the stored checks ran on: the one a re-check recorded, else the first draft, which is the only version the announce agent checks."""
+    entry = next((check for check in json_list(row.get("checks")) if isinstance(check, Mapping) and check.get("name") == CHECKED_VERSION), None)
+    return int(entry["version"]) if entry and entry.get("version") is not None else 1
+
+
 def failed_check_words(row: Mapping[str, Any]) -> str:
     """The checks a draft failed, named with their problems: ``length: 12 over the limit; facts: ...``. Empty when the row records none (a draft blocked before the checks were kept)."""
     parts = []
@@ -205,6 +214,9 @@ def blocked_reason_words(row: Mapping[str, Any]) -> str:
     """Why a Delivery is blocked, in words. A draft blocked for ``check failed`` says which checks failed and why; every other reason is its own words."""
     reason = str(row.get("blockedReason") or "")
     if reason == CHECK_FAILED_CODE:
+        judged, current = version_the_checks_judged(row), int(row.get("version") or 1)
+        if judged != current:
+            return f"{reason}: the checks ran on version {judged}; version {current} has not been checked yet (papyrus announcements recheck {row.get('id') or '<delivery>'})"
         named = failed_check_words(row)
         return f"{reason}: {named}" if named else reason
     return reason

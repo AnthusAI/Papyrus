@@ -951,6 +951,19 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
               "constraint_conflict with the state named. A Delivery whose draft was blocked by a failed check is not retried: change its words or answer its review request.",
     ),
     Operation(
+        "announcements_recheck", ("recheck",), "Run the facts check on the newest words of an X Delivery. A pass takes a Delivery that a failed check blocked back to ready; a failure says which sentence of this version the Story does not support.", "write",
+        obj({"delivery": text("The Delivery's id.")}, ("delivery",)),
+        record({"id": text(), "version": whole(minimum=1), "state": text("The Delivery's state afterwards."), "passed": flag(), "unblocked": flag("Whether a Delivery blocked by a failed check went back to ready."),
+                "problems": many(text("A sentence of this version the Story does not support, or another check's problem, in plain words.")),
+                "checks": many(record({"name": text(), "passed": flag()}, ("name", "passed")))}, ("id", "version", "state", "passed", "unblocked", "problems")),
+        ("not_found", "constraint_conflict"),
+        (Example({"delivery": "announcement-1#x#handle-1#g1"}, {"id": "announcement-1#x#handle-1#g1", "version": 2, "state": "ready", "passed": True, "unblocked": True, "problems": [],
+                                                              "checks": [{"name": "length", "passed": True}, {"name": "facts", "passed": True}]}),),
+        positional=("delivery",), group="announcements", agent_rung="draft", delegable=True,
+        notes="Makes the one model call a draft's facts check makes, on the words as they are now, counted against the site's AI budget (a site at its budget makes no call and says so); nothing is sent and no review changes. Saving new words on an X Delivery (save-revision) runs the same check on the saved version, "
+              "so this is for a Delivery whose words were saved before, or to run the check again. Only an X Delivery that has not gone is checked. The answer never carries an older version's result: `version` is the one judged.",
+    ),
+    Operation(
         "announcements_opportunities_search", ("opportunities", "search"),
         "Run one bounded public X Recent Search (one page of ten posts) for any query, on the site's connected X account and its opted-in search allowance, and return the exact post links, "
         "their context and a receipt. Nothing is posted.", "spend",
