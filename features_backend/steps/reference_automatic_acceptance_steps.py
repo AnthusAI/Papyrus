@@ -98,6 +98,13 @@ def add(context, *, status, actor, verdict, created_days_ago, voted_after_days=N
     return row
 
 
+TESTED_OVERRIDE = {"by": "ada@example.test", "reason": "the scenario is about something other than editors' agreement"}
+
+
+def policy_without_hold(publication):
+    return validate_auto_accept(publication, {"agreementOverride": TESTED_OVERRIDE})
+
+
 @given('a router with the publication "{publication}" and no autoAccept setting')
 def step_router(context, publication):
     table = tr.FakeTable()
@@ -105,6 +112,9 @@ def step_router(context, publication):
     run_collection(DynamoStore(table), "hn", fetch=lambda url: tr.FEED, now=1000)
     store, cyclotron = tr.setup_router(table)
     context.auto = type("State", (), {"table": table, "store": store, "cyclotron": cyclotron, "client": AutoClient(), "lines": [], "target": None})()
+    config = table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"]
+    config["publications"][0]["autoAccept"] = {"agreementOverride": TESTED_OVERRIDE}   # unless a scenario removes it, the hold for low agreement is lifted: the scenarios are about something else
+    table.items[("MONITOR#hn", "CONFIG#router")] = table._dec(config)
     set_since(context, publication, 30)   # unless a scenario says otherwise, the sliding scale went live on the site 30 days ago
 
 
@@ -127,13 +137,13 @@ def step_setting(context, setting):
     held = world(context)
     config = held.table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"]
     config["publications"][0]["autoAccept"] = json.loads(setting)
-    held.table.put_item(config)
+    held.table.items[("MONITOR#hn", "CONFIG#router")] = held.table._dec(config)
 
 
 @given("the editors accepted {count:d} References the Cyclotron was {percent:d}% sure were relevant, each within {days:d} days")
 def step_accepted(context, count, percent, days):
     for _ in range(count):
-        add(context, status="accepted", actor=EDITOR, verdict=percent / 100, created_days_ago=20, voted_after_days=days)
+        add(context, status="accepted", actor=EDITOR, verdict=percent / 100, created_days_ago=9, voted_after_days=days)
 
 
 @given("the editors rejected {count:d} References the Cyclotron was {percent:d}% sure were relevant, each within {days:d} days")
@@ -165,6 +175,12 @@ def step_instructed(context, count, percent, status, label, person):
     for _ in range(count):
         add(context, status=status, actor=label, verdict=percent / 100, created_days_ago=20, voted_after_days=2, kind="agent",
             delegation={"onInstructionOf": person, "instruction": "Accept it."})
+
+
+@given("{count:d} pending References delivered {days:d} days ago that the Cyclotron judged relevant with {percent:d}% confidence")
+def step_many_pending(context, count, days, percent):
+    for _ in range(count):
+        add(context, status="pending", actor="papyrus-monitoring-worker", verdict=percent / 100, created_days_ago=days, label="include")
 
 
 @given("a pending Reference delivered {days:d} days ago that the Cyclotron judged {judged} with {percent:d}% confidence")
@@ -214,14 +230,14 @@ def step_run_later(context):
 def step_dry_run(context, publication):
     held = world(context)
     pub = {"publicationId": publication, "corpusId": CORPUS, "positiveLabel": "include"}
-    held.result = run_auto_accept(held.client, pub, validate_auto_accept(publication, None), now=NOW, dry_run=True, since_row=SinceRow(held.store, "hn"))
+    held.result = run_auto_accept(held.client, pub, policy_without_hold(publication), now=NOW, dry_run=True, since_row=SinceRow(held.store, "hn"))
     held.lines = [{"autoAccept": held.result["status"], **held.result}]
 
 
 @when("the router runs its automatic acceptance")
 def step_run(context, offset=0):
     held = world(context)
-    config = validate_router_config(held.table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    config = validate_router_config(held.store.get_router_config("hn"))
     cyclotron = CyclotronClient(config, sign=lambda m, u, b: {}, http=held.cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
     out = io.StringIO()
     with redirect_stdout(out):
@@ -282,13 +298,37 @@ def step_agent_not_timed(context, votes):
 @then("the log line has no learned delay")
 def step_no_delay(context):
     line = line_for(context, "anth-us")
-    assert line["delaySeconds"] is None and line["latencySamples"] == 0, line
+    assert line["delayLearned"] is False and line["delaySeconds"] is None and line["latencySamples"] == 0, line
+
+
+@then("the log line uses the fixed wait of 7 days from {samples:d} samples")
+def step_fixed_wait(context, samples):
+    line = line_for(context, "anth-us")
+    assert (line["delayLearned"], line["delaySeconds"], line["latencySamples"]) == (False, 7 * 86400, samples), line
+
+
+@then("the log line counts {votes:d} backlog votes not timed")
+def step_backlog_not_timed(context, votes):
+    assert line_for(context, "anth-us")["backlogVotesNotTimed"] == votes, line_for(context, "anth-us")
+
+
+@given("the editors accepted {count:d} References that reached the queue 20 days ago, each within {days:d} days, on a site whose scale went live 10 days ago")
+def step_accepted_backlog(context, count, days):
+    set_since(context, "anth-us", 10)
+    for _ in range(count):
+        add(context, status="accepted", actor=EDITOR, verdict=0.9, created_days_ago=20, voted_after_days=days)
+
+
+@given("the editors accepted {count:d} References that reached the queue 9 days ago, each within {days:d} days")
+def step_accepted_fresh(context, count, days):
+    for _ in range(count):
+        add(context, status="accepted", actor=EDITOR, verdict=0.9, created_days_ago=9, voted_after_days=days)
 
 
 @then("the log line has a learned delay of {days:d} days from {samples:d} samples")
 def step_learned_delay(context, days, samples):
     line = line_for(context, "anth-us")
-    assert (line["delaySeconds"], line["latencySamples"]) == (days * 86400, samples), line
+    assert (line["delaySeconds"], line["latencySamples"], line["delayLearned"]) == (days * 86400, samples, True), line
 
 
 @then("the log line counts {pending:d} pending and {votes:d} votes without a queue arrival")
@@ -316,7 +356,7 @@ def step_no_line(context, publication):
 @then("the autoAccept setting {setting} is accepted as written")
 def step_valid(context, setting):
     expected = {"enabled": True, "latencyQuantile": 0.9, "startBar": 0.98, "floorBar": 0.85, "halfLifeVotes": 75.0, **json.loads(setting)}
-    assert validate_auto_accept("anth-us", json.loads(setting)) == {key: float(value) if key != "enabled" else value for key, value in expected.items()}
+    assert validate_auto_accept("anth-us", json.loads(setting)) == {**{key: float(value) if key != "enabled" else value for key, value in expected.items()}, "minimumAgreement": 0.9, "agreementOverride": None}
 
 
 @then('the sites {sites} with no autoAccept setting all slide on the same curve')
@@ -528,3 +568,71 @@ def step_dry_report(context, count):
     result = world(context).result
     assert result["status"] == "dry-run" and not result["sinceRecorded"] and result["since"] == NOW.isoformat().replace("+00:00", "Z"), result
     assert result["candidates"] == count and not world(context).client.written, result
+
+
+@then("the dry run lists {count:d} examples with the lowest confidence first")
+def step_examples(context, count):
+    examples = world(context).result["examples"]
+    assert len(examples) == count and [e["confidence"] for e in examples] == sorted(e["confidence"] for e in examples), examples
+
+
+@when('the operator previews the monitor\'s pass for "{publication}"')
+def step_preview_monitor(context, publication):
+    from papyrus_content.monitoring_router import preview_auto_accept
+    held = world(context)
+    held.preview = preview_auto_accept(held.client, held.store, "hn", publication, now=NOW)
+
+
+@then("the preview lists {count:d} examples and nothing was written")
+def step_preview_examples(context, count):
+    held = world(context)
+    assert len(held.preview["examples"]) == count, held.preview
+    assert not held.client.written
+
+
+@then("the References the router's pass accepted are the ones the preview listed")
+def step_same_candidates(context):
+    held = world(context)
+    previewed = {example["referenceId"] for example in held.preview["examples"]}
+    accepted = {row["id"] for row in held.client.rows.values() if row.get("curationStatusUpdatedBy") == "auto:cyclotron"}
+    assert previewed == accepted and previewed, (previewed, accepted)
+
+
+@given("the publication has no agreement override")
+def step_no_override(context):
+    held = world(context)
+    config = held.table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"]
+    config["publications"][0]["autoAccept"] = {}
+    held.table.items[("MONITOR#hn", "CONFIG#router")] = held.table._dec(config)
+
+
+@given('an admin lifted the hold for low agreement as "{who}" because "{why}"')
+def step_override(context, who, why):
+    held = world(context)
+    config = held.table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"]
+    config["publications"][0]["autoAccept"] = {"agreementOverride": {"by": who, "reason": why}}
+    held.table.items[("MONITOR#hn", "CONFIG#router")] = held.table._dec(config)
+
+
+@then('the log line says the site is held because "{text}"')
+def step_held(context, text):
+    line = line_for(context, "anth-us")
+    assert line["held"] is True and text in line["holdReason"] and line["accepted"] == 0, line
+
+
+@then("the log line says the site is not held")
+def step_not_held(context):
+    line = line_for(context, "anth-us")
+    assert line["held"] is False and line["holdReason"] is None, line
+
+
+@then('the log line says the hold was lifted by "{who}"')
+def step_lifted(context, who):
+    line = line_for(context, "anth-us")
+    assert line["held"] is False and line["holdLiftedBy"] == who and line["holdReason"], line
+
+
+@then('its reason says the hold was lifted by "{who}" because "{why}"')
+def step_reason_lifted(context, who, why):
+    reason = target_row(context)["curationStatusReason"]
+    assert f"lifted by {who}: {why}" in reason, reason
