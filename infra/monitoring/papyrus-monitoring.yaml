@@ -1325,23 +1325,6 @@ Resources:
           PAPYRUS_GRAPHQL_AUTH: iam
           ENRICHMENT_OPENAI_KEY_PARAMETER: !If [HasEnrichmentKey, !Ref EnrichmentOpenAiKeyParameter, !Ref AWS::NoValue]
 
-  PrimeRubricLogWritePolicy:
-    Type: AWS::IAM::ManagedPolicy
-    Properties:
-      Description: >-
-        The rubric preview function runs as the router's role and writes its own log group. This is a managed policy
-        because the role's inline policies are near IAM's size limit.
-      Roles: [!Ref RouterRole]
-      PolicyDocument:
-        Version: "2012-10-17"
-        Statement:
-          - Sid: PrimeRubricLogs
-            Effect: Allow
-            Action:
-              - logs:CreateLogStream
-              - logs:PutLogEvents
-            Resource: !Sub "${PrimeRubricLogGroup.Arn}:*"
-
   RouterEnrichmentStoragePolicy:
     Type: AWS::IAM::ManagedPolicy
     Properties:
@@ -1633,6 +1616,8 @@ Resources:
         Lets the router start a procedure for a publication's procedureTriggers by putting a wake on that site's wake queue (PPY-567bf9).
         It may look up and send to a queue named papyrus-<site>-agent-wakes.fifo in this account and region. It may not read or delete a
         message, may not reach a dead-letter queue, and no longer invokes the procedure runner.
+        It also holds the rubric preview function's right to write its own log group, because the router role is at its limit of attached
+        policies and its inline policies are near IAM's size limit.
       Roles: [!Ref RouterRole]
       PolicyDocument:
         Version: "2012-10-17"
@@ -1641,6 +1626,12 @@ Resources:
             Effect: Allow
             Action: [sqs:GetQueueUrl, sqs:SendMessage]
             Resource: !Sub "arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:papyrus-*-agent-wakes.fifo"
+          - Sid: PrimeRubricLogs
+            Effect: Allow
+            Action:
+              - logs:CreateLogStream
+              - logs:PutLogEvents
+            Resource: !Sub "${PrimeRubricLogGroup.Arn}:*"
 
   RouterEditorMembershipPolicy:
     Type: AWS::IAM::ManagedPolicy

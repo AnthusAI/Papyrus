@@ -20,8 +20,8 @@ def test_the_narrow_function_runs_only_the_rubric_entry_point_with_a_short_time_
     assert re.search(r"Timeout: (\d+)", function) and int(re.search(r"Timeout: (\d+)", function).group(1)) <= 170
 
 
-def test_the_role_may_write_the_narrow_functions_log_through_its_own_small_policy():
-    policy = TEMPLATE.split("  PrimeRubricLogWritePolicy:\n")[1].split("\n\n  ")[0]
-    assert "Roles: [!Ref RouterRole]" in policy
-    assert policy.count("logs:") == 2 and "logs:CreateLogStream" in policy and "logs:PutLogEvents" in policy
-    assert "${PrimeRubricLogGroup.Arn}:*" in policy and "logs:*" not in policy
+def test_the_role_may_write_the_narrow_functions_log_and_nothing_else_of_logs():
+    policy = TEMPLATE.split("  RouterWakeQueuePolicy:\n")[1].split("\n\n  ")[0]
+    statement = policy.split("- Sid: PrimeRubricLogs")[1]
+    assert statement.count("logs:") == 2 and "logs:CreateLogStream" in statement and "logs:PutLogEvents" in statement
+    assert statement.count("${PrimeRubricLogGroup.Arn}:*") == 1 and "logs:*" not in policy
