@@ -1,0 +1,26 @@
+{
+  "id": "PPY-eb191354-e1c6-41e9-894a-e770b72d7e33",
+  "title": "One home for Python unit tests",
+  "description": "Unit tests live in two places: 459 files in procedures/newsroom/tests (a name that says procedures and holds tests for all of papyrus_content) and 532 *_test.py files next to the code. Move to one convention in a quiet week; mechanical, large diff, after the shared test backend.",
+  "type": "task",
+  "status": "open",
+  "priority": 4,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "labels": [
+    "cleanup"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T18:18:53.943275Z",
+  "updated_at": "2026-12-26T18:18:53.944098Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}

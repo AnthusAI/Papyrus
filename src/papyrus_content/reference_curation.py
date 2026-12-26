@@ -66,8 +66,9 @@ from .reference_grobid import (
     resolve_grobid_url,
     summarize_fields,
 )
+from .model_defaults import HOUSE_LLM_MODEL
 
-SUMMARY_MODEL = "gpt-6-luna"   # the only model curation uses (Ryan, 2026-10); not an option
+SUMMARY_MODEL = HOUSE_LLM_MODEL   # the only model curation uses (Ryan, 2026-10); not an option
 SUMMARY_PROMPT_VERSION = "reference-summary-v3-source-voice"
 SUMMARY_DIRECTED_PROMPT_VERSION = "reference-summary-v3-source-voice-directed"   # the contextual path only; a general summary keeps the version above
 SUMMARY_MAX_TOKENS = 500

@@ -143,10 +143,23 @@ def no_own_writes(context):
 def _door_judge(context):
     """The door's model: the fact check's fake judge and the Story's facts, in place of the function's model key (no model is called)."""
     from papyrus_content import fact_check, multi_search_research
-    from papyrus_content.announcements import corrections
+    from datetime import datetime, timezone
+
+    from papyrus_content.announcements import corrections, recheck_budget
+
+    class BudgetWithRoom:
+        def clock(self):
+            return datetime(2026, 11, 17, 9, 0, tzinfo=timezone.utc)
+
+        def set_aside(self, run_id):
+            pass
+
+        def count(self, run_id, *, model_call_made):
+            pass
 
     for owner, name, value in ((multi_search_research, "openai_llm", lambda **options: None), (fact_check, "llm_judge", lambda llm=None, **options: context.correct_judge),
-                               (corrections, "story_of", lambda client, announcement, **options: context.correct_story)):
+                               (corrections, "story_of", lambda client, announcement, **options: context.correct_story),
+                               (recheck_budget, "budget_from_environment", lambda client, environment, **options: BudgetWithRoom())):
         original = getattr(owner, name)
         setattr(owner, name, value)
         context.add_cleanup(lambda owner=owner, name=name, original=original: setattr(owner, name, original))

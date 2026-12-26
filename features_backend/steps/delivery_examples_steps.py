@@ -9,7 +9,7 @@ import json
 import sys
 from pathlib import Path
 
-from behave import given, step, then
+from behave import given, step, then, when
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 for entry in (REPO_ROOT / "src", REPO_ROOT, Path(__file__).resolve().parent):

@@ -77,27 +77,12 @@ def attachments_for_references(client: Any, references: Iterable[dict[str, Any]]
     return _unique_by_id(rows)
 
 
-def relations_for_references(client: Any, references: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The current relations that start or end at these References: two queries per lineage."""
-    rows: list[dict[str, Any]] = []
-    for lineage in lineage_ids(references):
-        key = reference_state_key(lineage)
-        rows.extend(client.list_by_index(RELATIONS_BY_SUBJECT_STATE, key))
-        rows.extend(client.list_by_index(RELATIONS_BY_OBJECT_STATE, key))
-    return _unique_by_id(rows)
-
-
 def subject_relations_for_references(client: Any, references: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     """The current relations that start at these References (one query per lineage)."""
     rows: list[dict[str, Any]] = []
     for lineage in lineage_ids(references):
         rows.extend(client.list_by_index(RELATIONS_BY_SUBJECT_STATE, reference_state_key(lineage)))
     return _unique_by_id(rows)
-
-
-def references_with_status(client: Any, corpus_id: str, status: str) -> list[dict[str, Any]]:
-    """The References of one corpus in one curation status (``<corpus>#<status>`` partition), every version; callers keep the current ones."""
-    return client.list_by_index(REFERENCE_BY_CURATION_STATUS, f"{corpus_id}#{status}")
 
 
 class DeferredRows(list):
@@ -185,8 +170,3 @@ def announce_full_read(command: str, model: str, *, why: str) -> None:
     """Say, in the command's output, that it deliberately reads every row of a table (a backfill, an export, an audit). Goes to stderr: stdout stays parseable."""
     print(f"{command}\tfull-table-read\t{model}\t{why}", file=sys.stderr)
 
-
-def list_every_row(client: Any, model: str, *, command: str, why: str) -> list[dict[str, Any]]:
-    """``list_records`` for a command that must visit every row: pages through the table and says so."""
-    announce_full_read(command, model, why=why)
-    return client.list_records(model)

@@ -198,10 +198,6 @@ def citation_views(connections: Connections) -> tuple[dict[str, str], dict[str, 
 # --- the rules after the model's answer ----------------------------------------------------------------------------------------
 
 
-def is_connection(handle: str) -> bool:
-    return bool(HANDLE.match(handle))
-
-
 def standard_problems(sentences: Sequence[Mapping[str, Any]], connections: Connections, *, page_readable: bool) -> list[dict[str, str]]:
     """Why a checked draft is only a summary, as problems in the shape of ``trends._problem``. ``sentences`` are ``{"where", "role", "text", "handles"}``
     with role ``headline``, ``dek`` or ``body`` and the raw handles each cites."""
@@ -363,6 +359,3 @@ class Knowledge:
         neighbours, suggested = self.neighbours_of(item.lineage_id)
         return build_connections(reason, self.messages_of(item.lineage_id), neighbours, suggested_links=suggested, stars=getattr(item, "stars", None))
 
-
-def human_voted(row: Mapping[str, Any]) -> bool:
-    return is_person_vote(row)

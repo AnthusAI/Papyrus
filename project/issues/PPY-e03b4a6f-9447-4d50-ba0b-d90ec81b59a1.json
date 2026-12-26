@@ -1,0 +1,26 @@
+{
+  "id": "PPY-e03b4a6f-9447-4d50-ba0b-d90ec81b59a1",
+  "title": "Keep the board's weight in the repository in check",
+  "description": "The board is 14,420 of about 21,000 tracked files. Events arrive at about 150 files a day and 215 of one week's 729 commits were board-only. 1,177 items are open, 797 untouched since November, and 15 open items end with a comment that reports completion. Decide whether events belong in this repository at that size, and close or re-date the stale items.",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "labels": [
+    "cleanup"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T15:59:45.793791Z",
+  "updated_at": "2026-12-26T15:59:45.794768Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}

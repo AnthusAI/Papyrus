@@ -21,9 +21,10 @@ from papyrus_knowledge_query.vector_index import reference_summary_vector_key
 
 from .reference_links import RELATED_TO, link_concept, link_references
 from .story_reporting import current_reference
+from .model_defaults import DEFAULT_EMBEDDING_MODEL
 
 SUGGESTION_ACTOR = "auto:vector"
-SUGGESTION_CLASSIFIER_ID = "vector:text-embedding-3-small"
+SUGGESTION_CLASSIFIER_ID = f"vector:{DEFAULT_EMBEDDING_MODEL}"
 S3_VECTORS_MAX_TOP_K = 100
 REFERENCE_SUMMARY_VECTOR_KIND = "reference_summary"
 NEIGHBOUR_STATUS = "accepted"   # only accepted References are offered as neighbours; pending ones are indexed so they can be the query, never the answer
