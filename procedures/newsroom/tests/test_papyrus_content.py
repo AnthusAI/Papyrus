@@ -39,7 +39,8 @@ class PapyrusContentTests(unittest.TestCase):
             self.assertFalse(papyrus_content_cli.is_ported_command("references", old))
         from papyrus_content.command_registry import BY_PATH as VERBS
         for new in ("create-from-catalog", "show-process-status", "run-accession-now", "list-duplicates", "add-label"):
-            self.assertTrue(VERBS[("references", new)].cli_function, new)
+            verb = VERBS[("references", new)]
+            self.assertTrue(verb.cli_function or verb.route == f"references:{new}", new)   # a verb moved onto the caller's token runs a registered command
         self.assertTrue(papyrus_content_cli.is_ported_command("content", "inspect"))
         self.assertTrue(papyrus_content_cli.is_ported_command("content", "seed-edition"))
         self.assertFalse(papyrus_content_cli.is_ported_command("references", "register-catalog"))

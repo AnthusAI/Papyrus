@@ -202,7 +202,7 @@ ERRORS = (
     ErrorCode("capability_unsupported", "The configured model cannot do what was asked.", details="alternatives lists fallbacks the caller may opt into"),
     ErrorCode("provider_failed", "The image provider refused or failed.", retryable=True, details="providerMessage, retryable"),
     ErrorCode("provider_busy", "The image provider is busy. Try again shortly.", retryable=True, details="retryAfterSeconds"),
-    ErrorCode("spend_ceiling_exceeded", "The site's spending ceiling for a round or a day is reached, so this picture was not made.", details="the ceiling"),
+    ErrorCode("spend_ceiling_exceeded", "The site's spending ceiling for a round or a day, or its AI budget, is reached or would be exceeded, so this picture was not made.", details="the ceiling"),
     ErrorCode("batch_expired", "The picture was not ready within the batch window (24 hours). Nothing was charged.", retryable=True),
     ErrorCode("stale_version", "The Story or the Delivery has a newer version than the one you named. Read it again.",
               details="for a Delivery, replacedBy names the version that replaced the one you read (number, by, at) and head the newest version"),

@@ -138,7 +138,7 @@ def test_config_show_combines_the_snapshot_editorial_settings_and_publish_approv
 
 
 def test_system_reads_refuse_a_non_admin_principal_and_allow_the_operator():
-    for method, arguments in (("system_config_show", {}), ("system_costs_summary", {}), ("system_corpora_status", {}), ("system_deployments_status", {})):
+    for method, arguments in (("system_config_show", {}), ("system_costs_summary", {}), ("system_costs_impact", {}), ("system_corpora_status", {}), ("system_deployments_status", {})):
         with pytest.raises(ToolForbidden, match="admin group"):
             getattr(staff(admin=False), method)(ADMIN, **arguments)
     assert staff(admin=False, amplify=Amplify()).system_deployments_status(OPERATOR)["targets"]
@@ -148,6 +148,7 @@ def test_the_configured_commands_follow_the_environment():
     assert configured_system_commands({}) == {"system config show", "system corpora show"}
     assert configured_system_commands({"PAPYRUS_CMS_AMPLIFY_APP_ID": "a"}) >= {"system deployments show"}
     assert "system costs show" not in configured_system_commands({"PAPYRUS_TENANT_ID": "t"})
+    assert "system costs impact" in configured_system_commands({"PAPYRUS_TENANT_ID": "t"})
     assert configured_system_commands(ENVIRONMENT) == SYSTEM_READ_COMMANDS
 
 
@@ -179,12 +180,16 @@ def test_an_operator_command_answers_help_from_its_usage_entry_and_runs_nothing(
 
 def test_every_operator_function_names_a_real_old_command_and_a_typed_verb():
     from .cli import PORTED_COMMANDS
-    from .command_registry import BY_PATH, GRAMMAR, OPERATOR_WRITE
+    from .command_registry import BY_PATH, GRAMMAR, OPERATOR_WRITE, PARITY
     from .system_cli import CONTENT_COMMANDS
 
+    moved_onto_both_surfaces = {name for name, (key, *_rest) in CONTENT_COMMANDS.items() if key in PARITY.declarations}   # parity/A15_test.py covers these
     for name, (key, group, command, leading) in CONTENT_COMMANDS.items():
         assert f"{group}:{command}" in PORTED_COMMANDS, name
+        if name in moved_onto_both_surfaces:
+            assert BY_PATH[tuple(key.split())].cli_function == "", key
+            continue
         verb = BY_PATH[tuple(key.split())]
         assert verb.cli_function == f"system_cli:{name}" and verb.lane == OPERATOR_WRITE and verb.options is not None, key
     functions = {verb.cli_function.split(":")[1] for verb in GRAMMAR if verb.cli_function.startswith("system_cli:")}
-    assert functions == set(CONTENT_COMMANDS) | {"site_copy", "content_convert_guideline_files"}
+    assert functions == (set(CONTENT_COMMANDS) - moved_onto_both_surfaces) | {"site_copy", "content_convert_guideline_files"}

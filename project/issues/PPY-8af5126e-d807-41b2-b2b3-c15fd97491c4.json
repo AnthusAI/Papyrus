@@ -1,0 +1,20 @@
+{
+  "id": "PPY-8af5126e-d807-41b2-b2b3-c15fd97491c4",
+  "title": "Leave newsletter issues out of the shared-text check",
+  "description": "Newsletter issues and their landing pages are no longer compared by the shared-text check, on every site. Fixed in PR 3155.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T02:17:46.269793Z",
+  "updated_at": "2026-12-26T02:17:47.665822Z",
+  "closed_at": "2026-12-26T02:17:47.665338Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -17,24 +17,46 @@ class FakeLedgerTable:
 
     def transact_write_items(self, TransactItems):
         self.transactions += 1
-        for item in TransactItems:
-            put = item.get("Put")
-            if put and (put["Item"]["pk"], put["Item"]["sk"]) in self.rows:
-                raise ClientError({"Error": {"Code": "TransactionCanceledException", "Message": "cancelled"},
-                                   "CancellationReasons": [{"Code": "ConditionalCheckFailed"}]}, "TransactWriteItems")
+        self.before_write()
+        writes = [item.get("Put") or item["Update"] for item in TransactItems]
+        keys = [(write.get("Item") or write["Key"])["pk"] + "|" + (write.get("Item") or write["Key"])["sk"] for write in writes]
+        assert len(set(keys)) == len(keys), "a transaction names each row once"
+        reasons = [{"Code": "None" if self._holds(write) else "ConditionalCheckFailed"} for write in writes]
+        if any(reason["Code"] != "None" for reason in reasons):
+            raise ClientError({"Error": {"Code": "TransactionCanceledException", "Message": "cancelled"}, "CancellationReasons": reasons}, "TransactWriteItems")
         for item in TransactItems:
             if "Put" in item:
                 self.rows[(item["Put"]["Item"]["pk"], item["Put"]["Item"]["sk"])] = dict(item["Put"]["Item"])
             else:
                 update = item["Update"]
                 row = self.rows.setdefault((update["Key"]["pk"], update["Key"]["sk"]), dict(update["Key"]))
-                values = update["ExpressionAttributeValues"]
-                additions, setting = update["UpdateExpression"].removeprefix("ADD ").split(" SET ")
-                for addition in additions.split(", "):
+                values, names = update["ExpressionAttributeValues"], update.get("ExpressionAttributeNames") or {}
+                additions, _, settings = update["UpdateExpression"].rpartition("SET ")
+                for addition in filter(None, additions.strip().removeprefix("ADD ").split(", ")):
                     field, name = addition.split()
                     row[field] = row.get(field, 0) + values[name]
-                field, name = setting.split(" = ")
-                row[field] = values[name]
+                for setting in settings.split(", "):
+                    field, name = setting.split(" = ")
+                    row[names.get(field, field)] = values[name]
+
+    def before_write(self):
+        """Another writer's moment: a test replaces it to change the table between a read and the write that depends on it."""
+
+    def _holds(self, write):
+        condition = write.get("ConditionExpression")
+        if not condition:
+            return True
+        key = write.get("Item") or write["Key"]
+        row, names, values = self.rows.get((key["pk"], key["sk"])) or {}, write.get("ExpressionAttributeNames") or {}, write.get("ExpressionAttributeValues") or {}
+
+        def true(term):
+            if term.startswith("attribute_not_exists("):
+                return term[len("attribute_not_exists("):-1] not in row
+            field, operator, name = term.split()
+            held = row.get(names.get(field, field))
+            return held is not None and (held == values[name] if operator == "=" else held != values[name])
+
+        return any(all(true(term) for term in option.split(" AND ")) for option in condition.split(" OR "))
 
     def update_item(self, Key, UpdateExpression, ExpressionAttributeValues, ReturnValues=None):
         """The one update the X counter makes: ADD microUsd :cost, calls :one SET updatedAt = :stamp."""
@@ -59,6 +81,18 @@ class FakeLedgerTable:
         if not holds:
             raise ClientError({"Error": {"Code": "ConditionalCheckFailedException", "Message": "The conditional request failed"}}, "PutItem")
         self.rows[key] = dict(Item)
+
+    def query(self, KeyConditionExpression, FilterExpression, ExpressionAttributeNames, ExpressionAttributeValues, ConsistentRead=False, ExclusiveStartKey=None):
+        """The one query the ledger makes, for reservations nobody closed. Each row is a page of its own, so a reader that stops at the first page is caught."""
+        assert KeyConditionExpression == "pk = :pk AND begins_with(sk, :prefix)" and FilterExpression == "#state = :held AND reservedAt < :before"
+        values = ExpressionAttributeValues
+        rows = sorted((sk, row) for (pk, sk), row in self.rows.items() if pk == values[":pk"] and sk.startswith(values[":prefix"]))
+        rows = [(sk, row) for sk, row in rows if ExclusiveStartKey is None or sk > ExclusiveStartKey["sk"]]
+        if not rows:
+            return {"Items": []}
+        sk, row = rows[0]
+        held = row[ExpressionAttributeNames["#state"]] == values[":held"] and row["reservedAt"] < values[":before"]
+        return {"Items": [dict(row)] if held else [], **({"LastEvaluatedKey": {"pk": values[":pk"], "sk": sk}} if len(rows) > 1 else {})}
 
     def get_item(self, Key, ConsistentRead=False):
         row = self.rows.get((Key["pk"], Key["sk"]))

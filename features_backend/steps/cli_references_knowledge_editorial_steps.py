@@ -18,7 +18,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content import command_runner, signed_in_concepts  # noqa: E402
-from papyrus_content.command_registry import BY_PATH  # noqa: E402
+from papyrus_content.command_registry import BY_PATH, PARITY  # noqa: E402
 from features_backend.steps.cli_concepts_signed_in_steps import run, sent  # noqa: E402
 from features_backend.steps.cli_grammar_front_end_steps import Backend, _world  # noqa: E402
 
@@ -27,7 +27,9 @@ LINK = {"reference": "ref-1", "to": "ref-2", "predicate": "supports", "outcome":
 
 
 def _target(words: str):
-    module, _, name = BY_PATH[tuple(words.split())].cli_function.partition(":")
+    verb = BY_PATH[tuple(words.split())]
+    function = verb.cli_function or PARITY.handlers[verb.command.handler].plan.function   # a verb moved onto the caller's token still runs its function
+    module, _, name = function.partition(":")
     return importlib.import_module(module if module.startswith(("papyrus_content.", "papyrus.")) else f"papyrus_content.{module}"), name
 
 

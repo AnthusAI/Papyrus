@@ -44,6 +44,30 @@ PROCEDURE_ERROR, TIMED_OUT, INVALID_OUTCOME, NOT_RUNNABLE = "procedure_error", "
 POLICY_UNREADABLE = "policy_unreadable"
 # A wake whose request names no site policy (no tenant id or no site bucket) is `failed` for this reason, recorded on the run like any refusal.
 NO_SITE_POLICY = "no_site_policy"
+# A wake whose declared site is not the site of the queue that delivered it. It has no run record, because the site it names is not to be trusted.
+WAKE_SITE_REJECTED = "wake_site_rejected"
+
+
+DOOR_REFUSAL_PATTERN = re.compile(r"gated write door refused the \w+ of an? \w+ \(([a-z][a-z0-9_]{1,50})\)")
+DOOR_REFUSAL_REASON_PREFIX = "door_"
+
+
+def door_refusal_reason(error_text: str) -> str | None:
+    """The reason code for a run that failed because the site's gated write door refused one of its writes (``door_responsibility_mismatch``, ``door_unknown_run``, ...),
+    so the failure names the door and its code in the run list and does not read as a generic procedure error."""
+    found = DOOR_REFUSAL_PATTERN.search(error_text)
+    return f"{DOOR_REFUSAL_REASON_PREFIX}{found.group(1)}" if found else None
+
+
+DOOR_REFUSAL_PATTERN = re.compile(r"gated write door refused the \w+ of an? \w+ \(([a-z][a-z0-9_]{1,50})\)")
+DOOR_REFUSAL_REASON_PREFIX = "door_"
+
+
+def door_refusal_reason(error_text: str) -> str | None:
+    """The reason code for a run that failed because the site's gated write door refused one of its writes (``door_responsibility_mismatch``, ``door_unknown_run``, ...),
+    so the failure names the door and its code in the run list and does not read as a generic procedure error."""
+    found = DOOR_REFUSAL_PATTERN.search(error_text)
+    return f"{DOOR_REFUSAL_REASON_PREFIX}{found.group(1)}" if found else None
 
 
 DOOR_REFUSAL_PATTERN = re.compile(r"gated write door refused the \w+ of an? \w+ \(([a-z][a-z0-9_]{1,50})\)")

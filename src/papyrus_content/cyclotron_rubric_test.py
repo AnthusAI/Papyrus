@@ -1,6 +1,6 @@
 from papyrus_content.cyclotron_machine_answers import CriteriaPending, OperationNotAvailable
 from papyrus_content.cyclotron_rubric import (FAILED, LEARNED, NO_RUBRIC, NOT_AVAILABLE, SENT, SWITCH_ENVIRONMENT_VARIABLE, UNCHANGED, doctrine_from_context,
-                                              prime_rubric_for_publication, priming_is_switched_on, rubric_from_sources, prime_rubric_request_body,
+                                              prime_rubric_for_publication, priming_is_switched_on, prime_rubric_request_body,
                                               text_fingerprint)
 
 PUBLICATION = {"publicationId": "example-site", "output": "example-site-relevance"}
@@ -10,8 +10,12 @@ IMPROVED_BY_VOTES = "Synthetic rubric improved by votes."
 CONTRACT = "test-contract"
 
 
-def prime(live_rubric, *, rubric=NEW_RUBRIC, stored=None, send=lambda body: {"revision": 3, "status": "saved"}):
-    return prime_rubric_for_publication(publication=PUBLICATION, rubric=rubric, live_rubric=live_rubric, stored_row=stored, send=send,
+def lab_answer(status="saved", outcome="filled", revision=3):
+    return {"revision": revision, "status": status, "outcome": outcome, "liveDecisionsChanged": False}
+
+
+def prime(*, rubric=NEW_RUBRIC, stored=None, send=lambda body: lab_answer()):
+    return prime_rubric_for_publication(publication=PUBLICATION, rubric=rubric, stored_row=stored, send=send,
                                         contract_version=CONTRACT, sent_at="2026-12-25T00:00:00Z")
 
 
@@ -25,55 +29,42 @@ def test_priming_is_off_unless_the_switch_is_turned_on():
     assert priming_is_switched_on({SWITCH_ENVIRONMENT_VARIABLE: "On"})
 
 
-def test_the_rubric_is_written_from_mission_policy_and_section_guidance_and_never_names_a_model_unless_one_is_given():
-    pack = {"entries": [{"scope": "publication", "kind": "mission", "text": "Synthetic mission."},
-                        {"scope": "publication", "kind": "policy", "text": "Synthetic policy one.\n\nSynthetic policy two."},
-                        {"scope": "section", "kind": "policy", "text": "ignored"}]}
-    sections = [{"id": "alpha", "title": "Alpha", "editorialMission": "Alpha mission.", "editorialPolicy": "Alpha policy.", "killCriteria": "Alpha kill."},
-                {"id": "beta", "title": "Beta", "editorialMission": "", "editorialPolicy": ""}]
-    rubric = rubric_from_sources(doctrine=doctrine_from_context(pack), sections=sections)
-    assert "Synthetic mission." in rubric and "Synthetic policy two." in rubric and "Section: Alpha" in rubric and "Reject when: Alpha kill." in rubric
-    assert "Beta" not in rubric
-    assert rubric_from_sources(doctrine=doctrine_from_context(pack), sections=[], write=lambda draft: f"  finished from {len(draft)}  ").startswith("finished from")
+def test_a_site_with_no_rubric_sends_nothing():
+    assert prime(rubric="", send=lambda body: 1 / 0) == ({"state": NO_RUBRIC}, None)
 
 
-def test_a_site_with_no_mission_or_policy_has_an_empty_rubric_and_nothing_is_sent():
-    assert rubric_from_sources(doctrine=[], sections=[{"id": "a", "title": "A", "editorialMission": "m", "editorialPolicy": "p"}]) == ""
-    assert prime("", rubric="", send=lambda body: 1 / 0) == ({"state": NO_RUBRIC}, None)
-
-
-def test_an_empty_live_rubric_is_primed_with_no_expected_fingerprint():
+def test_the_request_is_exactly_the_contract_with_only_output_and_rubric_in_the_payload():
     bodies = []
-    outcome, row = prime("", send=lambda body: bodies.append(body) or {"revision": 3, "status": "saved"})
-    assert outcome["state"] == SENT and row["primedFingerprint"] == text_fingerprint(NEW_RUBRIC)
-    assert bodies[0]["payload"] == {"output": "example-site-relevance", "rubric": NEW_RUBRIC, "expectedFingerprint": None}
+    outcome, row = prime(send=lambda body: bodies.append(body) or lab_answer())
+    assert bodies[0] == {"contractVersion": CONTRACT, "operation": "primeRubric", "requestId": bodies[0]["requestId"],
+                         "payload": {"output": "example-site-relevance", "rubric": NEW_RUBRIC}}
+    assert outcome == {"state": SENT, "revision": 3, "labStatus": "saved", "labOutcome": "filled"}
+    assert row["primedFingerprint"] == text_fingerprint(NEW_RUBRIC) and row["revision"] == 3 and row["liveDecisionsChanged"] is False
 
 
-def test_a_live_rubric_still_as_primed_is_replaced_and_the_request_names_what_it_expects_to_replace():
+def test_every_saved_outcome_is_sent_and_every_unchanged_outcome_is_unchanged():
+    for lab_outcome in ("filled", "replaced"):
+        assert prime(send=lambda body: lab_answer("saved", lab_outcome))[0]["state"] == SENT
+    assert prime(send=lambda body: lab_answer("unchanged", "primed"))[0]["state"] == UNCHANGED
+
+
+def test_a_hint_means_a_retrain_wrote_the_live_rubric_so_the_text_is_kept_only_as_a_hint_and_not_sent_again():
+    for lab_status in ("saved", "unchanged"):
+        outcome, row = prime(send=lambda body: lab_answer(lab_status, "hint", 7))
+        assert outcome["state"] == LEARNED and outcome["revision"] == 7
+        assert row["primedFingerprint"] == text_fingerprint(NEW_RUBRIC) and row["labOutcome"] == "hint"
+
+
+def test_a_rubric_already_primed_with_the_same_text_is_not_sent_again_but_changed_text_is():
+    assert prime(stored=primed_row(NEW_RUBRIC), send=lambda body: 1 / 0) == ({"state": UNCHANGED}, None)
     bodies = []
-    outcome, row = prime(PRIMED_EARLIER, stored=primed_row(PRIMED_EARLIER), send=lambda body: bodies.append(body) or {"revision": 4, "status": "saved"})
-    assert outcome["state"] == SENT and bodies[0]["payload"]["expectedFingerprint"] == text_fingerprint(PRIMED_EARLIER)
-    assert row["primedFingerprint"] == text_fingerprint(NEW_RUBRIC)
+    prime(rubric="A changed synthetic rubric.", stored=primed_row(NEW_RUBRIC), send=lambda body: bodies.append(body) or lab_answer("saved", "replaced", 4))
+    assert len(bodies) == 1
 
 
-def test_a_live_rubric_improved_by_votes_is_never_replaced():
-    calls = []
-    outcome, row = prime(IMPROVED_BY_VOTES, stored=primed_row(PRIMED_EARLIER), send=lambda body: calls.append(body))
-    assert outcome == {"state": LEARNED} and row is None and calls == []
-
-
-def test_a_live_rubric_papyrus_never_primed_is_not_replaced_either():
-    assert prime(IMPROVED_BY_VOTES, stored=None, send=lambda body: 1 / 0) == ({"state": LEARNED}, None)
-
-
-def test_a_live_rubric_equal_to_the_written_one_is_unchanged_and_remembered_as_primed():
-    assert prime(NEW_RUBRIC, stored=primed_row(NEW_RUBRIC), send=lambda body: 1 / 0) == ({"state": UNCHANGED}, None)
-    outcome, row = prime(NEW_RUBRIC, stored=None, send=lambda body: 1 / 0)
-    assert outcome == {"state": UNCHANGED} and row["primedFingerprint"] == text_fingerprint(NEW_RUBRIC)
-
-
-def test_the_lab_refusing_a_learned_rubric_is_learned_not_a_failure():
-    assert prime("", send=lambda body: {"status": "refused_learned", "revision": 9}) == ({"state": LEARNED}, None)
+def test_an_unknown_status_from_the_lab_is_a_failure_that_is_retried():
+    outcome, row = prime(send=lambda body: {"status": "surprise", "revision": 1})
+    assert outcome["state"] == FAILED and "surprise" in outcome["reason"] and "primedFingerprint" not in row
 
 
 def test_an_unsupported_operation_is_not_available_and_pending_criteria_is_neither_sent_nor_failed():
@@ -82,25 +73,28 @@ def test_an_unsupported_operation_is_not_available_and_pending_criteria_is_neith
 
     def pending(body):
         raise CriteriaPending()
-    assert prime("", send=unsupported) == ({"state": NOT_AVAILABLE}, None)
-    assert prime("", send=pending) == ({"state": "criteria_pending"}, None)
+    assert prime(send=unsupported) == ({"state": NOT_AVAILABLE}, None)
+    assert prime(send=pending) == ({"state": "criteria_pending"}, None)
 
 
-def test_a_failure_keeps_the_earlier_fingerprint_so_the_next_run_tries_again():
-    def broken(body):
-        raise RuntimeError("busy")
-    outcome, row = prime(PRIMED_EARLIER, stored=primed_row(PRIMED_EARLIER), send=broken)
-    assert outcome["state"] == FAILED and row["primedFingerprint"] == text_fingerprint(PRIMED_EARLIER) and "busy" in row["lastFailure"]
+def test_each_error_is_a_failure_that_names_the_status_and_keeps_the_earlier_fingerprint_so_the_next_run_tries_again():
+    for status, detail in ((400, "bad payload"), (403, "output outside the binding"), (409, "no such classifier"), (503, "busy")):
+        def broken(body, status=status, detail=detail):
+            raise RuntimeError(f"{status}: {detail}")
+        outcome, row = prime(stored=primed_row(PRIMED_EARLIER), send=broken)
+        assert outcome["state"] == FAILED and str(status) in outcome["reason"] and detail in row["lastFailure"]
+        assert row["primedFingerprint"] == text_fingerprint(PRIMED_EARLIER)
 
 
-def test_a_rubric_over_the_limit_fails_with_a_clear_message_without_being_sent():
+def test_a_rubric_over_the_limit_fails_with_a_clear_message_without_being_sent_and_one_at_the_limit_is_sent():
     from papyrus_content.cyclotron_rubric import MAXIMUM_RUBRIC_CHARACTERS
-    outcome, row = prime("", rubric="x" * (MAXIMUM_RUBRIC_CHARACTERS + 1), send=lambda body: 1 / 0)
+    outcome, row = prime(rubric="x" * (MAXIMUM_RUBRIC_CHARACTERS + 1), send=lambda body: 1 / 0)
     assert outcome["state"] == FAILED and "at most 200000" in outcome["reason"] and row["lastFailure"] == outcome["reason"]
+    assert prime(rubric="x" * MAXIMUM_RUBRIC_CHARACTERS)[0]["state"] == SENT
 
 
-def test_the_request_id_follows_the_rubric_and_what_it_replaces():
-    first = prime_rubric_request_body(CONTRACT, "out", NEW_RUBRIC, None)
-    assert first["operation"] == "primeRubric" and first["requestId"] == prime_rubric_request_body(CONTRACT, "out", NEW_RUBRIC, None)["requestId"]
-    assert first["requestId"] != prime_rubric_request_body(CONTRACT, "out", NEW_RUBRIC + "!", None)["requestId"]
-    assert first["requestId"] != prime_rubric_request_body(CONTRACT, "out", NEW_RUBRIC, text_fingerprint(PRIMED_EARLIER))["requestId"]
+def test_the_request_id_depends_only_on_the_output_and_the_rubric_so_a_retry_after_a_503_reuses_it():
+    first = prime_rubric_request_body(CONTRACT, "out", NEW_RUBRIC)
+    assert first["requestId"] == prime_rubric_request_body("another-contract", "out", NEW_RUBRIC)["requestId"]
+    assert first["requestId"] != prime_rubric_request_body(CONTRACT, "out", NEW_RUBRIC + "!")["requestId"]
+    assert first["requestId"] != prime_rubric_request_body(CONTRACT, "other-out", NEW_RUBRIC)["requestId"]

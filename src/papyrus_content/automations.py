@@ -26,7 +26,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from .automation_gate import (
     MANUAL_PREFIX, decide, limits_of, manual_prefix, query_prefix, trigger_prefix)
@@ -894,14 +894,18 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
 
 
 def site_publication_from_environment(environment: Mapping[str, str]) -> dict[str, str]:
-    """What the site's own deploy names for a site-wide agent's run: the publication id, endpoint, tenant, bucket and model key name. What it does not name is left out."""
+    """What the site's own deploy names for a site-wide agent's run: the publication id, endpoint, tenant, bucket and model key name. What it does not name is left out.
+    The key's parameter is still sent until release 2 requires every site's own record (site_runtime_record.py), so a site with no record yet has a model key."""
     from .env import storage_bucket_from_amplify_outputs
 
     facts = {"publicationId": environment.get("PAPYRUS_AGENT_PUBLICATION_ID"), "appsyncEndpoint": environment.get("PAPYRUS_GRAPHQL_ENDPOINT"),
              "tenantId": environment.get("PAPYRUS_TENANT_ID"), "siteBucket": environment.get("PAPYRUS_SITE_BUCKET") or storage_bucket_from_amplify_outputs(),
              "openaiKeyParameter": environment.get("PAPYRUS_OPENAI_KEY_PARAMETER"),
              "deployApp": environment.get("PAPYRUS_CMS_AMPLIFY_APP_ID") or environment.get("AWS_APP_ID"), "deployBranch": environment.get("PAPYRUS_CMS_BRANCH") or environment.get("AWS_BRANCH")}
-    return {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
+    named = {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
+    if "tenantId" not in named and "publicationId" in named:
+        named["policyOwner"] = named["publicationId"]
+    return named
 
 
 def run_now_for_the_site_itself(automation: dict[str, Any], *, invoke, actor: str, supplied_input: Any = None, site_endpoint: str | None = None, now: str | None = None,
@@ -914,7 +918,9 @@ def run_now_for_the_site_itself(automation: dict[str, Any], *, invoke, actor: st
     if not automation["enabled"]:
         raise AutomationError("this automation is disabled; enable it before running it.")
     site = site_publication_from_environment(os.environ)
-    unnamed = [name for name in ("publicationId", "appsyncEndpoint", "tenantId", "siteBucket") if not site.get(name)]
+    unnamed = [name for name in ("publicationId", "appsyncEndpoint", "siteBucket") if not site.get(name)]
+    if not site.get("tenantId") and not site.get("policyOwner"):
+        unnamed.insert(2, "tenantId")
     if unnamed:
         raise AutomationError(f"the site's deploy does not name {', '.join(unnamed)}, so the runner would refuse the run; give the router publication of a monitor with "
                               "papyrus procedures update-automation <id> --monitor <monitor> --publication <publication>.")
@@ -1208,26 +1214,32 @@ def acknowledge_command(argv: list[str]) -> None:
     run_command("acknowledge", argv)
 
 
-def skip_trigger_command(argv: list[str]) -> None:
-    """`papyrus procedures skip-trigger --monitor ID --source SOURCE_ID --reason WHY [--procedure KEY] [--dry-run] [--json]` (trigger_skip.py)."""
-    from .options import parse_boolean_option, parse_options, resolve_mutation_apply
+def skip_trigger_with_the_monitoring_table(monitor: str, source: str, reason: str, procedure: str | None, apply: bool) -> dict[str, Any]:
     from .story_provenance import cli_declaration
     from .trigger_skip import skip_trigger_row
 
-    options = parse_options(argv)
-    as_json = parse_boolean_option(options.get("json"), False, "--json")
-    apply = resolve_mutation_apply(options, "procedures skip-trigger")
-    monitor, source = options.get("monitor"), options.get("source")
-    if not isinstance(monitor, str) or not isinstance(source, str):
-        raise AutomationError("papyrus procedures skip-trigger needs --monitor <monitor id> and --source <source id>.")
     table = monitoring_table_from_environment()
     if table is None:
         raise AutomationError("skip-trigger needs the monitoring table, which is not connected to this site's account.")
     provenance = cli_declaration()
     actor = os.environ.get("PAPYRUS_ACTOR_LABEL") or (provenance.get("modelName") if provenance["actorKind"] == "agent" else "papyrus-cli")
+    return skip_trigger_row(table, monitor, source, reason, actor=f"{provenance['actorKind']}: {actor}", provenance=provenance, now=_now(), apply=apply, procedure=procedure)
+
+
+def skip_trigger_command(argv: list[str], skip: Callable[[str, str, str, str | None, bool], dict[str, Any]] = skip_trigger_with_the_monitoring_table) -> None:
+    """`papyrus procedures skip-trigger --monitor ID --source SOURCE_ID --reason WHY [--procedure KEY] [--dry-run] [--json]` (trigger_skip.py)."""
+    from .options import parse_boolean_option, parse_options, resolve_mutation_apply
+
+    options = parse_options(argv)
+    as_json = parse_boolean_option(options.get("json"), False, "--json")
+    apply = bool(resolve_mutation_apply(options, "procedures skip-trigger"))
+    monitor, source, procedure = options.get("monitor"), options.get("source"), options.get("procedure")
+    if not isinstance(monitor, str) or not isinstance(source, str):
+        raise AutomationError("papyrus procedures skip-trigger needs --monitor <monitor id> and --source <source id>.")
     try:
-        result = skip_trigger_row(table, monitor, source, str(options.get("reason") or ""), actor=f"{provenance['actorKind']}: {actor}", provenance=provenance,
-                                  now=_now(), apply=bool(apply), procedure=options.get("procedure") if isinstance(options.get("procedure"), str) else None)
+        result = skip(monitor, source, str(options.get("reason") or ""), procedure if isinstance(procedure, str) else None, apply)
+    except AutomationError:
+        raise
     except ValueError as error:
         raise AutomationError(str(error)) from error
     if as_json:

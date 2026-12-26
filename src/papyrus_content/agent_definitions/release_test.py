@@ -177,7 +177,7 @@ def test_listeners_on_an_untenanted_site_write_no_index_and_do_not_stop_the_buil
     code = cli.listeners_command(["--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: Site(), site_store_factory=stores.append)
     envelope = json.loads(out.getvalue())
     assert code == 0 and envelope["result"] == {"action": "skipped", "index": None} and stores == []
-    assert "tenanted site" in envelope["warnings"][0]
+    assert "no tenant" in envelope["warnings"][0] and "woken by a schedule (the cleanup agent) are not affected" in envelope["warnings"][0]
 
 
 def test_an_untenanted_site_has_no_periodic_lists_and_reads_no_site_store():

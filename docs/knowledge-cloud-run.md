@@ -344,12 +344,24 @@ Every run records what it cost, from the run itself, so the bill is not a guess.
 **Reading it.**
 
 ```bash
-export AWS_PROFILE=papyrus-production
+papyrus login shipped.anth.us                            # once; an editor's or an admin's own sign-in, no AWS login
 papyrus knowledge runs list --site shipped --last 3      # per run: status, duration, total, compute and model; per stage: time and cost
 papyrus knowledge runs list --site shipped --json        # the same as JSON
 ```
 
-It reads the ledger table named by the `LedgerTableName` output of the stack `KnowledgeRun-<site>` (`--table` names it directly, `--region` defaults to `us-east-1`). Runs from before this accounting show `-` for the figures they lack and are marked partial. The console has no knowledge-run status view, so there is no console panel for this yet.
+On a sign-in, and on the hosted tools, the site's staff door reads the ledger and shows its own publication's runs only.
+No site copies a value: the stack `papyrus-scheduled-job-knowledge-run-<site>` publishes its ledger table's name in the SSM String parameter
+`/papyrus/<site>/knowledge-run/ledger-table-name`, and the door reads that one parameter on each call. The door's function holds `ssm:GetParameter` on exactly that parameter, and
+`dynamodb:Query` on tables named `papyrus-scheduled-job-knowledge-run-<site>-JobLedgerTable*`, which only this site's ledger can be. A published name that is not the site's own
+ledger is refused. A site without the stack, or whose stack was last deployed before it published the name, answers that run costs are not available on this site; deploy the stack
+to change that.
+
+This cannot block a deploy, which is why it is a parameter and not a CloudFormation export. An imported export cannot be changed or removed while another stack imports it, and an import
+of an export that does not exist fails the importing stack, so every site without a knowledge run would fail to deploy its backend. Here neither template refers to the other: the
+backend holds names built from the site ID and never looks the parameter up while it deploys, and the knowledge run's stack owns the parameter alone, so the two deploy, change or
+go away in any order. Nothing else may create that parameter by hand: CloudFormation would refuse to create one that exists.
+
+With AWS credentials (`papyrus --auth iam knowledge runs list ...`) the command reads the table itself. It reads the ledger table named by the `LedgerTableName` output of the stack `KnowledgeRun-<site>` (`--table` names it directly, `--region` defaults to `us-east-1`). Runs from before this accounting show `-` for the figures they lack and are marked partial. The console has no knowledge-run status view, so there is no console panel for this yet.
 
 ## Cost
 

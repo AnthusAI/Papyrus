@@ -168,5 +168,6 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [A text edit reopens the steps that reviewed the old text](story-text-edit-reopens-reviews.feature)
 - [A citation prints an organization author whole and a person author inverted](story-citation-author-kinds.feature)
 - [A Story is opened by its web address or public id](story-by-address.feature)
+- [Story tools run from the command line and the hosted tools on the caller's own sign-in](parity-a08.feature)
 - [The newsroom screen lists the flags the copy-edit step waits on, and dismisses one with a reason](copy-edit-flags.feature)
 <!-- /generated:chapter-features -->

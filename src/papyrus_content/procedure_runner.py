@@ -1,7 +1,8 @@
 """The cloud procedure runner: executes a newsroom's published Tactus procedure for one request.
 
-A request names the publication (its AppSync endpoint and the SSM parameter holding its OpenAI key), the
-procedure key and the input. The runner loads the published version with its code and skill attachments,
+A request names the publication, the procedure key and the input. The queue that delivered it says which site it is for, and the site's
+own record (site_runtime_record.py) says where that site is: its AppSync endpoint, tenant, bucket and the SSM parameter holding its OpenAI key. While
+records are not required yet, a site without one runs on what the request carries. The runner loads the published version with its code and skill attachments,
 records a ProcedureRun through the newsroom's external-execution path, runs the procedure in a child process
 with a deadline inside the Lambda's own, and records the outcome. See docs/procedure-runner.md.
 """
@@ -16,10 +17,12 @@ import sys
 import tempfile
 import time
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
-from . import agent_context, agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, run_sweep, unusual_cost, wake_keys
+from . import (agent_context, agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, run_sweep, site_runtime_record, spend_estimates, spend_ledger,
+               unusual_cost, wake_keys)
 from .agent_gate import review_answers, run_context, run_end, story_write_gate
 from .cloud_procedures import (
     START_PROCEDURE_RUN_MUTATION, current_cloud_procedure_version, get_cloud_procedure_definition_by_key,
@@ -28,7 +31,7 @@ from .agent_policy import Gate, PolicyGate, PolicyNotLocated, PolicyUnreadable, 
 from .agent_policy.run_gate import RunDecision
 from .spend_brake import SpendBrake
 from .spend_stop import SpendStop, runner_timers
-from .policy_location import S3_BUCKET
+from .policy_location import S3_BUCKET, policy_owner_of
 from .model_cost import estimate_cost
 from .site_procedures import SKILL_SORT_KEY_PREFIX
 from .tenancy import TENANT_ID_ENVIRONMENT_VARIABLE, TenantError, validate_tenant_id
@@ -77,6 +80,14 @@ def validate_request(request: dict) -> dict:
             tenant_id = validate_tenant_id(tenant_id)
         except (TenantError, ValueError) as invalid:
             raise ProcedureNotRunnable("tenantId must be a valid publication tenant id") from invalid
+    policy_owner = request.get("policyOwner")
+    if policy_owner is not None:
+        try:
+            if not isinstance(policy_owner, str) or tenant_id:
+                raise ValueError("a policy owner is a string, and only an untenanted site names one")
+            policy_owner = validate_tenant_id(policy_owner)
+        except (TenantError, ValueError) as invalid:
+            raise ProcedureNotRunnable("policyOwner must be a valid site id, and only a wake with no tenantId names one") from invalid
     if site_bucket and not S3_BUCKET.match(site_bucket):
         raise ProcedureNotRunnable("siteBucket must be an S3 bucket name")
     deploy_app, deploy_branch = str(request.get("deployApp") or ""), str(request.get("deployBranch") or "")
@@ -94,7 +105,7 @@ def validate_request(request: dict) -> dict:
     return {"appsyncEndpoint": endpoint, "procedureKey": key, "wakeKey": wake_key, "openaiKeyParameter": parameter or None,
             "timeoutSeconds": None if timeout is None else min(timeout, MAX_TIMEOUT_SECONDS),
             "input": dict(request.get("input") or {}), "publicationId": str(request.get("publicationId") or ""),
-            "tenantId": tenant_id or None, "siteBucket": site_bucket or None, "deployApp": deploy_app or None, "deployBranch": deploy_branch or None, "siteOrigin": site_origin or None, "siteUrls": site_urls or None,
+            "tenantId": tenant_id or None, "policyOwner": policy_owner or None, "siteBucket": site_bucket or None, "deployApp": deploy_app or None, "deployBranch": deploy_branch or None, "siteOrigin": site_origin or None, "siteUrls": site_urls or None,
             "actorLabel": str(request.get("actorLabel") or "Papyrus procedure runner"),
             "trigger": request.get("trigger") if isinstance(request.get("trigger"), dict) else None,
             **({"settle": run_settle.EXPIRED} if settle_of(request) else {})}
@@ -175,7 +186,10 @@ def execute_in_child(workdir: Path, source_path: Path, inputs: dict, *, timeout_
     print(completed.stdout[-20000:])
     print(completed.stderr[-20000:], file=sys.stderr)
     if result_path.is_file():
-        return {**json.loads(result_path.read_text(encoding="utf-8")), "seconds": seconds}
+        result, logged = json.loads(result_path.read_text(encoding="utf-8")), model_usage.read_log(str(usage_log))
+        if len(logged) > len(result.get("usage") or []):   # a process the child started made calls of its own: only the log has them
+            result["usage"] = logged
+        return {**result, "seconds": seconds}
     return {"success": False, "error": f"the procedure process exited {completed.returncode} without a result", "usage": model_usage.read_log(str(usage_log)),
             "logTail": completed.stderr[-4000:], "seconds": seconds}
 
@@ -258,6 +272,8 @@ def usage_record(outcome: dict) -> tuple[dict | None, float | None]:
     for call in calls:
         if call.get("tier"):
             tiers[str(call["tier"])] = tiers.get(str(call["tier"]), 0) + 1
+    if estimate["estimatedUsd"]:
+        summary["estimatedUsd"] = estimate["estimatedUsd"]   # what the calls with no price count as against the budget; never part of the cost shown
     if tiers:
         summary["tiers"] = tiers   # the tier each model call was made for; the model is in `models` and on every call in `perCall`
     return {**summary, "perCall": calls[:MAX_RECORDED_CALLS], **extra}, estimate["costUsd"]
@@ -265,17 +281,56 @@ def usage_record(outcome: dict) -> tuple[dict | None, float | None]:
 
 def spend_of(request: dict, decision, usage: dict | None, cost_usd: float | None) -> dict | None:
     """What the ledger needs to count this run (``unusual_cost.spend_for_run``). None when the run made no model call or names no site."""
-    if not usage or not request.get("tenantId"):
+    if not usage or not policy_owner_of(request):
         return None
-    return unusual_cost.spend_for_run(tenant_id=request["tenantId"], responsibility=decision.responsibility,
+    return unusual_cost.spend_for_run(tenant_id=policy_owner_of(request), responsibility=decision.responsibility,
                                       document=decision.state.document if decision.state is not None else {}, cost_usd=cost_usd,
-                                      calls=usage.get("calls") or 0, unpriced_calls=usage.get("unpricedCalls", 0))
+                                      calls=usage.get("calls") or 0, unpriced_calls=usage.get("unpricedCalls", 0),
+                                      estimated_usd=usage.get("estimatedUsd", 0))
 
 
 def record_spend(table, client, result: dict, *, moment: datetime | None = None) -> dict | None:
     """Add a finished run's cost to the spend ledger, once, after judging it against its agent's history: an unusual cost, or one over the owner's per-run
     budget, raises one flag and stops nothing (unusual_cost.py). A run that made no model call adds nothing."""
     return unusual_cost.watch_run(table, client, result, moment=moment)
+
+
+def settle_reservation(table, request: dict, result: dict, *, receive_count: int, moment: datetime | None = None, client=None) -> None:
+    """After a wake is dealt with: nothing stays set aside for it. A run that was counted gave its reservation back with its cost (``spend_ledger.record_run``). One
+    that ended with nothing to count gets it back here, whether it succeeded, failed, was stopped at its time limit or was refused. One whose end an earlier
+    delivery recorded is counted at the cost on its run record. One that says nothing about its cost is charged what was set aside, because what it spent is not
+    known. A ledger that cannot be written leaves the money set aside, which can only stop work, until the brake gives it back as stale."""
+    tenant_id, run_id = request.get("tenantId"), result.get("runId")
+    if table is None or not tenant_id or not run_id or result.get("waiting") or result.get("released"):
+        return
+    if result.get("duplicate") and receive_count < run_settle.SETTLING_RECEIPT:
+        return   # another delivery of this wake has the run
+    moment = moment or datetime.now(timezone.utc)
+    ended_before = result.get("duplicate") or result.get("settled")
+    close = spend_ledger.charge_reservation if ended_before or result.get("usageReported") is False else spend_ledger.release_reservation
+    try:
+        if ended_before and count_from_run_record(table, client, tenant_id, str(run_id), moment=moment):
+            return
+        close(table, tenant_id=tenant_id, run_id=str(run_id), moment=moment)
+    except Exception as error:
+        print(json.dumps({"reservationNotSettled": str(run_id), "tenantId": tenant_id, "error": type(error).__name__}))
+
+
+def count_from_run_record(table, client, tenant_id: str, run_id: str, *, moment: datetime) -> bool:
+    """Replace a reservation that is still held with the real cost an earlier delivery wrote on the run record. False when there is no such cost to count."""
+    held = spend_ledger.held_reservation(table, tenant_id=tenant_id, run_id=run_id)
+    if held is None or client is None:
+        return False
+    try:
+        run = client.get_record_with_fields(run_settle.RUN_MODEL, run_id, "usage costUsd responsibility") or {}
+    except Exception:
+        return False   # a site whose API has no usage fields yet, or cannot be asked
+    usage = normalize_graphql_json_value(run.get("usage"))
+    if not isinstance(usage, dict) or not usage.get("calls"):
+        return False
+    return spend_ledger.record_run(table, tenant_id=tenant_id, responsibility=run.get("responsibility"), run_id=run_id, period=held.period,
+                                   cost_usd=Decimal(str(run.get("costUsd") or 0)) + Decimal(str(usage.get("estimatedUsd") or 0)), calls=int(usage["calls"]),
+                                   unpriced_calls=int(usage.get("unpricedCalls") or 0), moment=moment)
 
 
 def kept_wake(request: dict) -> dict[str, Any]:
@@ -342,9 +397,9 @@ def stop_for_answer(client, run_id: str, request: dict, decision, answer: review
 def policy_for(request: dict, client, s3: Callable[[], Any]) -> Gate:
     """The gate that reads this request's site policy. A request that does not say where the policy is gets the gate that refuses it: the run
     record is made first, and the refusal is recorded on it (`no_site_policy`), so the automation's run list shows it."""
-    if not (request.get("tenantId") and request.get("siteBucket")):
+    if not (policy_owner_of(request) and request.get("siteBucket")):
         return UnlocatedPolicy()   # the run is refused and recorded as a failed run, not raised before it has a record
-    return PolicyGate.for_site(client, s3=s3(), bucket=request["siteBucket"], tenant_id=request["tenantId"])
+    return PolicyGate.for_site(client, s3=s3(), bucket=request["siteBucket"], tenant_id=policy_owner_of(request))
 
 
 def handoff_of(request: dict) -> dict[str, str] | None:
@@ -383,6 +438,8 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
         if not run_settle.safe_to_repeat(request):
             return run_settle.record_unknown(client, run_id, existing_run, request, now=now)
         attempt = run_settle.REPEAT_ATTEMPT
+        if spend_brake is not None:
+            spend_brake.charge_unfinished(request, run_id)   # the attempt that died may have spent what was set aside for it; this one sets aside its own
     try:
         decision = policy.decide(request)   # the site's policy is read here, before anything is loaded or run
     except PolicyUnreadable as error:
@@ -410,8 +467,12 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
             request = {**request, "input": {**request["input"], review_answers.REVIEW_INPUT_KEY: answer.as_input()}}
     if decision.state is not None and decision.responsibility:   # a person's redirect reaches the run that it woke as steering (PPY-e6f31e)
         request = steering_input(request)
-    stop = spend_brake.stop_for(request, decision) if spend_brake is not None else None
+    estimate_usd = spend_estimates.estimated_usd(spend_estimates.PROCEDURE_RUN)
+    stop = spend_brake.stop_for(request, decision, estimate_usd=estimate_usd) if spend_brake is not None else None
     held = spend_stop.settle(client, run_id, request, decision, stop, waiting=waiting) if spend_stop is not None else None
+    if held is None and stop is None and spend_brake is not None:
+        stop = spend_brake.reserve(request, decision, run_id, estimate_usd=estimate_usd)
+        held = spend_stop.settle(client, run_id, request, decision, stop, waiting=False) if stop is not None and spend_stop is not None else None
     if held is not None:   # at the budget a paid wake waits for the next cycle, or this wake released the waiting ones
         return held
     if stop is not None:
@@ -516,6 +577,7 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
                                  summary=record["resultSummary"], error=None if succeeded else ended["error"], now=record["finishedAt"])
     return {"runId": run_id, "procedureKey": request["procedureKey"], "wakeKey": request["wakeKey"], "versionId": procedure["version"]["id"],
             **decision.run_fields(), "responsibility": decision.responsibility, "spend": spend_of(request, decision, usage, cost_usd),
+            "usageReported": "usage" in outcome or not outcome.get("success"),
             "runStatus": ended["runStatus"], "outcome": ended["outcome"], "outcomeReason": ended["outcomeReason"],
             "seconds": outcome.get("seconds"),
             "error": None if succeeded else ended["error"], "costUsd": cost_usd, "costRecorded": cost_recorded and "calls" in (usage or {}),
@@ -567,7 +629,7 @@ def child_environment(request: dict, openai_api_key: str | None) -> dict:
         environment["OPENAI_API_KEY"] = openai_api_key
     # Where the site's own store is, for a procedure that reads a site document (the announce agent reads the lists' settings). Never inherited from the runner's own process.
     environment.pop("PAPYRUS_SITE_BUCKET", None)   # the tenant id above is the request's own or absent; the bucket only goes with a tenant
-    if request.get("tenantId") and request.get("siteBucket"):
+    if policy_owner_of(request) and request.get("siteBucket"):
         environment["PAPYRUS_SITE_BUCKET"] = request["siteBucket"]
     # The site's public address, for a procedure that links to a Story (the announce agent's X post). Only a plain https origin is passed on.
     # The site's broadcast function, for a procedure that posts to X (the announce agent): named after the publication, which is the notifications plugin's site id.
@@ -624,6 +686,18 @@ def record_trigger_outcome(table, trigger: dict | None, result: dict) -> None:
                       ExpressionAttributeValues={":s": result.get("runStatus") or "failed", ":r": result.get("runId"),
                                                  ":f": utc_now(), ":e": result.get("error"),
                                                  ":o": result["outcome"], ":w": result.get("outcomeReason")})
+
+
+def record_rejected_site(open_table: Callable[[], Any], request: dict, rejected: agent_wakes.WakeSiteRejected) -> None:
+    """The failed outcome of a wake refused for its site: always in the runner's log, and on the trigger row when that row is the queue's own site's.
+    Nothing is written to the site the message declares, and no other row the message names is touched, because the message is not trusted."""
+    result = {"runStatus": "notRunnable", "runId": None, "outcome": "failed", "outcomeReason": run_outcomes.WAKE_SITE_REJECTED, "error": str(rejected)}
+    print(json.dumps({**result, "wakeKey": request.get("wakeKey"), "queueSite": rejected.queue_site}))
+    trigger = request.get("trigger") if isinstance(request.get("trigger"), dict) else {}
+    row_kind, _, rest = str(trigger.get("sk") or "").partition("#")
+    row_publication = rest.partition("#")[0]
+    if rejected.queue_site and row_kind == "TRIGGER" and re.search("[A-Za-z0-9]", row_publication) and agent_wakes.site_id(row_publication) == rejected.queue_site:
+        record_trigger_outcome(open_table(), trigger, result)
 
 
 def frees_a_slot(result: dict) -> bool:
@@ -695,9 +769,12 @@ def start_next_deferred(table, client, trigger: dict | None, *, send: Callable[[
 @request_meter.metered_handler("procedure-runner")
 def handler(event, context):
     """Lambda entry point: the consumer of the site's wake queue. A site switched to AgentCore has its wake run there (agentcore_host.py) while this
-    function holds the message; every other site's wake runs here. Either way the answer to the queue is `run_wake`'s."""
-    from . import agentcore_host
+    function holds the message; every other site's wake runs here. Either way the answer to the queue is `run_wake`'s. Invoked under its `check` alias it
+    runs no wake: it only checks a procedure's source (procedure_source_check.py)."""
+    from . import agentcore_host, procedure_source_check
 
+    if procedure_source_check.is_check_invocation(context):
+        return procedure_source_check.answer_check_request(event)
     runtime_arn = agentcore_host.runtime_for(event, os.environ)
     if runtime_arn:
         return agentcore_host.forward(event, context, runtime_arn=runtime_arn)
@@ -713,12 +790,22 @@ def run_wake(event, context):
     from .graphql_authoring import PapyrusGraphQLAuthoringClient
 
     request = agent_wakes.request_from_event(event)   # a message that is not a well-formed wake raises, and nothing is recorded
+    table_name = os.environ.get("TRIGGER_TABLE_NAME")
+
+    def open_table():
+        return boto3.resource("dynamodb").Table(table_name) if table_name else None
+
+    try:
+        queue_site = agent_wakes.require_the_queues_site(event, request)   # before anything of the request is used: the runner serves every site in the account
+        request = site_runtime_record.RECORDS.request_at_its_site(request, queue_site)   # where the site is comes from its own record when it has one
+    except agent_wakes.WakeSiteRejected as rejected:
+        record_rejected_site(open_table, request, rejected)
+        raise
     if isinstance(request.get("imageRound"), dict):   # a recorded round of pictures to make (images/round_wake.py): no procedure, no run record, the round is the record
         from .images import round_wake
 
         return round_wake.run_wake(request, event, context)
-    table_name = os.environ.get("TRIGGER_TABLE_NAME")
-    table = boto3.resource("dynamodb").Table(table_name) if table_name else None
+    table = open_table()
     trigger = request.get("trigger") if isinstance(request.get("trigger"), dict) else None
     client = None   # a run that spent anything had a client; a wake refused before one existed has no spend to record
     try:
@@ -755,9 +842,11 @@ def run_wake(event, context):
             raise
     print(json.dumps(result, default=str))
     if result.get("duplicate"):
+        settle_reservation(table, request, result, receive_count=agent_wakes.receive_count(event), client=client)
         return result   # the first delivery of this wake already recorded its trigger row and ran what follows a run
     record_trigger_outcome(table, trigger, result)
     record_spend(table, client, result)   # after the trigger row, so a ledger error never leaves a finished run's row looking unfinished
+    settle_reservation(table, request, result, receive_count=agent_wakes.receive_count(event), client=client)
     if frees_a_slot(result):
         start_next_deferred(table, client, trigger, send=agent_wakes.wake_sender())
     if result.get("skipped") or result.get("settled") or result.get("waiting") or result.get("released"):

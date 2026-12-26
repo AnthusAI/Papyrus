@@ -68,3 +68,12 @@ What the site measures and shows about readers.
 - [Subscription and notification analytics events](notifications-analytics.feature)
 - [The cookie notice is shown only where a visitor's region needs it](region-aware-consent.feature)
 - [The Alexa skill's privacy policy and terms pages](alexa-privacy-pages.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [Reader proposals run on the caller's own sign-in from the command line and the hosted tools](parity-a11.feature)
+- [Reader proposal holds, vote exclusions, alerts and the feedback export run on the caller's own sign-in](parity-a12.feature)
+<!-- /generated:chapter-features -->

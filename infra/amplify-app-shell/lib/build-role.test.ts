@@ -90,6 +90,9 @@ assert.deepEqual(actionsOf("WriteThisSitesServerLogs"), ["logs:CreateLogGroup", 
 assert.ok(resourcesJson("WriteThisSitesServerLogs").includes("log-group:/aws/amplify/") && !resourcesJson("WriteThisSitesServerLogs").includes("log-group:*"));
 // The scheduler step's existing grants stay: the queue address, the group's entries, the role handed to the scheduler.
 assert.ok(resourcesJson("WakeQueueAddress").includes("papyrus-machines-on-machines-agent-wakes.fifo"));
+assert.deepEqual(actionsOf("WriteThisSitesRuntimeRecord").sort(), ["ssm:GetParameter", "ssm:PutParameter"]);
+assert.equal(asList(bySid("WriteThisSitesRuntimeRecord").Resource).length, 1);
+assert.ok(resourcesJson("WriteThisSitesRuntimeRecord").includes("parameter/papyrus/sites/machines-on-machines/runtime") && !resourcesJson("WriteThisSitesRuntimeRecord").includes("*"), "only this site's own record");
 assert.ok(resourcesJson("SiteScheduleGroupEntries").includes("papyrus-machines-on-machines-agent-schedules/*"));
 // The new grants are read-only except the listener index and this site's Alexa parameters, and never touch identity services.
 for (const statement of grantedStatements.filter((candidate) => candidate.Effect === "Allow")) {

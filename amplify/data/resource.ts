@@ -1741,6 +1741,8 @@ const schema = a.schema({
       definition: a.json(),
       /** When the release found this agent's definition gone from Git and retired it (PPY-df3e74); empty while the definition is in Git. A retired agent is disabled and names no schedule; its registered copy stays as history. */
       definitionRetiredAt: a.datetime(),
+      /** The admin's approval of this agent's work as free (it calls no paid model): the digest of the procedure and definition approved (src/papyrus_content/agent_policy/free_work.py). Only the admin group writes it; without one that matches, the agent's runs count as paid. */
+      freeWorkApproval: a.string().authorization((allow) => [allow.group("editor").to(["read"]), allow.group(adminGroup).to(authoringOperations)]),
       inputTemplate: a.json(),
       limits: a.json(),
       createdBy: a.string(),
@@ -3368,7 +3370,7 @@ export function defineSiteData(pluginDefinitions: Record<string, unknown> = {}, 
   const hasPlugins = Object.keys(pluginDefinitions).length > 0;
   return defineData({
     name: "PapyrusCmsApi",
-    functions: sharedFunctions(),
+    functions: sharedFunctions(excludeModelGroups.includes("serverDoors") ? ["staffOperations", "adminOperations"] : []),
     schema: excludeModelGroups.length > 0
       ? schemaExcludingGroups(excludeModelGroups, pluginDefinitions)
       : hasPlugins ? schemaWithPlugins(pluginDefinitions) : leanSchema,

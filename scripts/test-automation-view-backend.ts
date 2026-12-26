@@ -29,6 +29,15 @@ assert.ok(today, "the base schema defines todayOverview");
 assert.match(today, /groups: \["editor", "admin"\]|groups: \["editor","admin"\]/, "editors and admins only");
 assert.ok(!/allow: public|allow: private|provider: apiKey|identityPool/.test(today), "no public, API-key or guest access");
 
+// The approval of an agent as free work is written by admins and read by editors.
+const approval = /freeWorkApproval: String[^\n]*(?:\n\s*\{allow[^\n]*)*/.exec(text)?.[0] ?? "";
+assert.ok(approval, "the base schema has Automation.freeWorkApproval");
+const approvalRules = Object.fromEntries([...approval.matchAll(/operations: \[([^\]]*)\], groups: \["(\w+)"\]/g)].map(([, operations, group]) => [group, operations]));
+assert.deepEqual(Object.keys(approvalRules).sort(), ["admin", "editor"], "no other group or provider reaches it");
+assert.equal(approvalRules.editor, "read", "an editor reads it only");
+assert.match(approvalRules.admin, /create, update/, "an admin writes it");
+assert.ok(!/allow: public|allow: private|allow: owner|provider: apiKey|identityPool/.test(approval), "no public, API-key or guest access");
+
 // Run now is a mutation for editors and admins only; no IAM, guest or API-key rule is declared on it.
 const mutation = /runAutomation\([^)]*\): AWSJSON[^\n]*/.exec(text)?.[0] ?? "";
 assert.ok(mutation, "the base schema defines runAutomation");
@@ -94,7 +103,7 @@ for (const field of ["title", "enabled", "trigger", "procedureKey", "inputTempla
 assert.ok(!/allow: public|allow: private|provider: apiKey|identityPool/.test(model), "no public, API-key or guest access");
 assert.match(model, /allow: groups, operations: \[read, create, update\], groups: \["editor"\]/, "editors read, create and update");
 assert.match(model, /allow: groups, operations: \[read, create, update, delete\], groups: \["admin"\]/, "admins also delete");
-assert.equal((model.match(/allow:/g) ?? []).length, 2, "only those two rules");
+assert.equal((model.replace(approval, "").match(/allow:/g) ?? []).length, 2, "only those two rules besides the approval field's own");
 
 // The Python client reads the same field list the model declares.
 const client = readFileSync(join(process.cwd(), "src/papyrus_content/graphql_authoring.py"), "utf8");

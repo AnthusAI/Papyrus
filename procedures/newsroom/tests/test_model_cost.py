@@ -55,9 +55,10 @@ def test_no_calls_means_no_cost_and_not_zero():
         assert estimate["costUsd"] is None and estimate["complete"] is False and estimate["calls"] == 0
 
 
-def test_bad_token_counts_count_as_zero():
-    assert mc.estimate_cost([call("many", None)])["costUsd"] == 0.0
-    assert mc.estimate_cost([{"model": "gpt-6-luna", "promptTokens": -5, "completionTokens": True}])["costUsd"] == 0.0
+def test_a_call_with_no_usable_token_counts_is_unpriced_and_counts_at_its_estimate():
+    for bad in (call("many", None), {"model": "gpt-6-luna", "promptTokens": -5, "completionTokens": True}):
+        estimate = mc.estimate_cost([bad])
+        assert estimate["costUsd"] is None and estimate["unpricedCalls"] == 1 and estimate["estimatedUsd"] > 0
 
 
 def test_the_price_table_is_data_so_a_new_model_needs_no_code(tmp_path):

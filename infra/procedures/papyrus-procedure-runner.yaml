@@ -115,13 +115,19 @@ Resources:
               - Sid: AgentModelKeyParameters
                 Effect: Allow
                 Action: ssm:GetParameter
-                # The model key of runs a site's change feeds start (PPY-8a374e): the parameter a site names in `agents.openAiKeyParameter`, carried on the wake. Each parameter the
+                # The model key of runs a site's change feeds start (PPY-8a374e): the parameter a site names in `agents.openAiKeyParameter`, named in the site's record. Each parameter the
                 # runner may read is named here, one ARN each, and nothing else under /papyrus/. The key is a SecureString under the AWS-managed alias/aws/ssm key,
                 # which needs no kms:Decrypt grant. A site that names another parameter is a change to this list, through Git and the release.
                 Resource:
                   - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/shipped/openai-api-key"
                   # The decision model's key (TYPESAFE_API_KEY) the section agent's site cyclotron decides with (PPY-fa51b5): the one shared key every routed site uses.
                   - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/shared/typesafe-api-key"
+              # Where each site is: its endpoint, tenant, bucket and key parameter names, written by the site's own deploy (site_runtime_record.py). The runner
+              # reads the record of the site whose queue delivered the wake, and refuses a message that disagrees with it.
+              - Sid: SiteRuntimeRecords
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/sites/*/runtime"
               - Sid: SiteAgentPolicyBody
                 Effect: Allow
                 Action: s3:GetObject
@@ -181,7 +187,7 @@ Resources:
                     dynamodb:LeadingKeys: ["MONITOR#*"]
               - Sid: SpendLedger
                 Effect: Allow
-                Action: [dynamodb:UpdateItem, dynamodb:PutItem, dynamodb:GetItem]
+                Action: [dynamodb:UpdateItem, dynamodb:PutItem, dynamodb:GetItem, dynamodb:Query]
                 Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${MonitoringTableName}"
                 # The one spend ledger (PPY-fa165c): a finished run's cost is added to its site's and its agent's counters, and a marker says the run was counted, in one
                 # transaction (a transaction needs no action of its own: each item is checked as the put or the update it is). Only keys that start with `SPEND#`.
@@ -254,6 +260,16 @@ Resources:
           # The account and partition a procedure's follow-up timers name (the site's schedule group, scheduler role and wake queue); the site comes from each wake.
           PAPYRUS_AWS_ACCOUNT_ID: !Ref AWS::AccountId
           PAPYRUS_AWS_PARTITION: !Ref AWS::Partition
+
+  # The hosted tools ask for a procedure file to be checked under this alias, and may invoke nothing else of this function. The runner reads the alias from the ARN
+  # it was invoked by, and there it only checks (procedure_source_check.py). It follows $LATEST, so a release changes the checker and the runner together.
+  RunnerCheckAlias:
+    Type: AWS::Lambda::Alias
+    Properties:
+      Name: check
+      Description: Checks a procedure's source for the hosted tools and runs nothing.
+      FunctionName: !Ref RunnerFunction
+      FunctionVersion: $LATEST
 
   RunnerInvokeConfig:
     Type: AWS::Lambda::EventInvokeConfig

@@ -19,11 +19,11 @@ Feature: Only the site's admin group reads the system through the papyrus tool
     Then the answer is the error "forbidden" naming the site's admin group
     And nothing was read from the build service or the ledger
 
-  Scenario: An editor's help does not list the system group
+  Scenario: An editor's help lists the system commands an editor may run and none of the admin group's reads
     Given a site with MCP and its builds configured
     And the person's sign-in carries the group "editor"
-    When the person runs "help" on the read tool
-    Then the help lists the stories group and not the system group
+    When the person runs "help system" on the read tool
+    Then the help lists "content list-published" and none of the admin group's system reads
 
   Scenario: The write tool refuses a system read
     Given a site with MCP and its builds configured

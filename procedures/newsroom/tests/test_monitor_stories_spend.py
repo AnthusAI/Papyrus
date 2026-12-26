@@ -75,7 +75,7 @@ def test_both_roles_may_read_the_site_policy_and_the_story_worker_may_write_only
         [body] = [statement for statement in statements if statement["Sid"] == "SiteAgentPolicyBody"]
         assert body["Action"] == "s3:GetObject" and body["Resource"][1] == "arn:${AWS::Partition}:s3:::*/tenants/*/site/agents/*"
     [ledger] = [statement for statement in worker if statement["Sid"] == "SpendLedger"]
-    assert set(ledger["Action"]) == {"dynamodb:UpdateItem", "dynamodb:PutItem", "dynamodb:GetItem"}
+    assert set(ledger["Action"]) == {"dynamodb:UpdateItem", "dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:Query"}
     assert ledger["Condition"] == {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["SPEND#*"]}}
 
 

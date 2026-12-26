@@ -37,6 +37,7 @@ from .semantic import PapyrusSemanticClient, semantic_state_key, semantic_versio
 from . import web_search_providers
 from papyrus_content.tenant_knowledge_keys import corpus_id_for_key, tenant_unique_id
 from papyrus_content.tenant_knowledge_keys import REFERENCE_FEED_KEY, SEMANTIC_NODE_FEED_KEY, SEMANTIC_RELATION_FEED_KEY, global_key
+from papyrus_content import model_usage, spend_estimates
 from papyrus_content.graphql_http import execute_graphql
 from papyrus_content.biblicus_runner import BiblicusCommandError, BiblicusOutputError, BiblicusRunner, resolve_biblicus_workdir
 from papyrus_content.biblicus_runtime import biblicus_corpus_catalog_path
@@ -3254,6 +3255,9 @@ def _generate_title_subtitle_llm(
     try:
         with urllib.request.urlopen(request, timeout=180) as response:
             parsed = json.loads(response.read().decode("utf-8"))
+        model_usage.record_response(parsed, agent="reference_title", model=model)
+        if payload.get("tools"):
+            model_usage.record_charge(spend_estimates.WEB_SEARCH, agent="reference_title", provider="openai")
     except urllib.error.HTTPError as error:
         body = error.read().decode("utf-8", errors="replace")
         lane = "web+LLM" if web_search_enabled else "tool-less"
@@ -3358,6 +3362,7 @@ def generate_quality_assessment(
     try:
         with urllib.request.urlopen(request, timeout=120) as response:
             parsed = json.loads(response.read().decode("utf-8"))
+        model_usage.record_response(parsed, agent="reference_quality", model=model)
     except urllib.error.HTTPError as error:
         body = error.read().decode("utf-8", errors="replace")
         raise RuntimeError(f"OpenAI quality assessment request failed: {error.code} {body[:400]}") from error
