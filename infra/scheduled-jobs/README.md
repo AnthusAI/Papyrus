@@ -23,5 +23,8 @@ npx cdk deploy ProjectionLock                                   # once per accou
 npx cdk deploy KnowledgeRun-shipped -c site=$SITE -c imageTag=<tag>
 ```
 
+The state machine is named `papyrus-<brand>-knowledge-run`. A deploy that changes the name replaces the machine; do these steps first:
+[Replacing the state machine](../../docs/knowledge-cloud-run.md#replacing-the-state-machine).
+
 Run a stage chain by hand with an execution name starting `manual-` (or `test-` to honour `failStage`):
 `aws stepfunctions start-execution --state-machine-arn <StateMachineArn> --name test-1 --input '{"publication":"shipped"}'`.

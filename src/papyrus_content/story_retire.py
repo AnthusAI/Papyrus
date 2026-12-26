@@ -146,19 +146,6 @@ def apply_retire(client, plan: RetirePlan, *, actor: str = DEFAULT_ACTOR, now: s
     )
 
 
-def print_plan(plan: RetirePlan, *, dry_run: bool) -> None:
-    verb = "dry run" if dry_run else "write"
-    action = "undo" if plan.undo else "retire"
-    if plan.unchanged:
-        print(f"stories\tretire\tunchanged\t{plan.lineage_id}\talready retired")
-        return
-    print(f"stories\tretire\t{action}\t{plan.lineage_id}\t{plan.slug} ({plan.item_type})\t{verb}")
-    for label, text in plan.changes:
-        print(f"stories\tretire\t{'would ' if dry_run else ''}{label}\t{text}")
-    if plan.note:
-        print(f"stories\tretire\tnote\t{plan.note}")
-
-
 def withdraw_announcements(client, lineage_id: str, actor: str) -> None:
     """After a Story is retired, take back what was announced about it (PPY-bf9d26): one line for each Delivery, saying what happened. A post that already went on X is deleted by the
     site's own X channel, which this command line does not hold: its line says NOT withdrawn and names the Delivery."""

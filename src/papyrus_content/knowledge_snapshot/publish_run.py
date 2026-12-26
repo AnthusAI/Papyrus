@@ -113,10 +113,6 @@ class NodeIndex:
         """The distinct current rows, existing and planned."""
         return list({id(row): row for rows in self._by_name.values() for row in rows}.values())
 
-    def rows(self) -> list[dict]:
-        """The distinct current rows, existing and planned."""
-        return list({id(row): row for rows in self._by_name.values() for row in rows}.values())
-
     def by_key(self, key: str) -> dict | None:
         return self._by_key.get(key)
 

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "event_id": "f33db70d-30fa-4e0e-9617-b83e1c2163c0",
+  "issue_id": "PPY-f350eaa4-f582-4378-b1b0-c54db18afd01",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T15:59:43.464Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Declare the packages the wheel imports at load",
+    "description": "The wheel imports pydantic, lxml, httpx, caducus and kanbus at module load without declaring them as dependencies (for example src/papyrus/operator/backends/local.py and src/papyrus_content/announcements/caducus_x.py); the last two are in the dev group only. Declare each, or move the import behind the feature that needs it. Check with a clean install of the built wheel.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+    "labels": [
+      "cleanup"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2"
+    }
+  }
+}

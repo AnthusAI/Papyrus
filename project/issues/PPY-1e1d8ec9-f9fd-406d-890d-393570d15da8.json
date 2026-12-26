@@ -1,0 +1,26 @@
+{
+  "id": "PPY-1e1d8ec9-f9fd-406d-890d-393570d15da8",
+  "title": "Faster and sealed tests: one CDK synth, a seeded projection test, no real network",
+  "description": "Five CDK synth tests are 1,309 of 3,035 recorded TypeScript test seconds; test_standard_frontend_incremental.py takes 97 seconds with random edits; tests attempt connections to real and made-up hosts. Synthesize once and share it, give the projection test a fixed seed and a smaller site, and refuse sockets in tests so a network read fails at once.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "labels": [
+    "cleanup"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T18:18:52.621169Z",
+  "updated_at": "2026-12-26T18:18:52.621811Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}

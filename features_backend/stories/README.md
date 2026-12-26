@@ -27,6 +27,7 @@ One ordered list of steps and one stored checklist per Story record what was don
 - [One definition of the Story procedure](story-procedure.feature)
 - [A site defines its own Story procedure](story-procedure-site.feature)
 - [The editorial checklist of a Story](story-checklist.feature)
+- [A checklist step's record says whether it needs a note](checklist-step-note-rule.feature)
 - [next-steps gives one answer about what remains](stories-next-one-answer.feature)
 - [A skipped step keeps the version it was skipped for](story-skip-carry.feature)
 - [Check what the newsroom already covers before pitching a lead](existing-coverage-lookup.feature)

@@ -139,6 +139,11 @@ def build_groups(workers: dict[str, int]) -> list[Group]:
                  "amplify/functions/mcp-oauth/test_store_transactions.py amplify/functions/mcp-oauth/test_connections.py "
                  "amplify/functions/mcp-tools/test_handler.py src/papyrus_content/mcp_story_atomic_test.py "
                  "src/papyrus_content/mcp_story_transaction_test.py src/papyrus_content/mcp_publish_request_test.py"),
+            Step("Function and script tests outside the test paths", "pytest -q amplify/functions/content-actions/rules_migration_deploy_test.py "
+                 "amplify/functions/content-actions/story_command_test.py scripts/parity_integrate_test.py scripts/curation-review/flow_test.py"),
+            Step("Staff sign-in and Reference neighbour tests, every case", "pytest -q amplify/functions/mcp-oauth/test_pending_staff.py "
+                 "amplify/functions/mcp-oauth/test_staff_provider.py amplify/functions/mcp-oauth/test_staff_renewal.py "
+                 "amplify/functions/content-actions/reference_neighbours_test.py"),
             Step("Python unit tests", f"pytest -q -n {unit_workers} --ignore=procedures/newsroom/tests/test_content_cli_live.py"),
         ], "python-unit (shards 0 and 1)"),
         Group("python-behave", [
@@ -148,6 +153,7 @@ def build_groups(workers: dict[str, int]) -> list[Group]:
         Group("python-checks", [
             Step("Biblicus is the released PyPI package",
                  "python -c \"import biblicus; assert 'site-packages' in biblicus.__file__, biblicus.__file__\" && biblicus --help > /dev/null"),
+            Step("Python lint finds no redefinition, undefined name or repeated key", "ruff check ."),
             Step("Pilot identifiers stay out of application logic", "python procedures/guards/check_pilot_identifiers.py"),
             Step("Procedure registry matches the procedure files", "python -m papyrus_content.procedure_registry"),
             Step("Pending Reference intake handler and concurrency", "pytest -vv procedures/newsroom/tests/test_reference_intake.py"),

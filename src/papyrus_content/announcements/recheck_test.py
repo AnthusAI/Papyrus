@@ -173,3 +173,50 @@ def test_saving_words_at_the_budget_keeps_the_save_and_says_the_check_did_not_ru
 
     assert answer.result["status"] == "saved" and answer.result["checks"]["stopped"] == "The AI budget is spent."
     assert deliveries.get(blocked["id"])["state"] == BLOCKED
+
+
+def test_a_correction_sets_its_model_call_aside_before_it_is_made_and_counts_it_after():
+    from papyrus_content.announcements.recheck_budget import CountedJudge
+
+    budget = BudgetWithRoom()
+    judge = CountedJudge(budget, "run-1", lambda: "the judge")
+    assert budget.set_aside_for == [] and judge.made is False
+    judge.settle()
+    assert budget.counted == []
+    assert judge() == "the judge"
+    judge.settle()
+    assert budget.set_aside_for == ["run-1"] and budget.counted == [("run-1", True)]
+
+
+def test_a_correction_at_the_budget_makes_no_call_and_is_refused_in_words():
+    from papyrus_content.announcements.recheck_budget import CountedJudge
+
+    judge = CountedJudge(BudgetWithRoom(stopped_with="The AI budget is spent."), "run-2", lambda: pytest.fail("the judge must not be made"))
+    with pytest.raises(BudgetStopped, match="AI budget is spent"):
+        judge()
+    judge.settle()
+
+
+from papyrus_content.announcements import recheck_budget as recheck_budget_module
+
+
+@pytest.mark.parametrize("environment, ledger_site, policy_owner_read", [
+    ({"PAPYRUS_TENANT_ID": "shipped"}, "shipped", "shipped"),
+    ({"PAPYRUS_POLICY_OWNER": "anth-us"}, "publication:anth-us", "anth-us"),
+])
+def test_a_function_counts_under_the_ledger_name_of_its_site_and_reads_the_policy_under_the_owner(monkeypatch, environment, ledger_site, policy_owner_read):
+    policy_reads = []
+
+    class RecordingPolicyStore:
+        def __init__(self, store):
+            pass
+
+        def read(self, owner):
+            policy_reads.append(owner)
+            return "the policy state"
+
+    monkeypatch.setattr("papyrus_content.agent_policy.store.AgentPolicyStore", RecordingPolicyStore)
+    monkeypatch.setattr("papyrus_content.site_store.SiteStore", lambda s3, bucket, catalogue: None)
+    monkeypatch.setattr("papyrus_content.agent_policy.run_gate.SiteCatalogue", lambda client: None)
+    budget = recheck_budget_module.budget_from_environment(object(), {**environment, "PAPYRUS_SITE_BUCKET": "bucket"}, table=object(), s3=object())
+    assert budget.site.tenant_id == ledger_site and policy_reads == [policy_owner_read]

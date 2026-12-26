@@ -50,6 +50,19 @@ async function main() {
   response = await post(rpc("tools/list"), "reader", { "mcp-protocol-version": "invalid" }); assert.equal(response.status, 400); assert.equal(calls, before);
   response = await post({ jsonrpc: "2.0", method: "notifications/initialized" }, "reader"); assert.equal(response.status, 202); assert.equal(await response.text(), "");
   response = await handler(new Request("https://example.test/api/mcp", { method: "GET", headers: { authorization: "Bearer reader", accept: "text/event-stream" } })); assert.equal(response.status, 405);
+  const failing = (failure: Error) => createMcpHandler<Principal>({ enabled: true, resourceMetadataUrl: "https://example.test/.well-known/oauth-protected-resource", verifyBearer: async () => ({ role: "staff" }),
+    listTools: async () => [{ name: "read", inputSchema: { type: "object" } }], callTool: async () => { throw failure; } });
+  const callFailing = (failure: Error) => failing(failure)(new Request("https://example.test/api/mcp", { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: "Bearer staff" }, body: JSON.stringify(rpc("tools/call", { name: "read", arguments: {} })) }));
+  const logged: string[] = [];
+  const originalError = console.error;
+  console.error = (line: unknown) => { logged.push(String(line)); };
+  const serviceFailure = Object.assign(new Error("The tools function did not answer: Unhandled (Runtime.OutOfMemory)."), { name: "ToolsServiceFailure" });
+  const reasoned = (await (await callFailing(serviceFailure)).json()).error;
+  const bare = (await (await callFailing(new Error("secret internal detail"))).json()).error;
+  console.error = originalError;
+  assert.equal(reasoned.code, -32603); assert.match(reasoned.message, /The tools function did not answer: Unhandled \(Runtime.OutOfMemory\)\. Repeat a read/);
+  assert.equal(bare.message, "Internal error"); assert.ok(!bare.message.includes("secret"));
+  assert.equal(logged.length, 2); assert.match(logged[0], /papyrus_mcp_call_failed/); assert.match(logged[0], /"tool":"read"/);
   const disabled = createMcpHandler<Principal>({ enabled: false, verifyBearer: async () => null, listTools: async () => [], callTool: async () => ({ content: [] }) });
   response = await disabled(new Request("https://example.test/api/mcp", { method: "POST" })); assert.equal(response.status, 404);
   console.log("MCP transport seeded checks passed");
