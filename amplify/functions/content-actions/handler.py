@@ -790,8 +790,11 @@ def run_freshness_check(*, may_schedule: bool = True) -> dict:
     jobs = publish_jobs_from_environment()
     if jobs is None:
         return {"ok": True, "skipped": "no projection lock table"}
-    for item_id in jobs.requeue_orphaned_deferred_tasks():
-        print(json.dumps({"event": "papyrus_deferred_task_requeued", "itemId": item_id}))
+    try:
+        for item_id in jobs.requeue_orphaned_deferred_tasks():
+            print(json.dumps({"event": "papyrus_deferred_task_requeued", "itemId": item_id}))
+    except Exception as error:  # noqa: BLE001 - looking for lost deferred tasks must never stop the measurement and the sweep below
+        print(json.dumps({"event": "papyrus_deferred_task_requeue_failed", "error": f"{type(error).__name__}: {error}"[:500]}))
     result = freshness_check(jobs)
     print(freshness_metric_line(result))
     if result["oldestMinutes"] >= SWEEP_AFTER_MINUTES or pass_paused_too_long(jobs, result):

@@ -1745,7 +1745,7 @@ STORY_OPERATIONS: tuple[Operation, ...] = (
         record({"lists": many(record({}))}, ("lists",)),
         ("not_found",),
         (Example({"story": "story-1", "change": "stage_entered"}, {"lists": []}),),
-        group="announcements", command_line=NOT_ON_THE_COMMAND_LINE, agent_rung="prepare",
+        group="announcements", command_line=NOT_ON_THE_COMMAND_LINE, agent_rung="draft",
         notes="Run only by the newsletter assembler's wake.",
     ),
     Operation(
