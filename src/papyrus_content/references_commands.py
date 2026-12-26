@@ -228,13 +228,30 @@ def references_list_predictions(flags: list[str]) -> None:
         print("references\tlist-predictions\t0")
 
 
+def _preview_monitor_auto_accept(options: dict[str, Any], site: str) -> None:
+    """``--monitor ID`` previews exactly what that monitor's pass would do for the publication named by ``--site``: its stored config, corpus, policy and since row. Writes nothing."""
+    from .monitoring_backfill import open_table
+    from .monitoring_router import RouterStore, preview_auto_accept
+    if not options.get("dry-run"):
+        raise ValueError("references accept-automatically --monitor only previews: add --dry-run.")
+    for flag in ("corpus-key", "positive-label", "start-bar", "floor-bar", "half-life-votes", "latency-quantile", "since"):
+        if options.get(flag) is not None:
+            raise ValueError(f"--{flag} cannot be combined with --monitor: the monitor's stored configuration decides it.")
+    client, _ = create_authoring_client()
+    result = preview_auto_accept(client, RouterStore(open_table()), str(options["monitor"]), site, now=datetime.now(timezone.utc))
+    print(json.dumps({"autoAccept": result["status"], "monitorId": options["monitor"], **result}))
+
+
 def references_auto_accept(flags: list[str]) -> None:
-    """``papyrus references accept-automatically --site KEY [--dry-run]``: the router's automatic acceptance (src/papyrus_content/auto_accept.py) against one site."""
+    """``papyrus references accept-automatically --site KEY [--dry-run [--since ISO_TIME | --monitor ID]]``: the router's automatic acceptance (src/papyrus_content/auto_accept.py) against one site."""
     from .auto_accept import validate_auto_accept, run_auto_accept
     options = parse_options(flags)
     site = normalize_string(options.get("site"))
     if not site:
         raise ValueError("references accept-automatically needs --site KEY.")
+    if options.get("monitor"):
+        _preview_monitor_auto_accept(options, site)
+        return
     policy_input: dict[str, Any] = {}
     for flag, key in (("start-bar", "startBar"), ("floor-bar", "floorBar"), ("half-life-votes", "halfLifeVotes"), ("latency-quantile", "latencyQuantile")):
         if options.get(flag) is not None:
@@ -247,11 +264,47 @@ def references_auto_accept(flags: list[str]) -> None:
     publication = {"publicationId": site, "corpusId": corpus_id_for_key(corpus_key),
                    "positiveLabel": normalize_string(options.get("positive-label")) or "include"}
     client, _ = create_authoring_client()
-    result = run_auto_accept(client, publication, policy, now=datetime.now(timezone.utc), dry_run=bool(options.get("dry-run")))
+    result = run_auto_accept(client, publication, policy, now=datetime.now(timezone.utc), dry_run=bool(options.get("dry-run")),
+                             assumed_since=normalize_string(options.get("since")))
     print(json.dumps({"autoAccept": result["status"], **result}))
     from .auto_accept import run_rule_backfill
     backfill = run_rule_backfill(client, publication, now=datetime.now(timezone.utc), dry_run=bool(options.get("dry-run")))
     print(json.dumps({"autoAccept": "rule-backfill", **backfill}))
+
+
+def references_undo_auto_accept(flags: list[str]) -> None:
+    """``papyrus references undo-automatic-acceptance --site KEY --since ISO_TIME --reason TEXT [--corpus-key KEY] [--apply] [--json]``.
+
+    Returns to pending the References the automatic acceptance accepted at or after ``--since`` and nobody decided since (``auto_accept.automatic_acceptances_since``).
+    Without ``--apply`` it only lists them. Each return is the signed-in person's own ``reopen`` with ``--reason`` as the note, so the site records who asked and why."""
+    from .auto_accept import automatic_acceptances_since
+    from .ideas.digest import parse_time
+    options = parse_options(flags)
+    site = normalize_string(options.get("site"))
+    since_text = normalize_string(options.get("since"))
+    reason = normalize_string(options.get("reason"))
+    if not site or not since_text or not reason:
+        raise ValueError("references undo-automatic-acceptance needs --site KEY, --since ISO_TIME and --reason TEXT.")
+    since = parse_time(since_text)
+    if since is None:
+        raise ValueError("--since must be a time such as 2026-12-26T00:00:00Z.")
+    apply = options.get("apply") is True
+    corpus_id = corpus_id_for_key(normalize_string(options.get("corpus-key")) or site)
+    client, _ = create_authoring_client()
+    listed = automatic_acceptances_since(client, corpus_id, since)
+    returned = []
+    for row in listed:
+        if apply:
+            newsroom_reference_actions.review_reference_curation_as_signed_in_person(
+                client.graphql, reference_id=str(row["id"]), action="reopen", note=reason, agent_label=_agent_option(options) or "undo-automatic-acceptance")
+        returned.append({"referenceId": row["id"], "title": row.get("title"), "acceptedAt": row.get("curationStatusUpdatedAt")})
+    result = {"corpusId": corpus_id, "since": since_text, "reason": reason, "dryRun": not apply, "matching": len(returned), "returnedToPending": len(returned) if apply else 0, "references": returned}
+    if options.get("json"):
+        print(json.dumps(result, indent=2))
+        return
+    for row in returned:
+        print(f"references\tundo-automatic-acceptance\t{'returned' if apply else 'would return'}\t{row['referenceId']}\t{row['title'] or ''}\t{row['acceptedAt']}")
+    print(f"references\tundo-automatic-acceptance\t{corpus_id}\t{'returned' if apply else 'would return'} {len(returned)}" + ("" if apply else "; add --apply to return them"))
 
 
 def references_accept_linked(flags: list[str]) -> None:

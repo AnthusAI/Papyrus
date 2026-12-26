@@ -82,10 +82,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-25"
       }
+    },
+    {
+      "id": "5ececc1a-04b0-47a4-b325-332082916f66",
+      "author": "unknown",
+      "text": "Dec 26, 6:00 AM ET (11:01Z) run on Machines on Machines, read only: ran once from the schedule at rung propose, ended asked / needs_a_person in 51 seconds, wrote nothing, sent no wakes, posted nothing. Today reads \"Hygiene: 1 open flag for a person\", the same single flag as Dec 25: the old X Delivery 1222bfec, overdue since Dec 17. No second flag for the same record and due time, and no deploy could-not-check flag. So the second sweep is quiet and right. Next: the other four sites, Shipped from its next deploy (the schedule step no longer stops on one agent, PR 3171), Anth.us and Threat Intelligence once 3148 (policy owner for a site with no tenant, merged) is released and their site records name policyOwner.\n",
+      "created_at": "2026-12-26T11:18:10.986426Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-26"
+      }
     }
   ],
   "created_at": "2026-12-24T05:36:56.784150Z",
-  "updated_at": "2026-12-25T19:40:36.554353Z",
+  "updated_at": "2026-12-26T11:18:11.000724Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
