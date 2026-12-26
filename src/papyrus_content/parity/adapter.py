@@ -81,6 +81,20 @@ def module_parts(moves: Iterable[WrappedMove]) -> ParityModuleParts:
                              {move.handler_name: move.handler for move in moves})
 
 
+COMMAND_LINE_ONLY_SENTENCES = (
+    "Operator command: runs on the command line only, with AWS credentials (papyrus --auth iam).",
+    "Writes to the site, so it runs on the command line only, with AWS credentials (papyrus --auth iam).",
+    "Runs on the command line only, signed in with papyrus login or with AWS credentials (papyrus --auth iam).",
+)
+
+
+def _help_for_the_signed_in_caller(help_text: str, declaration: ParityDeclaration) -> str:
+    sentence = f"Runs on the caller's own sign-in ({declaration.least_role} or above), on the command line after papyrus login and on the connector; AWS credentials are not needed."
+    for stale in COMMAND_LINE_ONLY_SENTENCES:
+        help_text = help_text.replace(stale, sentence)
+    return help_text
+
+
 def move_wrapped_verb(wrapped_verb: Verb, declaration: ParityDeclaration | None = None, *, paging: PagingRule | None = None,
                       seconds_on_the_connector: float = BATCH_SECONDS_ON_THE_CONNECTOR) -> WrappedMove:
     """The parts of one wrapped verb moved onto the caller's token. A declared file input or output names the function's own flag (``{argument: flag spelling}``)."""
@@ -124,7 +138,7 @@ def move_wrapped_verb(wrapped_verb: Verb, declaration: ParityDeclaration | None 
     flags.update({f"{name}Text": f"{spelling}-text" for name, spelling in declaration.file_inputs.items()})
     if paging:
         flags[CONTINUE_ARGUMENT] = CONTINUE_ARGUMENT
-    moved_verb = Verb(f"{wrapped_verb.noun}:{command_word}", wrapped_verb.noun, wrapped_verb.verb, wrapped_verb.stage, wrapped_verb.summary, wrapped_verb.help, wrapped_verb.examples,
+    moved_verb = Verb(f"{wrapped_verb.noun}:{command_word}", wrapped_verb.noun, wrapped_verb.verb, wrapped_verb.stage, wrapped_verb.summary, _help_for_the_signed_in_caller(wrapped_verb.help, declaration), wrapped_verb.examples,
                       sub_noun=wrapped_verb.sub_noun, lane=EDITORIAL, positionals=tuple(Positional(argument_name(item.name), item.label, item.variadic) for item in wrapped_verb.positionals),
                       flags=flags, required=tuple(name for name in required if name not in file_arguments),
                       body=BODY_ARGUMENT if single_body else "", guide=wrapped_verb.guide,

@@ -19,7 +19,7 @@ VERBS: tuple[Verb, ...] = (
          "Read one procedure (automation) by its id: its trigger, input, limits, router link and last run.", ("papyrus procedures show daily-digest",), positionals=(RID,)),
     Verb("procedures:runs-list", "procedures", "list", "Discover", "List a procedure's recent runs.",
          "List a procedure's recent runs, newest first, with outcome, cost and the Story each touched, and the runs of the same procedure that another automation started. The site returns "
-         "its ten most recent; --limit N (1 to 10) asks for fewer.", ("papyrus procedures runs list daily-digest --limit 5",), positionals=(RID,), sub_noun="runs"),
+         "its ten most recent; --limit N (1 to 10) asks for fewer. For the runs of a job a person started, give job: and its kind.", ("papyrus procedures runs list daily-digest --limit 5", "papyrus procedures runs list job:catch-up"), positionals=(RID,), sub_noun="runs"),
     Verb("procedures:runs-show", "procedures", "show", "Discover", "Read one run, with what it wrote and its conduct.",
          "Read one run by its run id: status, outcome, cost, tools used, and what it wrote in order and in words. A run that did not complete, or whose agent does not list its writes, "
          "has none to show; a note says why. `conduct` is what the run asked the gate for and the answers (the refused ones apart), its writes by record and version, and what it would have done at "

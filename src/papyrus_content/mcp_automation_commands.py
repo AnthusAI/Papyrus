@@ -296,12 +296,28 @@ class StaffAutomationCommands:
 
     def procedure_runs(self, principal, *, id: str, limit: int | None = None) -> dict:
         from .automations import DEFAULT_RUN_LIMIT
+        from .job_kinds import is_job_key
 
+        if is_job_key(id):
+            return {"runs": self._runs_of_a_job_kind(id, limit or DEFAULT_RUN_LIMIT), "outsideRuns": [], "outsideNotice": None}
         overview = self._overview(principal, id, limit)
         if overview.get("monitoring") not in (None, "ready"):
             raise _tools().Unavailable(f"The run history needs the monitoring table: {overview.get('monitoring')}.")
         item = self._only(overview.get("automations") or [], id)
         return {"runs": (item.get("runs") or [])[:limit or DEFAULT_RUN_LIMIT], "outsideRuns": item.get("outsideRuns") or [], "outsideNotice": item.get("outsideNotice")}
+
+    def _runs_of_a_job_kind(self, key: str, limit: int) -> list[dict]:
+        """The newest runs of ``job:<kind>``. A job has no automation and no trigger row, so the caller's own token reads its run records by index."""
+        from .automations import run_entry
+        from .job_kinds import discovered_kinds, records
+
+        kinds = {kind.procedure_key: kind for kind in discovered_kinds().values()}
+        kind = kinds.get(key)
+        if kind is None:
+            raise _tools().NotFound(f"There is no job kind {_tools()._shown(key)}. The kinds are: {', '.join(sorted(kinds))}.")
+        rows = records.newest_runs(self.client, kind, getattr(self.client, "tenant_id", None), limit)
+        return [{**run_entry({"runId": row["id"], "startedAt": row.get("startedAt") or row.get("requestedAt"), "requestedBy": row.get("requestedBy")}, row),
+                 "origin": "manual", "reason": row.get("resultSummary")} for row in rows]
 
     def procedure_run_get(self, principal, *, run: str) -> dict:
         from . import agent_poke_in, agent_run_conduct, agent_run_undo, automations

@@ -6,6 +6,7 @@ import type { Schema } from "../../data/resource";
 import { claimGroups } from "../../../lib/staff-groups";
 import { assertWakeKey, isAlreadyCreated, runIdForWakeKey } from "./wake-key";
 import { readRunBody, writeRunBody } from "../shared/run-bodies";
+import { refuseJobKey } from "./job-key";
 
 type DataClient = ReturnType<typeof generateClient<Schema>>;
 type DataClientErrors = Array<{ message?: string | null } | string | null> | null | undefined;
@@ -118,6 +119,7 @@ async function saveProcedureDefinition(getClient: () => Promise<DataClient>, eve
   const input = objectValue(event.arguments.input);
   const id = normalizeOptionalString(input.id);
   const procedureKey = normalizeRequiredString(input.procedureKey, "input.procedureKey");
+  refuseJobKey(procedureKey);
   const recordId = id ?? `procedure-definition-${safeId(procedureKey)}`;
   const existing = await (async () => {
     if (id) return await getOptionalRecord(client.models.ProcedureDefinition, id, "ProcedureDefinition");
@@ -240,6 +242,7 @@ async function startProcedureRun(getClient: () => Promise<DataClient>, event: Pr
     ? await getRequiredRecord(client.models.ProcedureDefinition, procedureId, "ProcedureDefinition")
     : await getProcedureDefinitionByKey(client, procedureKey);
   if (!definition) throw new Error(`Procedure ${procedureKey ?? procedureId ?? "unknown"} was not found.`);
+  refuseJobKey(definition.procedureKey);
   if (!normalizeOptionalBoolean(definition.enabled, true)) {
     throw new Error(`Procedure ${definition.procedureKey} is disabled.`);
   }

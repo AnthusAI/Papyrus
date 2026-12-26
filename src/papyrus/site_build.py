@@ -28,7 +28,7 @@ TASKS = {
     "sync-schedules": Task(("procedures", "sync-schedules"), ("brand",)),
     "write-listeners": Task(("procedures", "write-listeners")),
     "publish-design-system": Task(("figures", "publish-design-system"), ("reason", "author-label"), directory=True),
-    "export-published": Task(("system", "content", "export-published"), ("out",), ("drafts", "clean")),
+    "export-published": Task(("system", "content", "export-published"), ("out",), ("drafts", "clean"), function="system_cli:content_export_published"),
     "upload-preview": Task(("system", "deployments", "upload-preview"), ("dir", "prefix")),
 }
 
