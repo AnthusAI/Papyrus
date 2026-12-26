@@ -100,9 +100,9 @@ def step_timer(context):
     context.knowledge_start_site.jobs.fire_timer()
 
 
-@then("the knowledge run start pipeline of the site was started once with only its publication")
+@then("the knowledge run start pipeline of the site was started once with no input")
 def step_started_once(context):
-    assert context.knowledge_start_site.jobs.step_functions.start_calls == [{"stateMachineArn": KNOWLEDGE_RUN_ARN, "name": RUN_ID, "input": json.dumps({"publication": SITE})}]
+    assert context.knowledge_start_site.jobs.step_functions.start_calls == [{"stateMachineArn": KNOWLEDGE_RUN_ARN, "name": RUN_ID, "input": "{}"}]
 
 
 @then("the knowledge run start pipeline was never started")

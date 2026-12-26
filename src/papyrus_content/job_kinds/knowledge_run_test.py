@@ -17,7 +17,7 @@ from papyrus_content.job_kinds.runner import JobNotRunnable
 
 KIND = discovered_kinds()["knowledge-run"]
 RUN_ID = "job-knowledge-run-000001"
-GOLDEN_CALL = {"stateMachineArn": KNOWLEDGE_RUN_ARN, "name": RUN_ID, "input": json.dumps({"publication": SITE})}
+GOLDEN_CALL = {"stateMachineArn": KNOWLEDGE_RUN_ARN, "name": RUN_ID, "input": "{}"}
 
 
 def knowledge_site(**options):

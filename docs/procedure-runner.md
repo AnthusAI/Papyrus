@@ -566,7 +566,7 @@ next budget cycle: at the budget it ends as `budget_reached` and does not start 
 was asked for and whether its cost limit is reached.
 
 **The knowledge run** (`knowledge runs start`, kind `knowledge-run`) is an admin's and is done by the site's knowledge pipeline, not in the runner. The runner takes the pipeline's
-name from the ARN of the queue that delivered the wake (`papyrus-<site>-knowledge-run`), and sends it only the site's own publication, under the run's id as the execution's name. So a
+name from the ARN of the queue that delivered the wake (`papyrus-<site>-knowledge-run`), and sends it no input, so the machine runs for its own publication (the one its weekly run uses), under the run's id as the execution's name. So a
 caller cannot name another pipeline or a stage, and one run is started once. The runner then sets a follow-up timer and looks every half hour whether the pipeline has ended. When it
 has, the runner closes the run and replaces the money set aside with the cost the pipeline recorded, or charges what was set aside when it recorded none. A run that has not ended
 after 61 hours is closed as `unknown` with the reason `expired`, and charged. A site with no pipeline of that name gets `not_available` and pays nothing. The runner's role has two
