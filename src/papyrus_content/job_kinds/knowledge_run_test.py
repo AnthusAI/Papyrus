@@ -12,11 +12,14 @@ from papyrus_content.agent_wakes import WakeSiteRejected
 from papyrus_content.door_ops.door_fakes import SITE
 from papyrus_content.job_kinds import discovered_kinds, records
 from papyrus_content.job_kinds.fakes import ADMIN_PERSON, EDITOR_PERSON, KNOWLEDGE_RUN_ARN, QUEUE_ARN, READER, JobSite, ServiceRefusal
-from papyrus_content.job_kinds.pipeline import KnowledgePipeline
+from papyrus_content.job_kinds.pipeline import KnowledgePipeline, NotTheExecutionOfAJob
 from papyrus_content.job_kinds.runner import JobNotRunnable
 
 KIND = discovered_kinds()["knowledge-run"]
 RUN_ID = "job-knowledge-run-000001"
+RUN_EXECUTION_ARN = f"arn:aws:states:us-east-1:123456789012:execution:papyrus-{SITE}-knowledge-run:{RUN_ID}"
+OTHER_SITES_QUEUE_ARN = "arn:aws:sqs:us-east-1:123456789012:papyrus-another-site-agent-wakes.fifo"
+SCHEDULED_EXECUTION = "3f1c9a52-7f0e-4c1b-9d57-2a6f0c8e4b11"
 GOLDEN_CALL = {"stateMachineArn": KNOWLEDGE_RUN_ARN, "name": RUN_ID, "input": json.dumps({"publication": SITE})}
 
 
@@ -290,3 +293,180 @@ def test_a_message_with_no_queue_named_is_not_run():
         with pytest.raises((WakeSiteRejected, procedure_runner.ProcedureNotRunnable)):
             site.deliver(queue_arn=arn)
     assert site.step_functions.start_calls == []
+
+
+def stop_call(cause):
+    return {"executionArn": RUN_EXECUTION_ARN, "cause": cause}
+
+
+def expired(**options):
+    site, run = started(**options)
+    move_the_start_back(run, KIND.longest_seconds)
+    return site, run
+
+
+def canceled(**options):
+    site, run = started(**options)
+    site.cancel(RUN_ID, ADMIN_PERSON)
+    return site, run
+
+
+STATES_THAT_STOP = {"job expired": expired, "job cancelled": canceled}
+
+
+def test_an_expired_run_has_its_own_execution_stopped_and_is_charged_what_was_set_aside():
+    site, run = expired()
+    recorded(run, calls=2, cost_usd=0.02)
+    site.fire_timer()
+    assert site.step_functions.stop_calls == [stop_call("job expired")] and site.step_functions.executions[RUN_EXECUTION_ARN]["status"] == "ABORTED"
+    assert (run["runStatus"], run["outcome"], run["outcomeReason"]) == ("failed", "unknown", "expired")
+    assert site.committed_usd() == Decimal("0.50") and site.reserved_usd() == 0 and len(site.scheduler.entries) == 1
+
+
+def test_a_run_the_door_closed_as_expired_has_its_execution_stopped_when_its_timer_comes():
+    site, run = started()
+    run.update(runStatus="failed", outcome="unknown", outcomeReason="expired")
+    site.fire_timer()
+    assert site.step_functions.stop_calls == [stop_call("job expired")] and site.committed_usd() == Decimal("0.50")
+
+
+@pytest.mark.parametrize("usage, cost_usd, counted", [
+    (None, None, "0.50"), ({"calls": 0}, None, "0.50"), ({"calls": 0, "stoppedFor": "canceled"}, None, "0"), ({"calls": 3}, 0.21, "0.21"), ({"calls": 3, "estimatedUsd": 0.2}, 0.1, "0.3"),
+])
+def test_a_canceled_run_is_stopped_closed_and_counted_at_its_recorded_cost_or_charged_when_none_is_recorded(usage, cost_usd, counted):
+    site, run = canceled()
+    if usage is not None:
+        recorded(run, cost_usd=cost_usd, **usage)
+    site.fire_timer()
+    assert site.step_functions.stop_calls == [stop_call("job cancelled")] and site.step_functions.executions[RUN_EXECUTION_ARN]["status"] == "ABORTED"
+    assert (run["runStatus"], run["outcome"], run["outcomeReason"]) == ("completed", "nothing", "canceled") and run["finishedAt"] and "ada@example.test" in run["resultSummary"]
+    assert site.committed_usd() == Decimal(counted) and site.reserved_usd() == 0 and len(site.scheduler.entries) == 1
+    site.fire_timer()
+    assert len(site.step_functions.stop_calls) == 1 and site.committed_usd() == Decimal(counted) and run["outcomeReason"] == "canceled"
+    assert site.start(KIND.key, {}, ADMIN_PERSON)["ok"] is True
+
+
+@pytest.mark.parametrize("cause", STATES_THAT_STOP)
+def test_a_stop_that_was_made_before_the_run_could_be_closed_still_ends_the_run_as_it_should(cause):
+    site, run = STATES_THAT_STOP[cause]()
+    site.step_functions.end_all("ABORTED")
+    site.fire_timer()
+    assert run["outcomeReason"] == {"job expired": "expired", "job cancelled": "canceled"}[cause] and site.committed_usd() == Decimal("0.50")
+
+
+def test_a_pipeline_that_finished_before_the_cancel_was_seen_is_not_stopped_and_not_called_canceled():
+    site, run = canceled()
+    recorded(run, calls=1, cost_usd=0.03)
+    site.step_functions.end_all("SUCCEEDED")
+    site.fire_timer()
+    assert site.step_functions.stop_calls == [] and (run["runStatus"], run["outcome"]) == ("completed", "acted")
+
+
+@pytest.mark.parametrize("cause", STATES_THAT_STOP)
+def test_an_execution_that_is_gone_by_the_time_it_is_stopped_is_as_good_as_stopped(cause):
+    site, run = STATES_THAT_STOP[cause]()
+    site.step_functions.stop_failure = ServiceRefusal("ExecutionDoesNotExist")
+    site.fire_timer()
+    assert run["finishedAt"] and len(site.step_functions.stop_calls) == 1 == len(site.scheduler.entries)
+
+
+def test_a_canceled_run_that_could_not_be_stopped_stays_open_and_is_tried_again():
+    site, run = canceled()
+    site.step_functions.stop_failure = ServiceRefusal("ThrottlingException")
+    assert site.fire_timer()["runStatus"] == "running" and run["runStatus"] == "running" and site.reserved_usd() == Decimal("0.50")
+    site.step_functions.stop_failure = None
+    site.fire_timer()
+    assert site.step_functions.stop_calls == [stop_call("job cancelled")] * 2 and run["outcomeReason"] == "canceled"
+
+
+def test_an_expired_run_that_could_not_be_stopped_is_closed_and_charged_at_once_and_the_stop_is_tried_for_a_day():
+    site, run = expired()
+    site.step_functions.stop_failure = ServiceRefusal("ThrottlingException")
+    site.fire_timer()
+    assert run["outcomeReason"] == "expired" and site.committed_usd() == Decimal("0.50") and site.reserved_usd() == 0 and len(site.scheduler.entries) == 2
+    site.fire_timer()
+    assert len(site.step_functions.stop_calls) == 2 and len(site.scheduler.entries) == 3 and site.committed_usd() == Decimal("0.50")
+    move_the_start_back(run, 24 * 3600)
+    site.fire_timer()
+    assert len(site.step_functions.stop_calls) == 3 and len(site.scheduler.entries) == 3
+
+
+@pytest.mark.parametrize("cause", STATES_THAT_STOP)
+def test_a_hold_does_not_keep_an_expired_or_canceled_run_spending_and_its_record_waits_for_the_end_of_the_hold(cause):
+    site, run = STATES_THAT_STOP[cause]()
+    site.world.newsroom_hold = {"held": True, "since": None}
+    writes = len(site.world.run_writes)
+    site.fire_timer()
+    assert site.step_functions.stop_calls == [stop_call(cause)] and len(site.world.run_writes) == writes and run["runStatus"] == "running"
+    site.world.newsroom_hold = {"held": False, "since": None}
+    site.fire_timer()
+    assert run["outcomeReason"] == {"job expired": "expired", "job cancelled": "canceled"}[cause]
+
+
+def test_a_run_that_is_neither_expired_nor_canceled_is_never_stopped():
+    site, run = started()
+    for status in ("RUNNING", "SUCCEEDED"):
+        site.step_functions.end_all(status)
+        site.fire_timer()
+    assert run["outcome"] == "acted" and site.step_functions.stop_calls == []
+
+
+def rename_the_run(site, run, name):
+    site.world.runs[name] = {**run, "id": name}
+
+
+FORGED_WAKES = {
+    "another site": lambda body: body["request"].update(publicationId="another-site"),
+    "a scheduled execution": lambda body: body["request"]["job"].update(runId=SCHEDULED_EXECUTION),
+    "an operator's execution": lambda body: body["request"]["job"].update(runId="manual-20261226T000000"),
+    "another state machine's execution": lambda body: body["request"]["job"].update(runId=f"arn:aws:states:us-east-1:123456789012:execution:other:{RUN_ID}"),
+    "a state machine in the job": lambda body: body["request"]["job"].update(stateMachineArn="arn:aws:states:us-east-1:123456789012:stateMachine:other"),
+    "an execution in the job": lambda body: body["request"]["job"].update(executionArn="arn:aws:states:us-east-1:123456789012:execution:other:job-other-000001"),
+    "a queue in the job": lambda body: body["request"]["job"].update(queueArn=OTHER_SITES_QUEUE_ARN),
+    "a site in the input": lambda body: body["request"]["job"]["input"].update(site="another-site"),
+    "an execution in the input": lambda body: body["request"]["job"]["input"].update(executionArn="arn:aws:states:us-east-1:123456789012:execution:other:job-other-000001"),
+}
+
+
+@pytest.mark.parametrize("forged", FORGED_WAKES)
+@pytest.mark.parametrize("cause", STATES_THAT_STOP)
+def test_threat_a_forged_wake_never_stops_anything(cause, forged):
+    site, run = STATES_THAT_STOP[cause]()
+    before = dict(run)
+    with pytest.raises((WakeSiteRejected, JobNotRunnable)):
+        site.fire_timer(change=FORGED_WAKES[forged])
+    assert site.step_functions.stop_calls == [] and run == before
+
+
+@pytest.mark.parametrize("cause", STATES_THAT_STOP)
+def test_threat_a_wake_put_on_another_sites_queue_stops_nothing(cause):
+    site, _run = STATES_THAT_STOP[cause]()
+    with pytest.raises(WakeSiteRejected):
+        site.give_the_runner(json.loads(site.scheduler.entries[-1]["Target"]["Input"]), 1, OTHER_SITES_QUEUE_ARN)
+    assert site.step_functions.stop_calls == []
+
+
+@pytest.mark.parametrize("name", [SCHEDULED_EXECUTION, "manual-20261226T000000", f"other:{RUN_ID}", "job-", "job-*"])
+@pytest.mark.parametrize("cause", STATES_THAT_STOP)
+def test_threat_an_execution_not_named_as_a_job_is_not_stopped_even_when_a_run_record_has_its_name(cause, name):
+    site, run = STATES_THAT_STOP[cause]()
+    rename_the_run(site, run, name)
+    site.step_functions.executions[RUN_EXECUTION_ARN.replace(RUN_ID, name)] = {"status": "RUNNING", "input": "{}"}
+    with pytest.raises(NotTheExecutionOfAJob):
+        site.fire_timer(change=lambda body: body["request"]["job"].update(runId=name))
+    assert site.step_functions.stop_calls == []
+
+
+@pytest.mark.parametrize("cause", STATES_THAT_STOP)
+def test_threat_names_beside_the_job_are_ignored_and_only_the_queues_own_job_execution_is_stopped(cause):
+    site, _run = STATES_THAT_STOP[cause]()
+    site.fire_timer(change=lambda body: body["request"].update(
+        queueArn=OTHER_SITES_QUEUE_ARN, stateMachineArn="arn:aws:states:us-east-1:123456789012:stateMachine:other", executionArn=f"other:{SCHEDULED_EXECUTION}", cause="something else"))
+    assert site.step_functions.stop_calls == [stop_call(cause)]
+
+
+@pytest.mark.parametrize("name", [SCHEDULED_EXECUTION, "manual-1", "test-1", "", None, "job-", "xjob-knowledge-run-000001", f"{RUN_ID}:x", f"{RUN_ID}\n", f"../{RUN_ID}"])
+def test_threat_the_pipeline_makes_no_stop_call_for_a_name_that_is_not_a_jobs_run_id(name, monkeypatch):
+    monkeypatch.setattr(KnowledgePipeline, "_client", staticmethod(lambda: pytest.fail("Step Functions was called")))
+    with pytest.raises(NotTheExecutionOfAJob):
+        KnowledgePipeline.of_queue(QUEUE_ARN).stop_execution(name, "job expired")
