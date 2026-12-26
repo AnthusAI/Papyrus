@@ -127,6 +127,7 @@ class ListRun:
     added: list[str] | None = None
     left_out: dict[str, str] | None = None
     removed: list[str] | None = None
+    refreshed: list[str] | None = None   # the Stories whose entry was written again because the Story changed
     would_add: list[str] | None = None
     version: int | None = None
     note: str = ""
@@ -150,7 +151,7 @@ def blurb_of(story: Qualified) -> str:
 
 def pick_of(story: Qualified) -> Pick:
     blurb = blurb_of(story)
-    return Pick(story=story.lineage, url=story.url, blurb=blurb, stars=story.candidate.stars, source=story.source, picture=picture_address(blurb))
+    return Pick(story=story.lineage, url=story.url, blurb=blurb, stars=story.candidate.stars, source=story.source, picture=picture_address(blurb), shows_picture=story.candidate.stars >= PICTURE_STARS)
 
 
 def _utc(moment: datetime) -> str:
@@ -356,7 +357,7 @@ def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id:
     if delivery.get("state") == records.DRAFTED and delivery.get("textKey"):
         delivery = deliveries.mark_ready(delivery, by=by, now=now)
     version = int(filled.saved.row["version"]) if filled.wrote else None
-    return ListRun(list_id, issue=key, delivery=delivery["id"], added=filled.added, left_out=filled.left_out, removed=filled.removed, version=version, code=FILLED_CODE if filled.wrote else NOTHING_NEW_CODE)
+    return ListRun(list_id, issue=key, delivery=delivery["id"], added=filled.added, left_out=filled.left_out, removed=filled.removed, refreshed=filled.refreshed, version=version, code=FILLED_CODE if filled.wrote else NOTHING_NEW_CODE)
 
 
 def _last_issue(assembly: Assembly, services: Services, list_id: str, besides: str) -> str | None:
@@ -370,7 +371,7 @@ def _dry_result(list_id: str, key: str, delivery: Mapping[str, Any], filled: Fil
     note = "Dry run: nothing was written."
     if filled.too_big_for_people:
         note += " The issue is still over its size limit with only the slots a person wrote or pinned, so those need a person's edit."
-    return ListRun(list_id, issue=key, delivery=delivery["id"], added=filled.added, left_out=filled.left_out, removed=filled.removed, would_trim=filled.trimmed, would_keep=filled.kept, note=note, code="dry_run")
+    return ListRun(list_id, issue=key, delivery=delivery["id"], added=filled.added, left_out=filled.left_out, removed=filled.removed, refreshed=filled.refreshed, would_trim=filled.trimmed, would_keep=filled.kept, note=note, code="dry_run")
 
 
 def _result(services: Services, list_id: str, key: str, delivery: Mapping[str, Any], filled: Filled, *, by: str, now: str) -> ListRun:
@@ -382,7 +383,7 @@ def _result(services: Services, list_id: str, key: str, delivery: Mapping[str, A
     version = int(saved.row["version"]) if filled.wrote else None
     code = FILLED_CODE if filled.wrote else NOTHING_NEW_CODE
     note = "The issue is over its size limit with only the slots a person wrote or pinned: those need a person's edit." if filled.too_big_for_people else ""
-    return ListRun(list_id, issue=key, delivery=delivery["id"], added=filled.added, left_out=filled.left_out, removed=filled.removed, version=version, code=code, note=note)
+    return ListRun(list_id, issue=key, delivery=delivery["id"], added=filled.added, left_out=filled.left_out, removed=filled.removed, refreshed=filled.refreshed, version=version, code=code, note=note)
 
 
 def summary_of(done: Sequence[ListRun]) -> str:
@@ -394,8 +395,8 @@ def summary_of(done: Sequence[ListRun]) -> str:
             parts.append(f"{item.list_id}: cancelled {', '.join(item.cancelled)}, which never went, and carried its Stories forward")
         if item.would_add is not None:
             parts.append(f"{item.list_id}: {item.note} ({len(item.would_add)} Stories would be added)")
-        elif item.added or item.removed:
-            parts.append(f"{item.list_id}: added {len(item.added or [])}, took out {len(item.removed or [])}" + (f", left out {len(item.left_out)}" if item.left_out else ""))
+        elif item.added or item.removed or item.refreshed:
+            parts.append(f"{item.list_id}: added {len(item.added or [])}, took out {len(item.removed or [])}" + (f", updated {len(item.refreshed)}" if item.refreshed else "") + (f", left out {len(item.left_out)}" if item.left_out else ""))
         else:
             parts.append(f"{item.list_id}: {item.note or 'nothing to add'}" + (f" ({len(item.left_out)} left out)" if item.left_out else ""))
     return "; ".join(parts)

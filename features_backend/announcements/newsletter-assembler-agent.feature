@@ -5,7 +5,7 @@ Feature: The newsletter assembler agent fills the coming issue on its wakes
   one timer for the agent, because its run reads every Story that qualified and not the one that woke it. So ten Stories going live in a minute are one wake, and one run fills
   the coming issue of each periodic list (over the Delivery's words, or the issue Story's when the list's working document is a Story, list-working-document.feature): the issue for the list's next send time, made once under the same once-only key the list's own
   tick uses, with the Stories that qualified since the list's last sent issue, best rated first. An editor's slots and removals stand, a Story already in the issue is not added
-  twice, and a paused agent starts no run at all. It never approves, locks or sends an issue.
+  twice, an entry the machine wrote is written again when its Story's headline, summary, rating or cover changed, and a paused agent starts no run at all. It never approves, locks or sends an issue.
 
   # --- the definition ---------------------------------------------------------------------------------------------------------------------------
 
@@ -95,6 +95,41 @@ Feature: The newsletter assembler agent fills the coming issue on its wakes
     And the slot of "tide-tables" ends with its cover "https://machines.example/assets/responsive/assets/a/cover-1366.png"
     When the editor "ada" rewrites the slot of "tide-tables" keeping its cover, as "Better words."
     Then the slot of "tide-tables" is the editor's, pinned, and still reads "Better words."
+
+  Scenario: A Story rated up and given a new headline after it entered the issue shows its cover and the new headline
+    Given a weekly list that sends on Monday at 04:00 New York time with the Delivery as its working document, and the policy sets "newsletter" to "prepare"
+    And the clock reads "2026-11-17T09:00:00Z"
+    And these Stories have qualified
+      | story       | stars | title       | dek                     | picture                                                            |
+      | tide-tables | 3     | Tide tables | The new tables are out. | https://machines.example/assets/responsive/assets/a/cover-1366.png |
+      | slow-water  | 3     | Slow water  | Rivers move slowly.     |                                                                    |
+    And the assembler wakes
+    When these Stories have qualified
+      | story       | stars | title                 | dek                      | picture                                                            |
+      | tide-tables | 4     | The tables were wrong | A person mixed them up.  | https://machines.example/assets/responsive/assets/a/cover-1366.png |
+      | slow-water  | 3     | Slow water            | Rivers move slowly.      |                                                                    |
+    And the assembler wakes
+    Then the run says it updated "tide-tables" in the issue of "weekly"
+    And the slot of "tide-tables" reads "The tables were wrong" and no longer reads "The new tables are out."
+    And the slot of "tide-tables" ends with its cover "https://machines.example/assets/responsive/assets/a/cover-1366.png"
+    And the coming issue holds the slots "slow-water, tide-tables" in that order
+    And the coming issue is at version 2
+    When the assembler wakes
+    Then the coming issue is at version 2
+
+  Scenario: A cover that cannot be read on a later wake stays in the issue
+    Given a weekly list that sends on Monday at 04:00 New York time with the Delivery as its working document, and the policy sets "newsletter" to "prepare"
+    And the clock reads "2026-11-17T09:00:00Z"
+    And these Stories have qualified
+      | story       | stars | title       | dek                     | picture                                                            |
+      | tide-tables | 5     | Tide tables | The new tables are out. | https://machines.example/assets/responsive/assets/a/cover-1366.png |
+    And the assembler wakes
+    When these Stories have qualified
+      | story       | stars | title       | dek                     | picture |
+      | tide-tables | 5     | Tide tables | The new tables are out. |         |
+    And the assembler wakes
+    Then the slot of "tide-tables" ends with its cover "https://machines.example/assets/responsive/assets/a/cover-1366.png"
+    And the coming issue is at version 1
 
   Scenario: The issue is made once, under the key the list's own tick uses
     Given a weekly list that sends on Monday at 04:00 New York time with the Delivery as its working document, and the policy sets "newsletter" to "prepare"

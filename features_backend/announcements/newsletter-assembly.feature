@@ -113,6 +113,42 @@ Feature: A newsletter is assembled: slots fill as Stories qualify, editors curat
     When the assembler refills the issue
     Then the refill left out "slow-water" because it is already in the issue
 
+  Scenario: A changed Story's entry is written again where it stands, and another Story's entry that links to it is left alone
+    Given these Stories qualify
+      | story       | title       | stars | blurb                                   |
+      | tide-tables | Tide tables | 5     | [{title}]({url}) The tables are out.    |
+      | slow-water  | Slow water  | 4     | [{title}]({url}) Water, slowly.         |
+    And the assembler refills the issue
+    And the Story "tide-tables" links to the page of "slow-water"
+    And the words for "tide-tables" become "[Tide tables](https://machines.example/tide-tables) They follow [the river](https://machines.example/slow-water)."
+    And the assembler refills the issue
+    When the words for "slow-water" become "[Fast water](https://machines.example/slow-water) Water, quickly."
+    And the assembler refills the issue
+    Then the refill updated "slow-water"
+    And the words of the issue hold "They follow [the river](https://machines.example/slow-water)."
+    And the words of the issue hold "Water, quickly."
+    And the issue does not hold the words "Water, slowly."
+
+  Scenario: An entry a person pinned keeps its words when its Story changes
+    Given these Stories qualify
+      | story       | title       | stars | blurb                                   |
+      | tide-tables | Tide tables | 4     | [{title}]({url}) The tables are out.    |
+    And the assembler refills the issue
+    And the person "Ellie" pins the slot of "tide-tables"
+    When the words for "tide-tables" become "[New tables](https://machines.example/tide-tables) They were wrong."
+    And the assembler refills the issue
+    Then the refill added nothing and wrote no new version
+    And the words of the issue hold "The tables are out."
+
+  Scenario: An issue a person approved keeps its words when a Story changes
+    Given these Stories qualify
+      | story       | title       | stars | blurb                                   |
+      | tide-tables | Tide tables | 4     | [{title}]({url}) The tables are out.    |
+    And the assembler refills the issue
+    When the words for "tide-tables" become "[New tables](https://machines.example/tide-tables) They were wrong."
+    And the assembler refills the issue as a person-approved issue that a machine does not trim
+    Then the refill added nothing and wrote no new version
+
   Scenario: An issue a person approved is not trimmed
     Given these Stories qualify
       | story       | title       | stars | blurb                                                      |
