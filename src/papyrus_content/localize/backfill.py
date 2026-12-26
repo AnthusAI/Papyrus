@@ -121,12 +121,7 @@ def _metadata(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _never_reported(record: dict[str, Any], now: float) -> bool:
-    """A run started and never reported back: it is older than the longest a run may take (the automation's own deadline, as ``automation_gate`` counts a run in flight) plus the grace."""
-    from ..automation_gate import _epoch
-    from ..automations import MAX_TIMEOUT_SECONDS
-
-    started = _epoch(record.get("updatedAt") or record.get("requestedAt"))
-    return started is not None and now - started > MAX_TIMEOUT_SECONDS + 120
+    return desired_state.never_reported(record, now)
 
 
 def survey(client, settings: dict[str, Any], languages: list[str], *, now: float | None = None, window: UpdatedWindow | None = None,

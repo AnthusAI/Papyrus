@@ -28,16 +28,9 @@
   "procedures/newsroom/researcher.tac": 5,
   "scripts/curation-review/fixtures.py": 1,
   "scripts/dispatch-chorus-code-review-research.sh": 1,
-  "scripts/dispatch-immediate-ai-ml-academic-research.cjs": 1,
-  "scripts/dogfood-tavily-research.sh": 1,
-  "scripts/e2e-inbound-email-intake.sh": 1,
-  "scripts/e2e-inbound-email-pdf-only.sh": 1,
   "scripts/ensure-sandbox-amplify-outputs.mjs": 1,
-  "scripts/kb-entity-graph-complete.sh": 5,
-  "scripts/regenerate-edition-forum-2026-06-05.sh": 2,
   "scripts/verify-archived-email-submission.sh": 1,
   "scripts/verify-production-console-chat.sh": 1,
   "scripts/verify_archived_email_submission.py": 1,
-  "scripts/wait-graph-import-recount-forum.sh": 2,
   "src/papyrus_content/corpus_storage_paths.py": 1
 }

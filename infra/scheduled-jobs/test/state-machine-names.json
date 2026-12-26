@@ -1,0 +1,13 @@
+[
+  { "brandId": "shipped", "stateMachineName": "papyrus-shipped-knowledge-run" },
+  { "brandId": "anth-us", "stateMachineName": "papyrus-anth-us-knowledge-run" },
+  { "brandId": "threat-intelligence", "stateMachineName": "papyrus-threat-intelligence-knowledge-run" },
+  { "brandId": "distinctive", "stateMachineName": "papyrus-distinctive-knowledge-run" },
+  { "brandId": "pilobol-us", "stateMachineName": "papyrus-pilobol-us-knowledge-run" },
+  { "brandId": "p-apyr-us", "stateMachineName": "papyrus-p-apyr-us-knowledge-run" },
+  { "brandId": "data-parade", "stateMachineName": "papyrus-data-parade-knowledge-run" },
+  { "brandId": "machines-on-machines", "stateMachineName": "papyrus-machines-on-machines-knowledge-run" },
+  { "brandId": "p.apyr.us", "stateMachineName": "papyrus-p-apyr-us-knowledge-run" },
+  { "brandId": "Example.News_Site", "stateMachineName": "papyrus-example-news-site-knowledge-run" },
+  { "brandId": "a-brand-id-that-is-longer-than-forty-characters", "stateMachineName": "papyrus-a-brand-id-that-is-longer-than-forty-cha-knowledge-run" }
+]

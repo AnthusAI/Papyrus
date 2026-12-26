@@ -25,13 +25,6 @@ STORY_LINK_RELATION = SEE_ALSO   # the one name, from reference_links, where eve
 STORY_LINK_KIND = ITEM_LINK_KIND
 
 
-def check_official_relation(name: object) -> str:
-    """The official relation name, or a plain error listing the only allowed value (for any caller that offers a relation name)."""
-    if name is None or name is True or str(name).strip() == STORY_LINK_RELATION:
-        return STORY_LINK_RELATION
-    raise ValueError(f"The only relation between stories is {STORY_LINK_RELATION!r}; {str(name).strip()!r} is not allowed. Allowed values: {STORY_LINK_RELATION}.")
-
-
 def _metadata(row: dict[str, Any]) -> dict[str, Any]:
     raw = row.get("metadata")
     return json.loads(raw) if isinstance(raw, str) and raw else (raw or {})

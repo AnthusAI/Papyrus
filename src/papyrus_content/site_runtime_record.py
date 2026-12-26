@@ -184,7 +184,7 @@ def backend_output(outputs: Any) -> dict[str, Any] | None:
 
 
 def record_of_deploy(site: str, facts: Mapping[str, Any], *, output: Mapping[str, Any] | None = None, publications: Iterable[Mapping[str, Any]] = ()) -> tuple[dict[str, Any], list[str]]:
-    """The record this deploy writes, and a warning for each router publication of the site whose wakes the runner would refuse.
+    """The record this deploy writes. A router publication of the site that the runner would refuse stops the step (``SiteRecordError``), because a warning in a build log went unread.
 
     What the deploy names wins (`facts`, then the backend's own output). A tenant or a model key it does not name is the one the site's router publications name.
     A backend or a router publication that is another site's stops the step, so running it with the wrong --brand cannot aim one site's queue at another."""
@@ -210,8 +210,10 @@ def record_of_deploy(site: str, facts: Mapping[str, Any], *, output: Mapping[str
     except SiteRecordError as problem:
         raise SiteRecordError(f"The record of the site {site_id(site)!r} cannot be written: {problem}.") from problem
     differing = sorted({name for publication in named for name in disagreements(dict(publication), record) if name in SITE_FIELDS})
-    warnings = [f"A router publication of this site names another {name} than the site's record, so the runner refuses its wakes: "
-                "change it with papyrus monitors update <monitor> --routing." for name in differing]
+    if differing:
+        raise SiteRecordError(f"A router publication of the site {site_id(site)!r} names another {', '.join(differing)} than the site's record, so the runner would refuse its wakes and the record was not written. "
+                              "Change the publication to the record's value with papyrus monitors update <monitor> --routing, or the site's configuration to the publication's, and deploy again.")
+    warnings: list[str] = []
     return record, warnings
 
 

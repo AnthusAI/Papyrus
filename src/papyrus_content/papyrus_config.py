@@ -9,9 +9,9 @@ import yaml
 
 from .amplify_ssm_secrets import _read_ssm_secret
 from .env import PAPYRUS_ROOT
+from .model_defaults import DEFAULT_OPENAI_TTS_MODEL
 
 DEFAULT_PAPYRUS_CONFIG = ".papyrus/config.yaml"
-DEFAULT_OPENAI_TTS_MODEL = "gpt-4o-mini-tts"
 DEFAULT_OPENAI_TTS_VOICE = "alloy"
 DEFAULT_NEWSROOM_REFERENCE_WEB_PATH_PREFIX = "/newsroom/references"
 DEFAULT_STEERING_CONFIG_PATH = "corpora/papyrus-steering.yml"

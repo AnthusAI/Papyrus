@@ -726,18 +726,6 @@ def print_reminder(client, lineage: str, read_check_run=None) -> dict[str, Any] 
     return assessment
 
 
-def next_payload(assessment: dict[str, Any] | None) -> dict[str, Any] | None:
-    if assessment is None:
-        return None
-    return {"next": assessment["next"], "skipped": assessment["skipped"]}
-
-
-def warn_skipped(assessment: dict[str, Any]) -> None:
-    """One stderr line naming each skipped step, for a move to a later stage."""
-    for row in assessment["skipped"]:
-        print(f"warning: step '{row['key']}' ({row['title']}) was skipped; the Story moved anyway.", file=sys.stderr)
-
-
 def print_next_lines(assessment: dict[str, Any] | None) -> None:
     if assessment is not None:
         for line in next_lines(assessment):

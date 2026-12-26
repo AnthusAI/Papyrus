@@ -163,12 +163,14 @@ def test_a_shell_without_the_backends_output_cannot_take_a_key_away():
     assert records.write_record(store, without_key, apply=True, knows_the_backend=True)["changed"] == ["openaiKeyParameter"]
 
 
-def test_what_the_deploy_does_not_name_comes_from_the_router_publication_and_a_difference_is_said():
+def test_what_the_deploy_does_not_name_comes_from_the_router_publication_and_a_difference_stops_the_deploy():
     router = {"publicationId": SITE, **CARRIED}
     record, warnings = records.record_of_deploy(SITE, {**FACTS, "tenantId": None, "openaiKeyParameter": None}, publications=[router])
     assert (record["tenantId"], record["openaiKeyParameter"], warnings) == (SITE, CARRIED["openaiKeyParameter"], [])
-    record, warnings = records.record_of_deploy(SITE, FACTS, output=BACKEND, publications=[router])
-    assert record["openaiKeyParameter"] == BACKEND["openaiKeyParameter"] and len(warnings) == 1 and "openaiKeyParameter" in warnings[0]
+    with pytest.raises(records.SiteRecordError, match="names another openaiKeyParameter than the site's record.*papyrus monitors update"):
+        records.record_of_deploy(SITE, FACTS, output=BACKEND, publications=[router])
+    record, warnings = records.record_of_deploy(SITE, FACTS, output=BACKEND, publications=[{**router, "openaiKeyParameter": BACKEND["openaiKeyParameter"]}])
+    assert record["openaiKeyParameter"] == BACKEND["openaiKeyParameter"] and warnings == []
 
 
 def test_the_wrong_brand_or_endpoint_or_an_incomplete_deploy_writes_no_record():

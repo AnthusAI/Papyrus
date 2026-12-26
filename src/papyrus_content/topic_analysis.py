@@ -24,9 +24,10 @@ from .knowledge_snapshot.topic_config import topic_modeling_configuration
 from .knowledge_snapshot.trends import TrendConfig, scan_window
 from .reference_feed_keys import source_day
 from .topic_sample import placement_text
+from .model_defaults import HOUSE_LLM_MODEL
 
 ANALYSIS_VERSION = 1
-LABEL_MODEL = "gpt-6-luna"
+LABEL_MODEL = HOUSE_LLM_MODEL
 LABEL_PROMPT_VERSION = "topic-label-2"
 #: Documents shown to the label model with the keywords: the label has to cover what they share, so several are shown and one event cannot dominate them (it was 4, and some labels named one document).
 LABEL_DOCUMENTS = 8
