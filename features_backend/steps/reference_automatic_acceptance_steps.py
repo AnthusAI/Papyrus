@@ -288,7 +288,7 @@ def step_agent_not_timed(context, votes):
 @then("the log line has no learned delay")
 def step_no_delay(context):
     line = line_for(context, "anth-us")
-    assert line["delayLearned"] is False and line["delaySeconds"] == 7 * 86400 and line["latencySamples"] == 0, line
+    assert line["delayLearned"] is False and line["delaySeconds"] is None and line["latencySamples"] == 0, line
 
 
 @then("the log line uses the fixed wait of 7 days from {samples:d} samples")

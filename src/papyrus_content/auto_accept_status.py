@@ -81,8 +81,7 @@ def describe(row: Mapping[str, Any]) -> str:
     else:
         move = f"it has settled near its floor of {_percent(step['floor'])} and goes no lower"
     wait = ("No editor has voted yet, so there is no wait to learn." if row.get("delaySeconds") is None else
-            f"A Reference waits {_span(float(row['delaySeconds']))} before it is accepted, the {float(row['latencyQuantile']):.0%} quantile of how long editors take to vote on newly arrived References." if row.get("delayLearned", True) else
-            f"A Reference waits {_span(float(row['delaySeconds']))} before it is accepted, a fixed wait until editors have voted on enough newly arrived References to learn it (so far {int(row.get('latencySamples') or 0)}).")
+            f"A Reference waits {_span(float(row['delaySeconds']))} before it is accepted, the {float(row['latencyQuantile']):.0%} quantile of how long editors take to vote on newly arrived References.")
     counted = f"{int(row['acceptedTotal'])} accepted automatically since {row['trackedSince']} ({int(row['accepted'])} in the last run)"
     left = f"{int(row['olderPending'])} pending from before {row['since']} left to editors"
     unclassified = f"{int(row['unclassifiedVotes'])} votes with no recorded decider left out of the count"

@@ -86,12 +86,12 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     Then the dry run reports it would record the time of the run as since and accept 0
     And there is no since row for "anth-us"
 
-  Scenario: With no votes, only a very confident verdict is accepted, after the fixed wait of a week
+  Scenario: With no votes, only a very confident verdict is accepted, with no wait to learn
     Given a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 99% confidence
     When the router runs its automatic acceptance
     Then the Reference is accepted by "auto:cyclotron"
     And the log line for "anth-us" says status "ran", 0 votes, bar 0.98, candidates 1 and accepted 1
-    And the log line uses the fixed wait of 7 days from 0 samples
+    And the log line has no learned delay
     And its reason names the 99.0% confidence, the bar 98.0% and 0 votes
 
   Scenario: With no votes, a verdict below the start bar stays pending
@@ -139,17 +139,17 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
   Scenario: Votes on a backlog that reached the queue before the scale went live do not set the wait
     Given the editors accepted 40 References that reached the queue 20 days ago, each within 30 days, on a site whose scale went live 10 days ago
     When the operator dry-runs the automatic acceptance for "anth-us"
-    Then the log line uses the fixed wait of 7 days from 0 samples
+    Then the log line has no learned delay
     And the log line counts 40 backlog votes not timed
 
-  Scenario: Fewer than 20 timed votes use the fixed wait of a week and the votes still slide the bar
+  Scenario: A few timed votes already set the wait, and the votes still slide the bar
     Given the sliding scale first ran on "anth-us" 10 days ago
     And the editors accepted 19 References that reached the queue 9 days ago, each within 1 days
     And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 99% confidence
     And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 99% confidence
     When the router runs its automatic acceptance
-    Then the log line uses the fixed wait of 7 days from 19 samples
-    And the log line for "anth-us" says status "ran", 19 votes, bar 0.96, candidates 1 and accepted 1
+    Then the log line has a learned delay of 1 days from 19 samples
+    And the log line for "anth-us" says status "ran", 19 votes, bar 0.96, candidates 2 and accepted 2
 
   Scenario: A Reference that reached the queue more recently than the editors' usual time stays pending however old it is
     Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days of reaching the queue, though created 20 days before

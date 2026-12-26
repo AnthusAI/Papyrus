@@ -52,8 +52,6 @@ DEFAULT_START_BAR = 0.98   # the bar with no editor votes
 DEFAULT_FLOOR_BAR = 0.85   # the bar of a fully curated site, approached as votes accumulate
 DEFAULT_HALF_LIFE_VOTES = 75.0   # the gap between the bar and the floor halves every this many human votes
 DEFAULT_LATENCY_QUANTILE = 0.9
-MINIMUM_TIMED_VOTES = 20   # fewer people's votes on References that arrived since the scale went live than this: the wait is not learned yet
-UNLEARNED_WAIT_SECONDS = 7 * 86400   # the wait until it is learned: a week, so a site with little curation still accepts and a backlog is never swept in at once
 MAXIMUM_ACCEPTS_PER_RUN = 50   # a backlog that qualifies at once is taken in over several runs, so an editor sees the first ones and can still reject before the rest
 WILSON_Z = 1.96   # two-sided 95%
 POLICY_KEYS = ("enabled", "latencyQuantile", "startBar", "floorBar", "halfLifeVotes")
@@ -188,14 +186,13 @@ def queue_arrival(row: Mapping[str, Any]) -> datetime | None:
     return parse_time(str(row.get("predictionDecidedAt") or ""))
 
 
-def reason_text(*, confidence: float, bar: float, votes: int, policy: Mapping[str, Any], delay_seconds: float | None, delay_learned: bool = True) -> str:
+def reason_text(*, confidence: float, bar: float, votes: int, policy: Mapping[str, Any], delay_seconds: float | None) -> str:
     if delay_seconds is None:
         wait = "No editor has voted yet, so there is no wait to learn."
     else:
         days = delay_seconds / 86400
         span = f"{days:.1f} days" if days >= 1 else f"{delay_seconds / 3600:.1f} hours"
-        wait = (f"Nobody voted within {span}, the {policy['latencyQuantile']:.0%} quantile of how long editors take." if delay_learned
-                else f"Nobody voted within {span}, the fixed wait used until editors have cast {MINIMUM_TIMED_VOTES} votes on newly arrived References.")
+        wait = f"Nobody voted within {span}, the {policy['latencyQuantile']:.0%} quantile of how long editors take."
     return (f"Accepted automatically by the Cyclotron: it was {confidence:.1%} sure this is relevant, at or above the bar of {bar:.1%}. "
             f"The bar starts at {policy['startBar']:.1%} and slides toward {policy['floorBar']:.1%} as editors curate (halving the gap every "
             f"{policy['halfLifeVotes']:g} votes); editors have cast {votes} votes on positive verdicts. {wait} An editor can still Reject it.")
@@ -314,10 +311,9 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
             result["backlogVotesNotTimed"] += 1   # a catch-up vote on a Reference that arrived before the scale went live is not the candidates' population
         elif voted_at is not None and (voted_at - arrival).total_seconds() > 0:
             latencies.append((voted_at - arrival).total_seconds())
-    wait_is_learned = len(latencies) >= MINIMUM_TIMED_VOTES
-    learned_delay = quantile(latencies, policy["latencyQuantile"]) if wait_is_learned else None
-    delay = UNLEARNED_WAIT_SECONDS if learned_delay is None else learned_delay
-    result.update(latencySamples=len(latencies), delaySeconds=round(delay), delayLearned=wait_is_learned)
+    learned_delay = quantile(latencies, policy["latencyQuantile"])   # None without a timed editor vote on a newly arrived Reference: then there is no wait, so a site with no curation still accepts
+    delay = 0.0 if learned_delay is None else learned_delay
+    result.update(latencySamples=len(latencies), delaySeconds=None if learned_delay is None else round(learned_delay), delayLearned=learned_delay is not None)
 
     votes: list[tuple[float, bool]] = []
     request_meter.add_units(len(voted))
@@ -379,7 +375,7 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
             evidence = {"confidence": float(verdict.confidence), "bar": bar, "votes": len(votes), "startBar": policy["startBar"], "floorBar": policy["floorBar"],
                         "halfLifeVotes": policy["halfLifeVotes"], "delaySeconds": delay, "latencyQuantile": policy["latencyQuantile"]}
             if accept_reference_automatically(client, row, now=moment, evidence=evidence, reason=reason_text(
-                    confidence=float(verdict.confidence), bar=bar, votes=len(votes), policy=policy, delay_seconds=delay, delay_learned=wait_is_learned)):
+                    confidence=float(verdict.confidence), bar=bar, votes=len(votes), policy=policy, delay_seconds=None if learned_delay is None else delay)):
                 result["accepted"] += 1
     if not dry_run:
         result["summaryUpdated"] = record_summary_after_accepts(client, corpus_id, result["accepted"], reason="references auto-accept")
