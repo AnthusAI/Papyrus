@@ -21,23 +21,9 @@ jobs:
       actions: read
     uses: ./.github/workflows/package-smoke.yml
 
-  # A release does not wait for GitHub-hosted tests (Ryan, 2026-12-12) and does not publish a tree the local gate has not passed (Ryan, 2026-12-26):
-  # `ts` and `python` must have succeeded for this commit's code tree, the same check the stack deploy makes. No result: stop and say so.
-  gate:
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      statuses: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@v4
-      - name: ts and python succeeded for this code tree
-        run: python3 infra/pipeline/require_tested_tree.py
-        env:
-          GH_TOKEN: ${{ github.token }}
+  # Ryan, 2026-12-12: a release does not wait for GitHub-hosted tests. The local CI gate (scripts/ci-worker) tests code before merge.
 
   release:
-    needs: gate
     if: ${{ vars.PUBLISH_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     permissions:

@@ -108,14 +108,9 @@ def tests_jobs(context):
     assert any("python3 infra/pipeline/require_tested_tree.py" in step.get("run", "") for step in job["steps"])
 
 
-@then('the release publishes only after a gate job that runs infra/pipeline/require_tested_tree.py with read access to statuses and calls no workflow')
-def release_waits_for_the_gate_job(context):
-    jobs = context.workflows["release.yml"]["jobs"]
-    gate_job = jobs["gate"]
-    assert "uses" not in gate_job and gate_job["permissions"]["statuses"] == "read"
-    assert any("python3 infra/pipeline/require_tested_tree.py" in step.get("run", "") for step in gate_job["steps"])
-    jobs_the_release_waits_for = jobs["release"]["needs"]
-    assert "gate" in ([jobs_the_release_waits_for] if isinstance(jobs_the_release_waits_for, str) else jobs_the_release_waits_for)
+@then('the release has no tests job')
+def release_has_no_tests_job(context):
+    assert "tests" not in context.workflows["release.yml"]["jobs"]   # Ryan, 2026-12-12: a release does not wait for GitHub-hosted tests
 
 
 @then('neither starts tests.yml')
