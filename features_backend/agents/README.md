@@ -164,4 +164,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [Editors skip a waiting item and catch an agent up on their own sign-in](parity-b01-skip-catch-up.feature)
 - [The site's AI budget is set on an admin's own sign-in](parity-b01-set-budget.feature)
 - [A person starts a job on their own sign-in and the site's runner does it](parity-jobs.feature)
+- [People stop a job from the command line and the hosted tools](parity-j00-job-cancel.feature)
 <!-- /generated:chapter-features -->
