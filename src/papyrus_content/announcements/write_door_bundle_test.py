@@ -54,7 +54,6 @@ class Block:
         if name.split(".")[0] not in ALLOWED and not name.startswith("_"):
             raise ModuleNotFoundError(f"No module named '{name}'")
 sys.meta_path.insert(0, Block())
-from datetime import datetime, timezone
 from papyrus_content.announcements.review_handlers import door_write_handlers
 from papyrus_content.announcements import edit_handlers, delivery_versions, delivery_text, delivery_lock, deliveries
 from papyrus_content import model_attachments
@@ -138,6 +137,7 @@ class ListsHere:
         return ListState(1, state["lists"])
 class BudgetWithRoom:
     def clock(self):
+        from datetime import datetime, timezone
         return datetime(2026, 12, 26, 14, 0, tzinfo=timezone.utc)
 
     def set_aside(self, run_id):
