@@ -159,9 +159,11 @@ def live_list_agents(rows: Iterable[dict[str, Any]], lists: Mapping[str, Mapping
 def desired_entries(rows: Iterable[dict[str, Any]], names: Names, *, publication_for: Callable[[dict], dict], queue_arn: str, role_arn: str,
                     endpoint: str | None = None, lists: Mapping[str, Mapping[str, Any]] | None = None,
                     site_origin: str | None = None, site_urls: Mapping[str, Any] | None = None, only_entry: str | None = None,
-                    as_if_enabled: bool = False, deploy_site: Mapping[str, Any] | None = None, site_record: Mapping[str, Any] | None = None) -> dict[str, dict[str, Any]]:
+                    as_if_enabled: bool = False, deploy_site: Mapping[str, Any] | None = None, site_record: Mapping[str, Any] | None = None,
+                    unschedulable: list[dict[str, str]] | None = None) -> dict[str, dict[str, Any]]:
     """The entry each live agent needs, by entry name, and, from ``lists`` (``list_cadence.schedule.wanted``), the entry each periodic list needs. Raises one
-    ``ScheduleError`` naming every agent or list that cannot have one. With ``only_entry`` (an entry's name) only that entry is worked out, so a problem of another
+    ``ScheduleError`` naming every agent or list that cannot have one. With ``unschedulable`` (a list the caller gives) an agent or list tick that cannot have an entry is not
+    fatal: it is left out of the answer and added to that list as ``{"entry": name, "problem": words}``, so one agent that cannot be scheduled does not stop the others. With ``only_entry`` (an entry's name) only that entry is worked out, so a problem of another
     entry, such as a list tick that needs the site's public address, does not stop it. ``site_record`` is the site's own record (site_runtime_record.py): a tick carries
     what it says, because the runner refuses a wake that says anything else."""
     entries: dict[str, dict[str, Any]] = {}
@@ -173,17 +175,26 @@ def desired_entries(rows: Iterable[dict[str, Any]], names: Names, *, publication
     wanted_lists = {list_id: value for list_id, value in (lists or {}).items() if only_entry in (None, entry_name(f"{LIST_ENTRY_PREFIX}{list_id}"))}
     wakes = [(agent, record, schedule, None) for agent, (record, schedule) in sorted(live_agents.items())]
     list_agents, problems = live_list_agents(rows, wanted_lists)
+    refused_wakes: list[tuple[str, str]] = []
+
+    def cannot_schedule(entry_for_wake: str, problem: str) -> None:
+        if unschedulable is None:
+            problems.append(problem)
+        else:
+            refused_wakes.append((entry_for_wake, problem))
+
     wakes += [(f"the list {list_id} (agent {record['id']})", record, schedule, list_id) for list_id, (record, schedule) in sorted(list_agents.items())]
     for agent, record, schedule, list_id in wakes:
         config = record["trigger"]["config"]
+        entry_of_this_wake = entry_name(f"{LIST_ENTRY_PREFIX}{list_id}" if list_id else record["id"])
         names_a_router_publication = bool(config.get("monitorId") and config.get("publicationId"))
         if not names_a_router_publication and not deploy_site:
-            problems.append(f"{agent} is switched on with a schedule but names no router publication, and the deploy gave this step nothing to stand in for one: give it one with papyrus procedures update-automation {record['id']} --monitor <monitor> --publication <publication>, "
-                            "so the tick carries the site's endpoint, model key and policy location.")
+            cannot_schedule(entry_of_this_wake, f"{agent} is switched on with a schedule but names no router publication, and the deploy gave this step nothing to stand in for one: give it one with papyrus procedures update-automation {record['id']} --monitor <monitor> --publication <publication>, "
+                                                "so the tick carries the site's endpoint, model key and policy location.")
             continue
         publication_id = config["publicationId"] if names_a_router_publication else names.site
         if agent_wakes.site_id(publication_id) != names.site:
-            problems.append(f"{agent} belongs to another site: it names the publication {publication_id}, and this deploy is for {names.site}.")
+            cannot_schedule(entry_of_this_wake, f"{agent} belongs to another site: it names the publication {publication_id}, and this deploy is for {names.site}.")
             continue
         try:
             publication = {**dict(deploy_site or {}), **publication_for(record)} if names_a_router_publication else dict(deploy_site or {})
@@ -198,14 +209,16 @@ def desired_entries(rows: Iterable[dict[str, Any]], names: Names, *, publication
                                     "so every tick would stop at once.")
             entry = entry_for(record, schedule, publication, names, queue_arn=queue_arn, role_arn=role_arn, list_id=list_id, site_origin=site_origin, site_urls=site_urls)
         except (ScheduleError, CronError, agent_wakes.WakeError, wake_keys.InvalidWakeKey) as error:
-            problems.append(f"{agent}: {error}" if not str(error).startswith(agent) else str(error))
+            cannot_schedule(entry_of_this_wake, f"{agent}: {error}" if not str(error).startswith(agent) else str(error))
             continue
         if entry["Name"] in entries:
-            problems.append(f"{agent} and another agent would share the schedule name {entry['Name']}.")
+            cannot_schedule(entry_of_this_wake, f"{agent} and another agent would share the schedule name {entry['Name']}.")
             continue
         entries[entry["Name"]] = entry
     if problems:
         raise ScheduleError("The agent schedules cannot be reconciled. Nothing was written.\n" + "\n".join(f"  {problem}" for problem in problems))
+    if unschedulable is not None:
+        unschedulable.extend({"entry": wake_entry, "problem": problem} for wake_entry, problem in refused_wakes)
     return entries
 
 
@@ -284,12 +297,14 @@ def settings_a_write_would_erase(stored: dict[str, Any], wanted: dict[str, Any])
     return [setting for key, setting in WAKE_SETTINGS if before.get(key) and not after.get(key)]
 
 
-def reconcile(scheduler, names: Names, desired: dict[str, dict[str, Any]], *, apply: bool, only_entry: str | None = None) -> dict[str, Any]:
+def reconcile(scheduler, names: Names, desired: dict[str, dict[str, Any]], *, apply: bool, only_entry: str | None = None, keep: Iterable[str] = ()) -> dict[str, Any]:
     """Make the group's agent entries the ``desired`` ones. Returns what was (or with ``apply`` False, would be) created, updated and deleted, and for each updated entry
     the fields that change (``changes``: name, then field, from, to).
 
     With ``only_entry`` (an entry's name) only that entry is created, updated or deleted: ``desired`` holds it when a live agent names it, and the group holds it when it exists.
-    A group that is not deployed yet holds nothing: that is fine when nothing is desired, and an error when something is, because the entry has nowhere to go."""
+    A group that is not deployed yet holds nothing: that is fine when nothing is desired, and an error when something is, because the entry has nowhere to go.
+    An entry named in ``keep`` belongs to an agent that cannot be scheduled right now: it is neither changed nor deleted, so a problem with one agent never takes away a clock another set."""
+    kept = set(keep)
     present = existing_names(scheduler, names.group)
     if only_entry:
         desired = {name: entry for name, entry in desired.items() if name == only_entry}
@@ -322,7 +337,7 @@ def reconcile(scheduler, names: Names, desired: dict[str, dict[str, Any]], *, ap
         else:
             unchanged.append(name)
     for name in present:
-        if name not in desired:
+        if name not in desired and name not in kept:
             deleted.append(name)
             if apply:
                 scheduler.delete_schedule(Name=name, GroupName=names.group)
@@ -371,7 +386,9 @@ def reconcile_site(sqs, scheduler, rows: Iterable[dict[str, Any]], site: str, *,
     rows = list(rows)
     live = {**live_schedules(rows), **{f"list:{list_id}": value for list_id, value in (lists or {}).items()}}
     queue_arn, role_arn = queue_facts(sqs, names) if live else ("", "")
+    unschedulable: list[dict[str, str]] | None = None if only_entry else []
     desired = desired_entries(rows, names, publication_for=lambda record: router_publication(reader, record["trigger"]["config"]),
                               queue_arn=queue_arn, role_arn=role_arn, endpoint=endpoint, lists=lists, site_origin=site_origin, site_urls=site_urls,
-                              only_entry=only_entry, as_if_enabled=as_if_enabled, deploy_site=deploy_site, site_record=site_record)
-    return reconcile(scheduler, names, desired, apply=apply, only_entry=only_entry)
+                              only_entry=only_entry, as_if_enabled=as_if_enabled, deploy_site=deploy_site, site_record=site_record, unschedulable=unschedulable)
+    reconciled = reconcile(scheduler, names, desired, apply=apply, only_entry=only_entry, keep=[refused["entry"] for refused in unschedulable or []])
+    return {**reconciled, "unscheduled": unschedulable or []}

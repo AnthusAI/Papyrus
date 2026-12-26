@@ -11,10 +11,10 @@ GROUP = Group("monitors", "Automation", "What monitors collect.", ("Discover", "
 
 VERBS: tuple[Verb, ...] = (
     Verb("monitors:list", "monitors", "list", "Discover", "List the site's monitoring feeds, or one page of a monitoring list.",
-         "With no --section, list the site's monitoring feeds with the router state, usage and the site's automatic-acceptance status (the bar now, the editor votes behind it, the learned wait, what has been accepted, and how many more votes would lower the bar). --section runs, router-runs, items, email-submissions or classifier-status lists that list one page "
+         "With no --section, list the site's monitoring feeds with the router state, usage and the site's automatic-acceptance status (the bar now, the editor votes behind it, the learned wait, what has been accepted, and how many more votes would lower the bar). --section runs, router-runs, items, email-submissions, classifier-status or feedback-waiting lists that list one page "
          "at a time; pass --cursor from the previous page to continue. --held narrows email-submissions to the held ones. --scope all (admins only) reads the whole pipeline instead of this "
-         "site's publication. It reads through your papyrus login session, not through AWS credentials.",
-         ("papyrus monitors list", "papyrus monitors list --section email-submissions --held")),
+         "site's publication. feedback-waiting counts the editor votes that still have no final receipt, per site, as the feedback pass last counted them (read-only; the answer says when it was counted). It reads through your papyrus login session, not through AWS credentials.",
+         ("papyrus monitors list", "papyrus monitors list --section email-submissions --held", "papyrus monitors list --section feedback-waiting --scope all")),
     Verb("monitors:status", "monitors", "status", "Discover", "Read a monitor's settings, routing and when it runs next.",
          "Reads the monitor's definition as data: its type, whether it is enabled, its settings (the X account binding and read allowance only for an admin), the routing to your site, its last "
          "run and, for an X news monitor, each mode's frequency, window, last run and next run. --scope all (admins only) shows the routing to every site.",

@@ -45,7 +45,7 @@ export const useSearchParams = () => { const search = useSyncExternalStore(subsc
 export const useRouter = () => useMemo(() => ({ push: (url) => { history.pushState({}, '', url); notify(); }, replace: (url) => { history.replaceState({}, '', url); notify(); } }), []);
 `;
 const BOARD_CLIENT = `
-import { addLocalPreviewStoryStepNote, createLocalPreviewContentItemVersions, createLocalPreviewStoryChecklist, setLocalPreviewStoryStep } from ${JSON.stringify(root + "lib/local-preview-seed")};
+import { addLocalPreviewStoryStepNote, createLocalPreviewContentItemVersions, createLocalPreviewStoryChecklist, dismissLocalPreviewFlag, localPreviewCopyEditFlags, setLocalPreviewStoryStep } from ${JSON.stringify(root + "lib/local-preview-seed")};
 export const CONTENT_ITEM_COLUMN_PAGE_LIMIT = 25;
 export const loadNewsroomContentItemStagePage = async (stage) => ({ versions: createLocalPreviewContentItemVersions().filter((version) => version.stage === stage), nextToken: null });
 export const loadNewsroomStoryByLineage = async (lineageId) => createLocalPreviewContentItemVersions().find((version) => version.lineageId === lineageId) ?? null;
@@ -53,6 +53,8 @@ export const loadNewsroomContentItemsChangedSince = async () => [];
 export const loadStoryChecklistSteps = async (lineageId) => createLocalPreviewStoryChecklist(lineageId);
 export const addStoryChecklistNote = async (lineageId, stepKey, text) => { window.fixtureSaves.push({ lineageId, stepKey, note: text }); addLocalPreviewStoryStepNote(lineageId, stepKey, text); };
 export const saveStoryChecklistStep = async (lineageId, stepKey, state, input) => { window.fixtureSaves.push({ lineageId, stepKey, state, ...input }); setLocalPreviewStoryStep(lineageId, stepKey, state, input); };
+export const loadCopyEditFlags = async (lineageId) => localPreviewCopyEditFlags(lineageId);
+export const dismissCopyEditFlag = async (versionId, lineageId, findingId, reason) => { window.fixtureSaves.push({ lineageId, findingId, dismissReason: reason }); dismissLocalPreviewFlag(lineageId, findingId, reason); };
 export const loadNewsroomAssignmentPage = async () => ({ items: [], nextToken: null });
 export const loadEditorNewsroomSections = async () => [];
 export const saveNewsroomAssignmentDesk = async () => undefined;
@@ -403,6 +405,55 @@ const scenarios: Record<string, () => Promise<void>> = {
         await actions(page, "review_search").scrollIntoViewIfNeeded();
         await shot(page, `panel-form-${mode}-375-v5`);
         assert.equal(await noSideScroll(page), true, "panel: nothing scrolls sideways");
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    }
+  },
+
+  /** The copy-edit step lists the flags it waits on: open ones with a Dismiss that asks for a reason, dismissed ones with their reason and who (PPY-40e228, PPY-4551d5). Newsprint rules: square, ink on paper, full-strength text, no repeated labels. */
+  async copy_edit_flags() {
+    for (const [mode, width] of [["light", 1440], ["dark", 1440], ["light", 375], ["dark", 375]] as const) {
+      const { browser, page, errors } = await setup(board, width, width < 500 ? 900 : 1000, mode);
+      try {
+        await openStory(page, COPYWRITING.lineage);
+        await step(page, "copy_edit").locator("[data-step-toggle]").click();
+        const flags = step(page, "copy_edit").locator("[data-copy-edit-flags]");
+        await flags.waitFor();
+        assert.equal(await step(page, "write_draft").locator("[data-copy-edit-flags]").count(), 0, "only the copy-edit step lists flags");
+        assert.equal(await flags.locator("[data-copy-edit-open] > li").count(), 2, "the flags that ask for a decision, open");
+        assert.match(await flags.locator("[data-copy-edit-flags-open-sentence]").innerText(), /^2 open flags: no-hype, claims-need-sources\./, "says which flags are still open");
+        assert.equal(await flags.locator("[data-copy-edit-dismissed] [data-copy-edit-reason]").count(), 1, "a dismissed flag shows its reason");
+        assert.match(await flags.locator("[data-copy-edit-dismissed]").innerText(), /Preview editor · .*UTC/, "and who dismissed it, and when");
+        for (const element of await flags.locator(".copy-edit-flag, .copy-edit-flag-button, .copy-edit-flag-text").all()) {
+          const look = await element.evaluate(node => { const style = getComputedStyle(node); return { radius: style.borderTopLeftRadius, opacity: style.opacity, size: parseFloat(style.fontSize) }; });
+          assert.equal(look.radius, "0px", "no rounded corners");
+          assert.equal(look.opacity, "1", "no faint text");
+          assert.ok(look.size >= 13, `text is at least 13px, was ${look.size}`);
+        }
+        const ink = await flags.locator(".copy-edit-flag-button").first().evaluate(node => getComputedStyle(node).backgroundColor);
+        assert.match(ink, /rgba\(0, 0, 0, 0\)|transparent/, "an outlined button on the page, never a filled, inverted one");
+        await flags.scrollIntoViewIfNeeded();
+        await shot(page, `copy-edit-flags-${mode}-${width}-open`);
+        // A dismissal needs a reason; nothing is sent without one.
+        await flags.locator('[data-copy-edit-action="dismiss"]').first().click();
+        await flags.locator('[data-copy-edit-action="save"]').click();
+        assert.equal(await flags.locator("[data-copy-edit-problem]").innerText(), "A dismissal needs a reason.");
+        assert.deepEqual(await saves(page), [], "no request without a reason");
+        await shot(page, `copy-edit-flags-${mode}-${width}-reason-required`);
+        await flags.locator("textarea").fill("Quoted as the product writes its own name.");
+        await flags.locator('[data-copy-edit-action="save"]').click();
+        await flags.locator("[data-copy-edit-dismissed] > ol > li").nth(1).waitFor();
+        assert.equal(await flags.locator("[data-copy-edit-open] > li").count(), 1, "the dismissed flag leaves the open list");
+        assert.match(await flags.locator("[data-copy-edit-flags-open-sentence]").innerText(), /^1 open flag: claims-need-sources\./);
+        assert.deepEqual(await saves(page), [{ lineageId: COPYWRITING.lineage, findingId: "flag-1", dismissReason: "Quoted as the product writes its own name." }]);
+        await flags.locator("[data-copy-edit-dismissed]").scrollIntoViewIfNeeded();
+        await shot(page, `copy-edit-flags-${mode}-${width}-dismissed`);
+        await flags.locator('[data-copy-edit-action="dismiss"]').first().click();
+        await flags.locator("textarea").fill("The survey is linked in the third paragraph.");
+        await flags.locator('[data-copy-edit-action="save"]').click();
+        await flags.locator("[data-copy-edit-dismissed] > ol > li").nth(2).waitFor();
+        assert.equal(await flags.locator("[data-copy-edit-flags-open-sentence]").count(), 0, "with none open there is nothing left to say");
+        assert.equal(await noSideScroll(page), true, "nothing scrolls sideways");
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }
     }

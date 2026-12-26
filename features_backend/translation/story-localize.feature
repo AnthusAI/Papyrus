@@ -458,6 +458,12 @@ Feature: A published Story is translated by an agent that revises it against the
     And the request "story-waymo#es-419" still names source version 4 and is wanted
 
 
+  Scenario: A run that ends because the site refuses its save leaves its request failed, with the reason
+    Given the site refuses to save the translation with "the site's gated write door refused the create of a Item"
+    When the translation run for "es-419" runs
+    Then the run failed
+    And the request "story-waymo#es-419" is failed and says "the site's gated write door refused the create of a Item"
+
   Scenario: The cost prediction reads the runs of the procedure the named automation runs
     Given a site registered the translation procedure under its own key and an automation that runs it
     When a translation is planned or run for that automation

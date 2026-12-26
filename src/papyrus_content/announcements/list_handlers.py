@@ -51,6 +51,19 @@ def scheduled(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyS
     return Outcome(read_scheduled(client, clock(), limit=limit, before=arguments.get("before") or None, after=arguments.get("after") or None), _publication(client))
 
 
+def runs_that_need_a_person_for(client: Any, lineage_id: str) -> list[dict[str, Any]]:
+    """The announce or newsletter runs for this Story that failed and still need a person, newest first, read from the attention index. An agent whose run failed has announced nothing:
+    without these the answer for a qualifying Story would read as if the agent had simply not run yet."""
+    from papyrus_content import run_attention
+
+    found = [run for run in run_attention.list_attention(client)
+             if run_attention.needs_attention(run) and run.get("subjectId") == lineage_id and run.get("responsibility") in ("announce", "newsletter")]
+    found.sort(key=lambda run: str(run.get("dueAt") or ""), reverse=True)
+    return [{"runId": run["id"], "responsibility": run.get("responsibility"), "outcome": run.get("outcome"), "reason": run.get("outcomeReason"),
+             "at": run.get("finishedAt") or run.get("dueAt"), "error": str(run.get("errorSummary") or "")[:300] or None,
+             "command": f"papyrus procedures runs show {run['id']}"} for run in found]
+
+
 def explain(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, clock: Callable[[], str], functions: Any) -> Outcome:
     """Why a Story was or was not announced, for each channel. Reads the rules and writes nothing."""
     from . import rules
@@ -82,10 +95,46 @@ def explain(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     functions = functions or Functions(client)
     settings = rules.view(functions.read(), functions.status())
     answer = explain_story(story, settings, policy.read(str(tenant)), story_entries(client, story.lineage_id, clock()))
+    answer["runsThatNeedAPerson"] = runs_that_need_a_person_for(client, story.lineage_id)
     return Outcome(answer, _publication(client))
 
 
-LIST_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_where": where, "announcements_recent": recent, "announcements_scheduled": scheduled, "announcements_explain": explain}
+def missed(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, clock: Callable[[], str], functions: Any) -> Outcome:
+    """The Stories that meet an announcement rule and have no Delivery a day after they could be announced. Reads the published head rows newest first, down to the window, and the rules; writes nothing."""
+    from datetime import datetime, timedelta, timezone
+
+    from . import rules
+    from .eligibility import load_story
+    from .explain import explain as explain_story
+    from .handlers import Functions
+    from .lines import story_entries
+    from .missed import DEFAULT_QUIET_PERIOD, DEFAULT_WINDOW, missed_announcements
+    from papyrus_content.list_cadence.assembler import INDEX, PUBLISHED, ROW_PAGE, worth_reading
+
+    tenant = getattr(client, "tenant_id", None)
+    if not tenant or policy is None:
+        raise ImageOperationError("service_unavailable", "The site's tenant is not known: sign in to the site so the policy of one site is read.")
+    now = datetime.fromisoformat(clock().replace("Z", "+00:00"))
+    now = now if now.tzinfo else now.replace(tzinfo=timezone.utc)
+    window = timedelta(days=int(arguments["days"])) if arguments.get("days") else DEFAULT_WINDOW
+    quiet = timedelta(hours=int(arguments["quietHours"])) if arguments.get("quietHours") is not None else DEFAULT_QUIET_PERIOD
+    since = (now - window).strftime("%Y-%m-%dT%H:%M:%SZ")
+    functions = functions or Functions(client)
+    settings, state = rules.view(functions.read(), functions.status()), policy.read(str(tenant))
+    addresses = story_address.from_environment(os.environ)
+
+    def read_answer(lineage: str):
+        story = load_story(client, lineage, addresses=addresses)
+        return story, explain_story(story, settings, state, story_entries(client, lineage, clock()))
+
+    rows = worth_reading(client.iterate_newest_first(INDEX, PUBLISHED, page_size=ROW_PAGE), since, str(tenant))
+    return Outcome({"since": since, "missed": missed_announcements(rows, read_answer=read_answer, now=now, quiet_period=quiet)}, _publication(client))
+
+
+READS_THE_SITES_POLICY = ("announcements_explain", "announcements_missed")
+
+LIST_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_where": where, "announcements_recent": recent, "announcements_scheduled": scheduled, "announcements_explain": explain,
+                                                    "announcements_missed": missed}
 
 
 def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_factory: Callable[[Any], AgentPolicyStore] | None = None,
@@ -108,7 +157,7 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
     def wrap(name: str, function):
         def handler(arguments: dict, caller: Caller) -> Outcome:
             client = factory()
-            return function(client, arguments, caller, store(client) if name == "announcements_explain" else None, clock, functions)
+            return function(client, arguments, caller, store(client) if name in READS_THE_SITES_POLICY else None, clock, functions)
         return handler
 
     return {name: wrap(name, function) for name, function in LIST_HANDLERS.items()}

@@ -252,7 +252,7 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
         site_facts, knows_the_backend, warnings = _site_record(site, client, rows, reader)
         site_record = None if entry else site_runtime_record.write_record((parameters_factory or _parameter_store)(), site_facts, apply=not (dry_run or check), knows_the_backend=knows_the_backend)
         result = schedules.reconcile_site(sqs, scheduler, rows, site, reader=reader,
-                                          endpoint=os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT") or None, apply=not (dry_run or check), lists=lists,
+                                          endpoint=_site_endpoint(os.environ), apply=not (dry_run or check), lists=lists,
                                           site_origin=public_origin.from_environment(os.environ), site_urls=_story_urls(os.environ),
                                           deploy_site=_deploy_site(site, os.environ), site_record=site_facts,
                                           only_entry=(entry if entry.startswith(schedules.ENTRY_PREFIX) else schedules.entry_name(entry)) if entry else None, as_if_enabled=as_if_enabled)
@@ -262,12 +262,15 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
     if check and site_record and site_record["action"] != "unchanged":
         return refuse(f"The site's record for the procedure runner ({site_record['parameter']}) differs from this deploy. The deploy writes it (papyrus procedures sync-schedules).", "constraint_conflict")
     changed = result["created"] or result["updated"] or result["deleted"]
+    if check and result.get("unscheduled"):
+        return refuse("These agents cannot be scheduled: " + "; ".join(f"{refused['entry']} ({refused['problem']})" for refused in result["unscheduled"]), "constraint_conflict")
     if check and changed:
         return refuse("The schedule group differs from the definitions: "
                       + "; ".join(f"{name} {word}" for word, names in (("is missing", result["created"]), ("differs", result["updated"]), ("is not named by any definition", result["deleted"])) for name in names)
                       + ". The deploy reconciles them (papyrus procedures sync-schedules).", "constraint_conflict")
     if not result["groupDeployed"]:
         warnings.append(f"The schedule group {result['group']} is not deployed yet, and no agent needs one.")
+    warnings += [f"NOT SCHEDULED, {refused['entry']}: {refused['problem']} Its existing schedule entry, if any, was left as it was." for refused in result.get("unscheduled", [])]
     return finish({"ok": True, "op": "agents_schedules", "result": {"action": action, **result, **({"siteRecord": site_record} if site_record else {})}, "warnings": warnings}, 0)
 
 
@@ -300,12 +303,26 @@ def _deploy_site(site: str, environment) -> dict[str, str]:
     return {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
 
 
+def _site_endpoint(environment) -> str | None:
+    """The site's GraphQL endpoint as the step's own client reaches it: the deploy's PAPYRUS_GRAPHQL_ENDPOINT, else the site's amplify_outputs.json, so a site whose build
+    environment does not set the variable is found the same way as one that does."""
+    from papyrus_content.env import graphql_endpoint
+
+    named = (environment.get("PAPYRUS_GRAPHQL_ENDPOINT") or "").strip()
+    if named:
+        return named
+    try:
+        return graphql_endpoint() or None
+    except ValueError:
+        return None
+
+
 def _deploy_site(site: str, environment) -> dict[str, str]:
     """What the site's own deploy knows that a site-wide agent's tick needs: the site's publication id, its endpoint, its tenant and its bucket (the same the site's change feeds are
     given), and the model key parameter when the deploy names one. Nothing here depends on a monitor's router entry."""
     from papyrus_content.env import storage_bucket_from_amplify_outputs
 
-    facts = {"publicationId": site, "appsyncEndpoint": environment.get("PAPYRUS_GRAPHQL_ENDPOINT"), "tenantId": environment.get("PAPYRUS_TENANT_ID"),
+    facts = {"publicationId": site, "appsyncEndpoint": _site_endpoint(environment), "tenantId": environment.get("PAPYRUS_TENANT_ID"),
              "siteBucket": storage_bucket_from_amplify_outputs(), "openaiKeyParameter": environment.get("PAPYRUS_OPENAI_KEY_PARAMETER"),
              "deployApp": environment.get("AWS_APP_ID"), "deployBranch": environment.get("AWS_BRANCH")}
     return {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
