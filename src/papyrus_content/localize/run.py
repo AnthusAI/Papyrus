@@ -86,6 +86,10 @@ def _translate_and_record(client, request, wanted: dict[str, Any], spend: Spend,
         return {"story": request.localization_lineage, "language": request.language, "version": "", "reason": newer, "outcome": "stopped",
                 "published": False, "rounds": outcome["rounds"], "costUsd": outcome["costUsd"],
                 "sourceCharacters": 0, "findings": outcome["findings"], "runKey": request.run_key, "imagesWithText": 0}
+    if desired_state.taken_over(wanted, desired_state.current(client, request.source.lineage_id, request.language)) and not outcome.get("repeated"):
+        return {"story": request.localization_lineage, "language": request.language, "version": "", "outcome": "stopped", "published": False,
+                "reason": "the request was settled by someone else (a person's import, or a newer request) while this run worked; it saves nothing and leaves the request as it is",
+                "rounds": outcome["rounds"], "costUsd": outcome["costUsd"], "sourceCharacters": 0, "findings": outcome["findings"], "runKey": request.run_key, "imagesWithText": 0}
     version = ""
     if outcome.get("repeated"):
         version = outcome.get("version", "")

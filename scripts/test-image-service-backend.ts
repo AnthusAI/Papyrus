@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { schema } from "../amplify/data/schema";
 import { IMAGE_SERVICE_TIMEOUT_SECONDS } from "../amplify/functions/image-service/resource";
-import { IMAGE_SERVICE_BUCKET_ACTIONS, IMAGE_SERVICE_BUCKET_PREFIX, IMAGE_SERVICE_FUNCTION_FIELDS, IMAGE_SERVICE_LIST_ACTIONS, IMAGE_SERVICE_MEDIA_ACTIONS, IMAGE_SERVICE_MEDIA_PREFIX } from "../amplify/functions/image-service/wire";
+import { IMAGE_SERVICE_BUCKET_ACTIONS, IMAGE_SERVICE_BUCKET_PREFIX, IMAGE_SERVICE_FUNCTION_FIELDS, IMAGE_SERVICE_LIST_ACTIONS, IMAGE_SERVICE_MEDIA_ACTIONS, IMAGE_SERVICE_MEDIA_PREFIX, imageServiceSpendGrants } from "../amplify/functions/image-service/wire";
 import { imageFunctionStorage } from "./picture-storage-grants";
 
 const text = schema.transform().schema;
@@ -118,3 +118,13 @@ assert.match(wire, /for \(const kind of siteDocumentGrants\.imageServiceReadOnly
 assert.ok(!/site\/\$\{kind\}[^\n]*s3:(Put|Delete)/.test(wire), "the function never writes a site document: the agent-policy function is their only writer");
 
 console.log("image service backend: ok");
+
+// A facts check on saved words is counted against the site's AI budget: this site's own rows only, a halt can be read and never lifted, and nothing is deleted.
+const spendGrants = imageServiceSpendGrants("tenant-1");
+assert.deepEqual(spendGrants, [
+  { actions: ["dynamodb:GetItem"], leadingKeys: ["SPEND#HALT#tenant-1", "SPEND#HALT#ALL"] },
+  { actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"], leadingKeys: ["SPEND#tenant-1#ai*", "SPEND#tenant-1#reservations"] },
+]);
+assert.ok(spendGrants.every((grant) => !grant.actions.includes("dynamodb:DeleteItem")), "no spend row is deleted");
+assert.ok(spendGrants.every((grant) => grant.leadingKeys.every((key) => key.startsWith("SPEND#"))), "only spend rows");
+assert.ok(!spendGrants.flatMap((grant) => grant.leadingKeys).some((key) => key.includes("tenant-2")), "no other site's rows");

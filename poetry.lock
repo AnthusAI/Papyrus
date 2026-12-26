@@ -9190,4 +9190,4 @@ transcripts = ["youtube-transcript-api"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "556a2aa1fc7342b0acf74e8f11dffa712b827168f8ccfdf45aea7317f15c6b2c"
+content-hash = "ec5b04d70d3c48fbf611e6dd02594e028e55d8882df41fb3b15d294e8e6dcd55"

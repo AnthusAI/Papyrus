@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "event_id": "a2bc1e53-de7b-4992-b111-ba772d092923",
+  "issue_id": "PPY-1e1d8ec9-f9fd-406d-890d-393570d15da8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T18:18:52.621Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Faster and sealed tests: one CDK synth, a seeded projection test, no real network",
+    "description": "Five CDK synth tests are 1,309 of 3,035 recorded TypeScript test seconds; test_standard_frontend_incremental.py takes 97 seconds with random edits; tests attempt connections to real and made-up hosts. Synthesize once and share it, give the projection test a fixed seed and a smaller site, and refuse sockets in tests so a network read fails at once.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+    "labels": [
+      "cleanup"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2"
+    }
+  }
+}

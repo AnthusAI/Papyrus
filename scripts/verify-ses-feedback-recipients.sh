@@ -4,7 +4,7 @@
 #
 # Usage:
 #   AWS_PROFILE=YourAdminProfile ./scripts/verify-ses-feedback-recipients.sh \
-#     rap@endymion.com ryan@anth.us
+#     reader@example.com editor@example.org
 #
 # Each address receives an email from AWS with a confirmation link. Feedback cannot be
 # delivered to that address until VerificationStatus is SUCCESS.
@@ -23,7 +23,7 @@ aws_cli() {
 
 if [[ $# -lt 1 ]]; then
   echo "Usage: $0 <email> [<email> ...]" >&2
-  echo "Example: AWS_PROFILE=Ryan $0 rap@endymion.com ryan@anth.us" >&2
+  echo "Example: AWS_PROFILE=Ryan $0 reader@example.com editor@example.org" >&2
   exit 1
 fi
 

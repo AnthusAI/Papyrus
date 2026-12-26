@@ -10,9 +10,17 @@
   "parent": "PPY-0361b58d-66a5-47b3-b3e2-4dbe9f5dd3e8",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "a5bb0d0f-3393-494c-a08e-b72175f77d1d",
+      "author": "unknown",
+      "text": "Decision (Ryan, 2026-12-26 18:17Z): delete the console features whose steps only re-run another test; run the rest nightly on the Mac, not on every pull request, so the per-pull-request queue gets no slower.",
+      "created_at": "2026-12-26T18:18:50.092525Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T18:11:13.380036Z",
-  "updated_at": "2026-12-10T18:11:13.380080Z",
+  "updated_at": "2026-12-26T18:18:50.104578Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

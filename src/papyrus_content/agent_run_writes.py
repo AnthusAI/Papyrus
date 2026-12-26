@@ -84,13 +84,6 @@ def intended(operation: str, arguments: Mapping[str, Any]) -> list[dict[str, Any
     return [entry(WOULD_DO, named, operation, stars=stars if isinstance(stars, int) and not isinstance(stars, bool) else None)]
 
 
-def would_do_of_run(row: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """What a run at ``observe`` recorded it would have written, or an empty list. Read from the run's result (``would_do``) like ``of_run`` reads the writes."""
-    result = _result_of(row)
-    listed = result.get(WOULD_DO_KEY) if isinstance(result, dict) else None
-    return [dict(item) for item in listed if isinstance(item, dict)] if isinstance(listed, list) else []
-
-
 def _result_of(row: Mapping[str, Any]) -> Any:
     output = row.get("output")
     if isinstance(output, str):
