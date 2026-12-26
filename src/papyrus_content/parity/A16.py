@@ -23,6 +23,7 @@ from .audit import AUDIT_SINKS, AUDIT_LOGGER, audit_record
 from .roles import ADMIN, ParityDeclaration, role_of_caller
 
 ADMIN_WRITE = ParityDeclaration(least_role=ADMIN)
+ADMIN_WRITE_WITH_A_DRY_RUN = ParityDeclaration(least_role=ADMIN, no_instruction_flags=("dryRun",))
 PUBLISH_APPROVAL_WORDS = "system config set-publish-approval"
 
 
@@ -82,7 +83,7 @@ def _moved(words: str, declaration: ParityDeclaration, *, examples: tuple[str, .
 MOVES = (
     _moved("system config start-spime-history", ADMIN_WRITE, examples=("papyrus system config start-spime-history",)),
     _moved("system config set-spime-mode", ADMIN_WRITE, examples=("papyrus system config set-spime-mode published",)),
-    _moved(PUBLISH_APPROVAL_WORDS, ADMIN_WRITE, examples=("papyrus system config set-publish-approval --approval required --dry-run",), own_handler=_set_publish_approval_on_the_callers_token),
+    _moved(PUBLISH_APPROVAL_WORDS, ADMIN_WRITE_WITH_A_DRY_RUN, examples=("papyrus system config set-publish-approval --approval required --dry-run",), own_handler=_set_publish_approval_on_the_callers_token),
 )
 
 MOVED, COMMANDS, VERBS, HANDLERS = module_parts(MOVES)

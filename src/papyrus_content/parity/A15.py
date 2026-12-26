@@ -125,7 +125,7 @@ MOVES = (
     _moved("system content list-published", ParityDeclaration(least_role=EDITOR, offered_on_shared_stack=True), examples=("papyrus system content list-published",)),
     _moved("system pages verify-addresses", ParityDeclaration(least_role=ADMIN, file_inputs={"preSwitchFile": "pre-switch-file"}),
            handler_for=lambda handler: _on_the_connector_only(_verify_addresses_guard, handler)),
-    _moved("procedures check-wake-guard", ParityDeclaration(least_role=ADMIN), writes=True,
+    _moved("procedures check-wake-guard", ParityDeclaration(least_role=ADMIN, no_instruction_flags=("dryRun",)), writes=True,
            examples=("papyrus procedures check-wake-guard --procedure-key digest --dry-run",)),
     _moved("procedures check-reference-action-contract", READ_ON_SHARED_STACK),
 )

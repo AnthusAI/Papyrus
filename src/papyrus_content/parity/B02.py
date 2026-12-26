@@ -176,12 +176,12 @@ def _moved(words: str, function, declaration: ParityDeclaration, *, help_text: s
 
 
 MOVES = (
-    _moved(SEED_REQUIRED_WORDS, seed_required_procedures, ParityDeclaration(least_role=ADMIN),
+    _moved(SEED_REQUIRED_WORDS, seed_required_procedures, ParityDeclaration(least_role=ADMIN, no_instruction_flags=("dryRun", "check")),
            help_text="Register every core procedure, and with a site's checkout (--root, or --site-registry) the site's own, as published versions. Unchanged ones write nothing. --dry-run says "
                      "what would change; --check fails when anything differs. For the site's admin. The site's deploy runs it too. On your sign-in, a core procedure the site replaced with its "
                      "own file, or whose defaults come from the site's steering file, is left alone and named when that file is not at hand.",
            examples=("papyrus procedures seed-required --dry-run", "papyrus procedures seed-required --check")),
-    _moved(REGISTER_WORDS, register_procedure_file, ParityDeclaration(least_role=ADMIN, file_inputs={"file": "file"}),
+    _moved(REGISTER_WORDS, register_procedure_file, ParityDeclaration(least_role=ADMIN, file_inputs={"file": "file"}, no_instruction_flags=("dryRun",)),
            help_text="Check a Tactus procedure file and publish it, with the skill folders its agents name (under --root), as a new version of the procedure --key. The same files write nothing. "
                      "For the site's admin; an agent names the person who instructed it and quotes them: the procedure runner executes what is registered. The hosted tools take the file as text; one that names skill folders is registered from the command line.",
            examples=("papyrus procedures register --file procedures/digest.tac --key digest --dry-run", "papyrus procedures register --file procedures/digest.tac --key digest")),
