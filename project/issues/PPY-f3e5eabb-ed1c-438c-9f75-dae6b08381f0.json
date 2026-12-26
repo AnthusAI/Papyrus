@@ -1,0 +1,26 @@
+{
+  "id": "PPY-f3e5eabb-ed1c-438c-9f75-dae6b08381f0",
+  "title": "One spelling for each agent tool argument",
+  "description": "365 reads take a tool argument in two spellings, for example edition_id or editionId: 108 in src/papyrus_newsroom/tactus_runtime.py, 90 in newsroom.py, 68 in assignments_workflow.py. Choose one spelling in the tool schema and refuse the other, as the no dual-shape rule in AGENTS.md asks.",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "labels": [
+    "cleanup"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T15:59:44.948463Z",
+  "updated_at": "2026-12-26T15:59:44.949504Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}

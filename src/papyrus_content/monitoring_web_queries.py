@@ -19,8 +19,9 @@ from pathlib import Path
 from typing import Callable
 
 from .monitoring_web_publications import DISTINCTIVE_ENTRY, ROUTER_PUBLICATION, WEB_PUBLICATIONS, monitor_id
+from .model_defaults import HOUSE_LLM_MODEL
 
-MODEL = "gpt-6-luna"
+MODEL = HOUSE_LLM_MODEL
 ACTOR = "papyrus monitors draft-web-queries"
 RETIRED_LEGACY = "Replaced by one query per section and one for the site (Ryan, 2026-11-02)."
 RETIRED_ORPHAN = "Its section is no longer enabled."

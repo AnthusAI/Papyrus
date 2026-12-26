@@ -21,8 +21,9 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping, Protocol
 
 from ..model_cost import estimate_cost
+from ..model_defaults import HOUSE_LLM_MODEL
 
-MODEL = "gpt-6-luna"
+MODEL = HOUSE_LLM_MODEL
 RESPONSES_URL = "https://api.openai.com/v1/responses"
 REQUEST_TIMEOUT_SECONDS = 300
 PROMPT_VERSION = "localize-prompts-6"

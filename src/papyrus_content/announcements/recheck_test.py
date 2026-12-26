@@ -173,3 +173,25 @@ def test_saving_words_at_the_budget_keeps_the_save_and_says_the_check_did_not_ru
 
     assert answer.result["status"] == "saved" and answer.result["checks"]["stopped"] == "The AI budget is spent."
     assert deliveries.get(blocked["id"])["state"] == BLOCKED
+
+
+def test_a_correction_sets_its_model_call_aside_before_it_is_made_and_counts_it_after():
+    from papyrus_content.announcements.recheck_budget import CountedJudge
+
+    budget = BudgetWithRoom()
+    judge = CountedJudge(budget, "run-1", lambda: "the judge")
+    assert budget.set_aside_for == [] and judge.made is False
+    judge.settle()
+    assert budget.counted == []
+    assert judge() == "the judge"
+    judge.settle()
+    assert budget.set_aside_for == ["run-1"] and budget.counted == [("run-1", True)]
+
+
+def test_a_correction_at_the_budget_makes_no_call_and_is_refused_in_words():
+    from papyrus_content.announcements.recheck_budget import CountedJudge
+
+    judge = CountedJudge(BudgetWithRoom(stopped_with="The AI budget is spent."), "run-2", lambda: pytest.fail("the judge must not be made"))
+    with pytest.raises(BudgetStopped, match="AI budget is spent"):
+        judge()
+    judge.settle()

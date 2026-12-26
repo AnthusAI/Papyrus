@@ -71,13 +71,6 @@ def is_tavily_deep_assignment(assignment: dict[str, Any], assignment_meta: dict[
     return normalize_string(meta.get("researchBackend")) == "tavily_deep"
 
 
-def tavily_deep_next_command(*, assignment_id: str, corpus_key: str) -> str:
-    return (
-        f"poetry run papyrus assignments run-tavily-deep-research --assignment {assignment_id} "
-        f"--corpus-key {corpus_key}"
-    )
-
-
 def tavily_research_input_for_assignment(
     assignment: dict[str, Any],
     assignment_meta: dict[str, Any],
@@ -264,12 +257,6 @@ def _tavily_completed_report_content(completed: dict[str, Any]) -> tuple[str, st
         return report_markdown, structured_summary
     report_markdown = str(content or "").strip()
     return report_markdown, ""
-
-
-def _tavily_completed_report_markdown(completed: dict[str, Any]) -> tuple[str, str]:
-    report_markdown, structured_summary = _tavily_completed_report_content(completed)
-    lede = derive_note_packet_lede(report_markdown=report_markdown, structured_summary=structured_summary)
-    return report_markdown, lede
 
 
 def build_research_packet_from_tavily_completed(

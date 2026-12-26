@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "event_id": "ebcca039-d6b3-473d-bed9-d70bc0a082ba",
+  "issue_id": "PPY-55e07171-f3af-418d-8a32-7174f754dc6b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T18:18:51.958Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Remove the newer-field retries from the Python authoring client",
+    "description": "graphql_authoring.py retries reads and writes without 25 newer fields (NEWER_REFERENCE_FIELDS, MEDIUM_REFERENCE_FIELDS), re-sends a refused write without headStageKey, and reads a missing model as an empty list; the same pattern is in command_runner.py, story_reporting.py, references_thumbnails.py, references_transcripts.py and parity/_staff_door_client.py. Remove once all five sites are on one release and the clear refusal exists. One site first. Then extend the no-fallbacks guard test to the Python client.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+    "labels": [
+      "cleanup"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2"
+    }
+  }
+}

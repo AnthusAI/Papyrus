@@ -39,10 +39,6 @@ WORK_EVENTS = ("assignment.created", "assignment.reopened")
 ACTED, NOTHING, ASKED, RUN_FAILED = "acted", "nothing", "asked", "failed"
 
 
-def is_handoff(row: dict[str, Any]) -> bool:
-    return responsibility_of(row) is not None
-
-
 def utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 

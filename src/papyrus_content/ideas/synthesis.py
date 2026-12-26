@@ -18,8 +18,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from .. import model_usage
+from ..model_defaults import HOUSE_LLM_MODEL
 
-DEFAULT_MODEL = "gpt-6-luna"
+DEFAULT_MODEL = HOUSE_LLM_MODEL
 RESPONSES_URL = "https://api.openai.com/v1/responses"
 MINIMUM_CITATIONS = 2
 DEFAULT_MAXIMUM_IDEAS = 5
@@ -32,7 +33,7 @@ BANNED_WORDS = ("desk",)
 
 #: USD per million tokens. Source: LiteLLM model price table, standard tier, as recorded in Cyclotron on 2026-10-11.
 PRICES = {
-    "gpt-6-luna": {"input": 0.10, "cached_input": 0.01, "output": 0.50, "source": "LiteLLM model price table (standard tier), read 2026-10-11"},
+    HOUSE_LLM_MODEL: {"input": 0.10, "cached_input": 0.01, "output": 0.50, "source": "LiteLLM model price table (standard tier), read 2026-10-11"},
 }
 
 Transport = Callable[[str, dict[str, str], dict[str, Any]], dict[str, Any]]

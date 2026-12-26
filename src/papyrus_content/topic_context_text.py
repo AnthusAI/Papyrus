@@ -16,6 +16,7 @@ from __future__ import annotations
 from typing import Any, Callable, Mapping, Sequence
 
 from . import topic_context, topic_runs
+from .model_defaults import DEFAULT_EMBEDDING_MODEL
 
 REQUEST_BYTES = 65536   # the Cyclotron's DECISION_REQUEST_BYTES (decision_flywheel/request_composition.py)
 CONTEXT_BYTES = REQUEST_BYTES // 16
@@ -93,7 +94,7 @@ def bucket_reader(s3: Any, buckets: Mapping[str, str]) -> Callable[[str], Mappin
     return read
 
 
-def openai_embedder(api_key: str, model: str = "text-embedding-3-small") -> Callable[[str], Sequence[float]]:
+def openai_embedder(api_key: str, model: str = DEFAULT_EMBEDDING_MODEL) -> Callable[[str], Sequence[float]]:
     """Embed one text with the model that wrote the stored summary vectors (``monitoring_vectors.EMBEDDING_USD_PER_MILLION_TOKENS`` names the same one). The key is held in memory only."""
     import json
     import urllib.request

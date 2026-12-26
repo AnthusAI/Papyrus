@@ -180,15 +180,15 @@ chmod +x scripts/verify-ses-feedback-recipients.sh
 
 # Request verification and show status for each address:
 AWS_PROFILE=YourProfile ./scripts/verify-ses-feedback-recipients.sh \
-  rap@endymion.com \
-  ryan@anth.us
+  reader@example.com \
+  editor@example.org
 ```
 
 Or per address:
 
 ```bash
-aws sesv2 create-email-identity --email-identity rap@endymion.com --region us-east-1
-aws sesv2 get-email-identity --email-identity rap@endymion.com --region us-east-1 \
+aws sesv2 create-email-identity --email-identity reader@example.com --region us-east-1
+aws sesv2 get-email-identity --email-identity reader@example.com --region us-east-1 \
   --query VerificationStatus
 ```
 
@@ -204,8 +204,8 @@ feedback sends to that address will fail in sandbox.
   **Resend** action on the pending identity.
 
 ```bash
-aws sesv2 delete-email-identity --email-identity rap@endymion.com --region us-east-1
-aws sesv2 create-email-identity --email-identity rap@endymion.com --region us-east-1
+aws sesv2 delete-email-identity --email-identity reader@example.com --region us-east-1
+aws sesv2 create-email-identity --email-identity reader@example.com --region us-east-1
 ```
 
 ### Verify a whole domain (optional)
@@ -260,7 +260,7 @@ AWS_PROFILE=Ryan ./scripts/verify-archived-email-submission.sh \
   --archive-key 07an4t5f11qb4pd82kv15dv5kh2ufqfnt9vepkg1 --rerun
 ```
 
-Example archive key from `rap@endymion.com` batch (2026-06-01): `07an4t5f11qb4pd82kv15dv5kh2ufqfnt9vepkg1`
+Example archive key from one batch (2026-06-01): `07an4t5f11qb4pd82kv15dv5kh2ufqfnt9vepkg1`
 → message `message-email-submission-40ca4b073ca02d75f724` (arXiv `2605.23071`).
 
 ## Harder testing
@@ -275,8 +275,8 @@ Covers citation parsing, S3 key filters, stable message ids, GSI fields on statu
 updates, MIME archive copy/delete behavior, and scoped GraphQL loads (no full-table
 `listReferences` scans during processing).
 
-GitHub Actions workflow `.github/workflows/inbound-email-tests.yml` runs the same
-suite on pushes/PRs that touch inbound email code.
+The local gate runs the same suite on every pull request (`python-unit`), and the
+MIME classification test with the TypeScript tests (`amplify/functions/shared/email-submission.test.mjs`).
 
 ### Production checks
 

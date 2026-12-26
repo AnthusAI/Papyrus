@@ -1,0 +1,26 @@
+{
+  "id": "PPY-efd11c56-162d-49df-9c4f-174a4ec2ac6e",
+  "title": "Retire one-shot backfill, repair and migration verbs once every site has run them",
+  "description": "75 of 598 CLI verbs are one-shot backfill, repair, migrate, convert or import verbs, each with a handler, a feature and docs, and several keep a legacy reader alive (old summary Messages, old stage names, old corpus folder names). Nothing records which sites have run which verb. Record that per site, then delete each verb with its handler, feature and legacy reader. List: the review's appendix F.",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "labels": [
+    "cleanup"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T15:59:44.224506Z",
+  "updated_at": "2026-12-26T15:59:44.225179Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}

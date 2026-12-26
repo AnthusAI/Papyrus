@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import formataddr
-from typing import Callable, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Mapping
 
 from caducus.notify.audience import AudienceDirectory, AudienceKeys, DnsDomainChecker, DomainChecker, PublicAudience
 from caducus.notify.catalog import Catalog, load_host_catalog
@@ -37,6 +37,9 @@ from .renderer import ThemedRenderer
 from .sending import SiteEmailChannel, SiteMailer
 from .email_handover import FanOutPages, Marks
 from .settings import Settings
+
+if TYPE_CHECKING:
+    from caducus.notify.channels.linkedin import LinkedInChannel
 
 #: Where ``notification-kinds.json`` (the plugin's own kinds) ships inside the bundle.
 #: How long one request to X may take (the same as the account connection's own calls).

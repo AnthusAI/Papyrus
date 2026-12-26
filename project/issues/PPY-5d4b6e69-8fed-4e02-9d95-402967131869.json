@@ -1,0 +1,26 @@
+{
+  "id": "PPY-5d4b6e69-8fed-4e02-9d95-402967131869",
+  "title": "Python lint in the gate: redefinitions, undefined names and repeated keys",
+  "description": "The gate linted and type-checked TypeScript and nothing for Python. Add ruff with the pyflakes rules to python-checks (scripts/ci-local and tests.yml), fix what it finds (a function pasted three times in run_outcomes.py, a method defined twice in knowledge_snapshot/publish_run.py, two index entries listed twice in graphql_authoring.py, names used in annotations and never imported). Acceptance: ruff check . passes in the gate.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "labels": [
+    "cleanup"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T15:59:33.002610Z",
+  "updated_at": "2026-12-26T15:59:33.003766Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}

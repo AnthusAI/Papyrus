@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "event_id": "cc991eed-754c-4ecc-9d97-ad9a93440955",
+  "issue_id": "PPY-0ed7c5e4-27b5-462e-82be-a2dcb71f4811",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T15:59:33.978Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Python lint, second pass: unused imports, unused variables and shadowed imports",
+    "description": "The first pass leaves four pyflakes rules off: unused imports (about 550), f-strings without placeholders (39), unused variables (33) and imports shadowed by a loop variable (4). Before removing an import, check that no test patches it through the module and that no other module reads it from there. Then turn the rules on. Also remove the # noqa markers that name rules the linter does not run.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+    "labels": [
+      "cleanup"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2"
+    }
+  }
+}
