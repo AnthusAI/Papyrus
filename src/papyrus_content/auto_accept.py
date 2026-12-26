@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import json
 import math
+import random
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -286,7 +287,7 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
     result: dict[str, Any] = {"publicationId": publication["publicationId"], "status": "skipped", "dryRun": dry_run,
                               "latencyQuantile": policy["latencyQuantile"], "startBar": policy["startBar"], "floorBar": policy["floorBar"],
                               "halfLifeVotes": policy["halfLifeVotes"], "threshold": None, "votes": 0, "since": None, "sinceRecorded": False, "olderPending": 0, "arrivedSinceStart": 0, "waitedLongEnough": 0, "belowBar": 0, "notPositiveVerdict": 0,
-                              "delaySeconds": None, "latencySamples": 0, "votesWithoutQueueArrival": 0, "withoutQueueArrival": 0, "candidates": 0, "accepted": 0, "unclassifiedVotes": 0, "reason": None}
+                              "delaySeconds": None, "latencySamples": 0, "votesWithoutQueueArrival": 0, "withoutQueueArrival": 0, "candidates": 0, "accepted": 0, "unclassifiedVotes": 0, "editorsAcceptedAtOrAboveBar": 0, "editorsRejectedAtOrAboveBar": 0, "reason": None}
     corpus_id, positive_label = publication["corpusId"], publication["positiveLabel"]
     if since_row is None and not dry_run:
         result["reason"] = "no place to record when the sliding scale started: run it from the router (the CLI only dry-runs it)"
@@ -328,6 +329,9 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
                 votes.append((float(verdict.confidence), row.get("curationStatus") == "accepted"))
     bar = bar_for(len(votes), start_bar=policy["startBar"], floor_bar=policy["floorBar"], half_life_votes=policy["halfLifeVotes"])
     result.update(votes=len(votes), threshold=round(bar, 4))
+    votes_at_or_above_bar = [accepted for confidence, accepted in votes if confidence >= bar]
+    result["editorsAcceptedAtOrAboveBar"] = sum(votes_at_or_above_bar)
+    result["editorsRejectedAtOrAboveBar"] = len(votes_at_or_above_bar) - sum(votes_at_or_above_bar)
     if not votes:
         left_out = f" ({unclassified} accepted or rejected with no recorded actor kind left out)" if unclassified else ""
         result["reason"] = f"no editor votes on positive verdicts yet{left_out}: the bar is the start bar {bar:.1%}"
@@ -370,6 +374,7 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
             result["candidates"] += 1
             if dry_run:
                 examples.append({"referenceId": row.get("id"), "title": row.get("title"), "confidence": float(verdict.confidence),
+                                 "link": row.get("canonicalUrl") or row.get("url") or row.get("sourceUrl"),
                                  "queuedAt": visible[id(row)].isoformat().replace("+00:00", "Z")})
                 continue
             evidence = {"confidence": float(verdict.confidence), "bar": bar, "votes": len(votes), "startBar": policy["startBar"], "floorBar": policy["floorBar"],
@@ -382,6 +387,7 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
     if dry_run:
         result["status"] = "dry-run"
         result["examples"] = sorted(examples, key=lambda example: example["confidence"])[:10]
+        result["randomExamples"] = random.Random(len(examples)).sample(examples, min(20, len(examples)))
     elif status_row is not None:
         status_row.record(result, checked_at=moment)   # what the console and `papyrus monitors list` show; a failure here fails the pass visibly, never silently
     return result
