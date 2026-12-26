@@ -64,7 +64,7 @@ export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoin
   ]);
   const fn = new LambdaFunction(stack, 'ToolsFunction', {
     runtime: Runtime.PYTHON_3_12, architecture: Architecture.ARM_64, handler: 'handler.handler', code,
-    timeout: Duration.seconds(25), memorySize: 1024,   // the search document's entries (about 30,000 References) are held in memory
+    timeout: Duration.seconds(25), memorySize: 1769,   // 1,769 MB is one full vCPU: a 52 block import's checks are plain computing; the search document's entries (about 30,000 References) are held in memory
     environment: {
       ...siteApiEnvironment(options.endpoint),
       // The same site backend provisions the conditional draft mutation and Item transaction grant.
