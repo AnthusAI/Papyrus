@@ -11,6 +11,7 @@ from ..door_ops.door_fakes import DoorWorld, door_event, person
 from ..tenant_context import build_event_tenant_context
 from . import A02_packet
 from .roles import EDITOR
+from ..tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
 WORDS = A02_packet.APPLY_PACKET_WORDS
 EDITOR_PERSON = Principal("staff", "edie@example.test")
@@ -18,7 +19,7 @@ ADMIN_PERSON = Principal("staff", "ada@example.test")
 EDITOR_AGENT = Principal("staff", "agent-1", is_agent=True, delegated_by="edie@example.test")
 OPERATOR = Principal("staff", "operator", is_operator=True)
 PACKET = {"summary": "The mill sold in 1962.", "editorRecommendation": "hold", "section_key": "news", "knowledge_blocked_reason": "no knowledge on the fake site"}
-SETTINGS_OF_ANOTHER_SITE = ("PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND")
+SETTINGS_OF_ANOTHER_SITE = ("PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANT_ID", TENANCY_MODE_ENVIRONMENT_VARIABLE, "PAPYRUS_SINGLE_PUBLICATION_BACKEND")
 
 
 class SiteWithPacketsBehindTheStaffDoor:

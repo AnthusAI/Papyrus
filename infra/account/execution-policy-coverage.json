@@ -1005,6 +1005,10 @@
       "backend:defaults",
       "backend:features"
     ],
+    "scheduler:GetSchedule": [
+      "backend:defaults",
+      "backend:features"
+    ],
     "ses:SendEmail": [
       "backend:features"
     ],

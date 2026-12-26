@@ -11,6 +11,7 @@ from papyrus_content.images.safe_fetch import FetchRefused, SafeFetcher
 from papyrus_content.link_exploration import Exploration, PageMetadata
 from papyrus_content.reference_images import preview_attachment_id
 from papyrus_content.tenant_context import build_event_tenant_context
+from ..tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
 EDITOR_PERSON = person("edie", "editor")
 PICTURE = "https://pictures.example.org/a.jpg"
@@ -18,7 +19,7 @@ PICTURE = "https://pictures.example.org/a.jpg"
 
 @pytest.fixture(autouse=True)
 def dedicated_site_without_a_tenant(monkeypatch):
-    for name in ("PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND"):
+    for name in ("PAPYRUS_TENANT_ID", TENANCY_MODE_ENVIRONMENT_VARIABLE, "PAPYRUS_SINGLE_PUBLICATION_BACKEND"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -134,7 +135,7 @@ def test_a_missing_an_older_and_another_tenants_reference_read_the_same(world, p
 
 
 def test_a_shared_stack_has_it_switched_off(world, pages, monkeypatch):
-    monkeypatch.setenv("PAPYRUS_TENANCY_MODE", "shared")
+    monkeypatch.setenv(TENANCY_MODE_ENVIRONMENT_VARIABLE, "shared")
     assert preview(world, person("edie", papyrus_tenant_editor="alpha"))["error"] == "not_available"
 
 

@@ -14,10 +14,11 @@ from papyrus_content.parity import B05
 from papyrus_content.parity.B05_test import (
     ADMIN_PERSON, EDITOR_PERSON, OPERATOR, RUN_ID, SiteWithTheRealStaffDoor, printed_by_the_direct_command, run, site_with_a_run, stages, two_runs,
 )
+from papyrus_content.tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
 SURFACES = {"the command line": "cli", "the hosted tools": None}
 CALLERS = {"editor": (EDITOR_PERSON, ("editor",)), "admin": (ADMIN_PERSON, ("admin",)), "account with no group": (EDITOR_PERSON, ())}
-SETTINGS_OF_ANOTHER_SITE = ("PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND")
+SETTINGS_OF_ANOTHER_SITE = ("PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANT_ID", TENANCY_MODE_ENVIRONMENT_VARIABLE, "PAPYRUS_SINGLE_PUBLICATION_BACKEND")
 
 
 def _until_the_scenario_ends(context, patch):

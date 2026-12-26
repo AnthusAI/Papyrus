@@ -8,6 +8,7 @@ from papyrus_content.command_runner import Principal
 from papyrus_content.images.safe_fetch import HostAnsweredWithStatus
 from papyrus_content.parity.B07_thumbnails_test import SiteWithVideosAndAStaffDoor, connect_the_door, run, video
 from papyrus_content.reference_thumbnails import SOURCE_PATH
+from papyrus_content.tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
 
 def _replace_until_the_scenario_ends(context):
@@ -21,7 +22,7 @@ def _replace_until_the_scenario_ends(context):
 
 @given("a B07 thumbnail site with {count:d} videos that have no thumbnail")
 def step_site(context, count):
-    kept = {name: value for name, value in os.environ.items() if name not in ("PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND")}
+    kept = {name: value for name, value in os.environ.items() if name not in ("PAPYRUS_TENANT_ID", TENANCY_MODE_ENVIRONMENT_VARIABLE, "PAPYRUS_SINGLE_PUBLICATION_BACKEND")}
     environment = mock.patch.dict(os.environ, {**kept, "PAPYRUS_GRAPHQL_AUTH": "user"}, clear=True)
     environment.start()
     context.add_cleanup(environment.stop)

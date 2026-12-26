@@ -13,10 +13,11 @@ from papyrus_content.door_ops.door_fakes import AccountWithAMonitoringTable
 from papyrus_content.parity.B01_door import CATCH_UP_WORDS, SKIP_TRIGGER_WORDS
 from papyrus_content.parity.fixtures_for_tests._skip_and_catch_up_site import SETTINGS, SkipAndCatchUpSite
 from papyrus_content.spend_ledger_test import FakeLedgerTable
+from papyrus_content.tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
 SURFACES = {"the command line": "cli", "the hosted tools": None}
 GROUPS = {"editor": ("editor",), "admin": ("admin",), "account with no group": ()}
-SETTINGS_OF_ANOTHER_SITE = ("PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND", b01.MONITORING_TABLE_ENVIRONMENT_VARIABLE)
+SETTINGS_OF_ANOTHER_SITE = ("PAPYRUS_GRAPHQL_AUTH", TENANCY_MODE_ENVIRONMENT_VARIABLE, "PAPYRUS_SINGLE_PUBLICATION_BACKEND", b01.MONITORING_TABLE_ENVIRONMENT_VARIABLE)
 PERSON = Principal("staff", "edie@example.test")
 AGENT = Principal("staff", "agent-1", is_agent=True, delegated_by="edie@example.test")
 

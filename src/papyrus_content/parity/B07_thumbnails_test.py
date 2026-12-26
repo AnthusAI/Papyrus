@@ -17,6 +17,7 @@ from ..tenant_context import build_event_tenant_context
 from . import B07
 from .audit import audit_captured
 from .roles import EDITOR
+from ..tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
 WORDS = B07.CAPTURE_THUMBNAILS_WORDS
 CORPUS = "knowledge-corpus-papers"
@@ -86,7 +87,7 @@ def no_aws_and_no_waiting(monkeypatch):
 
     for name in ("client", "resource", "Session"):
         monkeypatch.setattr(boto3, name, refuse)
-    for name in ("PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND"):
+    for name in ("PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANT_ID", TENANCY_MODE_ENVIRONMENT_VARIABLE, "PAPYRUS_SINGLE_PUBLICATION_BACKEND"):
         monkeypatch.delenv(name, raising=False)
 
 

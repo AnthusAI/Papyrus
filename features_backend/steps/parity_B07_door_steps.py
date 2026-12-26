@@ -10,10 +10,11 @@ from papyrus_content.command_runner import Principal, StaffReads, ToolForbidden,
 from papyrus_content.door_ops.door import STAFF_DOOR, run_door
 from papyrus_content.door_ops.door_fakes import DoorWorld, door_event, person
 from papyrus_content.tenant_context import build_event_tenant_context
+from papyrus_content.tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
 WORDS = "reviews mark-submission-handled"
 SURFACES = {"the command line": "cli", "the hosted tools": None}
-SETTINGS_OF_ANOTHER_SITE = ("PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND")
+SETTINGS_OF_ANOTHER_SITE = ("PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANT_ID", TENANCY_MODE_ENVIRONMENT_VARIABLE, "PAPYRUS_SINGLE_PUBLICATION_BACKEND")
 
 
 class SiteWithAStaffDoor:

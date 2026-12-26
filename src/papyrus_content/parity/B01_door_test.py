@@ -10,6 +10,7 @@ from ..door_ops import b01, discovered_operations
 from ..spend_ledger_test import FakeLedgerTable
 from .B01_door import CATCH_UP_WORDS, SKIP_TRIGGER_WORDS
 from .fixtures_for_tests._skip_and_catch_up_site import SkipAndCatchUpSite
+from ..tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
 PERSON = Principal("staff", "edie@example.test")
 AGENT = Principal("staff", "agent-1", is_agent=True, delegated_by="edie@example.test")
@@ -24,7 +25,7 @@ def signed_in_with_no_aws(monkeypatch):
 
     for name in ("client", "resource", "Session"):
         monkeypatch.setattr(boto3, name, refuse)
-    for name in ("PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND"):
+    for name in ("PAPYRUS_GRAPHQL_AUTH", TENANCY_MODE_ENVIRONMENT_VARIABLE, "PAPYRUS_SINGLE_PUBLICATION_BACKEND"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("PAPYRUS_DOOR_SITE_ID", "example-site")
     monkeypatch.setenv("PAPYRUS_TENANT_ID", "alpha")

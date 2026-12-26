@@ -23,6 +23,7 @@ from ..machine_writes import machine_write_of
 from ..publishing import published_item_id_for
 from ..tenant_context import build_event_tenant_context
 from . import B05
+from ..tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
 EDITOR_PERSON, ADMIN_PERSON = Principal("staff", "edie@example.test"), Principal("staff", "ada@example.test")
 EDITOR_AGENT = Principal("staff", "agent-1", is_agent=True, delegated_by="edie@example.test")
@@ -60,7 +61,7 @@ def ledger(monkeypatch):
 
     for name in ("client", "resource", "Session"):
         monkeypatch.setattr(boto3, name, refuse)
-    for name in ("PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND"):
+    for name in ("PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANT_ID", TENANCY_MODE_ENVIRONMENT_VARIABLE, "PAPYRUS_SINGLE_PUBLICATION_BACKEND"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv(door_operation.LEDGER_PARAMETER_ENVIRONMENT_VARIABLE, LEDGER_PARAMETER)
     monkeypatch.setenv(door_operation.LEDGER_PUBLICATION_ENVIRONMENT_VARIABLE, "example")

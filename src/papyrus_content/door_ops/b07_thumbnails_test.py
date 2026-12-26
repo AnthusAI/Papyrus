@@ -14,6 +14,7 @@ from papyrus_content.door_ops.door_fakes import RUNNER_IDENTITY, DoorWorld, door
 from papyrus_content.images.safe_fetch import Fetched, FetchRefused, HostAnsweredWithStatus, SafeFetcher
 from papyrus_content.reference_thumbnails import MAXIMUM_BYTES, SOURCE_PATH
 from papyrus_content.tenant_context import build_event_tenant_context
+from ..tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
 EDITOR_PERSON = person("edie", "editor")
 YOUTUBE = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
@@ -48,7 +49,7 @@ class Platforms:
 
 @pytest.fixture()
 def world(monkeypatch):
-    for name in ("PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND"):
+    for name in ("PAPYRUS_TENANT_ID", TENANCY_MODE_ENVIRONMENT_VARIABLE, "PAPYRUS_SINGLE_PUBLICATION_BACKEND"):
         monkeypatch.delenv(name, raising=False)
     made = DoorWorld()
     made.platforms, made.stored = Platforms(), []
@@ -111,7 +112,7 @@ def test_the_caller_cannot_name_the_picture_or_its_place(world):
 def test_a_reader_and_a_role_are_refused_and_a_shared_stack_has_no_such_operation(world, monkeypatch):
     assert capture(world, identity=person("rita", "reader"))["error"] == "not_authorized"
     assert capture(world, identity=RUNNER_IDENTITY)["error"] == "not_authorized"
-    monkeypatch.setenv("PAPYRUS_TENANCY_MODE", "shared")
+    monkeypatch.setenv(TENANCY_MODE_ENVIRONMENT_VARIABLE, "shared")
     assert capture(world, identity=person("ada", papyrus_tenant_admin="alpha"))["error"] == "not_available"
     assert world.platforms.asked == []
 

@@ -15,6 +15,7 @@ from papyrus_content.parity.audit import audit_captured
 from papyrus_content.reference_curation_store import CurationError, correct_reference_capture
 from papyrus_content.reference_feed_keys import CARD_FIELDS
 from papyrus_content.tenant_context import build_event_tenant_context
+from papyrus_content.tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
 WORDS = "references enrich-images"
 EDITOR_PERSON = Principal("staff", "ed@example.test")
@@ -83,7 +84,7 @@ def step_preview_site(context):
     context.b07_preview_world = DoorWorld()
     context.b07_preview_world.add_reference("ref-1")
     context.b07_preview_site = SiteBehindTheStaffDoor(context.b07_preview_world)
-    kept = {name: value for name, value in os.environ.items() if name not in ("PAPYRUS_TENANT_ID", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND", "PAPYRUS_GRAPHQL_AUTH")}
+    kept = {name: value for name, value in os.environ.items() if name not in ("PAPYRUS_TENANT_ID", TENANCY_MODE_ENVIRONMENT_VARIABLE, "PAPYRUS_SINGLE_PUBLICATION_BACKEND", "PAPYRUS_GRAPHQL_AUTH")}
     page = Exploration(True, "https://ref-1.example.org/page", metadata=PageMetadata("https://pictures.example.org/a.png", "A dek", "Example News"))
     for patch in (mock.patch.dict(os.environ, kept, clear=True), mock.patch.object(b07, "read_page", return_value=page), mock.patch.object(b07, "picture_type_at", return_value="image/png")):
         patch.start()
