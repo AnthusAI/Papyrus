@@ -272,19 +272,13 @@ def collect(client, *, story: str, language: str, judge, procedure_version: str,
     from ..guidelines import GuidelineStore
     from ..guidelines.layering import resolve_guidelines
     from ..language_serving import serving_languages
-    from ..story_reporting import published_item_id_for, story_versions
+    from ..story_reporting import published_story_version
     from ..translation_glossary import resolve_glossary
     from .budget import predict
     from .checks import BlockChecker
     from .blocks import blocks_of
 
-    store = EditorialStoreAnsweringOnce(GraphQLEditorialStore(execute=client.graphql, tenant_id=getattr(client, "tenant_id", None)))
-    published_item_read, versions_read, settings = read_side_by_side([
-        lambda: client.get_record("PublishedItem", published_item_id_for(story)),
-        lambda: story_versions(client, story),
-        lambda: once("settings", lambda: settings_from(store))])
-    source_id = (published_item_read or {}).get("sourceItemId")
-    row = next((version for version in versions_read if version["id"] == source_id), None) if published_item_read is not None else None
+    row = published_story_version(client, story)
     if row is None:
         raise NothingToDo(f"Story {story} is not published; a Story is translated from its published version.")
     original = translation_original(row, getattr(client, "tenant_id", None))
@@ -292,6 +286,8 @@ def collect(client, *, story: str, language: str, judge, procedure_version: str,
         raise ValueError(f"Story {story} is itself a translation of {original}; translate the original, not its translation.")
     if _metadata(row).get("doNotLocalize"):
         raise NothingToDo(f"Story {story} is marked do not localize.")
+    store = EditorialStoreAnsweringOnce(GraphQLEditorialStore(execute=client.graphql, tenant_id=getattr(client, "tenant_id", None)))
+    settings = once("settings", lambda: settings_from(store))
     source_language = story_language(row, settings)
     target = site_language(language, settings)
     if target == source_language:
