@@ -74,6 +74,64 @@ Feature: A newsletter is assembled: slots fill as Stories qualify, editors curat
     And the refill left out "deep-time" because it is the issue's email is full
     And the issue holds the slots "tide-tables, slow-water" in that order
 
+  Scenario: A Story rated up or down after it entered the issue moves to its new place
+    Given these Stories qualify
+      | story       | title       | stars | blurb                                                      |
+      | tide-tables | Tide tables | 5     | [{title}]({url}) The tables are out, and they are long.    |
+      | slow-water  | Slow water  | 4     | [{title}]({url}) Water, slowly, and in some detail.        |
+      | deep-time   | Deep time   | 3     | [{title}]({url}) Rocks, over a very long time.             |
+    And the assembler refills the issue
+    When the Story "deep-time" is now rated 5 stars
+    And the Story "tide-tables" is now rated 3 stars
+    And the assembler refills the issue
+    Then the issue holds the slots "deep-time, slow-water, tide-tables" in that order
+    When the assembler refills the issue
+    Then the refill added nothing and wrote no new version
+
+  Scenario: An entry a person pinned keeps its place while the machine's entries are put in rating order around it
+    Given these Stories qualify
+      | story       | title       | stars | blurb                                                      |
+      | tide-tables | Tide tables | 5     | [{title}]({url}) The tables are out, and they are long.    |
+      | slow-water  | Slow water  | 4     | [{title}]({url}) Water, slowly, and in some detail.        |
+      | deep-time   | Deep time   | 3     | [{title}]({url}) Rocks, over a very long time.             |
+    And the assembler refills the issue
+    And the person "Ellie" pins the slot of "slow-water"
+    When the Story "deep-time" is now rated 5 stars
+    And the Story "tide-tables" is now rated 3 stars
+    And the assembler refills the issue
+    Then the issue holds the slots "deep-time, slow-water, tide-tables" in that order
+    And the slot of "slow-water" is the human's and pinned
+
+  Scenario: An issue a person approved keeps its order when a rating changes
+    Given these Stories qualify
+      | story       | title       | stars | blurb                                                      |
+      | tide-tables | Tide tables | 5     | [{title}]({url}) The tables are out, and they are long.    |
+      | slow-water  | Slow water  | 4     | [{title}]({url}) Water, slowly, and in some detail.        |
+    And the assembler refills the issue
+    When the Story "tide-tables" is now rated 3 stars
+    And the assembler refills the issue as a person-approved issue that a machine does not trim
+    Then the issue holds the slots "tide-tables, slow-water" in that order
+
+  Scenario: A better rated Story takes the place of a lower rated one when the issue's email is full
+    Given these Stories qualify
+      | story       | title       | stars | blurb                                                      |
+      | tide-tables | Tide tables | 4     | [{title}]({url}) The tables are out, and they are long.    |
+      | deep-time   | Deep time   | 3     | [{title}]({url}) Rocks, over a very long time.             |
+    And the assembler refills the issue
+    And the issue's email has room for exactly the first 2 of these Stories
+    When these Stories qualify
+      | story       | title       | stars | blurb                                                      |
+      | slow-water  | Slow water  | 5     | [{title}]({url}) Water, slowly, and in some detail.        |
+      | tide-tables | Tide tables | 4     | [{title}]({url}) The tables are out, and they are long.    |
+      | deep-time   | Deep time   | 3     | [{title}]({url}) Rocks, over a very long time.             |
+    And the assembler refills the issue
+    Then the refill added "slow-water"
+    And the refill trimmed "deep-time"
+    And the refill left out "deep-time" because it is the issue's email is full
+    And the issue holds the slots "slow-water, tide-tables" in that order
+    When the assembler refills the issue
+    Then the refill added nothing and wrote no new version
+
   Scenario: A slot a person pinned is never trimmed, even when only people's slots would be left
     Given these Stories qualify
       | story       | title       | stars | blurb                                                      |

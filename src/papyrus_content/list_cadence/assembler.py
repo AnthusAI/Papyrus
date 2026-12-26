@@ -31,7 +31,7 @@ from typing import Any, Callable, Collection, Iterable, Iterator, Mapping, Seque
 
 from papyrus_content import agent_run_writes as writes
 from papyrus_content.announcements import edit_windows, issue_story, records
-from papyrus_content import story_reporting as sr
+from papyrus_content import quality_ranking, story_reporting as sr
 from papyrus_content.announcements.assembly import TOO_BIG, Assembly, Filled, Pick
 from papyrus_content.announcements.intake import QUALITY_FLOOR_STARS
 from papyrus_content.announcements.decisions import Announcements
@@ -154,6 +154,11 @@ def pick_of(story: Qualified) -> Pick:
     return Pick(story=story.lineage, url=story.url, blurb=blurb, stars=story.candidate.stars, source=story.source, picture=picture_address(blurb), shows_picture=story.candidate.stars >= PICTURE_STARS)
 
 
+def best_rated_newest_first(qualified: Sequence[Qualified]) -> list[Qualified]:
+    """The order every list of Stories follows (``quality_ranking.rank``): the most stars first, and a tie goes to the one that qualified last."""
+    return quality_ranking.rank(qualified, stars=lambda story: story.candidate.stars, newest=lambda story: story.qualified_at, key=lambda story: story.lineage)
+
+
 def _utc(moment: datetime) -> str:
     return records.utc(moment)
 
@@ -227,7 +232,7 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
             continue
         delivery = _issue_delivery(services.announcements, announcement, services.account_id)
         held = [slot["story"] for slot in assembly.slots(delivery["id"])]
-        picks = [pick_of(story) for story in sorted(qualified, key=lambda story: (-story.candidate.stars, story.qualified_at, story.lineage))]
+        picks = [pick_of(story) for story in best_rated_newest_first(qualified)]
         groups = services.groups([*held, *(pick.story for pick in picks)])
         page_url = None if dry_run else _landing_page_url(services, entry, key, delivery, now)
         fits, closing = _size_and_closing(entry, page_url)
@@ -340,7 +345,7 @@ def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id:
     delivery = issue_story.sync(deliveries, documents, delivery["id"], by=by, now=now, lineage=lineage)
     assembly = Assembly(versions=documents)
     held = [slot["story"] for slot in assembly.slots(lineage)]
-    picks = [pick_of(story) for story in sorted(qualified, key=lambda story: (-story.candidate.stars, story.qualified_at, story.lineage))]
+    picks = [pick_of(story) for story in best_rated_newest_first(qualified)]
     if issue_story.paused(deliveries, delivery):
         # The floor outranks an approval: an entry rated under it is taken out (the one change the inserter makes while the issue is approved), which is an edit, so the approval is taken back.
         under = [story for story, stars in (services.stars(held) if held else {}).items() if stars < QUALITY_FLOOR_STARS] + list(services.retired(held) if held else ())

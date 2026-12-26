@@ -112,8 +112,24 @@ Feature: The newsletter assembler agent fills the coming issue on its wakes
     Then the run says it updated "tide-tables" in the issue of "weekly"
     And the slot of "tide-tables" reads "The tables were wrong" and no longer reads "The new tables are out."
     And the slot of "tide-tables" ends with its cover "https://machines.example/assets/responsive/assets/a/cover-1366.png"
-    And the coming issue holds the slots "slow-water, tide-tables" in that order
+    And the coming issue holds the slots "tide-tables, slow-water" in that order
     And the coming issue is at version 2
+    When the assembler wakes
+    Then the coming issue is at version 2
+
+  Scenario: A better rated Story that qualifies later stands above the one already in the issue
+    Given a weekly list that sends on Monday at 04:00 New York time with the Delivery as its working document, and the policy sets "newsletter" to "prepare"
+    And the clock reads "2026-11-17T09:00:00Z"
+    And these Stories have qualified
+      | story       | stars | title       | dek                     |
+      | slow-water  | 3     | Slow water  | Rivers move slowly.     |
+    And the assembler wakes
+    When these Stories have qualified
+      | story       | stars | title       | dek                     |
+      | slow-water  | 3     | Slow water  | Rivers move slowly.     |
+      | tide-tables | 5     | Tide tables | The new tables are out. |
+    And the assembler wakes
+    Then the coming issue holds the slots "tide-tables, slow-water" in that order
     When the assembler wakes
     Then the coming issue is at version 2
 

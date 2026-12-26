@@ -134,6 +134,37 @@ def entry_headed_by(blocks: Sequence[str], url: str) -> int | None:
     return next((index for index, block in enumerate(blocks) if slot_links.links_in(block)[:1] == [url]), None)
 
 
+def best_rated_first(texts: Sequence[str], flags: Sequence[dt.Flags], stories: Mapping[str, str], picks: Sequence[Pick], stars: Mapping[str, int]) -> tuple[list[str], list[dt.Flags]]:
+    """The issue with the machine's entries in rating order, a tie in the order of ``picks``. They trade places only with each other: an entry a person rewrote, moved or pinned, a lead and a note
+    keep their places."""
+    rating = {**stars, **{pick.story: pick.stars for pick in picks}}
+    place_among_picks = {pick.story: place for place, pick in enumerate(picks)}
+    machine_places = {index: story for url, story in stories.items() if (index := entry_headed_by(texts, url)) is not None and written_by_machine(flags[index])}
+    ranked_places = sorted(machine_places, key=lambda index: (-rating.get(machine_places[index], 0), place_among_picks.get(machine_places[index], len(picks)), index))
+    ordered_texts, ordered_flags = list(texts), list(flags)
+    for place, ranked_place in zip(sorted(machine_places), ranked_places):
+        ordered_texts[place], ordered_flags[place] = texts[ranked_place], flags[ranked_place]
+    return ordered_texts, ordered_flags
+
+
+def lower_rated_to_displace(pick: Pick, texts: Sequence[str], flags: Sequence[dt.Flags], stories: Mapping[str, str], picks: Sequence[Pick], stars: Mapping[str, int],
+                            fits: Callable[[Sequence[str]], bool]) -> list[str]:
+    """The machine's entries rated under ``pick`` that must leave a full issue for it to fit, the worst ranked first; none when even all of them would not make the room."""
+    rating = {**stars, **{other.story: other.stars for other in picks}}
+    remaining = dict(stories)
+    displaced: list[str] = []
+    ordered_texts, ordered_flags = best_rated_first(texts, flags, stories, picks, stars)
+    for index in reversed(range(len(ordered_texts))):
+        headed = next((url for url in remaining if entry_headed_by(ordered_texts, url) == index), None)
+        if headed is None or not written_by_machine(ordered_flags[index]) or rating.get(remaining[headed], pick.stars) >= pick.stars:
+            continue
+        displaced.append(remaining.pop(headed))
+        del ordered_texts[index], ordered_flags[index]
+        if fits([*ordered_texts, pick.blurb.strip()]):
+            return displaced
+    return []
+
+
 def excluded(removed: Sequence[Mapping[str, Any]], story: str) -> bool:
     """Whether a person's removal of the Story stands: the newest record about it says excluded (a later ``restored`` record lifts it; nothing is deleted)."""
     about = [record for record in removed if record["story"] == story]
@@ -200,8 +231,11 @@ class Assembly:
         A machine-written entry follows its Story: when the headline, the summary, the rating or the cover changed since the entry was written, the entry is written again from the pick, where it
         stands. An entry a person rewrote, moved or pinned keeps their words, and so does every entry of an issue a person approved (``trim`` off).
 
-        ``fits`` says whether an issue made of these blocks is within the list's size limit. Picks come best rated first; the first that would pass the limit is left out as ``TOO_BIG``, and so
-        is every later one that would be added (a smaller, worse Story never takes the place of a better one that did not fit). Slots already in the issue always stay: a person's pinned slot is theirs.
+        The machine's entries stand best rated first at the end of every refill, whatever order their Stories qualified in and whenever they were rated (``best_rated_first``).
+
+        ``fits`` says whether an issue made of these blocks is within the list's size limit. Picks come best rated first; one that would pass the limit takes the room of the machine's lower rated
+        entries, the worst ranked leaving first as ``TOO_BIG``. The first pick that still does not fit is left out as ``TOO_BIG``, and so is every later one that would be added (a smaller, worse
+        Story never takes the place of a better one that did not fit). A slot a person wrote, moved or pinned always stays, and so does every slot of an issue a person approved (``trim`` off).
 
         ``closing`` says, given how many Stories were left out for size, the issue's last block (the line that points to the issue's landing page), or None for no block. It is the machine's: the version
         remembers it (``closing``) and a refill takes the last block out again before it fills and puts the new one back, so it is always the last block and never counted among the Stories.
@@ -259,7 +293,7 @@ class Assembly:
                     texts[index] = current_words
                     answer.refreshed.append(pick.story)
             held_groups = {groups[story]: story for story in stories.values() if groups and story in groups}
-            full = False
+            full = a_better_pick_did_not_fit = False
             if trim and fits is not None and texts and not fits(texts):
                 rank = {pick.story: place for place, pick in enumerate(picks)}
                 machine_slots = [(url, story) for url, story in stories.items() if (index := block_of(texts, url)) is not None and written_by_machine(kept[index])]
@@ -296,17 +330,35 @@ class Assembly:
                     answer.left_out[pick.story] = BAD_LINK
                 elif repeats_last_issue(pick.blurb, last_issue):
                     answer.left_out[pick.story] = REPEATS_LAST
-                elif fits is not None and (full or not fits([*texts, pick.blurb.strip()])):
-                    full = True
-                    answer.left_out[pick.story] = TOO_BIG
                 else:
+                    if fits is not None and (full or not fits([*texts, pick.blurb.strip()])):
+                        displaced = lower_rated_to_displace(pick, texts, kept, stories, picks, stars or {}, fits) if trim and not a_better_pick_did_not_fit else []
+                        if not displaced:
+                            full = a_better_pick_did_not_fit = True
+                            answer.left_out[pick.story] = TOO_BIG
+                            continue
+                        for url, story in [(url, story) for url, story in stories.items() if story in displaced]:
+                            index = entry_headed_by(texts, url)
+                            del texts[index], kept[index]
+                            del stories[url]
+                            held_stories.discard(story)
+                            if groups and held_groups.get(groups.get(story)) == story:
+                                del held_groups[groups[story]]
+                            answer.left_out[story] = TOO_BIG
+                        answer.trimmed.extend(displaced)
                     texts.append(pick.blurb.strip())
                     kept.append(dt.MACHINE_FLAGS)
                     stories[pick.url] = pick.story
                     if groups and pick.story in groups:
                         held_groups[groups[pick.story]] = pick.story
                     removed = [record for record in removed if not (record["story"] == pick.story and record["kind"] == BELOW_FLOOR)]
-                    answer.added.append(pick.story)
+                    if pick.story in answer.trimmed:
+                        answer.trimmed.remove(pick.story)
+                        del answer.left_out[pick.story]
+                    else:
+                        answer.added.append(pick.story)
+            if trim:
+                texts, kept = best_rated_first(texts, kept, stories, picks, stars or {})
             # What the refill left out and why is kept with the version (small facts, no words), so the issue shows it beside what it holds. A Story already in a slot is not "left out".
             left = {story: why for story, why in answer.left_out.items() if why != ALREADY_IN}
             last = closing(sum(1 for why in left.values() if why == TOO_BIG)) if closing is not None else None

@@ -13,7 +13,7 @@ Feature: Walkthrough: the weekly Machines on Machines newsletter, which only goe
     When the Story "agents-that-lie" goes live with 4 stars at "2026-11-17T15:00:00Z"
     And the Story "a-dull-day" goes live with 2 stars at "2026-11-18T15:00:00Z"
     And the Story "tide-tables" goes live with 5 stars at "2026-11-19T15:00:00Z"
-    Then the issue "roundup:weekly:2026-W48" holds "agents-that-lie, tide-tables"
+    Then the issue "roundup:weekly:2026-W48" holds "tide-tables, agents-that-lie"
     And the issue "roundup:weekly:2026-W48" has no Story on the board
     When "ryan" approves the issue "roundup:weekly:2026-W48"
     And the clock moves on to "2026-11-23T08:59:00Z"
