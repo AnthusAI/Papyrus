@@ -402,7 +402,6 @@ def run_publication(client: Any, publication: dict[str, Any], *, transport: Call
     from .ideas.context import load_context
     from .ideas.items import ItemStore
     from .ideas.gate import HumanusGate
-    from .ideas.items import ItemStore
     from .ideas.signal_queue import prepare_signal_run
     from .ideas.store import legacy_story_drafts
     from .monitor_stories_spend import drafting_spend, index_spend

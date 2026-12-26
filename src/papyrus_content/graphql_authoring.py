@@ -651,16 +651,6 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
         "partitionType": "ID",
         "fields": ASSIGNMENT_FIELDS,
     },
-    "mediaAssetsByItemAndSortKey": {
-        "field": "listMediaAssetsByItemAndSortKey",
-        "partitionKey": "itemId",
-        "fields": MEDIA_ASSET_FIELDS,
-    },
-    "publishedMediaAssetsByItemAndSortKey": {
-        "field": "listPublishedMediaAssetsByItemAndSortKey",
-        "partitionKey": "publishedItemId",
-        "fields": PUBLISHED_MEDIA_ASSET_FIELDS,
-    },
     "assignmentsByQueueStatusAndPriority": {
         "field": "listAssignmentsByQueueStatusAndPriority",
         "partitionKey": "queueStatusKey",

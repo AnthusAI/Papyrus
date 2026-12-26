@@ -148,6 +148,7 @@ def build_groups(workers: dict[str, int]) -> list[Group]:
         Group("python-checks", [
             Step("Biblicus is the released PyPI package",
                  "python -c \"import biblicus; assert 'site-packages' in biblicus.__file__, biblicus.__file__\" && biblicus --help > /dev/null"),
+            Step("Python lint finds no redefinition, undefined name or repeated key", "ruff check ."),
             Step("Pilot identifiers stay out of application logic", "python procedures/guards/check_pilot_identifiers.py"),
             Step("Procedure registry matches the procedure files", "python -m papyrus_content.procedure_registry"),
             Step("Pending Reference intake handler and concurrency", "pytest -vv procedures/newsroom/tests/test_reference_intake.py"),

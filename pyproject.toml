@@ -85,6 +85,7 @@ pytest-xdist = "^3.8.0"
 behave = "^1.2.6"
 requests = "^2.32.3"
 kanbus = ">=0.18.3"
+ruff = ">=0.15"
 moto = {version = ">=5,<6", extras = ["dynamodb"]}
 # The notifications plugin's Lambdas install this exact version (amplify/plugins/notifications/function/requirements.txt); tests run against the same one.
 caducus = {version = "==0.8.0", extras = ["notify"]}
@@ -93,6 +94,19 @@ caducus = {version = "==0.8.0", extras = ["notify"]}
 pythonpath = ["src", "."]
 testpaths = ["procedures/newsroom/tests", "publications/threat_intelligence/tests", "src", "infra/knowledge-run", "infra/procedures", "amplify/plugins/home-page"]
 python_files = ["test_*.py", "*_test.py"]
+
+[tool.ruff]
+extend-exclude = ["project", "spikes", "node_modules"]
+
+[tool.ruff.lint]
+select = ["F"]
+ignore = ["F401", "F402", "F541", "F841"]
+
+[tool.ruff.lint.per-file-ignores]
+"features_backend/**" = ["F811"]
+"**/*_test.py" = ["F811"]
+"**/test_*.py" = ["F811"]
+"**/conftest.py" = ["F811"]
 
 [build-system]
 requires = ["poetry-core>=1.9.0"]

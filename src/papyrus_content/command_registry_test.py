@@ -875,7 +875,7 @@ DOMAIN_VERBS = {
     "propose": "adds a learned rule in the proposed state, with the Deliveries that show it: it has no effect until an admin accepts it, so it is neither a create of a live rule nor an update",
     "learn": "runs the learner over the edits people made and the posts they approved: a read of two kinds of records that writes only proposed rules, neither create nor update",
     "accept": "an admin's decision that makes a proposed learned rule live for the drafter: a state change with a recorded reason, neither create nor update of the rule's words",
-    "retire": "takes an accepted learned rule out of the drafter's reading at any time: the rule and its history stay, so it is not a delete",
+    "retire": "takes an accepted learned rule out of the drafter's reading at any time: the rule and its history stay, so it is not a delete; for a Story, take it out of service with a reason and a redirect",
     "prime-rubric": "shows, or with --send sends, the rubric that primes a site's classifier: a preview that writes only the saved rubric text, not a create or update of any record the person names",
     "enable": "turns a monitor on: a switch on a record's state, neither create nor update of its settings (the same word as disable)",
     "disable": "turns a monitor off: a switch on a record's state, neither create nor update of its settings",
@@ -899,7 +899,7 @@ DOMAIN_VERBS = {
     "change-kind": "give a Concept another kind, its key and links following: neither an update of its fields nor a create",
     "assign-research": "open a research assignment on a Story and move an idea to reporting: the Story's research direction, neither a create of an Assignment alone nor an update of the Story",
     "apply-research-packet": "put a finished research packet on its Assignment's Story as the research step's record: neither a create nor an update of one record",
-    "complete": "close a checklist step with a state and a reason: an update that also moves the procedure",
+    "complete": "close a checklist step with a state and a reason: an update that also moves the procedure; for LinkedIn, finish signing in with the code LinkedIn gave, the second step of signing in",
     "confirm": "a person turns an agent's suggestion into the decision",
     "correct": "publish a dated correction of an earlier public version",
     "diff": "show what saving would change without saving",
@@ -915,7 +915,6 @@ DOMAIN_VERBS = {
     "render": "draw a figure from its source",
     "resolve": "compute the effective value of a guideline or a style from its layers",
     "resume": "restart what pause stopped",
-    "retire": "take a Story out of service with a reason and a redirect",
     "retry": "try a failed Delivery again",
     "save-revision-from-files": "save-revision with the body and its pictures read from files on this machine, so the command line alone offers it",
     "select": "record the pick among candidates",
@@ -931,7 +930,6 @@ DOMAIN_VERBS = {
     "author": "chooses who posts on LinkedIn, a company page or a member: a choice that forgets the earlier connection, neither create nor update of a record",
     "mode": "chooses whether LinkedIn announces: a switch on the connection, neither create nor update of a record",
     "connect": "starts signing in to LinkedIn and prints the address to open: it changes no record a person edits",
-    "complete": "finishes signing in to LinkedIn with the code LinkedIn gave: the second step of signing in, neither create nor update",
     "disconnect": "forgets the LinkedIn tokens and pauses LinkedIn announcements: the opposite of connect",
 }
 

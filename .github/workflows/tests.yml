@@ -213,6 +213,8 @@ jobs:
         run: |
           poetry run python -c "import biblicus, sys; assert 'site-packages' in biblicus.__file__, biblicus.__file__"
           poetry run biblicus --help > /dev/null
+      - name: Python lint finds no redefinition, undefined name or repeated key
+        run: poetry run ruff check .
       - name: Pilot identifiers stay out of application logic
         run: python procedures/guards/check_pilot_identifiers.py
       - name: Procedure registry matches the procedure files
