@@ -56,3 +56,32 @@ def test_the_missed_list_says_plainly_that_a_site_with_no_tenant_has_no_policy_t
 
 def test_every_announcement_question_that_reads_the_policy_is_given_the_sites_policy_store():
     assert set(list_handlers.READS_THE_SITES_POLICY) == {"announcements_explain", "announcements_missed"}
+
+
+def test_the_missed_list_reads_every_story_it_will_look_at_in_batches_before_it_looks_at_the_first(monkeypatch):
+    from papyrus_content.announcements import eligibility
+    from papyrus_content.list_cadence import assembler, read_ahead
+
+    order_of_reads = []
+    monkeypatch.setattr(rules, "view", lambda *arguments: SimpleNamespace())
+
+    class RecordingReadAhead:
+        def __init__(self, client):
+            self.client = client
+
+        def warm(self, lineages, **options):
+            order_of_reads.append(("warm", list(lineages)))
+
+    def story_that_records_its_read(reader, lineage, **options):
+        order_of_reads.append(("load", lineage, type(reader).__name__))
+        raise KeyError(lineage)
+
+    monkeypatch.setattr(read_ahead, "ReadAhead", RecordingReadAhead)
+    monkeypatch.setattr(eligibility, "load_story", story_that_records_its_read)
+    monkeypatch.setattr(assembler, "worth_reading", lambda rows, since, tenant: iter([{"lineageId": "first"}, {"lineageId": "second"}]))
+    handlers = handlers_for(SiteWithATenant("tenant-a"), RecordingPolicyStore())
+
+    with pytest.raises(KeyError):
+        handlers["announcements_missed"]({}, CALLER)
+
+    assert order_of_reads == [("warm", ["first", "second"]), ("load", "first", "RecordingReadAhead")]
