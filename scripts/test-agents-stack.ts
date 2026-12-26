@@ -187,14 +187,15 @@ assert.equal(Number(/^MAX_TIMEOUT_SECONDS = (\d+)/m.exec(runnerSource)?.[1]) + R
 const statement = /- Sid: ReadWakeQueues\n([\s\S]*?)\n {14}- Sid: /.exec(runnerTemplate)?.[1] ?? "";
 assert.match(statement, /Action: \[sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes\]/);
 assert.ok(statement.includes(`:${WAKE_QUEUE_NAME_PATTERN}"`), "the runner's statement names the queue pattern the stack uses");
-// The runner alone may start a site's knowledge run and read the runs its jobs started: one action and one name pattern each, and nothing else of Step Functions.
+// The runner alone may start a site's knowledge run, and read and stop the runs its jobs started: one action and one name pattern each, and nothing else of Step Functions.
 const statesStatements = [...runnerTemplate.matchAll(/- Sid: (\w+)\n {16}Effect: Allow\n {16}Action: (states:\w+)\n {16}Resource: !Sub "([^"]+)"\n/g)].map((match) => match.slice(1));
 const statesArn = "arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:";
 assert.deepEqual(statesStatements, [
   ["StartKnowledgeRuns", "states:StartExecution", `${statesArn}stateMachine:papyrus-*-knowledge-run`],
   ["ReadKnowledgeRunsOfJobs", "states:DescribeExecution", `${statesArn}execution:papyrus-*-knowledge-run:job-*`],
+  ["StopKnowledgeRunsOfJobs", "states:StopExecution", `${statesArn}execution:papyrus-*-knowledge-run:job-*`],
 ]);
-assert.equal(runnerTemplate.match(/\bstates:[A-Z*]/g)?.length, 2, "the runner has no other right on Step Functions");
+assert.equal(runnerTemplate.match(/\bstates:[A-Z*]/g)?.length, 3, "the runner has no other right on Step Functions");
 const patternMatches = (name: string) => new RegExp(`^${WAKE_QUEUE_NAME_PATTERN.replace(/[.]/g, "\\.").replace(/\*/g, "[a-z0-9-]*")}$`).test(name);
 assert.ok(patternMatches(names.queue), "a site's wake queue matches the pattern");
 assert.ok(!patternMatches(names.deadLetterQueue), "a site's dead-letter queue does not match the pattern");

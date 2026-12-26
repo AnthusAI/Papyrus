@@ -569,8 +569,21 @@ was asked for and whether its cost limit is reached.
 name from the ARN of the queue that delivered the wake (`papyrus-<site>-knowledge-run`), and sends it no input, so the machine runs for its own publication (the one its weekly run uses), under the run's id as the execution's name. So a
 caller cannot name another pipeline or a stage, and one run is started once. The runner then sets a follow-up timer and looks every half hour whether the pipeline has ended. When it
 has, the runner closes the run and replaces the money set aside with the cost the pipeline recorded, or charges what was set aside when it recorded none. A run that has not ended
-after 61 hours is closed as `unknown` with the reason `expired`, and charged. A site with no pipeline of that name gets `not_available` and pays nothing. The runner's role has two
-rights for this, `StartKnowledgeRuns` and `ReadKnowledgeRunsOfJobs`; no door has either.
+after 61 hours is closed as `unknown` with the reason `expired`, and charged. A site with no pipeline of that name gets `not_available` and pays nothing.
+
+The runner also stops the pipeline's execution, so that it cannot go on spending, in two cases:
+
+- **The run expired.** The runner stops the execution with the cause `job expired`. If the stop fails, the run is still closed and charged, and the stop is tried every half hour for a day.
+- **The run was canceled after it started.** At its next look, at most half an hour after the cancel, the runner stops the execution with the cause `job cancelled` and closes the run as
+  `canceled`. The recorded cost replaces the money set aside. When no model call is recorded yet, all of it is charged, because the stage that was cut off may have made some. After a
+  recorded call, the calls of the stage that was cut off are not counted. If the stop fails, the run stays open and the next look tries again.
+
+A newsroom hold does not delay a stop. Only the run record waits for the end of the hold. A stopped execution counts as aborted, so it sets off the knowledge run's failure alarm.
+
+The runner's role has three rights for this, `StartKnowledgeRuns`, `ReadKnowledgeRunsOfJobs` and `StopKnowledgeRunsOfJobs`; no door has any of them. The last allows only
+`states:StopExecution`, on `execution:papyrus-*-knowledge-run:job-*`. The most it can do if misused is abort knowledge runs that jobs started, at any site with a pipeline in the runner's
+account. It cannot stop a scheduled run, because no scheduled execution has a name that starts with `job-`, and it cannot touch another state machine. An execution that an operator names
+`job-...` by hand could be stopped too, so do not use that prefix. IAM does not limit the right to one site: the code does, by taking the site from the queue and the name from the run record.
 
 **The prefix `job:` is reserved.** A procedure cannot be registered or started under it, and the runner refuses a wake that uses it without the job's own block.
 

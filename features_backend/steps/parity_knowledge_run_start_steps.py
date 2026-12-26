@@ -8,7 +8,7 @@ from behave import given, then, when
 
 from papyrus_content.command_runner import InvalidArgument, Principal, ToolForbidden
 from papyrus_content.door_ops.door_fakes import SITE
-from papyrus_content.job_kinds.fakes import KNOWLEDGE_RUN_ARN
+from papyrus_content.job_kinds.fakes import ADMIN_PERSON, KNOWLEDGE_RUN_ARN
 from papyrus_content.parity.fixtures_for_tests._knowledge_run_site import KnowledgeRunSite
 from papyrus_content.tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
@@ -103,6 +103,22 @@ def step_timer(context):
 @then("the knowledge run start pipeline of the site was started once with no input")
 def step_started_once(context):
     assert context.knowledge_start_site.jobs.step_functions.start_calls == [{"stateMachineArn": KNOWLEDGE_RUN_ARN, "name": RUN_ID, "input": "{}"}]
+
+
+@when("a knowledge run start admin cancels the run")
+def step_admin_cancels(context):
+    assert context.knowledge_start_site.jobs.cancel(RUN_ID, ADMIN_PERSON)["result"]["cancelRequested"] is True
+
+
+@when("the knowledge run start run passes its time limit")
+def step_time_passes(context):
+    _run(context)["startedAt"] = "2026-01-01T00:00:00Z"
+
+
+@then('the knowledge run start pipeline of the run was stopped once as "{cause}"')
+def step_stopped_once(context, cause):
+    execution = f"{KNOWLEDGE_RUN_ARN.replace(':stateMachine:', ':execution:')}:{RUN_ID}"
+    assert context.knowledge_start_site.jobs.step_functions.stop_calls == [{"executionArn": execution, "cause": cause}]
 
 
 @then("the knowledge run start pipeline was never started")

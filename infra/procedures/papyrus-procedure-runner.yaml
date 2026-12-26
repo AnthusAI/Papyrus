@@ -220,6 +220,10 @@ Resources:
                 Effect: Allow
                 Action: states:DescribeExecution
                 Resource: !Sub "arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:execution:papyrus-*-knowledge-run:job-*"
+              - Sid: StopKnowledgeRunsOfJobs
+                Effect: Allow
+                Action: states:StopExecution
+                Resource: !Sub "arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:execution:papyrus-*-knowledge-run:job-*"
               - Sid: SiteBroadcastFunctions
                 Effect: Allow
                 Action: lambda:InvokeFunction

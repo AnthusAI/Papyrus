@@ -233,8 +233,9 @@ papyrus procedures runs show job-knowledge-run-000001
 
 This needs the state machine to be named `papyrus-<publication>-knowledge-run`; until it is, the run ends as `not_available`. The run's execution has the name of its run id. Only
 such an execution counts against the site's AI budget: after each stage it writes the running total of its model calls to the run record, and before each stage it reads that record.
-After a cancel the remaining stages do nothing, and Step Functions still shows the execution as succeeded. When the model calls reach the run's cost limit, it stops before the next
-stage unless every stage that calls a model is already done. The scheduled run does none of this. The optional steps after `projection` do not read the cancel, and their cost is not in the
+After a cancel the next stages do nothing, and within half an hour the runner stops the execution, which Step Functions then shows as aborted and which sets off the failure alarm. A run
+that is past its time limit is stopped too. A scheduled run is never stopped this way. When the model calls reach the run's cost limit, it stops before the next
+stage unless every stage that calls a model is already done. The scheduled run does none of this. The optional steps after `projection` do not read the cancel, so only the stop ends them, and their cost is not in the
 run's total. How the runner follows the run is in [Procedure runner](procedure-runner.md), under Jobs.
 
 Start a run with AWS credentials (the same state machine the schedule starts). Name it `manual-...`; a name starting `test-` is the only kind that honours `failStage`:
