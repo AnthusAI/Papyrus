@@ -150,6 +150,58 @@ def test_the_first_change_to_a_record_with_no_type_writes_its_type_and_mends_the
     assert refused["error"] == "invalid" and any("nonsense is not a setting" in p for p in refused["problems"]) and not any("limit" in p for p in refused["problems"])
 
 
+def hn_with_routing(roster, monitor_id, publications):
+    roster.put(monitor_id, "CONFIG", {"sourceType": "hn", "enabled": True, "intervalSeconds": 3600})
+    roster.register(monitor_id, "hn", None)
+    roster.put(monitor_id, "CONFIG#router", {"enabled": True, "mode": "live", "decisions": "cyclotron", "publications": publications})
+    roster.table.put_item(Item={"pk": f"MONITOR#{monitor_id}", "sk": "STATE#autoAcceptSince#mine", "since": "2026-12-13T00:00:00Z"})
+
+
+def publication_entry(roster, monitor_id, publication_id="mine"):
+    router = roster.get(monitor_id, "CONFIG#router")
+    return next(p for p in router["publications"] if p["publicationId"] == publication_id)
+
+
+OVERRIDE = {"by": "Ryan", "reason": "Ryan chose it on 2026-12-26"}
+
+
+def test_an_admin_lifts_the_agreement_hold_for_the_whole_site_with_the_account_and_time_recorded_and_nothing_else_changed(roster):
+    other_site = {**ROUTE, "publicationId": "other", "appsyncEndpoint": OTHER}
+    mine = {**ROUTE, "appsyncEndpoint": ENDPOINT, "autoAccept": {"startBar": 0.97}}
+    hn_with_routing(roster, "hn", [other_site, mine])
+    hn_with_routing(roster, "papers", [dict(mine)])
+    before = roster.get("hn", "CONFIG#router")
+    answer = handle(roster, Caller(("admin",), ENDPOINT, "ada@example.test", now=lambda: "2026-12-26T14:00:00Z"), "update", {"id": "hn", "routing": {"autoAccept": {"agreementOverride": OVERRIDE}}, "reason": "Ryan's decision"})
+    assert "error" not in answer, answer
+    for monitor_id in ("hn", "papers"):
+        policy = publication_entry(roster, monitor_id)["autoAccept"]
+        assert policy["agreementOverride"] == {**OVERRIDE, "account": "ada@example.test", "at": "2026-12-26T14:00:00Z"}
+        assert policy["startBar"] == 0.97
+    assert publication_entry(roster, "hn", "other") == next(p for p in before["publications"] if p["publicationId"] == "other")
+    assert roster.get("hn", "CONFIG#router")["mode"] == "live"
+    assert roster.table.get_item(Key={"pk": "MONITOR#hn", "sk": "STATE#autoAcceptSince#mine"})["Item"]["since"] == "2026-12-13T00:00:00Z"
+    audited = [item for item in roster.table.scan()["Items"] if item["sk"].startswith("AUDIT#") and item["pk"] == "MONITOR#papers"]
+    assert len(audited) == 1 and audited[0]["actor"] == "ada@example.test"
+
+
+def test_only_an_admin_may_lift_the_agreement_hold(roster):
+    hn_with_routing(roster, "hn", [{**ROUTE, "appsyncEndpoint": ENDPOINT}])
+    refused = handle(roster, who(("editor",)), "update", {"id": "hn", "routing": {"autoAccept": {"agreementOverride": OVERRIDE}}})
+    assert refused["error"] == "forbidden" and "admin" in refused["message"]
+    assert not publication_entry(roster, "hn").get("autoAccept", {}).get("agreementOverride")
+
+
+def test_naming_no_reason_refuses_the_override_and_null_removes_it_from_every_monitor_of_the_site(roster):
+    mine = {**ROUTE, "appsyncEndpoint": ENDPOINT}
+    hn_with_routing(roster, "hn", [dict(mine)])
+    hn_with_routing(roster, "papers", [dict(mine)])
+    admin = who(("admin",))
+    refused = handle(roster, admin, "update", {"id": "hn", "routing": {"autoAccept": {"agreementOverride": {"by": "Ryan"}}}})
+    assert refused["error"] == "invalid"
+    handle(roster, admin, "update", {"id": "hn", "routing": {"autoAccept": {"agreementOverride": OVERRIDE}}})
+    handle(roster, admin, "update", {"id": "hn", "routing": {"autoAccept": {"agreementOverride": None}}})
+    assert [publication_entry(roster, monitor_id).get("autoAccept", {}).get("agreementOverride") for monitor_id in ("hn", "papers")] == [None, None]
+
 def test_a_site_admin_flips_rubric_priming_in_its_own_routing_entry_and_the_rest_of_the_entry_is_kept(roster):
     handle(roster, who(("admin",), scope="all"), "create", {"id": "hn", "sourceType": "hn-rss", "settings": {}})
     mine = {"publicationId": "mine", "site": "mine.example.test", "corpusId": "knowledge-corpus-mine", "criteriaSince": "3", "appsyncEndpoint": ENDPOINT}

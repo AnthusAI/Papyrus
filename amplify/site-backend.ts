@@ -74,7 +74,7 @@ import { wireAnnouncements } from "./functions/announcements/wire";
 import { ADMIN_AGENT_POLICY_GRANT_STACK_NAME, ADMIN_AGENT_POLICY_GROUP, addAdminAgentPolicyGrant } from "./agents/admin-policy-grant";
 import { agentPolicy } from "./functions/agent-policy/resource";
 import { wireAgentPolicy } from "./functions/agent-policy/wire";
-import { adminOperations, staffOperations } from "./staff-operations/resource";
+import { adminOperations, setSiteFilesForStaffDoorBundle, staffOperations } from "./staff-operations/resource";
 import { resolveKnowledgeRunLedger } from "./staff-operations/knowledge-run-ledger";
 import { wireStaffOperations } from "./staff-operations/wire";
 import { proposalActions } from "./functions/proposal-actions/resource";
@@ -197,9 +197,10 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // A plugin's structured settings travel in the bundle (papyrus_settings.json), never in the environment, which Lambda caps at 4 KB.
   const bundledSettings = contentActionsBundledSettings(plugins, { livePrefixes: publication?.cache?.livePrefixes });
   const publicationFiles = sharedTier ? [] : publicationPlan.enabled ? publicationPlan.siteFiles : undefined;
-  // The site's URL settings (a thread's link and a preview's link name the Story's page from them) travel in the image-service bundle too (papyrus_environment.json).
+  // The site's URL settings (a thread's link and a preview's link name the Story's page from them) travel in the bundles of the image service and the staff door too (papyrus_environment.json).
   const imageServiceEnvironment = bundledEnvironmentFile(siteUrlsEnvironment(readSiteUrls(publication?.staticDir)));
   setSiteFilesForImageServiceBundle(imageServiceEnvironment ? [imageServiceEnvironment] : undefined);
+  setSiteFilesForStaffDoorBundle(sharedTier || !imageServiceEnvironment ? undefined : [imageServiceEnvironment]);
   setSiteFilesForContentActionsBundle(bundledSettings ? [...(publicationFiles ?? []), bundledSettings] : publicationFiles);
   const pluginDefinitions = Object.assign({}, ...plugins.map(({ plugin }) => plugin.schemaDefinitions()));
   const pluginFunctions: Record<never, never> = Object.assign({}, ...plugins.map(({ plugin }) => plugin.functions()));
@@ -1183,6 +1184,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
       brandId: siteBackendIdentity.brandId, tenantId: backendTenantId, bucketName: storageBucket.bucketName, bucketArn: storageBucket.bucketArn,
       monitoringTableName: (process.env.PAPYRUS_MONITORING_TABLE_NAME ?? "").trim(),
       knowledgeRunLedger: resolveKnowledgeRunLedger(),
+      hasAgents: featureFlags.agents,
     });
   }
   // Announcements are off until the owner turns them on; the parameters and the lease are per site (the brand id names the site).

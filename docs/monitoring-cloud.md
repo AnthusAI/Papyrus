@@ -1080,17 +1080,18 @@ The item revision and output come from the stored decision receipt.
 
 ## Automatic acceptance
 
-A pending Reference that nobody voted on is accepted by the router itself, per publication. It runs as **its own task**, `{"task":"auto-accept"}`: every hour the schedules `papyrus-monitoring-hn-auto-accept` (minute 41) and
-`papyrus-monitoring-web-distinctive-auto-accept` (minute 11, because the hn router does not list Distinctive Mark) start the task, which only fans out one invocation per publication whose `autoAccept` is not off
+A pending Reference that nobody voted on is accepted by the router itself, per publication. It runs as **its own task**, `{"task":"auto-accept"}`: twice a day (3 AM and 3 PM New York time) the schedules `papyrus-monitoring-<monitor>-auto-accept` (`hn` at minute 41, `web-distinctive` at minute 11 because the hn router does not list Distinctive Mark, and one for every other monitor whose decisions come from the Cyclotron: the paper monitors, `feed-metr` and the web monitors) start the task, which only fans out one invocation per publication whose `autoAccept` is not off
 (`{"task":"auto-accept","monitorId":"hn","publicationId":"anth-us"}`), the same way [monitor stories](#monitor-stories-daily) do. Each invocation has the Lambda's whole time budget and its own lock (`LOCK#auto-accept#<publicationId>`), so a
 routing run never holds it up or is held up by it. It used to follow the sweep and the feedback pass in every routing run and was skipped (`"reason": "time budget"`) whenever they had left less than 120 seconds: in about one run in
 four in the last 48 hours of receipts (105 of 379 passes for Anth.us) and one in nine since 28 October (640 of 5,447 across the publications). The two schedules are new template resources, so they exist only after a change set for `papyrus-monitoring` is
 executed; until then nothing runs the pass (the receipts, which go back 30 days, show it has not accepted anything: every pass either hit the time budget or found no confidence that reaches the target precision). It is **on for every publication** and runs only in `live` mode for monitors whose decisions come from Cyclotron. The publication's router entry
-may carry
+may carry A run accepts at most 50 References (`MAXIMUM_ACCEPTS_PER_RUN`); a backlog that qualifies at once is taken in over the following runs, and the log line says it stopped at the limit.
 
 ```json
 "autoAccept": {"enabled": true, "startBar": 0.98, "floorBar": 0.85, "halfLifeVotes": 75, "latencyQuantile": 0.9}
 ```
+
+**Held for low editor agreement (Ryan, 2026-12-26).** A site accepts automatically only while editors agree with the Cyclotron on at least `minimumAgreement` (default 0.9) of their votes on positive verdicts at or above the bar in use, and only once at least 20 such votes exist (`MINIMUM_VOTES_AT_BAR`). Otherwise the pass reads nothing, accepts nothing and says why (`held`, `holdReason`, `agreementAtBar`, `votesAtBar` in the log line, the receipt and the status row). It is one rule for every site. An admin can lift the hold for one site with `"agreementOverride": {"by": "...", "reason": "..."}` in its `autoAccept` block (both texts are required); the lifted hold is recorded in the log line (`holdLiftedBy`) and in every accepted Reference's reason. To set it: `papyrus monitors update hn --routing '{"autoAccept": {"agreementOverride": {"by": "NAME", "reason": "WHY"}}}' --scope publication --reason WHY`. To undo what an automatic acceptance accepted: `papyrus references undo-automatic-acceptance --corpus-key KEY --since TIME --reason WHY` (lists; add `--apply` to return them to pending).
 
 All keys are optional; with no block, or with `{}`, it runs with those defaults, and `{"enabled": false}` turns it off. `startBar`, `floorBar` and `latencyQuantile` are numbers above 0 and below 1 (`floorBar` not above `startBar`), `halfLifeVotes` is a number above 0, unknown keys are refused
 (`validate_router_publications`; the old `precision` key is gone). The rule is shared by every site; only these settings differ per site. Code: `src/papyrus_content/auto_accept.py`; spec: `features_backend/references/reference-automatic-acceptance.feature`.

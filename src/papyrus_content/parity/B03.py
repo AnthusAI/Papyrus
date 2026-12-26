@@ -132,11 +132,11 @@ def _refuse_an_agent_that_goes_over_the_path_cap(principal, words: str, argument
                             "Narrow the request, or ask the person to run it.")
 
 
-def _moved(words: str, function, least_role: str, *, help_text: str, examples: tuple[str, ...], dropped_flags: tuple[str, ...] = ()):
+def _moved(words: str, function, least_role: str, *, help_text: str, examples: tuple[str, ...], dropped_flags: tuple[str, ...] = (), no_instruction_flags: tuple[str, ...] = ()):
     old = WRAPPED_VERBS[words]
     verb = replace(old, cli_function=f"{__name__}:{function.__name__}", help=f"{old.summary} {help_text}", examples=examples,
                    options={name: rule for name, rule in old.options.items() if name not in dropped_flags})
-    move = move_wrapped_verb(verb, ParityDeclaration(least_role=least_role), seconds_on_the_connector=SECONDS_ON_THE_CONNECTOR)
+    move = move_wrapped_verb(verb, ParityDeclaration(least_role=least_role, no_instruction_flags=no_instruction_flags), seconds_on_the_connector=SECONDS_ON_THE_CONNECTOR)
 
     def handler(staff, principal, **arguments):
         _refuse_an_agent_that_goes_over_the_path_cap(principal, words, arguments)
@@ -154,7 +154,7 @@ def _moved(words: str, function, least_role: str, *, help_text: str, examples: t
 
 
 MOVES = (
-    _moved(RERENDER_WORDS, pages_rerender, ADMIN,
+    _moved(RERENDER_WORDS, pages_rerender, ADMIN, no_instruction_flags=("dryRun",),
            help_text="Give one of --story, --indexes or --all. More than 5 paths are a dry run until --run, and 25 paths is the most one call purges; only a person may raise that "
                      "with --force-paths. The hosted tools start the job and answer at once: ask how it ended with --status.",
            examples=("papyrus system pages rerender --story LINEAGE --dry-run", "papyrus system pages rerender --story LINEAGE --status")),
