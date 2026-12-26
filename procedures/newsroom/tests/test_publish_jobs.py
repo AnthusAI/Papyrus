@@ -3,7 +3,9 @@ by whoever holds the lease, and asked about later. The lock table is moto's Dyna
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import time
@@ -678,6 +680,36 @@ class AsynchronousPublishTest(LockTableCase):
             handler.handler({"projectionTask": {"task": "freshness-check"}}, None)
         self.assertEqual(len(self.scheduled), asked_before)
         self.assertTrue([line for line in printed if "papyrus_freshness_sweep_cannot_schedule_on_shared_stack" in line])
+
+    def test_a_deferred_task_recorded_but_missing_from_the_queue_is_put_back_by_the_sweep_and_asked_for_again(self) -> None:
+        task = {"task": "page-refresh-rerender", "scope": "story", "jobKey": "rerender#story#a#purge#", "jobId": "job-1"}
+        key = self.jobs.defer_task(task)
+        self.jobs.take(key)
+        self.assertEqual(self.jobs.queued_items(), set())
+        asked_before = len(self.scheduled)
+        handler.run_freshness_check()
+        self.assertIn({"task": "page-refresh-rerender", "scope": "story", "jobKey": "rerender#story#a#purge#", "jobId": "job-1"}, [{k: v for k, v in asked.items() if k != "tenantId"} for asked in self.scheduled[asked_before:]])
+
+    def test_a_sweep_that_cannot_look_for_lost_deferred_tasks_still_measures_and_says_so(self) -> None:
+        with mock.patch.object(type(self.jobs), "requeue_orphaned_deferred_tasks", side_effect=PermissionError("AccessDeniedException: not authorized to perform dynamodb:Scan")), \
+                contextlib.redirect_stdout(io.StringIO()) as printed:
+            answer = handler.run_freshness_check()
+        self.assertTrue(answer["ok"])
+        self.assertIn("papyrus_deferred_task_requeue_failed", printed.getvalue())
+        self.assertIn("AccessDeniedException", printed.getvalue())
+
+    def test_deferring_the_same_task_again_puts_its_record_back_in_the_queue(self) -> None:
+        task = {"task": "home-page-snapshot"}
+        key = self.jobs.defer_task(task)
+        self.jobs.take(key)
+        self.assertEqual(self.jobs.defer_task(task), key)
+        self.assertEqual(self.jobs.queued_items(), {key})
+
+    def test_page_refreshes_of_one_request_deferred_several_times_are_asked_for_once(self) -> None:
+        older = {"task": "page-refresh-rerender", "jobKey": "rerender#story#a#purge#", "jobId": "job-1"}
+        newer = {"task": "page-refresh-rerender", "jobKey": "rerender#story#a#purge#", "jobId": "job-2"}
+        other = {"task": "page-refresh-rerender", "jobKey": "rerender#story#b#purge#", "jobId": "job-3"}
+        self.assertEqual(handler.without_repeated_refreshes([older, newer, other]), [newer, other])
 
     def test_a_build_task_that_still_raises_names_its_task_in_the_failure(self) -> None:
         with mock.patch.object(handler, "_run_projection_task", side_effect=self.busy_site()):

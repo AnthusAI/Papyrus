@@ -169,19 +169,27 @@ Feature: An agent runs on a clock that comes from its definition
     When the site deploys
     Then the schedule group holds exactly 0 entries
 
-  Scenario: A switched-on agent that is not linked to a router publication is refused
+  Scenario: A switched-on agent that is not linked to a router publication is named as not scheduled, and the deploy goes on
     Given the definition of "rate-daily" says to run at "0 6 * * *" in "America/New_York"
     And "rate-daily" is switched on but names no router publication
     When the site deploys
-    Then the deploy step stops with a message that says "rate-daily" needs a router publication
+    Then the deploy goes on and names "rate-daily" as not scheduled because it needs a router publication
     And the scheduler was asked to create, update or delete nothing
 
-  Scenario: An agent linked to another site's publication is refused
+  Scenario: An agent linked to another site's publication is named as not scheduled, and the deploy goes on
     Given the definition of "rate-daily" says to run at "0 6 * * *" in "America/New_York"
     And "rate-daily" is linked to the router publication "another-site"
     When the site deploys
-    Then the deploy step stops with a message that says "rate-daily" belongs to another site
+    Then the deploy goes on and names "rate-daily" as not scheduled because it belongs to another site
     And the scheduler was asked to create, update or delete nothing
+
+  Scenario: An agent that cannot be scheduled keeps the entry it has, and the other agents are still scheduled
+    Given the definition of "rate-daily" says to run at "0 6 * * *" in "America/New_York"
+    And the site deploys
+    And "rate-daily" is linked to the router publication "another-site"
+    When the site deploys again
+    Then the deploy goes on and names "rate-daily" as not scheduled because it belongs to another site
+    And the schedule group holds exactly 1 entry
 
   Scenario: A site whose schedule group is not deployed yet has nothing to reconcile when no agent is scheduled
     Given the site's schedule group is not deployed yet

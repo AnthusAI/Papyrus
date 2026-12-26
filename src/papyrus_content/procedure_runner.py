@@ -207,6 +207,16 @@ def start_run_record(client, request: dict) -> dict[str, Any]:
     return {"runId": started["runId"], "duplicate": bool(started.get("duplicate")), "versionId": started.get("procedureVersionId")}
 
 
+def record_decision_on_started_run(client, run_id: str, request: dict, decision, *, started_at: str) -> None:
+    """The run's record names the responsibility, policy version and rung it was decided under before the procedure runs, not only when it finishes.
+    The site's gated write door checks each write an agent's run makes against this record, so a run whose record is still blank would have
+    its first write refused as a responsibility mismatch."""
+    trigger = request.get("trigger") or {}
+    update_cloud_procedure_run_record(client, {
+        "id": run_id, "runStatus": "started", "outcome": None, "automationId": trigger.get("automationId"),
+        **run_outcomes.run_subject(trigger), **decision.run_fields(), "startedAt": started_at})
+
+
 def refuse_run(client, run_id: str, error: Exception, request: dict, *, now: Callable[[], str], reason: str = run_outcomes.NOT_RUNNABLE) -> None:
     """The run record exists but the run cannot begin (the procedure cannot be loaded, the policy cannot be read, or the request names no policy):
     the record says so, so it never stays `started` for a run that never began, and it names the automation and the subject the wake was for, so
@@ -423,6 +433,8 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
         from . import agent_assignments
 
         agent_assignments.begin(client, handoff["assignment"], handoff["agent"], now=started_at)   # the run record is the claim; this makes it visible on the Assignment
+    if decision.state is not None and decision.responsibility:
+        record_decision_on_started_run(client, run_id, request, decision, started_at=started_at)
     if run_started is not None:
         try:
             run_started(run_id)   # lets the trigger row name its run while it is still running

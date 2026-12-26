@@ -53,7 +53,7 @@ export const useSearchParams = () => { const search = useSyncExternalStore(subsc
 export const useRouter = () => useMemo(() => ({ push: (url) => { history.pushState({}, '', url); notify(); }, replace: (url) => { history.replaceState({}, '', url); notify(); } }), []);
 `;
 const BOARD_CLIENT = `
-import { addLocalPreviewStoryStepNote, createLocalPreviewContentItemVersions, createLocalPreviewStoryChecklist, setLocalPreviewStoryStep } from ${JSON.stringify(root + "lib/local-preview-seed")};
+import { addLocalPreviewStoryStepNote, createLocalPreviewContentItemVersions, createLocalPreviewStoryChecklist, dismissLocalPreviewFlag, localPreviewCopyEditFlags, setLocalPreviewStoryStep } from ${JSON.stringify(root + "lib/local-preview-seed")};
 export const CONTENT_ITEM_COLUMN_PAGE_LIMIT = 25;
 export const loadNewsroomContentItemStagePage = async (stage, nextToken) => {
   const all = createLocalPreviewContentItemVersions().filter((version) => version.stage === stage), from = Number(nextToken ?? 0), to = from + 25;
@@ -65,6 +65,8 @@ export const loadNewsroomContentItemsChangedSince = async () => [];
 export const loadStoryChecklistSteps = async (lineageId) => createLocalPreviewStoryChecklist(lineageId);
 export const addStoryChecklistNote = async (lineageId, stepKey, text) => { window.fixtureSaves.push({ lineageId, stepKey, note: text }); addLocalPreviewStoryStepNote(lineageId, stepKey, text); };
 export const saveStoryChecklistStep = async (lineageId, stepKey, state, input) => { window.fixtureSaves.push({ lineageId, stepKey, state, ...input }); setLocalPreviewStoryStep(lineageId, stepKey, state, input); };
+export const loadCopyEditFlags = async (lineageId) => localPreviewCopyEditFlags(lineageId);
+export const dismissCopyEditFlag = async (versionId, lineageId, findingId, reason) => { window.fixtureSaves.push({ lineageId, findingId, dismissReason: reason }); dismissLocalPreviewFlag(lineageId, findingId, reason); };
 export const loadNewsroomAssignmentPage = async () => ({ items: [], nextToken: null });
 export const loadEditorNewsroomSections = async () => [];
 export const saveNewsroomAssignmentDesk = async () => undefined;

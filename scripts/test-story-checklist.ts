@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   checklistProgressLabel,
+  dismissReasonProblem,
+  openFlagsSentence,
   checklistProgressText,
   formatStepTime,
   projectStoryStepIssues,
@@ -249,4 +251,15 @@ test("a Story card carries its claims, and one with none carries no claims field
   ] });
   assert.equal(withClaims.claims?.[0].text, "A claim.");
   assert.equal("claims" in without, false);
+});
+
+test("the open flags are named in one sentence, and none open says nothing", () => {
+  assert.equal(openFlagsSentence([]), null);
+  assert.equal(openFlagsSentence([{ id: "a", policyId: "no-hype" }, { id: "b" }]), "2 open flags: no-hype, b. The step closes when each is fixed in a new checked version or dismissed with a reason.");
+  assert.match(openFlagsSentence([{ id: "a", policyId: "no-hype" }]) ?? "", /^1 open flag: no-hype\./);
+});
+
+test("a dismissal needs a reason that is not only spaces", () => {
+  assert.equal(dismissReasonProblem("  \n "), "A dismissal needs a reason.");
+  assert.equal(dismissReasonProblem("Quoted as written."), null);
 });
