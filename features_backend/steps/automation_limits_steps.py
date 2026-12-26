@@ -450,14 +450,18 @@ def runner_started(context):
     assert request["procedureKey"] == PROCEDURE and request["input"] == INPUT and request["timeoutSeconds"] == context.limits["timeoutSeconds"]
 
 
-@then("a row links the run to the automation and says who started it")
-def linking_row(context):
-    (row,) = context.run_table.puts
-    assert row["sk"].startswith("MANUAL#distinctive.ttab#") and row["automationId"] == "distinctive.ttab" and row["requestedBy"] == "ryan@example.test"
+@then("no monitoring row is written, and the start is a wake that runs one at a time for the automation")
+def no_row_and_one_wake(context):
+    (request,) = context.invoked
+    assert context.run_table.puts == [] and request["wakeKey"].startswith("distinctive.ttab|manual|") and request["trigger"]["serialBy"] == "agent"
 
 
-@then("the automation's history lists that run as started by hand")
+@then("once the runner has made its run record, the automation's history lists that run as started by hand")
 def history_lists(context):
+    (request,) = context.invoked
+    context.client.tables["ProcedureRun"]["run-from-run-now"] = {
+        "id": "run-from-run-now", "procedureKey": PROCEDURE, "runStatus": "completed", "requestedAt": RUN_NOW, "startedAt": RUN_NOW, "automationId": "distinctive.ttab",
+        "requestedBy": "ryan@example.test", "wakeKey": request["wakeKey"]}
     history = au.automation_history(au.read_record(context.client.tables["Automation"]["distinctive.ttab"]),
                                     reader=au.MonitoringReader(context.run_table), client=context.client)
     manual = [run for run in history["runs"] if run["origin"] == "manual"]

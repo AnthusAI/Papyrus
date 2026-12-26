@@ -677,6 +677,16 @@ def mark_deleted_stories(client, runs: list[dict[str, Any]]) -> None:
             run["storyExists"] = known.get(run["storyId"])
 
 
+def runs_started_by_a_wake(automation: dict[str, Any], client, claimed_run_ids: set[str], limit: int) -> list[dict[str, Any]]:
+    """The runs a person started with Run now: a wake on the queue with no monitoring row, found in the run index by the automation they name, as who asked and when."""
+    fetch = getattr(client, "agent_procedure_runs", None)
+    if fetch is None:
+        return []
+    own = [run for run in fetch(automation["id"], limit) if run.get("id") not in claimed_run_ids]
+    return [{**run_entry({"runId": run.get("id"), "startedAt": run.get("startedAt") or run.get("requestedAt"), "requestedBy": run.get("requestedBy")}, run, False), "origin": "manual"}
+            for run in own]
+
+
 def agent_history(automation: dict[str, Any], client, limit: int) -> dict[str, Any]:
     """A schedule, event or manual agent's runs are one query of the run index by its automation id, newest first (PPY-577310); the
     procedure's other recent runs are the ones started outside this agent.
@@ -729,6 +739,9 @@ def automation_history(automation: dict[str, Any], *, reader: MonitoringReader |
     started = sorted((row for row in rows if row.get("status") != "notTriggered"), key=_row_time, reverse=True)[:limit]
     found = read_runs(client, [row["runId"] for row in started if row.get("runId")])
     runs = [run_entry(row, found.get(row.get("runId")), row.get("runId") in found.failed) for row in started]
+    by_a_wake = runs_started_by_a_wake(automation, client, {row["runId"] for row in rows if row.get("runId")}, limit)
+    if by_a_wake:
+        runs = sorted(runs + by_a_wake, key=lambda entry: entry.get("startedAt") or "", reverse=True)[:limit]
     mark_deleted_stories(client, runs)
     outside = outside_runs(automation, client, {row["runId"] for row in rows if row.get("runId")}, limit)
     return {
@@ -823,11 +836,10 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
             site_origin: str | None = None) -> dict[str, Any]:
     """Starts a run of the automation's procedure by hand and links it to the automation's history.
 
-    The run is linked by a `MANUAL#<automationId>#<timestamp>` row in the monitor's partition of the monitoring
-    table, beside the trigger rows. The runner updates that row with the run id and the outcome, as it does a
-    trigger row, so the history reads both the same way. A start is refused, with the reason and no row, when the
-    automation is not a monitor automation, is disabled, has no router publication for this site, or is at its
-    maxConcurrent (the router defers such a start and retries it; a person is told at once)."""
+    The start is a wake on the site's queue, and the run record, which names the automation and who asked, is the history: no `MANUAL#` row is written any more
+    (rows written before stay readable). A start is refused, with the reason, when the automation is not a monitor automation, is disabled, has no router publication
+    for this site, or is at its maxConcurrent (the router defers such a start and retries it; a person is told at once); a wake that cannot be put on the queue is
+    refused the same way, in words."""
     if automation["trigger"]["kind"] not in ACTIVE_KINDS:
         raise AutomationError(f"only monitor and schedule automations can be run now; this one is {NOT_SUPPORTED}.")
     if not automation["trigger"]["config"].get("monitorId"):
@@ -835,7 +847,7 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
                                            site_origin=site_origin)
     if not automation["enabled"]:
         raise AutomationError("this automation is disabled; enable it before running it.")
-    if reader is None or (writer is None and not dry_run):
+    if reader is None:
         raise AutomationError("Run now needs the monitoring table, which is not connected to this site's account.")
     config = automation["trigger"]["config"]
     router = reader.router_config(config["monitorId"])
@@ -858,13 +870,11 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
                   now=datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp())
     if gate.action != "start":
         raise (AutomationDeferred if gate.action == "defer" else AutomationError)(gate.reason or "the automation cannot start another run now.")
-    key = f"{MANUAL_PREFIX}{automation['id']}#{stamp}"
-    pk = f"MONITOR#{config['monitorId']}"
     wake_key = wake_keys.manual_key(wake_keys.owner(automation["id"], automation["procedureKey"]), uuid.uuid4().hex)
     request = {"wakeKey": wake_key, "publicationId": publication["publicationId"], "appsyncEndpoint": publication["appsyncEndpoint"],
                "openaiKeyParameter": publication["openaiKeyParameter"], "procedureKey": automation["procedureKey"],
                **policy_location(publication), "input": input_values, "actorLabel": f"{actor} (run now)"[:200], "timeoutSeconds": gate.timeout_seconds,
-               "trigger": {"kind": "manual", "automationId": automation["id"], "monitorId": config["monitorId"], "pk": pk, "sk": key, **translation_subject_of(input_values),
+               "trigger": {"kind": "manual", "automationId": automation["id"], "monitorId": config["monitorId"], "serialBy": "agent", **translation_subject_of(input_values),
                            "title": f"{automation['procedureKey']}: run now by {actor}"[:200],
                            "summary": f"Started by {actor} with Run now on automation {automation['id']}"[:500]}}
     # Tenant authority comes from the configured publication, never workflow input.
@@ -878,17 +888,12 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
     if urls:
         request["siteUrls"] = urls
     result = {"started": not dry_run, "dryRun": dry_run, "automationId": automation["id"], "procedureKey": automation["procedureKey"],
-              "input": input_values, "timeoutSeconds": gate.timeout_seconds, "requestedBy": actor, "key": key}
+              "input": input_values, "timeoutSeconds": gate.timeout_seconds, "requestedBy": actor, "key": wake_key}
     if dry_run:
         return result
-    row = {"pk": pk, "sk": key, "publicationId": publication["publicationId"], "procedureKey": automation["procedureKey"],
-           "automationId": automation["id"], "requestedBy": actor, "createdAt": stamp, "startedAt": stamp, "status": "starting",
-           "request": request}
-    writer.put(row)
     try:
         invoke(request)
-    except Exception as error:   # nothing started: the row says so, and the person is told
-        writer.put({**row, "status": "startFailed", "error": f"{type(error).__name__}"})
+    except Exception as error:   # nothing started, and the person is told
         raise AutomationError(f"the procedure runner could not be started ({type(error).__name__}).") from error
     return result
 
@@ -929,12 +934,12 @@ def run_now_for_the_site_itself(automation: dict[str, Any], *, invoke, actor: st
     input_values = resolve_manual_input(automation, supplied_input)
     stamp = now or _now()
     gate = decide({"id": automation["id"], "enabled": True, "limits": limits_of({"limits": automation["limits"]})}, [], now=datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp())
-    key = f"{MANUAL_PREFIX}{automation['id']}#{stamp}"
+    wake_key = wake_keys.manual_key(wake_keys.owner(automation["id"], automation["procedureKey"]), uuid.uuid4().hex)
     result = {"started": not dry_run, "dryRun": dry_run, "automationId": automation["id"], "procedureKey": automation["procedureKey"],
-              "input": input_values, "timeoutSeconds": gate.timeout_seconds, "requestedBy": actor, "key": key}
+              "input": input_values, "timeoutSeconds": gate.timeout_seconds, "requestedBy": actor, "key": wake_key}
     if dry_run:
         return result
-    request = {"wakeKey": wake_keys.manual_key(wake_keys.owner(automation["id"], automation["procedureKey"]), uuid.uuid4().hex), **site, "procedureKey": automation["procedureKey"],
+    request = {"wakeKey": wake_key, **site, "procedureKey": automation["procedureKey"],
                "input": input_values, "actorLabel": f"{actor} (run now)"[:200], "timeoutSeconds": gate.timeout_seconds,
                "trigger": {"kind": "manual", "automationId": automation["id"], **translation_subject_of(input_values), "title": f"{automation['procedureKey']}: run now by {actor}"[:200],
                            "summary": f"Started by {actor} with Run now on automation {automation['id']}"[:500]}}
