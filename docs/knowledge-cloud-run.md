@@ -239,7 +239,7 @@ Nothing needs seeding for a new publication, and nothing under `config/` is ever
 Each site's state machine is named `papyrus-<site>-knowledge-run`, such as `papyrus-shipped-knowledge-run`. The `<site>` is the `brand` in the site file, written as the site's
 [wake queue](procedure-runner.md#the-wake-queue) writes it (lower case, anything but letters, digits and hyphens becomes a hyphen, 40 characters at most), so the procedure runner can
 build the name from the queue alone. The stack, ledger and SSM names use the `siteId` instead. The two differ for Data Parade only: the machine is `papyrus-data-parade-knowledge-run` and
-the stack is `papyrus-scheduled-job-knowledge-run-dataparade`. `infra/scheduled-jobs/state-machine-names.json` pins the names for the TypeScript and Python tests.
+the stack is `papyrus-scheduled-job-knowledge-run-dataparade`. `infra/scheduled-jobs/test/state-machine-names.json` pins the names for the TypeScript and Python tests.
 
 ### Replacing the state machine
 

@@ -8,7 +8,7 @@ import pytest
 from papyrus_content import agent_wakes
 
 PINNED_STATE_MACHINE_NAMES = json.loads(
-    (Path(__file__).resolve().parents[3] / "infra" / "scheduled-jobs" / "state-machine-names.json").read_text(encoding="utf-8")
+    (Path(__file__).resolve().parents[3] / "infra" / "scheduled-jobs" / "test" / "state-machine-names.json").read_text(encoding="utf-8")
 )
 RUNNER_PIPELINE_MODULE = "papyrus_content.job_kinds.pipeline"
 ONE_CASE_PER_PINNED_NAME = pytest.mark.parametrize("pinned", PINNED_STATE_MACHINE_NAMES, ids=lambda pinned: pinned["brandId"])

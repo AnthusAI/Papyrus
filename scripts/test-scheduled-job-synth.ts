@@ -632,7 +632,7 @@ const siteExpectations: Record<string, { hour: number; key: string; corpusKey?: 
   "machines-on-machines": { hour: 12, key: SHIPPED_KEY, corpusKey: "ai-ml-research", distribution: "E1PTZ8B9ZF9GCU", referenceDocuments: "corpora/ai-ml-research/extracted/markitdown/raw/" },
 };
 const pinnedStateMachineNames: { brandId: string; stateMachineName: string }[] = JSON.parse(
-  fs.readFileSync(path.resolve(here, "../infra/scheduled-jobs/state-machine-names.json"), "utf8"),
+  fs.readFileSync(path.resolve(here, "../infra/scheduled-jobs/test/state-machine-names.json"), "utf8"),
 );
 for (const { brandId, stateMachineName } of pinnedStateMachineNames) {
   assert.equal(knowledgeRunStateMachineName(brandId), stateMachineName);
