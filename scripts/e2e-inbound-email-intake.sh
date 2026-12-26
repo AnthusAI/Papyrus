@@ -8,7 +8,7 @@ cd "$ROOT"
 PROFILE="${AWS_PROFILE:-Ryan}"
 REGION="${AWS_REGION:-us-east-1}"
 RECEIVE_FN="${PAPYRUS_INBOUND_RECEIVE_FUNCTION:-amplify-dbsyytcm9drqa-mai-papyrussesinboundreceive-vneS3Lzu34l2}"
-SENDER="${PAPYRUS_INBOUND_TEST_SENDER:-ryan@anth.us}"
+SENDER="${PAPYRUS_INBOUND_TEST_SENDER:?set PAPYRUS_INBOUND_TEST_SENDER to a sender address the site accepts}"
 RECIPIENT="${PAPYRUS_INBOUND_TEST_RECIPIENT:-submissions@p.apyr.us}"
 WAIT_SECONDS="${PAPYRUS_INBOUND_E2E_WAIT_SECONDS:-240}"
 
