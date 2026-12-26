@@ -1103,7 +1103,7 @@
    "ledger_lane": "operator-write",
    "operator_lane_run": {
     "aws_calls": [
-     "boto3.client at papyrus_content/monitoring_web_queries.py:270 monitoring_table"
+     "boto3.client at papyrus_content/monitoring_web_queries.py:271 monitoring_table"
     ],
     "example": "papyrus monitors draft-web-queries --publication anth-us",
     "outcome": "reached_aws",
@@ -1120,7 +1120,7 @@
    "ledger_lane": "operator-write",
    "operator_lane_run": {
     "aws_calls": [
-     "boto3.client at papyrus_content/monitoring_web_queries.py:270 monitoring_table"
+     "boto3.client at papyrus_content/monitoring_web_queries.py:271 monitoring_table"
     ],
     "example": "papyrus monitors migrate --monitors-file monitors.txt",
     "outcome": "reached_aws",
@@ -3003,7 +3003,7 @@
    "ledger_lane": "operator-write",
    "operator_lane_run": {
     "aws_calls": [
-     "boto3.client at papyrus/operator/release_verify.py:223 default_logs_factory"
+     "boto3.client at papyrus/operator/release_verify.py:219 default_logs_factory"
     ],
     "example": "papyrus system release verify --site newsroom.machines-on-machines.anth.us",
     "outcome": "reached_aws",
