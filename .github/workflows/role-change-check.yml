@@ -29,4 +29,6 @@ jobs:
           python-version: "3.12"
       - run: pip install pyyaml
       - name: The changed IAM statements are allowed
+        # shell: bash runs with -eo pipefail, so a refusal (exit 2) is not hidden by the pipe into tee: the step fails, as the check meant.
+        shell: bash
         run: python infra/pipeline/role_stack.py check --base-ref "origin/${{ github.base_ref }}" | tee "$GITHUB_STEP_SUMMARY"
