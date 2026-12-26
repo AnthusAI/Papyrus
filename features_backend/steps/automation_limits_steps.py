@@ -422,7 +422,7 @@ def operator_runs(context, supplied, dry_run=False):
     context.error, context.result = None, None
     try:
         context.result = au.run_now(au.read_record(context.client.tables["Automation"]["distinctive.ttab"]),
-                                    reader=au.MonitoringReader(context.run_table), writer=au.MonitoringWriter(context.run_table),
+                                    reader=au.MonitoringReader(context.run_table),
                                     invoke=context.invoked.append, actor="ryan@example.test", supplied_input=supplied, now=RUN_NOW,
                                     dry_run=dry_run)
     except au.AutomationError as error:

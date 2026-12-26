@@ -31,7 +31,7 @@ def start(table=None, record=None, invoked=None, **kwargs):
     table = table if table is not None else WritableTable()
     invoked = invoked if invoked is not None else []
     kwargs.setdefault("supplied_input", INPUT)
-    return au.run_now(record or automation(), reader=MonitoringReader(table), writer=MonitoringWriter(table),
+    return au.run_now(record or automation(), reader=MonitoringReader(table),
                       invoke=invoked.append, actor="ryan@example.test", now=NOW, **kwargs), table, invoked
 
 
@@ -146,7 +146,7 @@ def test_the_router_publication_needs_a_key_parameter_and_the_monitoring_table_m
     with pytest.raises(AutomationError, match="openaiKeyParameter"):
         start(table=WritableTable([config]))
     with pytest.raises(AutomationError, match="needs the monitoring table"):
-        au.run_now(automation(), reader=None, writer=None, invoke=lambda r: None, actor="a", supplied_input=INPUT)
+        au.run_now(automation(), reader=None, invoke=lambda r: None, actor="a", supplied_input=INPUT)
 
 
 def test_the_router_publication_must_name_the_site_policy_or_the_runner_would_refuse_the_run():
@@ -171,7 +171,7 @@ def test_a_runner_that_cannot_be_started_is_reported_in_words_and_writes_nothing
     def unavailable(request):
         raise RuntimeError("AccessDenied: arn:aws:lambda:secret")
     with pytest.raises(AutomationError, match=r"could not be started \(RuntimeError\)") as raised:
-        au.run_now(automation(), reader=MonitoringReader(table), writer=MonitoringWriter(table), invoke=unavailable,
+        au.run_now(automation(), reader=MonitoringReader(table), invoke=unavailable,
                    actor="a", supplied_input=INPUT, now=NOW)
     assert "secret" not in str(raised.value) and table.puts == []
 
@@ -375,3 +375,20 @@ def test_a_run_whose_input_names_no_language_has_no_translation_on_its_trigger()
     (request,) = start()[2]
 
     assert "localization" not in request["trigger"]
+
+
+def test_the_client_a_site_builds_has_the_run_index_read_the_history_of_a_run_now_needs():
+    from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
+
+    assert callable(getattr(PapyrusGraphQLAuthoringClient, "agent_procedure_runs", None))
+
+
+def test_a_history_that_cannot_read_the_run_index_says_so_and_does_not_show_an_empty_list():
+    client = fx.site_client()
+
+    def unreadable(automation_id, limit):
+        raise RuntimeError("AppSync timed out")
+
+    client.agent_procedure_runs = unreadable
+    history = au.automation_history(automation(), reader=MonitoringReader(WritableTable()), client=client)
+    assert history["notice"] == "runs_started_by_hand_unavailable"

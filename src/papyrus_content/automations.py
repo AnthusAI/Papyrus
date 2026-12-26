@@ -678,11 +678,9 @@ def mark_deleted_stories(client, runs: list[dict[str, Any]]) -> None:
 
 
 def runs_started_by_a_wake(automation: dict[str, Any], client, claimed_run_ids: set[str], limit: int) -> list[dict[str, Any]]:
-    """The runs a person started with Run now: a wake on the queue with no monitoring row, found in the run index by the automation they name, as who asked and when."""
-    fetch = getattr(client, "agent_procedure_runs", None)
-    if fetch is None:
-        return []
-    own = [run for run in fetch(automation["id"], limit) if run.get("id") not in claimed_run_ids]
+    """The runs a person started with Run now: a wake on the queue with no monitoring row, found in the run index by the automation they name, as who asked and when.
+    A read that fails raises, so the history can say it could not be loaded instead of showing no runs."""
+    own = [run for run in client.agent_procedure_runs(automation["id"], limit) if run.get("id") not in claimed_run_ids]
     return [{**run_entry({"runId": run.get("id"), "startedAt": run.get("startedAt") or run.get("requestedAt"), "requestedBy": run.get("requestedBy")}, run, False), "origin": "manual"}
             for run in own]
 
@@ -739,7 +737,11 @@ def automation_history(automation: dict[str, Any], *, reader: MonitoringReader |
     started = sorted((row for row in rows if row.get("status") != "notTriggered"), key=_row_time, reverse=True)[:limit]
     found = read_runs(client, [row["runId"] for row in started if row.get("runId")])
     runs = [run_entry(row, found.get(row.get("runId")), row.get("runId") in found.failed) for row in started]
-    by_a_wake = runs_started_by_a_wake(automation, client, {row["runId"] for row in rows if row.get("runId")}, limit)
+    try:
+        by_a_wake = runs_started_by_a_wake(automation, client, {row["runId"] for row in rows if row.get("runId")}, limit)
+    except Exception as error:
+        return {"link": link, "runs": runs, "lastRun": runs[0] if runs else None, "skippedAlreadyHadReference": skipped, "notice": "runs_started_by_hand_unavailable",
+                "outsideRuns": [], "outsideNotice": None}
     if by_a_wake:
         runs = sorted(runs + by_a_wake, key=lambda entry: entry.get("startedAt") or "", reverse=True)[:limit]
     mark_deleted_stories(client, runs)
@@ -831,7 +833,7 @@ def translation_subject_of(input_values: dict[str, Any]) -> dict[str, Any]:
     return {"localization": localization}
 
 
-def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writer: MonitoringWriter | None, invoke, actor: str,
+def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, invoke, actor: str,
             supplied_input: Any = None, site_endpoint: str | None = None, now: str | None = None, dry_run: bool = False,
             site_origin: str | None = None) -> dict[str, Any]:
     """Starts a run of the automation's procedure by hand and links it to the automation's history.
@@ -1145,8 +1147,7 @@ def run_command(command: str, flags: list[str]) -> None:
         if not row:
             raise AutomationError(f"automation {record_id} does not exist.")
         table = monitoring_table_from_environment()
-        result = run_now(read_record(row), reader=MonitoringReader(table) if table is not None else None,
-                         writer=MonitoringWriter(table) if table is not None else None, invoke=agent_wakes.wake_sender(),
+        result = run_now(read_record(row), reader=MonitoringReader(table) if table is not None else None, invoke=agent_wakes.wake_sender(),
                          actor=os.environ.get("PAPYRUS_ACTOR_LABEL") or "papyrus-cli", supplied_input=_json_option(options, "input"),
                          dry_run=dry_run)
         if as_json:
