@@ -110,16 +110,19 @@ def taken_over(read_at_start: dict[str, Any] | None, latest: dict[str, Any] | No
     return any(latest.get(name) != read_at_start.get(name) for name in ("state", "updatedAt", "runKey", "sourceContentHash"))
 
 
+#: The longest a run may take, ``automations.MAX_TIMEOUT_SECONDS`` (840), and the 120 s grace. Written out here because the dispatcher's small bundle must not import ``automations``.
+SECONDS_A_RUN_MAY_TAKE_WITH_GRACE = 840 + 120
+
+
 def never_reported(record: dict[str, Any] | None, now: float) -> bool:
     """A request left ``started`` by a run that never reported back: it has not been touched for longer than the longest a run may take (the automation's own deadline, as
     ``automation_gate`` counts a run in flight) plus the grace. A run that is working puts its request back or ends it within that time, so nothing is working on this one."""
     from ..automation_gate import _epoch
-    from ..automations import MAX_TIMEOUT_SECONDS
 
     if record is None or record.get("state") != "started":
         return False
     started = _epoch(record.get("updatedAt") or record.get("requestedAt"))
-    return started is not None and now - started > MAX_TIMEOUT_SECONDS + 120
+    return started is not None and now - started > SECONDS_A_RUN_MAY_TAKE_WITH_GRACE
 
 
 def wanted(client) -> list[dict[str, Any]]:
