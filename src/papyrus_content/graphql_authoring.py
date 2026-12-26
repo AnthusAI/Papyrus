@@ -593,6 +593,8 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     "procedureRunWakesByAutomation": {"field": "listProcedureRunsByAutomationAndRequestedAt", "partitionKey": "automationId", "sortKey": "requestedAt",
                                       "fields": "id tenantId automationId runStatus outcome outcomeReason requestedAt wakeKey wake"},
     "procedureRunsByProcedure": {"field": "listProcedureRunsByProcedureAndRequestedAt", "partitionKey": "procedureId", "sortKey": "requestedAt", "fields": PROCEDURE_RUN_FIELDS},
+    "jobRunsByKind": {"field": "listProcedureRunsByProcedureAndRequestedAt", "partitionKey": "procedureId", "partitionType": "ID", "sortKey": "requestedAt",
+                      "fields": f"{PROCEDURE_RUN_FIELDS} tenantId outcome outcomeReason wakeKey costUsd"},
     "procedureDefinitionsByKey": {"field": "listProcedureDefinitionsByKeyAndUpdatedAt", "partitionKey": "procedureKey", "sortKey": "updatedAt", "fields": PROCEDURE_DEFINITION_FIELDS},
     "itemsByLanguageGroup": {"field": "listItemsByLanguageGroupAndLanguage", "partitionKey": "languageGroupId", "sortKey": "language", "fields": ITEM_FIELDS},
     # The rows of one version-state partition with what `stories backfill-languages` needs (every Item row has a version state).

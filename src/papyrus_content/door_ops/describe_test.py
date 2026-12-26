@@ -25,7 +25,8 @@ def test_an_admin_reads_the_operations_their_roles_and_whether_each_is_available
     assert result["tenancyMode"] == "dedicated"
     assert [(entry["door"], entry["name"], entry["leastRole"], entry["available"]) for entry in result["operations"]] == [
         ("admin", "door.describe", "admin", True), ("staff", "catch_up.listeners", "editor", True), ("staff", "catch_up.quiet_window", "editor", True),
-        ("staff", "catch_up.start", "editor", True), ("staff", "knowledge.runs", "editor", True), ("staff", "packet.apply", "editor", True),
+        ("staff", "job.cancel", "editor", True), ("staff", "job.get", "editor", True), ("staff", "job.list", "editor", True), ("staff", "job.start", "editor", True),
+            ("staff", "knowledge.runs", "editor", True), ("staff", "packet.apply", "editor", True),
         ("staff", "reference.capture_thumbnail", "editor", True), ("staff", "reference.preview", "editor", True), ("staff", "submission.mark_handled", "editor", True),
         ("staff", "trigger.skip", "editor", True)]
 

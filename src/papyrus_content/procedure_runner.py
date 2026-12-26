@@ -21,7 +21,7 @@ from decimal import Decimal
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
-from . import (agent_context, agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, run_sweep, site_runtime_record, spend_estimates, spend_ledger,
+from . import (agent_context, agent_wakes, job_kinds, model_usage, request_meter, run_continuation, run_outcomes, run_settle, run_sweep, site_runtime_record, spend_estimates, spend_ledger,
                unusual_cost, wake_keys)
 from .agent_gate import review_answers, run_context, run_end, story_write_gate
 from .cloud_procedures import (
@@ -64,6 +64,8 @@ def validate_request(request: dict) -> dict:
         raise ProcedureNotRunnable("appsyncEndpoint must be an AppSync GraphQL URL")
     if not key:
         raise ProcedureNotRunnable("procedureKey is required")
+    if job_kinds.is_job_key(key) != isinstance(request.get("job"), dict):
+        raise ProcedureNotRunnable(f"a procedureKey that starts with {job_kinds.JOB_KEY_PREFIX} is a job's, and a job is started through the staff door")
     if parameter and not SSM_PARAMETER.match(parameter):
         raise ProcedureNotRunnable("openaiKeyParameter must be an SSM parameter name")
     try:
@@ -171,10 +173,16 @@ def materialize(workdir: Path, source: str, skills: list[tuple[str, bytes]]) -> 
 
 
 def execute_in_child(workdir: Path, source_path: Path, inputs: dict, *, timeout_seconds: float, environment: dict) -> dict:
-    input_path, result_path, usage_log = workdir / "input.json", workdir / "result.json", workdir / "usage.jsonl"
+    input_path, result_path = workdir / "input.json", workdir / "result.json"
     input_path.write_text(json.dumps(inputs), encoding="utf-8")
-    environment = {**environment, model_usage.LOG_KEY: str(usage_log)}
     command = [sys.executable, "-m", "papyrus_content.procedure_runner_child", str(source_path), str(input_path), str(result_path)]
+    return run_child_process(command, result_path, workdir, timeout_seconds=timeout_seconds, environment=environment)
+
+
+def run_child_process(command: list[str], result_path: Path, workdir: Path, *, timeout_seconds: float, environment: dict) -> dict:
+    """Run a command that writes its outcome to ``result_path``, with a log of its model calls that survives it. A command that leaves no outcome failed."""
+    usage_log = workdir / "usage.jsonl"
+    environment = {**environment, model_usage.LOG_KEY: str(usage_log)}
     started = time.monotonic()
     try:
         completed = subprocess.run(command, cwd=workdir, env=environment, capture_output=True, text=True,
@@ -781,6 +789,15 @@ def handler(event, context):
     return run_wake(event, context)
 
 
+def serve_the_requests_site(request: dict) -> None:
+    os.environ.update(PAPYRUS_GRAPHQL_ENDPOINT=request["appsyncEndpoint"], PAPYRUS_GRAPHQL_AUTH="iam")
+    # A warm worker may have served a different publication. Scope parent reads
+    # and post-run triggers too, and clear tenant context for dedicated sites.
+    os.environ.pop(TENANT_ID_ENVIRONMENT_VARIABLE, None)
+    if request.get("tenantId"):
+        os.environ[TENANT_ID_ENVIRONMENT_VARIABLE] = request["tenantId"]
+
+
 def run_wake(event, context):
     """One wake from the site's wake queue (docs/procedure-runner.md), one message at a time. The message stays on the
     queue, hidden, for the whole run. Returning deletes it, and this returns only once the wake's run record exists and is finished, or is the
@@ -797,10 +814,14 @@ def run_wake(event, context):
 
     try:
         queue_site = agent_wakes.require_the_queues_site(event, request)   # before anything of the request is used: the runner serves every site in the account
-        request = site_runtime_record.RECORDS.request_at_its_site(request, queue_site)   # where the site is comes from its own record when it has one
+        request = site_runtime_record.RECORDS.request_at_its_site(request, queue_site, required="job" in request)   # where the site is comes from its own record when it has one
     except agent_wakes.WakeSiteRejected as rejected:
         record_rejected_site(open_table, request, rejected)
         raise
+    if "job" in request:   # a job a person started through the staff door: its run record exists, and no procedure is loaded for it
+        from .job_kinds.runner import run_job
+
+        return run_job(request, event, context, open_table())
     if isinstance(request.get("imageRound"), dict):   # a recorded round of pictures to make (images/round_wake.py): no procedure, no run record, the round is the record
         from .images import round_wake
 
@@ -814,12 +835,7 @@ def run_wake(event, context):
         if request["openaiKeyParameter"]:
             openai_api_key = boto3.client("ssm").get_parameter(Name=request["openaiKeyParameter"],
                                                                WithDecryption=True)["Parameter"]["Value"]
-        os.environ.update(PAPYRUS_GRAPHQL_ENDPOINT=request["appsyncEndpoint"], PAPYRUS_GRAPHQL_AUTH="iam")
-        # A warm worker may have served a different publication. Scope parent reads
-        # and post-run triggers too, and clear tenant context for dedicated sites.
-        os.environ.pop(TENANT_ID_ENVIRONMENT_VARIABLE, None)
-        if request.get("tenantId"):
-            os.environ[TENANT_ID_ENVIRONMENT_VARIABLE] = request["tenantId"]
+        serve_the_requests_site(request)
         client = PapyrusGraphQLAuthoringClient()
         run_sweep.settle_expired_runs(client, now=time.time(), stamp=utc_now)   # closes runs past their time that no router row holds (PPY-e9f21f); never raises
         policy = policy_for(request, client, lambda: boto3.client("s3"))

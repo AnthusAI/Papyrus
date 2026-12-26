@@ -37,7 +37,7 @@ assert.ok(!/staffOperations|adminOperations/.test(functionGrants), "no door is o
 const TABLE_ARN = "arn:aws:dynamodb:us-east-1:123456789012:table/Item-api123-NONE";
 const BUCKET_ARN = "arn:aws:s3:::example-media-bucket";
 
-function wired(options: { tenantId?: string; withItemTable?: boolean; monitoringTableName?: string; grants?: DoorGrant[]; knowledgeRunLedger?: KnowledgeRunLedger } = {}) {
+function wired(options: { tenantId?: string; withItemTable?: boolean; monitoringTableName?: string; grants?: DoorGrant[]; knowledgeRunLedger?: KnowledgeRunLedger; hasAgents?: boolean } = {}) {
   const stack = new Stack(new App(), "data", { env: { account: "123456789012", region: "us-east-1" } });
   const door = (id: string) => new LambdaFunction(stack, id, { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("def handler(e, c): pass") });
   const backend = {
@@ -53,7 +53,7 @@ function wired(options: { tenantId?: string; withItemTable?: boolean; monitoring
   };
   const site = {
     brandId: "example-site", tenantId: options.tenantId ?? "", bucketName: "example-media-bucket", bucketArn: BUCKET_ARN,
-    monitoringTableName: options.monitoringTableName, knowledgeRunLedger: options.knowledgeRunLedger,
+    monitoringTableName: options.monitoringTableName, knowledgeRunLedger: options.knowledgeRunLedger, hasAgents: options.hasAgents,
   };
   if (options.grants) wireStaffOperations(backend, site, options.grants);
   else wireStaffOperations(backend, site);
@@ -83,6 +83,12 @@ const previewFields = {
   Resource: ["Query/fields/getReference", "Query/fields/getReferenceAttachment", "Mutation/fields/createReferenceAttachment", "Mutation/fields/updateReferenceAttachment"]
     .map((field) => `arn:aws:appsync:us-east-1:123456789012:apis/api123/types/${field}`),
 };
+const jobRunFields = {
+  Action: "appsync:GraphQL",
+  Effect: "Allow",
+  Resource: ["Query/fields/getProcedureRun", "Query/fields/listProcedureRunsByProcedureAndRequestedAt", "Mutation/fields/createProcedureRun", "Mutation/fields/updateProcedureRun"]
+    .map((field) => `arn:aws:appsync:us-east-1:123456789012:apis/api123/types/${field}`),
+};
 const thumbnailPut = { Action: "s3:PutObject", Effect: "Allow", Resource: `${BUCKET_ARN}/media/assets/reference-thumbnails/*` };
 const monitorRowUpdate = {
   Action: "dynamodb:UpdateItem",
@@ -101,8 +107,8 @@ const timerReadOf = (stack: Stack) => ({
 });
 
 const site = wired();
-assert.deepEqual(byAction(site.statementsOf("StaffDoor")), [packetFields, siteFields, previewFields, holdRead, monitorRowUpdate, thumbnailPut, auditPut("example-site"), timerReadOf(site.stack), monitoringTableNameRead],
-  "with no tenant and no known site ID, the staff door holds lines 1, 2, 3, 4, 5, 9, 11, 34 and 35 and nothing else");
+assert.deepEqual(byAction(site.statementsOf("StaffDoor")), [packetFields, siteFields, previewFields, jobRunFields, holdRead, monitorRowUpdate, thumbnailPut, auditPut("example-site"), timerReadOf(site.stack), monitoringTableNameRead],
+  "with no tenant and no known site ID, the staff door holds lines 1, 2, 3, 4, 5, 6, 9, 11, 34 and 35 and nothing else");
 assert.deepEqual(byAction(site.statementsOf("AdminDoor")), [holdRead, auditPut("example-site")], "the admin door holds lines 12 and 13 and nothing else");
 assert.equal(site.environmentOf("StaffDoor").PAPYRUS_GRAPHQL_ENDPOINT, "https://example.test/graphql");
 assert.equal(site.environmentOf("AdminDoor").PAPYRUS_GRAPHQL_ENDPOINT, undefined, "the admin door is not told of an API it may not call");
@@ -114,7 +120,7 @@ const LEDGER_PARAMETER = "/papyrus/example/knowledge-run/ledger-table-name";
 const ledgerNameRead = { Action: "ssm:GetParameter", Effect: "Allow", Resource: `arn:aws:ssm:us-east-1:123456789012:parameter${LEDGER_PARAMETER}` };
 const siteWithLedger = wired({ knowledgeRunLedger: { publication: "example" } });
 assert.deepEqual(byAction(siteWithLedger.statementsOf("StaffDoor")),
-  [packetFields, siteFields, previewFields, holdRead, ledgerQuery, monitorRowUpdate, thumbnailPut, auditPut("example-site"), timerReadOf(siteWithLedger.stack), monitoringTableNameRead, ledgerNameRead], "a known site ID adds lines 8 and 36, the ledger and the parameter with its name");
+  [packetFields, siteFields, previewFields, jobRunFields, holdRead, ledgerQuery, monitorRowUpdate, thumbnailPut, auditPut("example-site"), timerReadOf(siteWithLedger.stack), monitoringTableNameRead, ledgerNameRead], "a known site ID adds lines 8 and 36, the ledger and the parameter with its name");
 assert.deepEqual(byAction(siteWithLedger.statementsOf("AdminDoor")), [holdRead, auditPut("example-site")], "the admin door has no right on the ledger");
 assert.equal(siteWithLedger.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_LEDGER_PARAMETER, LEDGER_PARAMETER);
 assert.equal(siteWithLedger.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_PUBLICATION, "example");
@@ -152,25 +158,41 @@ for (const id of ["StaffDoor", "AdminDoor"]) {
   assert.equal(tenantSite.environmentOf(id).PAPYRUS_TENANT_ID, "alpha");
 }
 
-assert.deepEqual(byAction(tenantSite.statementsOf("StaffDoor")), [packetFields, siteFields, previewFields, holdRead, monitorRowUpdate, listenerIndexRead, thumbnailPut, auditPut("alpha"), timerReadOf(tenantSite.stack), monitoringTableNameRead],
+assert.deepEqual(byAction(tenantSite.statementsOf("StaffDoor")), [packetFields, siteFields, previewFields, jobRunFields, holdRead, monitorRowUpdate, listenerIndexRead, thumbnailPut, auditPut("alpha"), timerReadOf(tenantSite.stack), monitoringTableNameRead],
   "with a tenant the staff door also holds line 10, on its own tenant's listener index");
 const tenantSiteWithLedger = wired({ tenantId: "alpha", knowledgeRunLedger: { publication: "example" } });
 assert.deepEqual(byAction(tenantSiteWithLedger.statementsOf("StaffDoor")),
-  [packetFields, siteFields, previewFields, holdRead, ledgerQuery, monitorRowUpdate, listenerIndexRead, thumbnailPut, auditPut("alpha"), timerReadOf(tenantSiteWithLedger.stack), monitoringTableNameRead, ledgerNameRead],
-  "with a tenant and a known site ID the staff door holds every staff line, 1, 2, 3, 4, 5, 8, 9, 10, 11, 34, 35 and 36, and nothing else");
+  [packetFields, siteFields, previewFields, jobRunFields, holdRead, ledgerQuery, monitorRowUpdate, listenerIndexRead, thumbnailPut, auditPut("alpha"), timerReadOf(tenantSiteWithLedger.stack), monitoringTableNameRead, ledgerNameRead],
+  "with a tenant and a known site ID the staff door holds every staff line but the wake queue's, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 34, 35 and 36, and nothing else");
 assert.equal(site.environmentOf("StaffDoor").PAPYRUS_MONITORING_TABLE_NAME, undefined);
 const siteWithAMonitoringTable = wired({ monitoringTableName: "papyrus-monitoring-MonitoringTable-EXAMPLE" });
 assert.equal(siteWithAMonitoringTable.environmentOf("StaffDoor").PAPYRUS_MONITORING_TABLE_NAME, "papyrus-monitoring-MonitoringTable-EXAMPLE");
 assert.equal(siteWithAMonitoringTable.environmentOf("AdminDoor").PAPYRUS_MONITORING_TABLE_NAME, undefined);
+
+const siteWithAgents = wired({ tenantId: "alpha", knowledgeRunLedger: { publication: "example" }, hasAgents: true });
+const wakeSendOf = (stack: Stack) => ({ Action: "sqs:SendMessage", Effect: "Allow", Resource: stack.resolve(`arn:${stack.partition}:sqs:us-east-1:123456789012:papyrus-example-site-agent-wakes.fifo`) });
+assert.deepEqual(byAction(siteWithAgents.statementsOf("StaffDoor")),
+  [packetFields, siteFields, previewFields, jobRunFields, holdRead, ledgerQuery, monitorRowUpdate, listenerIndexRead, thumbnailPut, auditPut("alpha"), timerReadOf(siteWithAgents.stack), wakeSendOf(siteWithAgents.stack), monitoringTableNameRead, ledgerNameRead],
+  "a site with agents adds line 7: sending to its own wake queue, and no other right on any queue");
+assert.deepEqual(byAction(siteWithAgents.statementsOf("AdminDoor")), [holdRead, auditPut("alpha")], "the admin door sends no wake and reads no run");
+const wakeQueueAddress = JSON.stringify(siteWithAgents.environmentOf("StaffDoor").PAPYRUS_WAKE_QUEUE_URL);
+assert.match(wakeQueueAddress, /https:\/\/sqs\.us-east-1\./);
+assert.match(wakeQueueAddress, /\/123456789012\/papyrus-example-site-agent-wakes\.fifo/);
+assert.equal(siteWithAgents.environmentOf("AdminDoor").PAPYRUS_WAKE_QUEUE_URL, undefined);
+assert.equal(site.environmentOf("StaffDoor").PAPYRUS_WAKE_QUEUE_URL, undefined, "a site with no agents has no queue to name");
+assert.ok(site.statementsOf("StaffDoor").every((statement) => !String(statement.Action).startsWith("sqs:")));
+assert.deepEqual(lambdaEnvironmentBudgetErrors(siteWithAgents.stack), []);
 
 const firstDeploy = wired({ withItemTable: false });
 assert.deepEqual([...firstDeploy.statementsOf("StaffDoor"), ...firstDeploy.statementsOf("AdminDoor")], [], "with no Item table there is nothing to wire");
 assert.throws(() => wired({ tenantId: "al*ha" }), /audit folder/);
 
 const backendSource = fs.readFileSync(new URL("../amplify/site-backend.ts", import.meta.url), "utf8");
+const procedureAction = fs.readFileSync(new URL("../amplify/functions/procedure-action/handler.ts", import.meta.url), "utf8");
+assert.equal((procedureAction.match(/^\s+refuseJobKey\(/gm) ?? []).length, 2, "a job's key is refused where a procedure is saved and where one is started");
 assert.match(backendSource, /if \(serverDoorsIncluded && tenancyMode !== "shared"\) \{\n\s+wireStaffOperations\(/, "a shared stack's doors are given no right");
 
-assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 34, 35, 36], "the approved lines and no other");
+assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 34, 35, 36], "the approved lines and no other");
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "papyrus-door-grants-"));
 try {
   const file = path.join(directory, "X01.json");
@@ -193,6 +215,12 @@ try {
     { ...line, resources: ["listener-index"], action: "s3:PutObject" },
     { ...line, resources: ["follow-up-timers"], action: "scheduler:DeleteSchedule" },
     { ...line, resources: ["media/*"], action: "s3:PutObject" },
+    { ...line, resources: ["wake-queue"], action: "sqs:GetQueueUrl" },
+    { ...line, resources: ["wake-queue"], action: "sqs:ReceiveMessage" },
+    { ...line, resources: ["wake-queue"], action: "sqs:DeleteMessage" },
+    { ...line, resources: ["wake-queue"], action: "sqs:*" },
+    { ...line, resources: ["wake-dead-letter-queue"], action: "sqs:SendMessage" },
+    { ...line, resources: ["site-api:Query/*"] },
     { ...line, resources: ["knowledge-run-ledger"], action: "dynamodb:GetItem" },
     { ...line, resources: ["knowledge-run-ledger"], action: "dynamodb:PutItem" },
     { ...line, resources: ["item-table"], action: "dynamodb:Query" },

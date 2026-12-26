@@ -115,6 +115,15 @@ def run_line(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def title_of_a_job(procedure_key: Any) -> str | None:
+    """What a job's kind says it does, for a run a person started through the staff door (``job_kinds``)."""
+    from .job_kinds import discovered_kinds, is_job_key
+
+    if not is_job_key(procedure_key):
+        return None
+    return next((kind.summary.rstrip(".") for kind in discovered_kinds().values() if kind.procedure_key == procedure_key), None)
+
+
 def _group_of(row: dict[str, Any], titles: dict[str, str]) -> tuple[str, str, str]:
     """(key, kind, title) of the row a run is counted in."""
     responsibility = row.get("responsibility")
@@ -124,7 +133,7 @@ def _group_of(row: dict[str, Any], titles: dict[str, str]) -> tuple[str, str, st
     automation = row.get("automationId")
     if automation:
         return f"automation:{automation}", "automation", titles.get(str(automation)) or str(automation)
-    return f"procedure:{row.get('procedureKey')}", "procedure", str(row.get("procedureKey") or "unknown procedure")
+    return f"procedure:{row.get('procedureKey')}", "procedure", title_of_a_job(row.get("procedureKey")) or str(row.get("procedureKey") or "unknown procedure")
 
 
 def _empty_group(key: str, kind: str, title: str) -> dict[str, Any]:

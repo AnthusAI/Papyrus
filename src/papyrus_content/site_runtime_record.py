@@ -112,15 +112,15 @@ class SiteRecords:
     def __init__(self, read: Callable[[str], str | None] = read_from_parameter_store, now: Callable[[], float] = time.time):
         self._read, self._now, self._kept = read, now, {}
 
-    def fresh(self, site: str) -> dict[str, Any] | None:
-        """The site's record as stored now, or None when it has none and none is required yet."""
+    def fresh(self, site: str, *, required: bool = False) -> dict[str, Any] | None:
+        """The site's record as stored now, or None when it has none and none is required yet. ``required`` is for a wake that never runs without one: a job's."""
         self._kept.pop(site, None)
         try:
             text = self._read(site)
         except Exception as unreadable:
             raise WakeSiteRejected(f"the record of the site {site!r} ({parameter_name(site)}) could not be read ({type(unreadable).__name__}); nothing was run", site) from unreadable
         if text is None:
-            if not SITE_RECORD_REQUIRED:
+            if not (SITE_RECORD_REQUIRED or required):
                 return None
             raise WakeSiteRejected(f"the site {site!r} has no record at {parameter_name(site)}; its deploy writes it (papyrus procedures sync-schedules); nothing was run", site)
         try:
@@ -130,14 +130,14 @@ class SiteRecords:
         self._kept[site] = (self._now(), record)
         return record
 
-    def request_at_its_site(self, request: dict, site: str) -> dict:
+    def request_at_its_site(self, request: dict, site: str, *, required: bool = False) -> dict:
         """The request with its site's endpoint, tenant, bucket and key parameter from the record of the site the queue names. A request that disagrees with a
         kept record is compared once more with the stored one, because a deploy may have changed it since. While no record is required, the request of a site
         without one is returned as it came, and the runner's log says so."""
         kept = self._kept.get(site)
         if kept and self._now() - kept[0] < SECONDS_A_RECORD_IS_KEPT and not disagreements(request, kept[1]):
             return placed(request, kept[1])
-        record = self.fresh(site)
+        record = self.fresh(site, required=required)
         if record is None:
             warn_of_a_missing_record(site)
             return request

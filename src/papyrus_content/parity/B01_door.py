@@ -6,22 +6,25 @@ Each verb runs its existing command. This module gives the command what it used 
   older row is named with ``--procedure``.
 * ``catch-up`` reads the Story, the agent and its runs with the caller's token, and the listener index and a pending quiet window through the door. Only an admin's token can
   read which version of the index is live; for an editor the same index is built from the definitions registered on the site's agents, as the deploy builds it.
-* ``catch-up --send`` asks the door to start the agent. The door works out the wakes again and checks the budget; this module sends none. Until the door may start agents, it says so and the command exits with 1.
+* ``catch-up --send`` asks the door for a ``catch-up`` job (``job_kinds/catch_up.py``) and answers with the plan and the job's run id. The runner works out the wakes again, checks the
+  budget for all of them and sends them; this module sends none. For now that job is an admin's, and an agent acting for the admin quotes the instruction it followed.
 
-The least role is editor, and the door checks the token again. With AWS credentials on the command line both commands run directly, as before.
+The least role is editor for everything else, and the door checks the token again. With AWS credentials on the command line both commands run directly, as before.
 """
 from __future__ import annotations
 
 import contextvars
+import json
 import sys
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, Mapping
 
 from ..automation_gate import STATUS_SKIPPED
-from ..door_ops.b01 import LISTENERS_OPERATION, QUIET_WINDOW_OPERATION, SKIP_OPERATION, START_OPERATION
+from ..door_ops.b01 import LISTENERS_OPERATION, QUIET_WINDOW_OPERATION, SKIP_OPERATION
+from ..door_ops.jobs import START_OPERATION
 from ..grammar import procedures
 from ..trigger_skip import TRIGGER_PREFIX
-from ._staff_door_client import DoorActor, actor_of_call, run_staff_operation
+from ._staff_door_client import OPTIONAL_INSTRUCTION, DoorActor, actor_of_call, run_staff_operation
 from .adapter import module_parts, move_wrapped_verb
 from .roles import EDITOR, ParityDeclaration
 
@@ -93,24 +96,26 @@ def procedures_skip_trigger(flags: list[str]) -> None:
 
 
 class SiteAtTheStaffDoor:
-    """What ``catch_up_command`` reaches for besides the caller's client: the site's settings, its listener index, its pending timers and the start of a missed wake."""
+    """What ``catch_up_command`` reaches for besides the caller's client: the site's settings, its listener index, its pending timers and the start of the job that sends."""
 
     def __init__(self, client: Any, caller: CallerAtTheDoor, publication: str, agent: str):
         self._client, self._caller, self._publication, self._agent = client, caller, publication, agent
-        self._started: list[str] | None = None
 
     def _ask(self, operation: str, **fields: str | None) -> dict[str, Any]:
+        return self._run(operation, publicationId=self._publication, **fields)
+
+    def _run(self, operation: str, **fields: str | None) -> dict[str, Any]:
         from ..agent_catch_up import CatchUpError
         from ..command_runner import NotFound, ToolError, ToolForbidden
 
         try:
-            return run_staff_operation(self._client, operation, {"publicationId": self._publication, **fields}, self._caller.actor)
+            return run_staff_operation(self._client, operation, fields, self._caller.actor)
         except ToolForbidden as refusal:
             raise CatchUpError("not_authorized", str(refusal)) from None
         except NotFound as refusal:
             raise CatchUpError("not_found", str(refusal)) from None
         except ToolError as refusal:
-            if operation == START_OPERATION and getattr(refusal, "door_code", None) == "not_available":
+            if operation == START_OPERATION and getattr(refusal, "door_code", None) in ("not_available", "unknown_operation"):
                 raise CatchUpError("constraint_conflict", str(refusal), SENDING_IS_NOT_AVAILABLE_EXIT_CODE) from None
             raise CatchUpError("constraint_conflict", str(refusal)) from None
 
@@ -121,12 +126,14 @@ class SiteAtTheStaffDoor:
         return 1
 
     def read_current(self, tenant_id: str, kind: str) -> dict[str, Any]:
+        from ..agent_policy.console_rungs import index_of_registered_definitions
+
         version = self._live_version(tenant_id, kind)
         document = self._ask(LISTENERS_OPERATION, version=str(version) if version else None)["document"]
         if document is not None or version == 0:
             return document or {}
         print("Your sign-in cannot read which listener index is live, so what the agent listens for was taken from the definitions registered on the site's agents.", file=sys.stderr)
-        return self._index_of_registered_definitions()
+        return index_of_registered_definitions(self._client)
 
     def _live_version(self, tenant_id: str, kind: str) -> int | None:
         from ..agent_policy.catalogue import SiteCatalogueTable
@@ -140,24 +147,11 @@ class SiteAtTheStaffDoor:
                 return None
             raise
 
-    def _index_of_registered_definitions(self) -> dict[str, Any]:
-        from ..agent_listeners import build
-        from ..agent_policy.console_rungs import registered_definitions
-        from ..graphql_authoring import AUTOMATION_FIELDS
-
-        rows = self._client.list_tenant_rows("Automation", AUTOMATION_FIELDS)
-        return build(registered_definitions(rows), {row["definitionId"]: row["id"] for row in rows if row.get("definitionId")})
-
     def pending_due_at(self, _record_kind: str, subject: str) -> str | None:
         return self._ask(QUIET_WINDOW_OPERATION, agent=self._agent, subject=subject)["dueAt"]
 
-    def send(self, request: dict[str, Any]) -> None:
-        from ..agent_catch_up import CatchUpError
-
-        if self._started is None:
-            self._started = self._ask(START_OPERATION, agent=self._agent, storyId=request["trigger"]["story"])["started"]
-        if request["wakeKey"] not in self._started:
-            raise CatchUpError("constraint_conflict", "The Story changed while the agent was being caught up. Run the command again without --send to see what it still misses.")
+    def start_job(self, agent: str, story: str) -> dict[str, Any]:
+        return self._run(START_OPERATION, kind="catch-up", input=json.dumps({"agent": agent, "storyId": story}), agent=self._caller.agent)
 
 
 def procedures_catch_up(flags: list[str]) -> int:
@@ -171,7 +165,7 @@ def procedures_catch_up(flags: list[str]) -> int:
     client, _claims = create_authoring_client()
     site = SiteAtTheStaffDoor(client, caller, given.get("--publication", ""), given.get("--agent", ""))
     return catch_up_command(flags, client_factory=lambda _tenant: client, reader_factory=lambda: site, site_store_factory=lambda _client: site,
-                            sender_factory=lambda: site.send, timers_factory=lambda _publication: site)
+                            start_job=site.start_job, timers_factory=lambda _publication: site)
 
 
 def _runs_with_aws_credentials(staff: Any) -> bool:
@@ -189,7 +183,7 @@ def _caller_at_the_door(staff: Any, principal: Any, arguments: dict[str, Any]) -
     return CallerAtTheDoor(actor, None, f"person: {subject}")
 
 
-def _moved(words: str, function: Any, note: str):
+def _moved(words: str, function: Any, note: str, optional: Mapping[str, Any] = {}):
     old = {verb.words: verb for verb in procedures.VERBS if verb.cli_function}[words]
     move = move_wrapped_verb(replace(old, cli_function=f"{__name__}:{function.__name__}", help=f"{old.help} {note}"), ParityDeclaration(least_role=EDITOR))
 
@@ -201,13 +195,14 @@ def _moved(words: str, function: Any, note: str):
             _CALLER_AT_THE_DOOR.reset(token)
 
     handler.plan = move.handler.plan
-    return replace(move, handler=handler)
+    return replace(move, handler=handler, command=replace(move.command, optional={**move.command.optional, **optional}))
 
 
 MOVED, COMMANDS, VERBS, HANDLERS = module_parts((
     _moved(SKIP_TRIGGER_WORDS, procedures_skip_trigger,
            "It runs on an editor's or admin's own sign-in. An item that is not among the newest runs the site shows needs --procedure."),
     _moved(CATCH_UP_WORDS, procedures_catch_up,
-           "Without --send it runs on an editor's or admin's own sign-in, where --publication is the site's own and --monitor is not used. A paid agent starts only within the site's budget. "
-           "--send needs --auth iam until the site's staff door is allowed to start agents."),
+           "Without --send it runs on an editor's or admin's own sign-in, where --publication is the site's own and --monitor is not used. "
+           "--send is an admin's: it starts a job in the site's runner, prints the job's run id, and starts the agent only when the site's budget covers every missed change. "
+           "An agent acting for the admin says whose instruction it followed and quotes it. Read the job with procedures runs show.", OPTIONAL_INSTRUCTION),
 ))

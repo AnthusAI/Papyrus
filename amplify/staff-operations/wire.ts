@@ -5,6 +5,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FOLLOW_UP_ENTRY_PREFIX, scheduleNames } from "../agents/schedule-group";
+import { setSiteOrigin } from "../agents/site-origin";
+import { wakeQueueArn, wakeQueueNames } from "../agents/wake-queue";
 import { monitoringViewParameterArn, monitoringViewTableArns } from "../functions/monitoring-view/wire";
 import { connectToSiteApi } from "../site-api-access";
 import { knowledgeRunLedgerParameterName, knowledgeRunLedgerTableNamePattern, type KnowledgeRunLedger } from "./knowledge-run-ledger";
@@ -28,6 +30,7 @@ const FOLLOW_UP_TIMERS = "follow-up-timers";
 const MONITOR_ROW_KEYS = ["MONITOR#*"];
 const KNOWLEDGE_RUN_LEDGER = "knowledge-run-ledger";
 const KNOWLEDGE_RUN_LEDGER_NAME = "knowledge-run-ledger-name";
+const WAKE_QUEUE = "wake-queue";
 const SITE_API_FIELD = /^site-api:(Query|Mutation)\/([A-Za-z][A-Za-z0-9]*)$/;
 const GRANT_KEYS = ["action", "door", "line", "operations", "resources"];
 
@@ -39,6 +42,7 @@ function actionOf(resource: string): string | undefined {
   if (resource === LISTENER_INDEX) return "s3:GetObject";
   if (resource === FOLLOW_UP_TIMERS) return "scheduler:GetSchedule";
   if (resource === KNOWLEDGE_RUN_LEDGER) return "dynamodb:Query";
+  if (resource === WAKE_QUEUE) return "sqs:SendMessage";
   if (resource === KNOWLEDGE_RUN_LEDGER_NAME) return "ssm:GetParameter";
   return SITE_API_FIELD.test(resource) ? "appsync:GraphQL" : undefined;
 }
@@ -64,7 +68,7 @@ export function readDoorGrants(directory: string = GRANTS_DIRECTORY): DoorGrant[
   return grants;
 }
 
-export type DoorSite = { brandId: string; tenantId: string; bucketName: string; bucketArn: string; monitoringTableName?: string; knowledgeRunLedger?: KnowledgeRunLedger };
+export type DoorSite = { brandId: string; tenantId: string; bucketName: string; bucketArn: string; monitoringTableName?: string; knowledgeRunLedger?: KnowledgeRunLedger; hasAgents?: boolean };
 
 /**
  * Environment and IAM for both doors of a dedicated site. The audit records are create-only: the role may put an object under the site's own folder only with an
@@ -73,7 +77,8 @@ export type DoorSite = { brandId: string; tenantId: string; bucketName: string; 
  * only this site's publication), read the site's listener index when the site has a tenant, and read the site's follow-up timers. The monitoring
  * stack names its own table, so the door reads the name when it runs, from the one parameter that stack writes. It may query the site's own knowledge run ledger, and read the one
  * parameter in which the ledger's own stack publishes the table's name; a build that does not know its site ID gives neither right. The door may read no
- * parameter but these two. A first deploy leaves the Item table out; the doors then have nothing to
+ * parameter but these two. On a site with agents it may read, list, create and update the site's run records, which its code keeps to runs of jobs, and put a message on the site's
+ * own wake queue, whose address it is given because it may not look one up. It can neither read nor delete a message. A first deploy leaves the Item table out; the doors then have nothing to
  * read the hold from and answer that they are not available. A shared stack is not wired: its one role would need every tenant's audit folder, which is not an approved right.
  */
 export function wireStaffOperations(backend: any, site: DoorSite, grants: DoorGrant[] = readDoorGrants()): void {
@@ -95,12 +100,13 @@ export function wireStaffOperations(backend: any, site: DoorSite, grants: DoorGr
       if (resource === MONITORING_TABLE_NAME) return monitoringViewParameterArn(stack.region, stack.account);
       if (resource === LISTENER_INDEX) return `${site.bucketArn}/tenants/${site.tenantId}/site/listeners/*`;
       if (resource === FOLLOW_UP_TIMERS) return `arn:${stack.partition}:scheduler:${stack.region}:${stack.account}:schedule/${scheduleNames(site.brandId).group}/${FOLLOW_UP_ENTRY_PREFIX}*`;
+      if (resource === WAKE_QUEUE) return wakeQueueArn(site.brandId, stack.partition, stack.region, stack.account);
       if (resource === KNOWLEDGE_RUN_LEDGER) return `arn:aws:dynamodb:${stack.region}:${stack.account}:table/${knowledgeRunLedgerTableNamePattern(site.knowledgeRunLedger!.publication)}`;
       if (resource === KNOWLEDGE_RUN_LEDGER_NAME) return `arn:aws:ssm:${stack.region}:${stack.account}:parameter${knowledgeRunLedgerParameterName(site.knowledgeRunLedger!.publication)}`;
       const [, type, field] = SITE_API_FIELD.exec(resource)!;
       return `arn:aws:appsync:${stack.region}:${stack.account}:apis/${apiId}/types/${type}/fields/${field}`;
     };
-    const resourcesThisSiteLacks = [...(site.tenantId === "" ? [LISTENER_INDEX] : []), ...(site.knowledgeRunLedger === undefined ? [KNOWLEDGE_RUN_LEDGER, KNOWLEDGE_RUN_LEDGER_NAME] : [])];
+    const resourcesThisSiteLacks = [...(site.tenantId === "" ? [LISTENER_INDEX] : []), ...(site.knowledgeRunLedger === undefined ? [KNOWLEDGE_RUN_LEDGER, KNOWLEDGE_RUN_LEDGER_NAME] : []), ...(site.hasAgents ? [] : [WAKE_QUEUE])];
     const ownGrants = grants.filter((grant) => grant.door === door && !resourcesThisSiteLacks.some((resource) => grant.resources.includes(resource)));
     for (const grant of ownGrants) {
       lambda.addToRolePolicy(
@@ -122,6 +128,10 @@ export function wireStaffOperations(backend: any, site: DoorSite, grants: DoorGr
     if (site.knowledgeRunLedger && ownGrants.some((grant) => grant.resources.includes(KNOWLEDGE_RUN_LEDGER_NAME))) {
       lambda.addEnvironment("PAPYRUS_KNOWLEDGE_RUN_LEDGER_PARAMETER", knowledgeRunLedgerParameterName(site.knowledgeRunLedger.publication));
       lambda.addEnvironment("PAPYRUS_KNOWLEDGE_RUN_PUBLICATION", site.knowledgeRunLedger.publication);
+    }
+    if (ownGrants.some((grant) => grant.resources.includes(WAKE_QUEUE))) {
+      lambda.addEnvironment("PAPYRUS_WAKE_QUEUE_URL", `https://sqs.${stack.region}.${stack.urlSuffix}/${stack.account}/${wakeQueueNames(site.brandId).queue}`);
+      setSiteOrigin(lambda);
     }
     lambda.addEnvironment("PAPYRUS_ITEM_TABLE_ARN", itemTable.tableArn);
     lambda.addEnvironment("PAPYRUS_DOOR_AUDIT_BUCKET", site.bucketName);
