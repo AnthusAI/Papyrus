@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, Callable
 from papyrus_content.editorial_context import hosted_publication
 from papyrus_content.images.handlers import Caller, Handler, ImageOperationError, Outcome
 from papyrus_content import story_address
+from .corrections import CannotCheck
 from .recheck_budget import BudgetStopped
 
 if TYPE_CHECKING:
@@ -112,11 +113,12 @@ def draft(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore
     if rechecker is not None and owner != "machine" and saved.status == "saved" and text is not None and saved.row.get("channel") == "x":
         try:
             checked = rechecker(saved.row, versions.text(saved.row) or text, by=by)
-        except BudgetStopped as stopped:
+        except (BudgetStopped, CannotCheck, RecordError) as stopped:
             result.update({"checks": {"version": int(saved.row["version"]), "passed": None, "stopped": str(stopped)}})
             return Outcome(result, _publication(client))
-        except RecordError as refused:
-            raise _refused(refused) from refused
+        except Exception as error:   # the words are already saved: a check that could not run must not make the save look failed, or a retry would save them twice
+            result.update({"checks": {"version": int(saved.row["version"]), "passed": None, "stopped": f"The check could not run ({type(error).__name__}: {error}). The words are saved; run announcements recheck to check them."}})
+            return Outcome(result, _publication(client))
         result.update({"checks": {"version": checked.version, "passed": not checked.problems, "problems": checked.problems, "unblocked": checked.unblocked}})
     return Outcome(result, _publication(client))
 

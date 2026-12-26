@@ -797,6 +797,7 @@ Social announcements.
 | `papyrus announcements set-preferred-version <delivery> --replaces N --text VALUE [--scope this_one|channel|kind|publication] [--reason VALUE]` | Save how a sent Delivery should have read. | editorial | MCP and CLI |
 | `papyrus announcements release <delivery>` | Release a Delivery now. | editorial | MCP and CLI |
 | `papyrus announcements retry <delivery>` | Try a failed Delivery again. | editorial | MCP and CLI |
+| `papyrus announcements recheck <delivery>` | Run the facts check on a Delivery's newest words. | editorial | MCP and CLI |
 | `papyrus announcements withdraw <delivery>` | Withdraw a Delivery. | editorial | MCP and CLI |
 | `papyrus announcements correct <delivery> --text VALUE` | Correct a Delivery that went, with a new public text. | editorial | MCP and CLI |
 | `papyrus announcements posts create <delivery> --url VALUE` | Record the address of a post a person made by hand. | editorial | MCP and CLI |
