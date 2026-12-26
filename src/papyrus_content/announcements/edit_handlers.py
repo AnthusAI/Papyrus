@@ -83,7 +83,7 @@ def _result(row: dict[str, Any], status: str, entry: dict[str, Any] | None = Non
             "blocks": [{"owner": block["owner"], "pinned": bool(block["pinned"])} for block in dt.json_list(shown.get("blocks"))] if shown else []}
 
 
-def draft(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None) -> Outcome:
+def draft(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None, rechecker: Any = None) -> Outcome:
     from .deliveries import Deliveries
     from .delivery_text import KEEP
     from .delivery_versions import Versions
@@ -107,7 +107,14 @@ def draft(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore
             saved = versions.save(row["id"], replaces=int(arguments["replaces"]), text=text, image_key=image if image is not None else KEEP, by=by, owner=owner, now=now)
     except RecordError as refused:
         raise _refused(refused) from refused
-    return Outcome(_result(saved.row, saved.status, saved.entry, saved.reason), _publication(client))
+    result = _result(saved.row, saved.status, saved.entry, saved.reason)
+    if rechecker is not None and owner != "machine" and saved.status == "saved" and text is not None and saved.row.get("channel") == "x":
+        try:
+            checked = rechecker(saved.row, versions.text(saved.row) or text, by=by)
+        except RecordError as refused:
+            raise _refused(refused) from refused
+        result.update({"checks": {"version": checked.version, "passed": not checked.problems, "problems": checked.problems, "unblocked": checked.unblocked}})
+    return Outcome(result, _publication(client))
 
 
 def candidate_choose(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None) -> Outcome:

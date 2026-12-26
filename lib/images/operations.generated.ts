@@ -56,6 +56,7 @@ export type ImageOperationName =
   | "announcements_hashtags"
   | "announcements_blocked"
   | "announcements_retry"
+  | "announcements_recheck"
   | "announcements_opportunities_search"
   | "announcements_scheduled"
   | "announcements_missed"
@@ -1697,6 +1698,27 @@ export type AnnouncementsRetryResult = {
   id: string;
   /** The Delivery's state afterwards: ready. */
   state: string;
+};
+
+/** Run the facts check on the newest words of an X Delivery. A pass takes a Delivery that a failed check blocked back to ready; a failure says which sentence of this version the Story does not support. */
+export type AnnouncementsRecheckInput = {
+  /** The Delivery's id. */
+  delivery: string;
+};
+
+export type AnnouncementsRecheckResult = {
+  id: string;
+  version: number;
+  /** The Delivery's state afterwards. */
+  state: string;
+  passed: boolean;
+  /** Whether a Delivery blocked by a failed check went back to ready. */
+  unblocked: boolean;
+  problems: string[];
+  checks?: {
+    name: string;
+    passed: boolean;
+  }[];
 };
 
 /** Run one bounded public X Recent Search (one page of ten posts) for any query, on the site's connected X account and its opted-in search allowance, and return the exact post links, their context and a receipt. Nothing is posted. */
@@ -3783,6 +3805,7 @@ export interface ImageOperations {
   announcements_hashtags: { input: AnnouncementsHashtagsInput; result: AnnouncementsHashtagsResult };
   announcements_blocked: { input: AnnouncementsBlockedInput; result: AnnouncementsBlockedResult };
   announcements_retry: { input: AnnouncementsRetryInput; result: AnnouncementsRetryResult };
+  announcements_recheck: { input: AnnouncementsRecheckInput; result: AnnouncementsRecheckResult };
   announcements_opportunities_search: { input: AnnouncementsOpportunitiesSearchInput; result: AnnouncementsOpportunitiesSearchResult };
   announcements_scheduled: { input: AnnouncementsScheduledInput; result: AnnouncementsScheduledResult };
   announcements_missed: { input: AnnouncementsMissedInput; result: AnnouncementsMissedResult };
@@ -3919,6 +3942,7 @@ export const IMAGE_OPERATIONS = {
   announcements_hashtags: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements hashtags list" },
   announcements_blocked: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements blocked list" },
   announcements_retry: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements retry" },
+  announcements_recheck: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements recheck" },
   announcements_opportunities_search: { effect: "spend", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements opportunities search" },
   announcements_scheduled: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements scheduled list" },
   announcements_missed: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements missed list" },

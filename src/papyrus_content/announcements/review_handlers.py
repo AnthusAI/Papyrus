@@ -191,6 +191,61 @@ def correct(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     return Outcome({"id": written["id"], "generation": int(written["generation"]), "supersedes": written["supersedes"], "state": written["state"], "approval": written["approval"],
                     "checks": [{"name": check["name"], "passed": check["passed"]} for check in checks]}, _publication(client))
 
+def rechecker_for(client: Any, deliveries: Any, *, environ: Mapping[str, str] | None = None, judge: Any = None, story: Any = None) -> Callable[..., Any]:
+    """What runs the facts check on the newest words of one X Delivery (``recheck.recheck``), where the function's own model key and ``SITE_ORIGIN`` are. The Story, the origin and the judge are made only when
+    a check needs them, so a Delivery on another channel never asks for a model key."""
+    from . import corrections, recheck
+
+    environment = os.environ if environ is None else environ
+
+    def origin() -> str:
+        value = (environment.get("SITE_ORIGIN") or "").strip()
+        if not value:
+            raise ImageOperationError("service_unavailable", "Set SITE_ORIGIN to the site's public address (for example https://news.example) so the post's link can be checked.")
+        return value
+
+    def made_judge() -> Any:
+        if judge is not None:
+            return judge
+        from papyrus_content import fact_check
+        from papyrus_content.model_defaults import DEFAULT_LLM_MODEL
+        from papyrus_content.multi_search_research import openai_llm
+
+        return fact_check.llm_judge(openai_llm(model=DEFAULT_LLM_MODEL), model=DEFAULT_LLM_MODEL)
+
+    def run(row: Mapping[str, Any], text: str, *, by: str, now: str | None = None) -> Any:
+        facts = story or (lambda: corrections.story_of(client, row["announcementId"], addresses=story_address.from_environment(environment)))
+        return recheck.recheck(deliveries, row, text, story=facts, site_origin=origin, judge=made_judge, by=by, now=now)
+
+    return run
+
+
+def recheck_delivery(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, files: Any = None, judge: Any = None, story: Any = None,
+                     environ: Mapping[str, str] | None = None, timers: Any = None) -> Outcome:
+    """Run the facts check on the newest words of an X Delivery. A pass takes a Delivery that a failed check blocked back to ready under the review it has; a failure says which sentence of this
+    version the Story does not support. It makes the one model call a draft's check makes, and sends nothing."""
+    from . import corrections
+    from .delivery_versions import Versions
+    from .deliveries import Deliveries
+    from .records import RecordError
+
+    deliveries = Deliveries(client, files, timers)
+    row = deliveries.get(arguments["delivery"])
+    if row is None:
+        raise ImageOperationError("not_found", f"No Delivery {arguments['delivery']!r} on this site.")
+    try:
+        text = Versions(deliveries).text(row)
+        if not text:
+            raise ImageOperationError("constraint_conflict", f"{row['id']} has no words to check.")
+        done = rechecker_for(client, deliveries, environ=environ, judge=judge, story=story)(row, text, by=caller.subject or "papyrus-cli")
+    except corrections.CannotCheck as refused:
+        raise ImageOperationError("constraint_conflict", str(refused)) from refused
+    except RecordError as refused:
+        raise ImageOperationError("constraint_conflict", str(refused)) from refused
+    return Outcome({"id": done.row["id"], "version": done.version, "state": done.row["state"], "passed": not done.problems, "unblocked": done.unblocked, "problems": done.problems,
+                    "checks": [{"name": check["name"], "passed": check["passed"]} for check in done.checks if check["name"] in ("length", "markup", "rules", "facts", "repeats")]}, _publication(client))
+
+
 def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, removers: Callable[[Mapping[str, Any]], Any] | None = None,
              environ: Mapping[str, str] | None = None, timers: Any = None) -> Outcome:
     """Withdraw a Delivery and record who. An agent in a signed-in session may, as the person may. What has not gone is stopped; a post on X is deleted through the site's own X channel (``removers``), which this lane may not hold."""
@@ -272,7 +327,7 @@ def lists_assemble(client: Any, arguments: dict, caller: Caller, policy: AgentPo
 
 
 REVIEW_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_release": release, "announcements_review_show": review_show, "announcements_review_set": review_set, "announcements_delivery_review_set": delivery_review_set,
-                                                 "announcements_record_manual": record_manual, "announcements_correct": correct, "announcements_withdraw": withdraw,
+                                                 "announcements_record_manual": record_manual, "announcements_correct": correct, "announcements_recheck": recheck_delivery, "announcements_withdraw": withdraw,
                                                  "announcements_lists_assemble": lists_assemble}
 
 
@@ -304,6 +359,7 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
         return handler
 
     extras = {record_manual: {"files": files}, correct: {"files": files, "judge": judge, "story": story, "environ": environ, "removers": removers},
+              recheck_delivery: {"files": files, "judge": judge, "story": story, "environ": environ},
               withdraw: {"files": files, "removers": removers, "environ": environ}, lists_assemble: {"files": files, "environ": environ}}
     return {name: wrap(partial(function, **extras[function]) if function in extras else function, name) for name, function in REVIEW_HANDLERS.items()}
 
@@ -311,7 +367,7 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
 #: What the announcements write door (``announcementsWrite``) serves: a person's decision about one Delivery, and the edits of its words (PPY-e7a232). The person's own credential may not write Delivery records,
 #: so the door checks who is asking and the image service function writes with its own role.
 DOOR_WRITE_OPERATIONS = ("announcements_delivery_review_set", "announcements_release", "announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_unlock", "announcements_thread_start", "announcements_thread_save", "announcements_schedule",
-                         "announcements_withdraw", "announcements_retry", "announcements_record_manual", "announcements_correct", "announcements_lists_assemble",
+                         "announcements_withdraw", "announcements_retry", "announcements_recheck", "announcements_record_manual", "announcements_correct", "announcements_lists_assemble",
                          "announcements_resume_deliveries", "announcements_issue_remove", "announcements_issue_restore", "announcements_issue_rewrite", "announcements_issue_approve")
 WRITE_DOOR = "announcementsWrite"
 PERSON_SESSION = "person-session"   # ``door`` value: the caller's client holds a person's own token, whatever lane the host runs in
@@ -366,6 +422,7 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
     """The door's handlers over the service function's own client. None of them reads the agent policy, so no policy store is opened; a Delivery's words are its own
     attachments (``deliveries.AttachmentFiles``), uploaded through presigned slots. ``timers`` are the site's follow-up timers for its Deliveries
     (``delivery_timers.DeliveryTimers``): a review change, a release, an edit or an unlock that moves a Delivery's due time moves its timer, so it is sent at its time."""
+    from .deliveries import Deliveries
     from .edit_handlers import DOOR_EDIT_OPERATIONS, EDIT_HANDLERS
 
     handlers: dict[str, Handler] = {name: (lambda function: lambda arguments, caller: function(client, arguments, caller, None, timers=timers))(REVIEW_HANDLERS[name])
@@ -376,6 +433,7 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
     # A correction's words are checked here, where the function's own model key and ``SITE_ORIGIN`` are (``environ``); the old post is not deleted (the door holds no X channel): the deliver side does it before it sends the new one.
     handlers["announcements_correct"] = lambda arguments, caller: correct(client, arguments, caller, None, files, environ=environ)
     handlers["announcements_retry"] = lambda arguments, caller: retry_delivery(client, arguments, caller, None, files, timers)
+    handlers["announcements_recheck"] = lambda arguments, caller: recheck_delivery(client, arguments, caller, None, files, environ=environ, timers=timers)
     handlers["announcements_resume_deliveries"] = lambda arguments, caller: resume_deliveries(client, arguments, caller, None, files, timers)
     # The assembler's run for one list, on demand: it reads the Stories and writes the draft issue with this function's own role, on this function's SITE_ORIGIN and SITE_URLS_JSON.
     handlers["announcements_lists_assemble"] = lambda arguments, caller: lists_assemble(client, arguments, caller, None, files, timers, environ, lists, settings)
@@ -389,6 +447,8 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
         function = partial(EDIT_HANDLERS[name], settings=settings) if name == "announcements_schedule" else EDIT_HANDLERS[name]   # the post spacing a schedule reads is the site's settings
         if name == "announcements_thread_start":
             function = partial(EDIT_HANDLERS[name], environ=environ, account=account)   # the Story's link is made on this function's own SITE_ORIGIN and SITE_URLS_JSON
+        elif name == "announcements_draft":
+            function = partial(EDIT_HANDLERS[name], rechecker=rechecker_for(client, Deliveries(client, files, timers), environ=environ))   # the facts check runs on the words a person or an agent saves
         elif name == "announcements_thread_save":
             function = partial(EDIT_HANDLERS[name], environ=environ)   # the link a saved thread must carry is the Story's address on the same origin
         handlers[name] = (lambda function: lambda arguments, caller: function(client, arguments, caller, None, files, timers=timers))(function)

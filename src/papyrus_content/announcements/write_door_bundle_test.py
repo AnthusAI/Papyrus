@@ -262,7 +262,7 @@ def seeded_door_state() -> dict:
 
     ids = {name: delivery(name, "gone" if name == "withdraw" else "live", approval="soft" if name in ("review", "unlock") else "hard", mode="manual" if name == "manual" else "automatic",
                                           channel="email" if name == "correct_email" else "x")
-           for name in ("withdraw", "release", "review", "retry", "draft", "candidate", "pinned", "unlock", "manual", "correct", "correct_email", "schedule")}
+           for name in ("withdraw", "release", "review", "retry", "recheck", "draft", "candidate", "pinned", "unlock", "manual", "correct", "correct_email", "schedule")}
     from papyrus_content.announcements import thread
     link = "https://machines.example/live?utm_source=x&utm_medium=social&utm_campaign=announcement"
     drafted = [thread.Post(thread.LEAD, "First words."), thread.Post(thread.LINK_POST, f"Second words.\n\n{link}")]
@@ -279,6 +279,7 @@ def seeded_door_state() -> dict:
         "announcements_release": [{"delivery": ids["release"]}],
         "announcements_delivery_review_set": [{"delivery": ids["review"], "approval": "none"}],
         "announcements_retry": [{"delivery": ids["retry"]}],
+        "announcements_recheck": [{"delivery": ids["recheck"]}],
         "announcements_resume_deliveries": [{"deliveries": [], "now": "2026-12-23T22:00:00Z"}],
         "announcements_draft": [{"delivery": ids["draft"], "replaces": 1, "text": "New first words.\n\nSecond words."}],
         "announcements_candidate_choose": [{"delivery": ids["candidate"], "candidate": candidate["id"], "replaces": 1}],
