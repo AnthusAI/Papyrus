@@ -46,7 +46,7 @@ def _announcements() -> tuple[RegisteredCommand, ...]:
         op("save-revision", "announcements_draft"), op("candidates-select", "announcements_candidate_choose"), op("pins-update", "announcements_pinned_change"),
         op("unlock", "announcements_unlock"), op("examples-create", "announcements_example"), op("set-preferred-version", "announcements_preferred"),
         op("threads-show", "announcements_thread_show"), op("threads-create", "announcements_thread_start", extra=CHANGES), op("threads-save-revision", "announcements_thread_save", extra=CHANGES), op("schedule", "announcements_schedule"),
-        op("release", "announcements_release"), op("retry", "announcements_retry"), op("withdraw", "announcements_withdraw"), op("correct", "announcements_correct"),
+        op("release", "announcements_release"), op("retry", "announcements_retry"), op("recheck", "announcements_recheck"), op("withdraw", "announcements_withdraw"), op("correct", "announcements_correct"),
         op("posts-create", "announcements_record_manual"), op("pause", "announcements_pause"), op("resume", "announcements_resume"),
         op("budget-show", "announcements_account_status"), op("set-budget", "announcements_settings_set", only=("budget", "billingCycleDay"), required=("budget",)),
         op("settings-show", "announcements_settings_show"), op("settings-update", "announcements_settings_set", extra=CHANGES),
