@@ -135,6 +135,12 @@ Feature: Scheduled container jobs
     And its state and expression come from config
     And its role may only do states:StartExecution on the state machine
 
+  Scenario: each site's state machine has a fixed name the procedure runner can build
+    Then the state machine of brand "shipped" is named "papyrus-shipped-knowledge-run"
+    And the site in the name is the brand id as the site's wake queue writes it, so DataParade's is "papyrus-data-parade-knowledge-run"
+    And every name is 1 to 80 letters, digits, hyphens and underscores
+    And the schedule, the watchdog, the failure alarm and the StateMachineArn output refer to that one machine
+
   Scenario: the task role is least privilege
     Then every action on the task role is named, with no wildcard actions and no "*" resource
     And the lock table is limited to GetItem, PutItem, UpdateItem and DeleteItem on its own ARN

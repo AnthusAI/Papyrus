@@ -28,6 +28,15 @@ export function knowledgeRunLedgerTableNameParameter(publication: string): strin
   return `/papyrus/${publication}/knowledge-run/ledger-table-name`;
 }
 
+const WAKE_QUEUE_SITE_ID_LENGTH = 40;
+
+/** The procedure runner builds the same name from the site in the wake queue's name, so the site here is the brand id as that queue writes it (`state-machine-names.json`). */
+export function knowledgeRunStateMachineName(brandId: string): string {
+  const site = brandId.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, WAKE_QUEUE_SITE_ID_LENGTH);
+  if (site === "") throw new Error(`The state machine is named after the site's brand, which must contain a letter or digit (got ${JSON.stringify(brandId)}).`);
+  return `papyrus-${site}-${KNOWLEDGE_JOB_ID}`;
+}
+
 export function knowledgeRunStackName(publication: string): string {
   return `papyrus-scheduled-job-${KNOWLEDGE_JOB_ID}-${publication}`;
 }
@@ -249,6 +258,7 @@ export class KnowledgeRunStack extends Stack {
     this.job = new ScheduledContainerJob(this, "Job", {
       jobId: KNOWLEDGE_JOB_ID,
       publication: config.publication,
+      stateMachineName: knowledgeRunStateMachineName(config.brandId),
       pipeline: knowledgePipeline(config, trendDrafts, monitorStories),
       imageTag,
       reuseImageRepository: config.reuseImageRepository,
