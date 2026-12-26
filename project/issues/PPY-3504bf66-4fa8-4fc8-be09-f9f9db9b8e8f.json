@@ -27,9 +27,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "8be76764-c9ca-4621-ae35-148fcebd2810",
+      "author": "unknown",
+      "text": "Decision (Ryan, 2026-12-26 18:17Z, 'Agree with all five. Proceed.'): the fallbacks go, with no exception for the client that serves several sites. The rule in their place: a schema field ships to every site in one release and code uses it from the next, so a rollout where one site is ahead needs no probe or retry; a client pointed at an older site refuses in plain words. Starts when 6.61.0 is on all five sites. Covers the head stage index layers here and the newer-field retries in graphql_authoring.py (separate item).",
+      "created_at": "2026-12-26T18:18:48.718304Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-10T02:38:57.960725Z",
-  "updated_at": "2026-11-10T02:39:04.238148Z",
+  "updated_at": "2026-12-26T18:18:48.730141Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

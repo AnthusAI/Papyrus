@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "event_id": "8a9d35bf-b6b0-42c5-80ac-33c5c021c861",
+  "issue_id": "PPY-1bc7a7c1-c1a5-4d17-8987-fbc8ac1fca58",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T18:18:54.687Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Remove exported TypeScript names nothing references",
+    "description": "118 exported names have no reference (17 are types in lib/layout-plan.ts). Console work: on the Mac, with a type check and a build. List: the review's appendix D.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 4,
+    "assignee": null,
+    "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+    "labels": [
+      "cleanup"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2"
+    }
+  }
+}

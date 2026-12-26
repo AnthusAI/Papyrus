@@ -12,9 +12,17 @@
     "cleanup"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d807c379-1833-406a-b720-c405d175585a",
+      "author": "unknown",
+      "text": "Ryan agreed the mitigation plan on 2026-12-26 18:17Z. Lanes: A gate (lint, tests that only re-run tests, features nothing runs, test speed), B fallbacks (two-release rule, clear refusal of an older site, head index only, no reduced-field retries, old-shape readers after their migrations), C structure (model names, declared packages, one schema, one test backend, step vocabulary, import ring), D console work on the Mac, E housekeeping. Cleanup merges at most one integration PR a day.",
+      "created_at": "2026-12-26T18:18:50.630189Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-26T15:59:04.054780Z",
-  "updated_at": "2026-12-26T15:59:04.061256Z",
+  "updated_at": "2026-12-26T18:18:50.639712Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

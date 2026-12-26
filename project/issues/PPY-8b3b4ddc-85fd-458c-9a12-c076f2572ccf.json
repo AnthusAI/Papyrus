@@ -10,13 +10,20 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2cde1413-78ef-4a65-bdf3-4c42943326c9",
+      "author": "unknown",
+      "text": "Decision (Ryan, 2026-12-26 18:17Z): keep the dormant editions and story-cycle code (about 20,000 lines) for the planned demo publication; decide again on 2027-02-01.",
+      "created_at": "2026-12-26T18:18:49.553937Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-19T11:58:55.067128Z",
-  "updated_at": "2026-10-19T11:58:55.067585Z",
+  "updated_at": "2026-12-26T18:18:49.565571Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},
-  "agent": null,
   "agent_assignment": null
 }
