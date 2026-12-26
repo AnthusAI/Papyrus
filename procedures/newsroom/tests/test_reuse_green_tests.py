@@ -316,8 +316,8 @@ def test_smoke_workflow_wiring():
     assert "--kind smoke" in smoke["reuse"]["steps"][1]["run"]
     release = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())["jobs"]
     assert release["smoke"]["permissions"]["actions"] == "read"
-    # Ryan, 2026-12-12: a release does not wait for GitHub-hosted tests or the smoke run; the local CI gate tests code before merge.
-    assert "needs" not in release["release"]
+    # A release does not wait for GitHub-hosted tests or the smoke run (Ryan, 2026-12-12); it waits for the local gate's result for its tree (Ryan, 2026-12-26).
+    assert release["release"]["needs"] == "gate"
     assert "tests" not in release
 
 

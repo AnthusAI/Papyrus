@@ -1,13 +1,13 @@
 Feature: A red change cannot be merged to the release branches or published as a package
   Agents merge their own pull requests, so nothing but the automatic checks stands between a broken change and the packages every site pins.
   The repository ruleset requires a pull request with the checks ts and python passing before anything reaches main or develop, and the
-  stack deploy requires the local gate's success for the commit it is about to ship. A release does not wait for the GitHub-hosted tests (the hosted suite is dispatch-only), because the
-  local gate tests every change before it merges. Nobody is asked to approve anything: a green change merges by itself and a red one waits for a fix.
+  stack deploy and the release each require the local gate's success for the commit they are about to ship. A release does not wait for the GitHub-hosted tests (the hosted suite is
+  dispatch-only), because the local gate tests every change before it merges. Nobody is asked to approve anything: a green change merges by itself and a red one waits for a fix.
 
-  Scenario: The release job does not wait for the hosted tests
+  Scenario: The release job waits for the local gate's result and not for the hosted tests
     Given the release workflow
     When its release job is read
-    Then it needs no other job
+    Then it waits only for the check of the local gate's result
     And the workflow has no tests job and starts no hosted suite
 
   Scenario: Both branch rulesets require a pull request and the two test checks without asking a person
