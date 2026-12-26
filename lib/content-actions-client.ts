@@ -1,5 +1,6 @@
 import { generateClient } from "aws-amplify/data";
 import type { Schema } from "../amplify/data/resource";
+import type { CopyEditFlagsResult } from "./story-checklist";
 
 export type ContentActionError = { code: string; message: string; line: number | null };
 
@@ -106,6 +107,7 @@ export type CreateStoryFromReferenceResult =
 
 /** A change to one checklist step of a Story (the sub-task Item of that step): done, skipped, not applicable, or open again. With no `state` and a `note` it adds a note to the step and changes nothing else. The backend stamps the signed-in person. */
 export type SetStoryStepInput = { lineageId: string; stepKey: string; state?: "open" | "done" | "skipped" | "not_applicable"; reason?: string; note?: string };
+export type DismissFindingResult = { ok: true; itemId: string; findingId: string; dismissed: true; reason: string; openFlags: number; open: string[] };
 export type SetStoryStepResult = { ok: true; step: { stepKey: string; state: string; changedAt?: string | null } };
 
 export type CaptureAssessment = "complete" | "incomplete" | "incorrect";
@@ -147,13 +149,17 @@ export class ContentActionFailure extends Error {
 type GraphqlEnvelope = { data?: unknown; errors?: { message?: string }[] | null };
 
 export type ContentActionsTransport = {
-  queries: { deriveMarkus: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope> };
+  queries: {
+    deriveMarkus: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
+    copyEditFlags: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
+  };
   mutations: {
     saveItemDraft: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
     publishItem: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
     unpublishItem: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
     moveStoryStage: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
     setStoryStep: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
+    dismissFinding: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
     storyCommand: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
     scheduleItem: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
     createStoryFromReference: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
@@ -219,6 +225,14 @@ export function createContentActionsClient(transport: ContentActionsTransport) {
     async setStoryStep(input: SetStoryStepInput): Promise<SetStoryStepResult> {
       return parseActionResponse(await transport.mutations.setStoryStep({ input: JSON.stringify(input) }, USER_POOL));
     },
+    /** The flags the Story's copy-edit step waits on: open ones (they ask for a decision) and dismissed ones with their reason. Reads only. */
+    async copyEditFlags(lineageId: string): Promise<CopyEditFlagsResult> {
+      return parseActionResponse(await transport.queries.copyEditFlags({ input: JSON.stringify({ lineageId }) }, USER_POOL));
+    },
+    /** Dismisses one flag of a saved version's check with a reason, as the signed-in person: what `papyrus guidelines findings dismiss` does. */
+    async dismissFinding(input: { itemId: string; findingId: string; reason: string }): Promise<DismissFindingResult> {
+      return parseActionResponse(await transport.mutations.dismissFinding({ input: JSON.stringify(input) }, USER_POOL));
+    },
     /** The enabled languages of a Story and where each translation stands: the operation `papyrus stories localizations list` runs, from the Stories operation table. */
     async listStoryLanguages(lineageId: string): Promise<ListStoryLanguagesResult> {
       return parseActionResponse(await transport.mutations.storyCommand({ input: JSON.stringify({ operation: "list_localizations", arguments: { lineageId } }) }, USER_POOL));
@@ -263,6 +277,8 @@ export const scheduleList = (input: { storyLineageId: string }) => contentAction
 export const scheduleSuggest = (input: { storyLineageId?: string }) => contentActionsClient().scheduleSuggest(input);
 export const scheduleZone = () => contentActionsClient().scheduleZone();
 export const setStoryStep = (input: SetStoryStepInput) => contentActionsClient().setStoryStep(input);
+export const copyEditFlags = (lineageId: string) => contentActionsClient().copyEditFlags(lineageId);
+export const dismissFinding = (input: { itemId: string; findingId: string; reason: string }) => contentActionsClient().dismissFinding(input);
 export const unpublishItem = (id: string, approvedRequestId?: string) => contentActionsClient().unpublishItem(id, approvedRequestId);
 
 export const correctReferenceCapture = (input: CorrectReferenceCaptureInput) => contentActionsClient().correctReferenceCapture(input);

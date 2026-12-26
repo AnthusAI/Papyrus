@@ -45,9 +45,9 @@ test("the editor reads whether a Story was started from a Reference, and says wh
 test("the client sends the Reference and the type, and never the preview hint", async () => {
   const seen: string[] = [];
   const client = createContentActionsClient({
-    queries: { deriveMarkus: async () => ({}) },
+    queries: { deriveMarkus: async () => ({}), copyEditFlags: async () => ({}) },
     mutations: {
-      saveItemDraft: async () => ({}), publishItem: async () => ({}), unpublishItem: async () => ({}), moveStoryStage: async () => ({}), scheduleItem: async () => ({}), setStoryStep: async () => ({}), storyCommand: async () => ({}), correctReferenceCapture: async () => ({}),
+      saveItemDraft: async () => ({}), publishItem: async () => ({}), unpublishItem: async () => ({}), moveStoryStage: async () => ({}), scheduleItem: async () => ({}), setStoryStep: async () => ({}), dismissFinding: async () => ({}), storyCommand: async () => ({}), correctReferenceCapture: async () => ({}),
       createStoryFromReference: async (args) => { seen.push(args.input); return { data: JSON.stringify({ ok: true, created: false, existing: [], referenceLineageId: "r" }) }; },
     },
   });

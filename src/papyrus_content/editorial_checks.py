@@ -701,7 +701,7 @@ def with_cross_story_findings(item: dict[str, Any], findings: list[dict[str, Any
     from . import cross_story_boilerplate as boilerplate
 
     kept = [finding for finding in findings if finding.get("policyId") != boilerplate.POLICY_ID]
-    if not has_story_corpus(services):
+    if not has_story_corpus(services) or boilerplate.is_newsletter_issue(item):
         return kept
     stories = boilerplate.latest_stories(services.store.list_story_versions())
     lineage_id = item.get("lineageId") or item["id"]
@@ -856,7 +856,7 @@ LIST_FEEDBACK_BY_TENANT = (
 CREATE_POLICY = "mutation CreateEditorialPolicy($input: CreateEditorialPolicyInput!) { createEditorialPolicy(input: $input) { id } }"
 UPDATE_POLICY = "mutation UpdateEditorialPolicy($input: UpdateEditorialPolicyInput!) { updateEditorialPolicy(input: $input) { id } }"
 GET_ITEM = "query GetItemForEditorialCheck($id: ID!) { getItem(id: $id) { id tenantId lineageId versionNumber section contentHash bodyMarkus language languageGroupId } }"
-LIST_STORY_VERSIONS = "query ListStoryVersionsForEditorialCheck($versionState: String!, $nextToken: String) { listItemsByVersionStateAndUpdatedAt(versionState: $versionState, limit: 200, nextToken: $nextToken) { items { id tenantId lineageId versionNumber versionState type stage slug bodyMarkus } nextToken } }"
+LIST_STORY_VERSIONS = "query ListStoryVersionsForEditorialCheck($versionState: String!, $nextToken: String) { listItemsByVersionStateAndUpdatedAt(versionState: $versionState, limit: 200, nextToken: $nextToken) { items { id tenantId lineageId versionNumber versionState type stage slug metadata bodyMarkus } nextToken } }"
 GET_CHECK_RUN = "query GetEditorialCheckRun($id: ID!) { getEditorialCheckRun(id: $id) { id tenantId } }"
 _CHECK_RUN_SELECTION = "id tenantId itemId lineageId versionNumber section contentHash packVersion violations reviews findings lanes checkedAt"
 GET_CHECK_RUN_RECORD = f"query GetEditorialCheckRunRecord($id: ID!) {{ getEditorialCheckRun(id: $id) {{ {_CHECK_RUN_SELECTION} }} }}"

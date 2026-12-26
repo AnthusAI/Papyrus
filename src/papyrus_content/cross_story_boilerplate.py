@@ -8,10 +8,15 @@ same site. It is plain string work: no model call, and the other stories' shingl
 Left out of the comparison, so formatting and quoting never fake a match: front matter, code, directive lines
 (``::citations{}``), citation markers (``[@key]``), link and image addresses, block quotes and quoted text.
 A story's own earlier versions never count: only other lineages are compared.
+
+Newsletter issues (and their landing pages) are never compared, in either direction: an issue copies the openings of the
+stories it carries by design, so a match with one is not boilerplate. They are recognised by the once-only ``issueKey``
+the issue Story is made with, so it holds for any list's issue type.
 """
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from dataclasses import dataclass
 from typing import Any, Iterable
@@ -41,6 +46,18 @@ class Story:
     lineage_id: str
     slug: str
     body: str
+
+
+def is_newsletter_issue(row: dict[str, Any]) -> bool:
+    metadata = row.get("metadata")
+    if isinstance(metadata, str):
+        try:
+            metadata = json.loads(metadata or "{}")
+            if isinstance(metadata, str):
+                metadata = json.loads(metadata or "{}")
+        except ValueError:
+            return False
+    return isinstance(metadata, dict) and bool(metadata.get("issueKey"))
 
 
 def _blank(text: str, pattern: re.Pattern[str]) -> str:
@@ -155,7 +172,7 @@ def latest_stories(rows: Iterable[dict[str, Any]]) -> list[Story]:
     its page is down, and its text is the very passage that moved into the Story that replaced it."""
     best: dict[str, dict[str, Any]] = {}
     for row in rows:
-        if row.get("versionState") not in ("current", "draft"):
+        if row.get("versionState") not in ("current", "draft") or is_newsletter_issue(row):
             continue
         lineage = row.get("lineageId") or row["id"]
         if lineage not in best or int(row.get("versionNumber") or 0) > int(best[lineage].get("versionNumber") or 0):
