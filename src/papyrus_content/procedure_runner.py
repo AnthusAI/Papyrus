@@ -300,7 +300,7 @@ def settle_reservation(table, request: dict, result: dict, *, receive_count: int
     that ended with nothing to count gets it back here, whether it succeeded, failed, was stopped at its time limit or was refused. One whose end an earlier
     delivery recorded is counted at the cost on its run record. One that says nothing about its cost is charged what was set aside, because what it spent is not
     known. A ledger that cannot be written leaves the money set aside, which can only stop work, until the brake gives it back as stale."""
-    tenant_id, run_id = request.get("tenantId"), result.get("runId")
+    tenant_id, run_id = policy_owner_of(request), result.get("runId")
     if table is None or not tenant_id or not run_id or result.get("waiting") or result.get("released"):
         return
     if result.get("duplicate") and receive_count < run_settle.SETTLING_RECEIPT:
