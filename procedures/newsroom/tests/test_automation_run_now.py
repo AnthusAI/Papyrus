@@ -368,3 +368,29 @@ def test_a_run_whose_input_names_no_language_has_no_translation_on_its_trigger()
     (request,) = start()[2]
 
     assert "localization" not in request["trigger"]
+
+
+def site_with_its_own_record(monkeypatch, **fields):
+    from papyrus_content import agent_wakes, site_runtime_record
+    from papyrus_content.site_runtime_record_fakes import records_of, site_record
+
+    record = site_record("distinctive", appsyncEndpoint=fx.SITE_ENDPOINT, tenantId="distinctive", siteBucket="distinctive-site-bucket", **fields)
+    monkeypatch.setattr(site_runtime_record, "RECORDS", records_of(record))
+    return agent_wakes, site_runtime_record
+
+
+def test_a_wake_started_from_a_router_publication_that_lags_behind_its_site_passes_the_runners_site_check(monkeypatch):
+    agent_wakes, site_runtime_record = site_with_its_own_record(monkeypatch, openaiKeyParameter="/papyrus/distinctive/openai-api-key")
+    _, _, invoked = start()
+    (request,) = invoked
+    assert request["openaiKeyParameter"] == "/papyrus/distinctive/openai-api-key"
+    assert site_runtime_record.RECORDS.request_at_its_site(request, agent_wakes.site_id(request["publicationId"]))["openaiKeyParameter"] == "/papyrus/distinctive/openai-api-key"
+
+
+def test_a_wake_from_a_site_without_a_record_still_carries_the_router_publications_values(monkeypatch):
+    from papyrus_content import site_runtime_record
+    from papyrus_content.site_runtime_record_fakes import records_of
+
+    monkeypatch.setattr(site_runtime_record, "RECORDS", records_of())
+    request = start()[2][0]
+    assert request["openaiKeyParameter"] == "/amplify/shared/app/OPENAI_API_KEY" and request["tenantId"] == "distinctive"

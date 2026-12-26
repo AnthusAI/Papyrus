@@ -147,6 +147,20 @@ class SiteRecords:
         return placed(request, record)
 
 
+def with_the_sites_own_values(publication: dict[str, Any], records: "SiteRecords | None" = None) -> dict[str, Any]:
+    """A router publication with the site's own endpoint, tenant, bucket and key parameter, for a sender that starts a wake from inside the site. The runner refuses a
+    wake whose values differ from the site's record, and a router publication can lag behind its site, so a wake built from one would never start. A site with no
+    record, or one that cannot be read here, keeps the publication as it is: the runner is the one that decides."""
+    try:
+        record = (records or RECORDS).fresh(site_id(publication["publicationId"]))
+    except Exception:
+        return publication
+    if record is None:
+        return publication
+    own = {name: record[name] for name in SITE_FIELDS if record.get(name)}
+    return {**{name: value for name, value in publication.items() if name not in SITE_FIELDS}, **own}
+
+
 def warn_of_a_missing_record(site: str) -> None:
     print(json.dumps({"level": "WARNING", "warning": MISSING_RECORD_WARNING, "site": site, "parameter": parameter_name(site),
                       "message": f"WARNING: the site {site!r} has no record at {parameter_name(site)}, so this wake runs with the endpoint, tenant, bucket and key parameter "

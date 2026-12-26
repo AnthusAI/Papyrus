@@ -31,7 +31,7 @@ from typing import Any, Callable, Mapping
 from .automation_gate import (
     MANUAL_PREFIX, decide, limits_of, manual_prefix, query_prefix, trigger_prefix)
 from .policy_location import policy_location
-from . import agent_wakes, run_attention, run_bodies, wake_keys
+from . import agent_wakes, run_attention, run_bodies, site_runtime_record, wake_keys
 from . import site_origin as public_origin
 from .run_outcomes import outcome_shown
 from .story_triggers import MAX_HOPS, STAGE_ENTERED, STAGE_ROW_PREFIX, is_stage_trigger, stage_prefix
@@ -843,6 +843,7 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
                         if entry.get("publicationId") == config["publicationId"]), None)
     if publication is None:
         raise AutomationError("the router does not deliver to this automation's publication, so there is nothing to run it with.")
+    publication = site_runtime_record.with_the_sites_own_values(publication)
     if site_endpoint is not None and publication.get("appsyncEndpoint") != site_endpoint:
         raise AutomationError("this automation's publication belongs to another site.")
     if not publication.get("openaiKeyParameter"):

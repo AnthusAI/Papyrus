@@ -748,7 +748,7 @@ def start_next_deferred(table, client, trigger: dict | None, *, send: Callable[[
         publication = router_publication(table, monitor_id, row.get("publicationId"))
         if publication is None:
             return None   # the router no longer delivers to this publication: the row waits, as it does for the router's own sweep
-        request = ag.retry_request(row, gate, publication)   # numbers made plain: the wake is JSON and its timeout a whole number
+        request = ag.retry_request(row, gate, site_runtime_record.with_the_sites_own_values(publication))   # numbers made plain: the wake is JSON and its timeout a whole number
         stamp = utc_now()
         try:
             table.update_item(Key={"pk": row["pk"], "sk": row["sk"]}, ConditionExpression="#s = :deferred",
