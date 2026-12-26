@@ -641,6 +641,7 @@ Procedures, their runs and agents.
 | `papyrus procedures list-attention [--json]` | List the runs that need a person. | cli | CLI only |
 | `papyrus procedures acknowledge-run --run VALUE [--dry-run] [--json]` | Take one run off the attention list. | cli | CLI only |
 | `papyrus procedures skip-trigger --monitor VALUE --source VALUE --reason VALUE [--procedure VALUE] [--dry-run] [--json]` | Close a monitor's waiting item so it is never started. | editorial | MCP and CLI |
+| `papyrus procedures runs cancel <run> --reason VALUE [--on-instruction-of VALUE] [--quote VALUE]` | Cancel a job that was started and is not finished. | editorial | MCP and CLI |
 <!-- /generated:commands:procedures -->
 
 ### monitors
