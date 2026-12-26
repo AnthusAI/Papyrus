@@ -34,6 +34,10 @@ dependencies = [
     # (macOS Keychain, Linux Secret Service/kernel keyring/memory agent, Windows Credential Manager).
     "cli-login ==0.4.1 ; sys_platform != 'linux'",
     "cli-login[linux] ==0.4.1 ; sys_platform == 'linux'",
+    # Imported directly (knowledge run input, the Biblicus runner and wiki directives; the Spimes page projection). Both used to
+    # arrive only because biblicus and citeproc-py need them, so a change in either package's own needs would have removed them.
+    "pydantic >=2,<3",
+    "lxml >=5,<7",
 ]
 
 [project.optional-dependencies]

@@ -12,9 +12,17 @@
     "cleanup"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "55a0a0f7-0dec-40b3-b236-56fea5cff76c",
+      "author": "unknown",
+      "text": "Checked each of the five on 2026-12-26. pydantic and lxml are imported directly and reached a plain install only through biblicus and citeproc-py, so both are now declared. The other three need no declaration: caducus is installed by the functions that send (their own pinned requirement) and the command line already answers without it; kanbus is only behind the operator's local backend and its current release pins an older Markus than Papyrus needs; httpx is imported only by prospectus_publication_access.py, which nothing but its own test imports yet.",
+      "created_at": "2026-12-26T18:26:30.946341Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-26T15:59:43.463755Z",
-  "updated_at": "2026-12-26T15:59:43.464512Z",
+  "updated_at": "2026-12-26T18:26:30.956407Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
