@@ -13,8 +13,7 @@ credential and no staff door is involved.
   the import compares with what the site already holds and writes only what is missing, so a second run writes nothing twice.
 * A hosted call runs one worker (``--parallel`` above 1 is refused): a worker thread opens a client of its own, and a hosted call has only the caller's.
 
-The corpus verbs of the same item (``system corpora sync-from-cloud``, ``sync-to-cloud``, ``check-local``, ``bootstrap-worker``) are not moved here: they need S3 rights that
-no door holds yet (see ``data/cli_only/B09.json``).
+The corpus verbs of the same item (``system corpora sync-from-cloud``, ``sync-to-cloud``, ``check-local``, ``bootstrap-worker``) are in ``B09_corpora.py``: they go through the admin door.
 """
 from __future__ import annotations
 
