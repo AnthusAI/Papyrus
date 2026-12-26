@@ -244,7 +244,7 @@ def test_the_strict_defaults():
 
 
 def test_the_registered_kinds_and_who_may_start_them():
-    assert {key: kind.least_role for key, kind in REGISTERED.items()} == {"catch-up": ADMIN}
+    assert {key: kind.least_role for key, kind in REGISTERED.items()} == {"catch-up": EDITOR}
     assert not set(REGISTERED) & set(EXAMPLE_KINDS)
 
 

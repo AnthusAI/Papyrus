@@ -10,7 +10,7 @@ import math
 from decimal import Decimal
 from typing import Any, Mapping
 
-from ..door_ops.door import ADMIN, DoorCall, DoorRefusal, TextField
+from ..door_ops.door import EDITOR, DoorCall, DoorRefusal, TextField
 from ..spend_estimates import ESTIMATED_USD, PROCEDURE_RUN
 from . import JobKind
 from .meter import JobMeter, JobStopped
@@ -133,7 +133,7 @@ KINDS = (
         summary="Start an agent for the changes it missed on one Story.",
         command="papyrus_content.job_kinds.catch_up:start_the_missed_wakes",
         input_rule={"agent": TextField(required=True, pattern=AGENT_ID), "storyId": TextField(required=True, pattern=STORY_LINEAGE_ID)},
-        least_role=ADMIN,
+        least_role=EDITOR,
         paid=False,
         starts_paid_runs=True,
         safe_to_repeat=True,

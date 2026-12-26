@@ -7,7 +7,7 @@ Each verb runs its existing command. This module gives the command what it used 
 * ``catch-up`` reads the Story, the agent and its runs with the caller's token, and the listener index and a pending quiet window through the door. Only an admin's token can
   read which version of the index is live; for an editor the same index is built from the definitions registered on the site's agents, as the deploy builds it.
 * ``catch-up --send`` asks the door for a ``catch-up`` job (``job_kinds/catch_up.py``) and answers with the plan and the job's run id. The runner works out the wakes again, checks the
-  budget for all of them and sends them; this module sends none. For now that job is an admin's, and an agent acting for the admin quotes the instruction it followed.
+  budget for all of them and sends them; this module sends none. The job is an editor's or an admin's.
 
 The least role is editor for everything else, and the door checks the token again. With AWS credentials on the command line both commands run directly, as before.
 """
@@ -203,6 +203,6 @@ MOVED, COMMANDS, VERBS, HANDLERS = module_parts((
            "It runs on an editor's or admin's own sign-in. An item that is not among the newest runs the site shows needs --procedure."),
     _moved(CATCH_UP_WORDS, procedures_catch_up,
            "Without --send it runs on an editor's or admin's own sign-in, where --publication is the site's own and --monitor is not used. "
-           "--send is an admin's: it starts a job in the site's runner, prints the job's run id, and starts the agent only when the site's budget covers every missed change. "
-           "An agent acting for the admin says whose instruction it followed and quotes it. Read the job with procedures runs show.", OPTIONAL_INSTRUCTION),
+           "--send is an editor's or admin's: it starts a job in the site's runner, prints the job's run id, and starts the agent only when the site's budget covers every missed change. "
+           "Read the job with procedures runs show.", OPTIONAL_INSTRUCTION),
 ))

@@ -145,20 +145,16 @@ def test_a_second_send_names_the_job_that_is_under_way():
     assert answer["exitCode"] == 2 and "job-catch-up-000001" in caught_up(answer)["error"]["message"] and len(site.jobs.messages) == 1
 
 
-def test_an_editors_send_is_refused_and_starts_nothing():
+def test_an_editors_send_starts_the_job_like_an_admins():
     site = SkipAndCatchUpSite("editor")
     answer = site.run(CATCH_UP_WORDS, PERSON, send=True)
-    assert answer["exitCode"] == 2 and caught_up(answer)["error"]["code"] == "not_authorized" and "admin" in caught_up(answer)["error"]["message"]
-    assert site.world.runs == {} and site.jobs.messages == []
+    assert answer["exitCode"] == 0 and caught_up(answer)["result"]["job"]["runId"] == "job-catch-up-000001" and len(site.jobs.messages) == 1
 
 
-def test_an_agent_of_an_admin_sends_with_the_instruction_it_followed():
-    site = SkipAndCatchUpSite("admin")
-    refused = site.run(CATCH_UP_WORDS, AGENT, send=True)
-    assert refused["exitCode"] == 2 and "onInstructionOf" in caught_up(refused)["error"]["message"] and site.world.runs == {}
-    answer = site.run(CATCH_UP_WORDS, AGENT, send=True, onInstructionOf="Edie", quote="Catch it up")
-    assert caught_up(answer)["result"]["job"]["startedBy"] == "agent: agent-1, for edie@example.test"
-    assert site.jobs.wake()["request"]["job"]["startedBy"]["quote"] == "Catch it up"
+def test_an_agent_of_an_editor_sends_without_quoting_an_instruction():
+    site = SkipAndCatchUpSite("editor")
+    answer = site.run(CATCH_UP_WORDS, AGENT, send=True)
+    assert answer["exitCode"] == 0 and "agent: agent-1" in caught_up(answer)["result"]["job"]["startedBy"]
 
 
 def test_a_site_whose_door_cannot_start_jobs_says_so_and_exits_with_1():
