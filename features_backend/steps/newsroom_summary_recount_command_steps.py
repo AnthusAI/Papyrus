@@ -34,9 +34,6 @@ class NewsroomRecordsRecorder:
             raise RuntimeError(ERROR_THE_SERVICE_GIVES_FOR_A_MESSAGE_WITHOUT_STATUS)
         return list(self.records_by_model.get(model_name, []))
 
-    def safe_list_records(self, model_name):
-        return self.list_records(model_name)
-
     def get_record(self, model_name, record_id):
         if model_name == "KnowledgeRawPayload" and record_id == NEWSROOM_SUMMARY_PAYLOAD_ID:
             return {

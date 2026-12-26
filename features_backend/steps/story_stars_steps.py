@@ -13,7 +13,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content.copywriting import _draft_item_for_copywriting  # noqa: E402
-from papyrus_content.graphql_authoring import ITEM_FIELDS, LIST_DEFINITIONS, NEWER_REFERENCE_FIELDS, _NEWER_FIELD_SELECTION  # noqa: E402
+from papyrus_content.graphql_authoring import ITEM_FIELDS, LIST_DEFINITIONS  # noqa: E402
 from papyrus_content.item_stars import ITEM_STAR_FIELDS, assert_no_item_stars  # noqa: E402
 from papyrus_content.publishing import ItemFields, project_item_to_published, publish_item, save_item, unpublish_item  # noqa: E402
 from papyrus_content.story_reporting import move_story_stage, save_story_version  # noqa: E402
@@ -193,10 +193,3 @@ def _asked(context) -> None:
 @then("they include the three star fields")
 def _includes(context) -> None:
     assert all(name in context.asked.split() for name in ITEM_STAR_FIELDS) and all(name in ITEM_FIELDS.split() for name in ITEM_STAR_FIELDS)
-
-
-@then("a site without them is read without those fields")
-def _older_site(context) -> None:
-    stripped = _NEWER_FIELD_SELECTION.sub("", "{ id " + context.asked + " }")
-    assert not [name for name in ITEM_STAR_FIELDS if name in stripped.split()], stripped
-    assert set(ITEM_STAR_FIELDS) <= set(NEWER_REFERENCE_FIELDS)

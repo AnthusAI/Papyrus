@@ -83,6 +83,7 @@ The tools do not quietly take a different path when the right one is missing. Th
 - [One correct path that fails clearly](no-fallbacks.feature)
 - [Knowledge queries count tokens exactly or stop](no-fallbacks-knowledge-query.feature)
 - [A backend that lacks a model is an error, not a reason to skip the work](no-fallbacks-missing-models.feature)
+- [A site older than the client is refused, not served with fewer fields](no-fallbacks-older-site.feature)
 - [A run writes where it is told to, or stops](no-fallbacks-run-directory.feature)
 - [Web search providers are named in one place](no-fallbacks-web-search.feature)
 

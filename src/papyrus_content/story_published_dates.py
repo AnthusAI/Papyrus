@@ -92,7 +92,7 @@ def plan_published_dates(client: Any) -> PublishedDatesPlan:
     from .story_head_index import read_stage_rows
 
     plan = PublishedDatesPlan()
-    for lineage_id in sorted({str(row["lineageId"]) for row in read_stage_rows(client, ["published"], with_key=False)}):
+    for lineage_id in sorted({str(row["lineageId"]) for row in read_stage_rows(client, ["published"])}):
         plan.stories += 1
         published = client.get_record("PublishedItem", published_item_id_for(lineage_id))
         versions = client.list_by_index("itemsByLineageAndVersion", lineage_id)

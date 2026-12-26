@@ -96,7 +96,7 @@ def core_concepts(section: dict[str, Any] | None) -> list[dict[str, Any]]:
 
 def current_concept_nodes(store: Any) -> list[dict[str, Any]]:
     """The current version of every concept, rejected ones included (a caller decides what a rejected concept means)."""
-    return [row for row in store.safe_list_records("SemanticNode") if row and row.get("versionState", "current") == "current"]
+    return [row for row in store.list_records("SemanticNode") if row and row.get("versionState", "current") == "current"]
 
 
 def current_concepts_by_index(client: Any) -> list[dict[str, Any]]:

@@ -24,10 +24,9 @@ class SiteClient:
             return {"listNewsroomSections": {"items": [SECTION_ROW], "nextToken": None}}
         return {}
 
-    def safe_list_records(self, model):
+    def list_records(self, model):
         return list(self.records.get(model, []))
 
-    list_records = safe_list_records
 
     def upsert(self, model, record):
         self.upserts.append((model, record))

@@ -46,7 +46,6 @@ class Site(BaseSite):
     def list_records(self, model):
         return [copy.deepcopy(row) for row in self._all()]
 
-    safe_list_records = list_records
 
     def graphql(self, query, variables=None):
         field = query.split("{", 1)[1].split("(", 1)[0].strip()

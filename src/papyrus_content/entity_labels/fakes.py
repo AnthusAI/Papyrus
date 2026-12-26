@@ -72,4 +72,3 @@ class FakeSite:
         self.scans += 1
         return copy.deepcopy(list(self.tables[model].values()))
 
-    safe_list_records = list_records

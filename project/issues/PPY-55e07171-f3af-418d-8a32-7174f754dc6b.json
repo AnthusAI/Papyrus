@@ -12,9 +12,17 @@
     "cleanup"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "0f305d76-3380-487d-8d6c-05048e956042",
+      "author": "unknown",
+      "text": "Python half done on 2026-12-26, after all five sites reached 6.61.0: the newer-field read retry, the medium-field write retry, the head stage key probe and resend, the schedule field probe, the vote-neighbours retry in references show and safe_list_records are deleted. Every field they covered is in schema.ts. Spec: features_backend/platform/no-fallbacks-older-site.feature.",
+      "created_at": "2026-12-26T20:36:15.094356Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-26T18:18:51.957761Z",
-  "updated_at": "2026-12-26T18:18:51.958593Z",
+  "updated_at": "2026-12-26T20:36:15.106299Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -597,7 +597,7 @@ def published_entry(row: Mapping[str, Any]) -> Entry:
 
 def other_section_slugs(situation: Situation) -> set[str]:
     own = situation.section_slugs
-    slugs = {slug_of(str(row.get("id") or "").split("#")[-1]) for row in situation.store.safe_list_records("NewsroomSection")}
+    slugs = {slug_of(str(row.get("id") or "").split("#")[-1]) for row in situation.store.list_records("NewsroomSection")}
     return {slug for slug in slugs | {""} if slug not in own}
 
 

@@ -243,8 +243,8 @@ Item is versioned, so **every path that creates a new version carries the rating
 | A copywriting run that drafts the next version (`_draft_item_for_copywriting`) | `carry_item_stars` on the drafted row, because that row is built from the packet and not from the old version |
 | Moving a Story to another stage (`move_story_stage`), publishing and unpublishing (`publish_item`, `unpublish_item`) | In-place updates of named fields only; the rating is never among them |
 
-The Python authoring client asks for the three fields in `ITEM_FIELDS` and, like the Reference fields, reads a site whose schema does not have them yet without them
-(`NEWER_REFERENCE_FIELDS`), so a router serving sites on different versions keeps working. The legacy `type="assignment"` Item path in `newsroom.py` builds assignment
+The Python authoring client asks for the three fields in `ITEM_FIELDS` on every read. A site whose schema does not have them is on an older release than the
+client and the read is refused with that said (`SiteBackendOlderThanClientError`). The legacy `type="assignment"` Item path in `newsroom.py` builds assignment
 Items, not Stories, and is not a rating path.
 
 **Stars are never published.** (A Reference's stars are: see [Home page](home-page.md). A Story's are not.) They order things for editors and, privately, public listings (below), and never reach `PublishedItem`, a projection or any page: the three fields are not on the

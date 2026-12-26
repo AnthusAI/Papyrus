@@ -72,40 +72,23 @@ def test_the_plan_writes_only_what_differs():
     assert [change["id"] for change in plan.removals] == ["c-v1"]
 
 
-def test_the_plan_compares_tenant_prefixed_keys_and_treats_an_unreadable_key_as_missing():
+def test_the_plan_compares_tenant_prefixed_keys():
     rows = [row(1, "current", headStageKey="mom#copywriting")]
     assert plan_head_index(rows, tenant_id="mom").counts()["already right"] == 1
-    assert plan_head_index(rows, tenant_id="mom", keys_readable=False).counts()["heads to set"] == 1
 
 
 class _Transport(graphql_authoring.PapyrusGraphQLAuthoringClient):
-    def __init__(self, fields, endpoint):
+    def __init__(self, endpoint):
         super().__init__(endpoint=endpoint, header_factory=lambda body: {})
-        self.fields, self.sent, self.checks = fields, [], 0
+        self.sent = []
 
     def _send_graphql(self, query, variables=None):
-        if "PapyrusSchemaCheck" in query:
-            self.checks += 1
-            if self.fields is None:
-                raise graphql_authoring.GraphQLRequestError("introspection is off")
-            return {"__type": {"name": "Item", "fields": [{"name": name} for name in self.fields]}}
-        if "headStageKey" in str((variables or {}).get("input")) and "headStageKey" not in (self.fields or []):
-            raise graphql_authoring.GraphQLRequestError("GraphQL request failed: The variables input contains a field name 'headStageKey' that is not defined for input object type 'UpdateItemInput'")
-        self.sent.append(variables)
+        self.sent.append((query, variables))
         return {}
 
 
-def test_a_site_that_cannot_be_asked_is_written_with_the_key_and_a_refusal_is_sent_again_without_it(capsys):
-    client = _Transport(None, "https://cannot-ask.example.test/graphql")
-    client.update_record_unscoped("Item", {"id": "a", "headStageKey": "idea", "stage": "idea"})
-    assert client.sent == [{"input": {"id": "a", "stage": "idea"}}]
-    assert "has no headStageKey yet" in capsys.readouterr().err
-    client.update_record_unscoped("Item", {"id": "b", "headStageKey": "idea"})
-    assert client.sent[-1] == {"input": {"id": "b"}} and client.checks == 1
-
-
-def test_the_field_is_kept_for_a_site_that_has_it():
-    client = _Transport(["id", "headStageKey"], "https://has-it.example.test/graphql")
-    client.update_record_unscoped("Item", {"id": "a", "headStageKey": None})
-    client.update_record_unscoped("Reference", {"id": "r", "feedStateKey": None})
-    assert client.sent[0] == {"input": {"id": "a", "headStageKey": None}} and client.checks == 1
+def test_a_story_row_is_written_with_its_head_stage_key_and_the_site_is_not_asked_for_its_fields_first():
+    client = _Transport("https://any-site.example.test/graphql")
+    client.update_record_unscoped("Item", {"id": "a", "headStageKey": None, "stage": "idea"})
+    assert [variables for _, variables in client.sent] == [{"input": {"id": "a", "headStageKey": None, "stage": "idea"}}]
+    assert not any("__type" in query for query, _ in client.sent)

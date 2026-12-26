@@ -61,8 +61,8 @@ def head_of(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
     return max(pool, key=lambda row: (str(row.get("versionCreatedAt") or ""), int(row.get("versionNumber") or 0), str(row.get("id"))))
 
 
-def plan_head_index(rows: Iterable[dict[str, Any]], *, tenant_id: str | None = None, keys_readable: bool = True) -> HeadIndexPlan:
-    """What the backfill would change. ``keys_readable`` is False on a site whose data API has no head stage key yet: every head then needs it."""
+def plan_head_index(rows: Iterable[dict[str, Any]], *, tenant_id: str | None = None) -> HeadIndexPlan:
+    """What the backfill would change."""
     by_lineage: dict[str, list[dict[str, Any]]] = {}
     rows = list(rows)
     for row in rows:
@@ -70,7 +70,7 @@ def plan_head_index(rows: Iterable[dict[str, Any]], *, tenant_id: str | None = N
     plan = HeadIndexPlan(rows=len(rows), stories=len(by_lineage))
 
     def stored_key(row: dict[str, Any]) -> str | None:
-        return (row.get(HEAD_STAGE_KEY_FIELD) or None) if keys_readable else None
+        return row.get(HEAD_STAGE_KEY_FIELD) or None
 
     for lineage_id in sorted(by_lineage):
         versions = by_lineage[lineage_id]
@@ -98,10 +98,10 @@ def plan_head_index(rows: Iterable[dict[str, Any]], *, tenant_id: str | None = N
     return plan
 
 
-def read_stage_rows(client: Any, stages: Iterable[str], *, with_key: bool) -> list[dict[str, Any]]:
-    """Every row of the given old stage partitions, with the fields the plan needs (and the head stage key when the site has it), the client's
+def read_stage_rows(client: Any, stages: Iterable[str]) -> list[dict[str, Any]]:
+    """Every row of the given old stage partitions, with the fields the plan needs and the head stage key, the client's
     tenant only."""
-    index = "itemHeadFieldsWithKeyByStage" if with_key else "itemHeadFieldsByStage"
+    index = "itemHeadFieldsWithKeyByStage"
     rows: list[dict[str, Any]] = []
     for stage in stages:
         rows += client.list_by_index(index, stage)
@@ -136,25 +136,17 @@ def _change_line(kind: str, change: dict[str, Any], state: str) -> str:
 
 def run_head_index(client: Any, *, apply: bool, stages: Iterable[str] | None = None, rate: float = DEFAULT_RATE,
                    sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic,
-                   echo: Callable[[str], None] = print, warn: Callable[[str], None] | None = None) -> HeadIndexPlan:
-    """Plan, print and (with ``apply``) write. Refuses to write to a site whose data API has no head stage key yet."""
+                   echo: Callable[[str], None] = print) -> HeadIndexPlan:
+    """Plan, print and (with ``apply``) write."""
     from . import request_meter
 
-    warn = warn or (lambda line: print(line, file=sys.stderr))
-    supported = bool(getattr(client, "has_head_stage_key", lambda: True)())
     chosen = tuple(stages) if stages else HEAD_INDEX_STAGES
     for stage in chosen:
         if stage not in HEAD_INDEX_STAGES:
             raise ValueError(f"Unknown stage {stage!r}. Expected one of: {', '.join(HEAD_INDEX_STAGES)}.")
-    if apply and not supported:
-        raise ValueError("This site's data API has no headStageKey yet: it needs the deploy that adds the head stage index "
-                         "(listItemsByHeadStageAndUpdatedAt) before the backfill can write. Nothing was written.")
     with request_meter.sweep(SWEEP_NAME):   # the migration's one full read of story rows, stage by stage
-        rows = read_stage_rows(client, chosen, with_key=supported)
-    plan = plan_head_index(rows, tenant_id=getattr(client, "tenant_id", None), keys_readable=supported)
-    if not supported:
-        warn("stories\thead-index\tnote\tthis site's data API has no headStageKey yet: every head is counted as needing it. "
-             "It needs the deploy that adds the head stage index first; then run with --apply.")
+        rows = read_stage_rows(client, chosen)
+    plan = plan_head_index(rows, tenant_id=getattr(client, "tenant_id", None))
     for entry in plan.muddled:
         rows_text = ", ".join(f"{row_id} ({state})" for row_id, state in entry["rows"])
         echo("\t".join(["stories", "head-index", "muddled", entry["lineageId"], rows_text, "run: papyrus stories repair-versions --story " + entry["lineageId"]]))

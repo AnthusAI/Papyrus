@@ -1,6 +1,6 @@
 """A new whole-table read fails the build.
 
-`list_records`, `safe_list_records` and `list_published_item_summaries` read EVERY row of a model, one request per 100 rows. Each file's
+`list_records` and `list_published_item_summaries` read EVERY row of a model, one request per 100 rows. Each file's
 current call count is recorded in data/whole_table_reads.json (the named sweeps, backfills, one-off operator commands and the older
 loops still to be converted). The count may only go down: a file that makes more such calls than it is allowed, or a file that is not
 listed, fails here. To add a real sweep, wrap it in `request_meter.sweep("<name>")` and raise its count in the allowlist with the
@@ -18,7 +18,7 @@ from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 ALLOWLIST = Path(__file__).resolve().parent / "data" / "whole_table_reads.json"
-WHOLE_TABLE_METHODS = {"list_records", "safe_list_records", "list_published_item_summaries"}
+WHOLE_TABLE_METHODS = {"list_records", "list_published_item_summaries"}
 SCANNED = ("src", "procedures", "infra", "amplify/plugins", "publications", "scripts")
 
 
@@ -48,7 +48,7 @@ def test_no_new_whole_table_reads_outside_the_allowlist() -> None:
     found = whole_table_reads()
     grown = {path: (allowed.get(path, 0), count) for path, count in found.items() if count > allowed.get(path, 0)}
     assert not grown, (
-        "New whole-table reads (list_records / safe_list_records / list_published_item_summaries) in: "
+        "New whole-table reads (list_records / list_published_item_summaries) in: "
         + "; ".join(f"{path} has {count}, allowed {before}" for path, (before, count) in sorted(grown.items()))
         + ". Read through an index, or make it a named sweep and update src/papyrus_content/data/whole_table_reads.json (see this test's docstring).")
 

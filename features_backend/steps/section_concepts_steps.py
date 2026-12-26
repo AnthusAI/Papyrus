@@ -358,15 +358,21 @@ def step_old_site(context):
     context.old_client._connection = context.old_connection
 
 
-@when("the router reads that site's sections twice")
+@when("the router reads that site's sections")
 def step_read_sections(context):
-    query = "query { listNewsroomSections { items { id title coreConcepts } } }"
-    context.old_reads = [context.old_client.graphql(query), context.old_client.graphql(query)]
+    from papyrus_content.graphql_authoring import SiteBackendOlderThanClientError
+
+    try:
+        context.old_client.graphql("query { listNewsroomSections { items { id title coreConcepts } } }")
+        context.older_site_refusal = None
+    except SiteBackendOlderThanClientError as refusal:
+        context.older_site_refusal = str(refusal)
 
 
-@then("both reads return the sections and the field was asked for once")
+@then("the read stops, says the site is on an older release than the client, and the site was asked once")
 def step_old_reads(context):
-    assert [read["listNewsroomSections"]["items"] for read in context.old_reads] == [[{"id": "section-1"}]] * 2
+    assert context.older_site_refusal and "example.test is on an older Papyrus release than this client" in context.older_site_refusal, context.older_site_refusal
+    assert "coreConcepts" in context.older_site_refusal
     assert context.old_connection.asked == 1, context.old_connection.asked
 
 

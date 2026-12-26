@@ -15,7 +15,7 @@
   "src/papyrus_content/edition_planning.py": 12,
   "src/papyrus_content/editions_commands.py": 6,
   "src/papyrus_content/editorial_commands.py": 1,
-  "src/papyrus_content/graphql_authoring.py": 3,
+  "src/papyrus_content/graphql_authoring.py": 2,
   "src/papyrus_content/home_page/export.py": 1,
   "src/papyrus_content/ideas/context.py": 2,
   "src/papyrus_content/ideas/duplicate_cut.py": 1,

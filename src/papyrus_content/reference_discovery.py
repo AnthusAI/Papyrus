@@ -46,7 +46,7 @@ def run_citation_led_discovery(flags: list[str]) -> None:
     corpus_id = knowledge_corpus_id(anchor_corpus)
     references = [
         reference
-        for reference in client.safe_list_records("Reference")
+        for reference in client.list_records("Reference")
         if (reference.get("corpusId") == corpus_id and (reference.get("versionState") in {None, "current"}))
     ]
     references.sort(

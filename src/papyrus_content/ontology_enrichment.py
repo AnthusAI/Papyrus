@@ -403,7 +403,7 @@ def load_ontology_state(
     requested_models.extend(["ModelAttachment", "SemanticRelationType"])
     for model_name in requested_models:
         _ontology_progress("ontology-state", "model-load", "start", model_name)
-        models[model_name] = client.safe_list_records(model_name)
+        models[model_name] = client.list_records(model_name)
         _ontology_progress("ontology-state", "model-load", "done", f"{model_name}\trows={len(models[model_name])}")
     state = build_state_indexes(models)
     state["corpusText"] = resolve_corpus_text_provider()
@@ -1491,7 +1491,7 @@ def next_recommended_command(payload: dict[str, Any]) -> str:
 
 def run_preflight_checks(client: PapyrusGraphQLAuthoringClient) -> list[dict[str, Any]]:
     checks: list[dict[str, Any]] = []
-    relation_types = {row.get("key") for row in client.safe_list_records("SemanticRelationType")}
+    relation_types = {row.get("key") for row in client.list_records("SemanticRelationType")}
     required_types = {"explains_relation", "same_as", "alias_of", "mentions", "note_about"}
     missing_types = sorted(required_types - relation_types)
     checks.append(check_result("relation-types", not missing_types, f"missing={','.join(missing_types)}" if missing_types else "ok"))

@@ -395,27 +395,8 @@ class StaffReads(
         field = "curationNeighbours"
         list_field = "listReferencesByLineageAndVersion"
         if vote_neighbours:
-            from .operator_errors import GraphQLRequestError
-
-            try:
-                every_version = self._every_page_of_lineage_versions(
-                    query.replace(REFERENCE_FIELDS, f"{REFERENCE_FIELDS} {field}"), list_field, lineageId, kind="Reference",
-                )
-            except GraphQLRequestError as error:
-                # The client flattens multiple GraphQL errors into one string. Only
-                # a single validation error for precisely this field is safe to retry.
-                message = str(error).removeprefix("GraphQL request failed: ")
-                if not re.fullmatch(
-                    r"Validation error of type FieldUndefined: Field 'curationNeighbours' in type 'Reference' is undefined"
-                    r"(?: @ 'listReferencesByLineageAndVersion/items/curationNeighbours')?"
-                    r"|FieldUndefined: Field 'curationNeighbours' in type 'Reference'"
-                    r'|Cannot query field "curationNeighbours" on type "Reference"\.',
-                    message,
-                ):
-                    raise
-                every_version = self._every_page_of_lineage_versions(query, list_field, lineageId, kind="Reference")
-        else:
-            every_version = self._every_page_of_lineage_versions(query, list_field, lineageId, kind="Reference")
+            query = query.replace(REFERENCE_FIELDS, f"{REFERENCE_FIELDS} {field}")
+        every_version = self._every_page_of_lineage_versions(query, list_field, lineageId, kind="Reference")
         rows = [r for r in every_version if r and r.get("lineageId") == lineageId and r.get("versionState") == "current"]
         if len(rows) != 1 or not rows[0].get("updatedAt"):
             raise NotFound(f"Reference {_shown(lineageId)} was not found, or has no single current version.")

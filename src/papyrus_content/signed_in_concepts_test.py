@@ -59,7 +59,6 @@ class Site:
         assert model == "SemanticNode"
         return [dict(row) for row in NODES]
 
-    safe_list_records = list_records
 
     READS = {"listEntityLabelsByNameKey": "entityLabelsByName", "listSemanticNodesByLineageAndVersion": "semanticNodesByLineage",
              "listSemanticNodesByNodeKeyAndVersion": "semanticNodesByNodeKey"}

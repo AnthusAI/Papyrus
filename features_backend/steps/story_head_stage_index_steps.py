@@ -205,37 +205,29 @@ def step_kept_time(context, title, when_):
 # ---- the authoring client: tenant prefix and sites without the field ---------------------------------------------------------------
 
 class RecordingClient(PapyrusGraphQLAuthoringClient):
-    """The real authoring client with the transport replaced: answers the schema check and records every mutation."""
+    """The real authoring client with the transport replaced: records every request it sends."""
 
-    def __init__(self, *, tenant_id: str | None, item_fields: list[str]) -> None:
+    def __init__(self, *, tenant_id: str | None) -> None:
         super().__init__(endpoint=f"https://{uuid.uuid4().hex}.appsync.example.test/graphql", header_factory=lambda body: {}, tenant_id=tenant_id)
-        self.item_fields = item_fields
         self.sent: list[dict] = []
-        self.schema_checks = 0
+        self.queries_sent: list[str] = []
 
     def _send_graphql(self, query, variables=None):
+        self.queries_sent.append(query)
         if "GetEditorialCheckSettings" in query:
             return {"getEditorialCheckSettings": None}   # no stored settings: an English site (the client writes its primary language on new Items)
-        if "PapyrusSchemaCheck" in query:
-            self.schema_checks += 1
-            return {"__type": {"name": "Item", "fields": [{"name": name} for name in self.item_fields]}}
-        if "headStageKey" in json.dumps((variables or {}).get("input") or {}) and "headStageKey" not in self.item_fields:
-            raise AssertionError("a site without the field would refuse this write")
         self.sent.append(json.loads(json.dumps(variables or {})))
         return {}
 
 
-ITEM_FIELDS = ["id", "lineageId", "stage", "versionState", "tenantId", "typeStatus", "sectionStatus", "tenantSlug", "updatedAt"]
-
-
 @given('an authoring client for the tenant "{tenant}" on a site whose data API has the head stage key')
 def step_tenant_client(context, tenant):
-    context.recording = RecordingClient(tenant_id=tenant, item_fields=[*ITEM_FIELDS, "headStageKey"])
+    context.recording = RecordingClient(tenant_id=tenant)
 
 
-@given("an authoring client on a site whose data API has no head stage key")
-def step_old_site_client(context):
-    context.recording = RecordingClient(tenant_id=None, item_fields=ITEM_FIELDS)
+@given("an authoring client on a site with no tenant")
+def step_untenanted_client(context):
+    context.recording = RecordingClient(tenant_id=None)
 
 
 def head_row(number: int = 1) -> dict:
@@ -267,21 +259,15 @@ def step_plain_stage(context, stage):
     assert context.recording.sent[-1]["input"]["stage"] == stage
 
 
-@then("neither row it sends names the head stage key")
-def step_no_key_sent(context):
+@then("both rows it sends name the head stage key")
+def step_both_rows_carry_the_key(context):
     sent = [entry["input"] for entry in context.recording.sent if "input" in entry]
-    assert len(sent) == 2 and all("headStageKey" not in row for row in sent), sent
+    assert len(sent) == 2 and all(row.get("headStageKey") == "reporting" for row in sent), sent
 
 
-@then("the CLI said once that the site has no head stage key yet")
-def step_said_once(context):
-    text = context.stderr.getvalue()
-    assert text.count("has no headStageKey yet") == 1, text
-
-
-@then("it asked the site for the Item fields only once")
-def step_asked_once(context):
-    assert context.recording.schema_checks == 1, context.recording.schema_checks
+@then("it never asked the site which fields a Story has")
+def step_never_asked_for_fields(context):
+    assert not any("__type" in query for query in context.recording.queries_sent), context.recording.queries_sent
 
 
 # ---- the backfill -------------------------------------------------------------------------------------------------------------------
@@ -308,11 +294,6 @@ def step_stale_key(context, number, title, key):
     version_row(context, title, number)["headStageKey"] = key   # stored that way, not written by this scenario
 
 
-@given("the site's data API has no head stage key yet")
-def step_backfill_old_site(context):
-    context.client.has_head_stage_key = lambda: False
-
-
 class FakeClock:
     def __init__(self) -> None:
         self.now = 1000.0
@@ -328,7 +309,7 @@ def run_backfill(context, *, apply: bool, rate: float = 5.0) -> None:
     context.before_rows = json.loads(json.dumps(context.client.tables.get("Item", {})))
     context.updates_before = len(context.client.updates)
     context.writes_before = len(context.client.write_calls())
-    context.output, context.warnings, context.error = [], [], None
+    context.output, context.error = [], None
     context.clock = FakeClock()
     context.write_times = []
     original = context.client.update_record
@@ -340,7 +321,7 @@ def run_backfill(context, *, apply: bool, rate: float = 5.0) -> None:
     context.client.update_record = timed_update
     try:
         context.plan = run_head_index(context.client, apply=apply, rate=rate, sleep=context.clock.sleep, clock=context.clock,
-                                      echo=context.output.append, warn=context.warnings.append)
+                                      echo=context.output.append)
     except ValueError as error:
         context.error = error
     finally:
@@ -422,12 +403,3 @@ def step_no_state_change(context):
         assert "versionState" not in payload, payload
 
 
-@then("it says the site's data API needs the deploy that adds the head stage index first")
-def step_says_deploy(context):
-    assert any("needs the deploy that adds the head stage index" in line for line in context.warnings), context.warnings
-
-
-@then("the backfill refused to write and wrote nothing")
-def step_refused(context):
-    assert context.error is not None and "needs the deploy" in str(context.error), context.error
-    assert context.client.write_calls()[context.writes_before:] == []

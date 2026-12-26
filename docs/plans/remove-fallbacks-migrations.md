@@ -83,6 +83,9 @@ release that deletes the fallback.
 
 ## 5. Reference fields a backend may lack (audit row 56: `NEWER_REFERENCE_FIELDS`, `_UNDEFINED_MEDIUM_INPUT`, the head-stage-key support probe in `graphql_authoring.py`)
 
+- **Done 2026-12-26.** All five sites run 6.61.0, whose schema has every field named here, and the retry paths, the head-stage-key and
+  schedule-field probes and `safe_list_records` are deleted. A site that does not know a field is refused as older than the client
+  (`features_backend/platform/no-fallbacks-older-site.feature`). The rest of this section is the plan as it was written.
 - **State.** Not stored data: a schema-version difference. One CLI install and one monitoring router serve sites on different backend versions, so a
   query that names a field the backend lacks is retried without it, and a write naming a missing field is resent without it.
 - **Migration (new, read only).** `papyrus content schema-check` exists (`--type Reference --fields starRating,...`). Add `papyrus sites schema-report`

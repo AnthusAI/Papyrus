@@ -64,10 +64,9 @@ class FakeBackend:
         next(row for row in self.items if row["id"] == record["id"]).update(copy.deepcopy(record))
 
     # any list or scan is a failure
-    def safe_list_records(self, model: str):
+    def list_records(self, model: str):
         raise AssertionError(f"scanned {model}")
 
-    list_records = safe_list_records
 
 
 class FakeFiles:

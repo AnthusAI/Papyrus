@@ -99,7 +99,7 @@ def find_section(client, value: str) -> dict | None:
     direct = client.get_record('NewsroomSection', value)
     if direct:
         return direct
-    lister = getattr(client, 'safe_list_records', None)
+    lister = getattr(client, 'list_records', None)
     return match_section(lister('NewsroomSection') if lister else [], value)
 
 

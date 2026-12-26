@@ -647,7 +647,7 @@ class FakeBackend:
     def factory(self, endpoint, tenant=None):
         self.tenants.append(tenant)
         backend = self
-        return type("Client", (), {"safe_list_records": lambda self, model: backend.sections})()
+        return type("Client", (), {"list_records": lambda self, model: backend.sections})()
 
 
 class Asker:

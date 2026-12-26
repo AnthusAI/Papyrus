@@ -700,7 +700,7 @@ class DryRunClient:
     #: Reads a publish makes beyond the ones above, passed through as they are. A download slot is a read: it names a file to fetch and changes nothing. Any other
     #: method, a write among them, is not passed through, so a dry run never performs a write it does not know about.
     READ_METHOD_PREFIXES = ("get_", "list_", "iterate_", "graphql_read")
-    READ_METHODS = ("create_model_attachment_download", "download_attachment", "has_head_stage_key")
+    READ_METHODS = ("create_model_attachment_download", "download_attachment")
 
     def __getattr__(self, name: str):
         if name.startswith(self.READ_METHOD_PREFIXES) or name in self.READ_METHODS:
