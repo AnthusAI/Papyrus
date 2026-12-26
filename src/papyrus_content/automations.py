@@ -845,8 +845,6 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
         raise AutomationError("the router does not deliver to this automation's publication, so there is nothing to run it with.")
     if site_endpoint is not None and publication.get("appsyncEndpoint") != site_endpoint:
         raise AutomationError("this automation's publication belongs to another site.")
-    if not publication.get("openaiKeyParameter"):
-        raise AutomationError("the router publication has no openaiKeyParameter for the procedure's model calls.")
     unplaced = [name for name in ("tenantId", "siteBucket") if not publication.get(name)]
     if unplaced:
         raise AutomationError("the router publication has no " + " and no ".join(unplaced) + " for the site's agent policy, so the runner would refuse the run.")
@@ -862,7 +860,7 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
     pk = f"MONITOR#{config['monitorId']}"
     wake_key = wake_keys.manual_key(wake_keys.owner(automation["id"], automation["procedureKey"]), uuid.uuid4().hex)
     request = {"wakeKey": wake_key, "publicationId": publication["publicationId"], "appsyncEndpoint": publication["appsyncEndpoint"],
-               "openaiKeyParameter": publication["openaiKeyParameter"], "procedureKey": automation["procedureKey"],
+               "procedureKey": automation["procedureKey"],
                **policy_location(publication), "input": input_values, "actorLabel": f"{actor} (run now)"[:200], "timeoutSeconds": gate.timeout_seconds,
                "trigger": {"kind": "manual", "automationId": automation["id"], "monitorId": config["monitorId"], "pk": pk, "sk": key, **translation_subject_of(input_values),
                            "title": f"{automation['procedureKey']}: run now by {actor}"[:200],
@@ -894,13 +892,12 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
 
 
 def site_publication_from_environment(environment: Mapping[str, str]) -> dict[str, str]:
-    """What the site's own deploy names for a site-wide agent's run: the publication id, endpoint, tenant, bucket and model key name. What it does not name is left out.
-    The key's parameter is still sent until release 2 requires every site's own record (site_runtime_record.py), so a site with no record yet has a model key."""
+    """What the site's own deploy names for a site-wide agent's run: the publication id, endpoint, tenant and bucket. What it does not name is left out. The model key's
+    parameter is not sent: the runner takes it from the site's own record (site_runtime_record.py), which every wake now needs."""
     from .env import storage_bucket_from_amplify_outputs
 
     facts = {"publicationId": environment.get("PAPYRUS_AGENT_PUBLICATION_ID"), "appsyncEndpoint": environment.get("PAPYRUS_GRAPHQL_ENDPOINT"),
              "tenantId": environment.get("PAPYRUS_TENANT_ID"), "siteBucket": environment.get("PAPYRUS_SITE_BUCKET") or storage_bucket_from_amplify_outputs(),
-             "openaiKeyParameter": environment.get("PAPYRUS_OPENAI_KEY_PARAMETER"),
              "deployApp": environment.get("PAPYRUS_CMS_AMPLIFY_APP_ID") or environment.get("AWS_APP_ID"), "deployBranch": environment.get("PAPYRUS_CMS_BRANCH") or environment.get("AWS_BRANCH")}
     named = {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
     if "tenantId" not in named and "publicationId" in named:

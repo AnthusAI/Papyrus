@@ -47,7 +47,7 @@ def test_run_now_writes_a_linking_row_then_starts_the_runner_with_the_automation
     assert row["automationId"] == "distinctive.ttab" and row["requestedBy"] == "ryan@example.test" and row["procedureKey"] == fx.PROCEDURE
     (request,) = invoked
     assert request["procedureKey"] == fx.PROCEDURE and request["input"] == INPUT and request["timeoutSeconds"] == 840
-    assert request["appsyncEndpoint"] == fx.SITE_ENDPOINT and request["openaiKeyParameter"].endswith("OPENAI_API_KEY")
+    assert request["appsyncEndpoint"] == fx.SITE_ENDPOINT and "openaiKeyParameter" not in request
     assert request["actorLabel"] == "ryan@example.test (run now)"
     assert request["trigger"] == {"kind": "manual", "automationId": "distinctive.ttab", "monitorId": "ttab", "pk": "MONITOR#ttab", "sk": key,
                                   "title": f"{fx.PROCEDURE}: run now by ryan@example.test",
@@ -132,11 +132,10 @@ def test_the_router_must_deliver_to_this_sites_publication():
     assert start(site_endpoint=fx.SITE_ENDPOINT)[0]["started"] is True
 
 
-def test_the_router_publication_needs_a_key_parameter_and_the_monitoring_table_must_be_connected():
+def test_the_router_publication_needs_no_key_parameter_and_the_monitoring_table_must_be_connected():
     config = fx.router_config()
     config["publications"][0]["openaiKeyParameter"] = ""
-    with pytest.raises(AutomationError, match="openaiKeyParameter"):
-        start(table=WritableTable([config]))
+    assert start(table=WritableTable([config]))[0]["started"] is True
     with pytest.raises(AutomationError, match="needs the monitoring table"):
         au.run_now(automation(), reader=None, writer=None, invoke=lambda r: None, actor="a", supplied_input=INPUT)
 

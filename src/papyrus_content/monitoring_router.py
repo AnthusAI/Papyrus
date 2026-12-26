@@ -667,9 +667,6 @@ def validate_procedure_triggers(publication_id: str, entry: dict) -> list[dict]:
                 raise ValueError(f"router publication {publication_id} trigger {key} input {name} is invalid")
         seen.add(key)
         triggers.append({"procedureKey": key, "input": {name: str(template) for name, template in inputs.items()}})
-    parameter = entry.get("openaiKeyParameter")
-    if triggers and not SSM_PARAMETER.match(str(parameter or "")):
-        raise ValueError(f"router publication {publication_id} needs openaiKeyParameter for its procedure triggers")
     # The runner reads the site's agent policy from <siteBucket>/tenants/<tenantId>/ before every run and refuses a wake that does not say
     # where it is (no_site_policy). A trigger on a publication that names neither would only ever be refused, so the config is refused instead.
     missing = [name for name in ("tenantId", "siteBucket") if not entry.get(name)]
@@ -2940,7 +2937,7 @@ class Router:
                 request = {"wakeKey": wake_keys.change_key(wake_keys.owner(gate.automation_id, trigger["procedureKey"]),
                                                            result["referenceId"], None, NEW_REFERENCE),
                            "publicationId": publication["publicationId"], "appsyncEndpoint": publication["appsyncEndpoint"],
-                           "openaiKeyParameter": publication["openaiKeyParameter"], "procedureKey": trigger["procedureKey"], **policy_location(publication),
+                           "procedureKey": trigger["procedureKey"], **policy_location(publication),
                            "input": procedure_trigger_input(trigger, publication, disc, result["referenceId"]),
                            "actorLabel": f"Papyrus monitor {self.monitor_id}",
                            "trigger": {"kind": "monitor", "monitorId": self.monitor_id, "sourceId": disc["sourceId"],
