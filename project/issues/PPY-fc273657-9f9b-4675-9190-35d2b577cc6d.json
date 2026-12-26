@@ -1,0 +1,20 @@
+{
+  "id": "PPY-fc273657-9f9b-4675-9190-35d2b577cc6d",
+  "title": "Rank a language edition's Stories by their originals' last update",
+  "description": "A translation took its original's publication date and stars but not the day the original was last updated, so updating the English Story did not bring its Spanish and Chinese translations back up. Rank a translation by its original's last update; an independently authored edition also moves for its own update.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T16:09:04.123527Z",
+  "updated_at": "2026-12-26T16:09:04.884565Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

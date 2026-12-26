@@ -260,6 +260,18 @@ def test_publishing_an_update_corrects_a_rating_whose_task_was_lost(site):
     assert listing(site)[:2] == ["three", "four"]
 
 
+def test_a_corrected_rating_replaces_the_listings_already_planned_for_the_same_site_index(site):
+    rate(site, "three", 4)
+    rate(site, "four", 4)
+    reproject(site)
+    rate(site, "three", 5)
+    source, projector = site.context.source, site.projector
+    listed = source.site_index()
+    planned = projector.listing_inputs(listed)["latest/index.html"]
+    corrected = source.with_current_stars(listed, "item-posts-three")
+    assert projector.listing_inputs(corrected)["latest/index.html"] != planned
+
+
 def test_publishing_an_update_with_an_unchanged_rating_writes_nothing_to_the_store(site):
     rate(site, "three", 5)
     reproject(site)

@@ -373,7 +373,9 @@ class PublishedContentSource:
         if self.star_store is None or not lineage_id:
             return site
         stars = current_stars(self.star_store, lineage_id, site.story_stars, lambda lineage: stars_of_lineage(self._client, lineage))
-        return site if stars == dict(site.story_stars) else dataclasses.replace(site, story_stars=stars)
+        if stars == dict(site.story_stars):
+            return site
+        return dataclasses.replace(site, items=tuple(list(site.items)), story_stars=stars)   # a projector keeps what it planned for a site by its ``items`` tuple
 
     def site_relations(self, summaries) -> SiteRelations:
         """The ``based_on`` Reference addresses and concept links of the published Stories (``site_relations.py``): indexed reads, about ten requests for a site of 120 Stories."""

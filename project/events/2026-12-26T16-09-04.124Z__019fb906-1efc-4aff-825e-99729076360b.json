@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "019fb906-1efc-4aff-825e-99729076360b",
+  "issue_id": "PPY-fc273657-9f9b-4675-9190-35d2b577cc6d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T16:09:04.124Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Rank a language edition's Stories by their originals' last update",
+    "description": "A translation took its original's publication date and stars but not the day the original was last updated, so updating the English Story did not bring its Spanish and Chinese translations back up. Rank a translation by its original's last update; an independently authored edition also moves for its own update.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
