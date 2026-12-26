@@ -706,6 +706,11 @@ def record_rejected_site(open_table: Callable[[], Any], request: dict, rejected:
     row_publication = rest.partition("#")[0]
     if rejected.queue_site and row_kind == "TRIGGER" and re.search("[A-Za-z0-9]", row_publication) and agent_wakes.site_id(row_publication) == rejected.queue_site:
         record_trigger_outcome(open_table(), trigger, result)
+    elif rejected.queue_site and row_kind == "MANUAL" and str(trigger.get("pk") or "").startswith("MONITOR#"):
+        table = open_table()
+        stored = table.get_item(Key={"pk": trigger["pk"], "sk": trigger["sk"]}).get("Item") if table is not None else None
+        if stored and re.search("[A-Za-z0-9]", str(stored.get("publicationId") or "")) and agent_wakes.site_id(stored["publicationId"]) == rejected.queue_site:
+            record_trigger_outcome(table, trigger, result)   # a Run-now row names its publication itself, so only the queue's own site's row is written
 
 
 def frees_a_slot(result: dict) -> bool:

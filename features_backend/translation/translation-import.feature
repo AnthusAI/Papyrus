@@ -162,6 +162,11 @@ Feature: Finished copy written by a person or another agent is attached as a Sto
     Then the import is refused saying a translation run is in progress
     And no version of "story-waymo--es-419" is saved
 
+  Scenario: A request left started by a run that never began is written over
+    Given a translation run for "es-419" was started for "story-waymo" two hours ago and nothing has touched it since
+    When "Ana Writer" imports the copy as the "es-419" translation of "story-waymo" because "Beijing draft"
+    Then the translation lineage "story-waymo--es-419" holds 1 versions
+
   Scenario: A language the site does not write in is refused
     Given the English Story is published as the site lists it
     And the site writes in "en" and "es-419"

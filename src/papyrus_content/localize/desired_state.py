@@ -102,6 +102,18 @@ def requeue(client, record: dict[str, Any], *, run_key: str | None, reason: str,
     return True
 
 
+def never_reported(record: dict[str, Any] | None, now: float) -> bool:
+    """A request left ``started`` by a run that never reported back: it has not been touched for longer than the longest a run may take (the automation's own deadline, as
+    ``automation_gate`` counts a run in flight) plus the grace. A run that is working puts its request back or ends it within that time, so nothing is working on this one."""
+    from ..automation_gate import _epoch
+    from ..automations import MAX_TIMEOUT_SECONDS
+
+    if record is None or record.get("state") != "started":
+        return False
+    started = _epoch(record.get("updatedAt") or record.get("requestedAt"))
+    return started is not None and now - started > MAX_TIMEOUT_SECONDS + 120
+
+
 def wanted(client) -> list[dict[str, Any]]:
     """The requests whose run has not started, oldest first, read from the state index (never the whole table)."""
     return sorted(client.list_by_index("localizationRequestsByState", "wanted"), key=lambda row: str(row.get("requestedAt") or ""))
