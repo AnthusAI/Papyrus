@@ -805,6 +805,19 @@ def resolve_manual_input(automation: dict[str, Any], supplied: Any) -> dict[str,
     return dict(automation.get("inputTemplate") or {})
 
 
+def translation_subject_of(input_values: dict[str, Any]) -> dict[str, Any]:
+    """What a translation run is for, from its input: the translation's own Story (the language is in its lineage id) at the source version, so the run names its language."""
+    from .item_language import localization_lineage_id
+
+    story, language = input_values.get("story"), input_values.get("language")
+    if not (isinstance(story, str) and story and isinstance(language, str) and language):
+        return {}
+    localization: dict[str, Any] = {"lineage": localization_lineage_id(story, language)}
+    if input_values.get("source_version"):
+        localization["version"] = input_values["source_version"]
+    return {"localization": localization}
+
+
 def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writer: MonitoringWriter | None, invoke, actor: str,
             supplied_input: Any = None, site_endpoint: str | None = None, now: str | None = None, dry_run: bool = False,
             site_origin: str | None = None) -> dict[str, Any]:
@@ -851,7 +864,7 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
     request = {"wakeKey": wake_key, "publicationId": publication["publicationId"], "appsyncEndpoint": publication["appsyncEndpoint"],
                "openaiKeyParameter": publication["openaiKeyParameter"], "procedureKey": automation["procedureKey"],
                **policy_location(publication), "input": input_values, "actorLabel": f"{actor} (run now)"[:200], "timeoutSeconds": gate.timeout_seconds,
-               "trigger": {"kind": "manual", "automationId": automation["id"], "monitorId": config["monitorId"], "pk": pk, "sk": key,
+               "trigger": {"kind": "manual", "automationId": automation["id"], "monitorId": config["monitorId"], "pk": pk, "sk": key, **translation_subject_of(input_values),
                            "title": f"{automation['procedureKey']}: run now by {actor}"[:200],
                            "summary": f"Started by {actor} with Run now on automation {automation['id']}"[:500]}}
     # Tenant authority comes from the configured publication, never workflow input.
@@ -917,7 +930,7 @@ def run_now_for_the_site_itself(automation: dict[str, Any], *, invoke, actor: st
         return result
     request = {"wakeKey": wake_keys.manual_key(wake_keys.owner(automation["id"], automation["procedureKey"]), uuid.uuid4().hex), **site, "procedureKey": automation["procedureKey"],
                "input": input_values, "actorLabel": f"{actor} (run now)"[:200], "timeoutSeconds": gate.timeout_seconds,
-               "trigger": {"kind": "manual", "automationId": automation["id"], "title": f"{automation['procedureKey']}: run now by {actor}"[:200],
+               "trigger": {"kind": "manual", "automationId": automation["id"], **translation_subject_of(input_values), "title": f"{automation['procedureKey']}: run now by {actor}"[:200],
                            "summary": f"Started by {actor} with Run now on automation {automation['id']}"[:500]}}
     origin = site_origin or public_origin.from_environment(os.environ)
     if origin:
