@@ -334,7 +334,7 @@ def count_from_run_record(table, client, tenant_id: str, run_id: str, *, moment:
     except Exception:
         return False   # a site whose API has no usage fields yet, or cannot be asked
     usage = normalize_graphql_json_value(run.get("usage"))
-    if not isinstance(usage, dict) or not usage.get("calls"):
+    if not isinstance(usage, dict) or usage.get("calls") is None:
         return False
     return spend_ledger.record_run(table, tenant_id=tenant_id, responsibility=run.get("responsibility"), run_id=run_id, period=held.period,
                                    cost_usd=Decimal(str(run.get("costUsd") or 0)) + Decimal(str(usage.get("estimatedUsd") or 0)), calls=int(usage["calls"]),

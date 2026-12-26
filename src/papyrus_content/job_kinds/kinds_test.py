@@ -17,7 +17,7 @@ from papyrus_content.job_kinds import JobDeclarationError, JobKind, catch_up, re
 from papyrus_content.job_kinds.fakes import ADMIN_PERSON, EDITOR_PERSON, EXAMPLE_KINDS, FREE, PAID, PIPELINE, READER, JobSite, use_the_model
 
 REGISTERED = job_kinds.discovered_kinds()
-EXAMPLE_INPUTS = {"catch-up": {"agent": "finish", "storyId": "story-1"}, **{key: {"word": "ten"} for key in EXAMPLE_KINDS}}
+EXAMPLE_INPUTS = {"catch-up": {"agent": "finish", "storyId": "story-1"}, "knowledge-run": {}, **{key: {"word": "ten"} for key in EXAMPLE_KINDS}}
 ALL_KINDS = {**REGISTERED, **EXAMPLE_KINDS}
 every_kind = pytest.mark.parametrize("kind", ALL_KINDS.values(), ids=list(ALL_KINDS))
 every_paid_kind = pytest.mark.parametrize("kind", [kind for kind in ALL_KINDS.values() if kind.paid and kind is not PIPELINE], ids=lambda kind: kind.key)
@@ -244,7 +244,7 @@ def test_the_strict_defaults():
 
 
 def test_the_registered_kinds_and_who_may_start_them():
-    assert {key: kind.least_role for key, kind in REGISTERED.items()} == {"catch-up": EDITOR}
+    assert {key: kind.least_role for key, kind in REGISTERED.items()} == {"catch-up": EDITOR, "knowledge-run": ADMIN}
     assert not set(REGISTERED) & set(EXAMPLE_KINDS)
 
 
@@ -299,4 +299,4 @@ def test_the_runs_command_refuses_a_job_kind_there_is_not():
     from papyrus_content.mcp_automation_commands import StaffAutomationCommands
 
     with pytest.raises(NotFound, match="job:catch-up"):
-        StaffAutomationCommands().procedure_runs(SimpleNamespace(), id="job:knowledge-run")
+        StaffAutomationCommands().procedure_runs(SimpleNamespace(), id="job:no-such-kind")

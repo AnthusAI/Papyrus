@@ -24,7 +24,7 @@ KNOWLEDGE_PIPELINE = "knowledge_pipeline"
 HOSTS = (RUNNER, KNOWLEDGE_PIPELINE)
 LONGEST_RUNNER_SECONDS = 840
 MOST_STARTS_PER_HOUR = 19
-FRAME_MODULES = ("records", "runner", "child", "meter", "fakes")
+FRAME_MODULES = ("records", "runner", "child", "meter", "pipeline", "fakes")
 INPUT_NAMES_A_CALLER_NEVER_SETS = re.compile(
     r"(publication|tenant|site|endpoint|bucket|origin|url|keyparameter|apikey|dryrun|apply|model|limit|cost|cap|budget|estimate|paid|timeout|command|startedby|requestedby|actorlabel|trigger|wake|facts)", re.IGNORECASE)
 

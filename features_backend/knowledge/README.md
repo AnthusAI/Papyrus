@@ -102,4 +102,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [Editors see what the knowledge runs cost on their own sign-in](parity-b05-runs.feature)
 - [An admin moves a corpus to and from the site's storage on their own sign-in](parity-b09-corpora.feature)
 - [An admin publishes a workstation run on their own sign-in](parity-b09.feature)
+- [An admin starts the site's knowledge run on their own sign-in](parity-knowledge-run-start.feature)
 <!-- /generated:chapter-features -->
