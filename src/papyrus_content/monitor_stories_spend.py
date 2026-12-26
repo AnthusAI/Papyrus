@@ -32,6 +32,7 @@ from decimal import Decimal
 from typing import Any, Callable, Mapping
 
 from . import spend_brake, spend_stop, unusual_cost
+from .policy_location import policy_owner_of
 # The submodules, not the package: the router's zip leaves agent_policy/__init__ out (infra/monitoring/build.py, ROUTER_EXCLUDED).
 from .agent_policy.run_gate import PolicyNotLocated, PolicyUnreadable, RunDecision, SiteCatalogue
 from .agent_policy.resolve import PolicyState
@@ -115,18 +116,18 @@ def site_policy_from_bucket(s3: Any) -> Callable[[Mapping[str, Any], Any], SiteP
     from .site_store import SiteStore
 
     def read(publication: Mapping[str, Any], client: Any) -> SitePolicy:
-        missing = [name for name in ("tenantId", "siteBucket") if not publication.get(name)]
+        owner = policy_owner_of(publication)
+        missing = [name for name, present in (("tenantId or policyOwner", owner), ("siteBucket", publication.get("siteBucket"))) if not present]
         if len(missing) == 2 and publication.get("publicationId"):
             return untenanted_site(str(publication["publicationId"]))
         if missing:
             raise PolicyNotLocated(f"The router publication {publication.get('publicationId')} names no {' and no '.join(missing)}, so its spend cannot be counted "
-                                   "against its site's budget and its monitor stories do not start. Add them to its routing entry (`papyrus monitors update <monitor> --routing`).")
-        tenant_id = str(publication["tenantId"])
+                                   "against its site's budget and its paid work does not start. Add them to its routing entry (`papyrus monitors update <monitor> --routing`).")
         try:
-            state = AgentPolicyStore(SiteStore(s3, publication["siteBucket"], SiteCatalogue(client))).read(tenant_id)
+            state = AgentPolicyStore(SiteStore(s3, publication["siteBucket"], SiteCatalogue(client))).read(owner)
         except Exception as error:
             raise PolicyUnreadable(f"The agent policy could not be read: {type(error).__name__}: {error}") from error
-        return SitePolicy(tenant_id, state)
+        return SitePolicy(owner, state)
 
     return read
 
