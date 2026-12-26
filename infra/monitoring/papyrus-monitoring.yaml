@@ -1287,21 +1287,11 @@ Resources:
           BEDROCK_SEARCH_MODEL: !If [HasBedrockSearchModel, !Ref BedrockSearchModel, !Ref AWS::NoValue]
           BIBLICUS_GROBID_URL: !If [HasEnrichmentGrobid, !Ref EnrichmentGrobidUrl, !Ref AWS::NoValue]
 
-  PrimeRubricLogGroup:
-    Type: AWS::Logs::LogGroup
-    Properties:
-      Tags:
-        - { Key: "anthus:account", Value: shared }
-        - { Key: "anthus:app", Value: papyrus }
-        - { Key: "anthus:cost-key", Value: shared/papyrus/ }
-      LogGroupName: /aws/lambda/papyrus-monitoring-prime-rubric
-      RetentionInDays: 30
-
   # The one door the sites' data API may open into the router's code: it can only prepare or send one publication's classifier rubric.
   # It runs the router's code and role, but its handler takes no task, so a site's grant to invoke it reaches nothing else the router does.
   PrimeRubricFunction:
     Type: AWS::Lambda::Function
-    DependsOn: PrimeRubricLogGroup
+    DependsOn: RouterLogGroup
     Properties:
       Tags:
         - { Key: "anthus:account", Value: shared }
@@ -1314,6 +1304,8 @@ Resources:
       MemorySize: 512
       Timeout: 170
       Role: !GetAtt RouterRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref RouterLogGroup
       Code:
         S3Bucket: !Ref CodeBucket
         S3Key: !Ref RouterCodeKey
@@ -1616,8 +1608,6 @@ Resources:
         Lets the router start a procedure for a publication's procedureTriggers by putting a wake on that site's wake queue (PPY-567bf9).
         It may look up and send to a queue named papyrus-<site>-agent-wakes.fifo in this account and region. It may not read or delete a
         message, may not reach a dead-letter queue, and no longer invokes the procedure runner.
-        It also holds the rubric preview function's right to write its own log group, because the router role is at its limit of attached
-        policies and its inline policies are near IAM's size limit.
       Roles: [!Ref RouterRole]
       PolicyDocument:
         Version: "2012-10-17"
@@ -1626,12 +1616,6 @@ Resources:
             Effect: Allow
             Action: [sqs:GetQueueUrl, sqs:SendMessage]
             Resource: !Sub "arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:papyrus-*-agent-wakes.fifo"
-          - Sid: PrimeRubricLogs
-            Effect: Allow
-            Action:
-              - logs:CreateLogStream
-              - logs:PutLogEvents
-            Resource: !Sub "${PrimeRubricLogGroup.Arn}:*"
 
   RouterEditorMembershipPolicy:
     Type: AWS::IAM::ManagedPolicy
