@@ -30,6 +30,12 @@ def links_in(text: str) -> list[str]:
 PICTURE = re.compile(r'\n[ \t]*!\[(?:\\.|[^\]\\])*\]\((?P<src>https://[^)\s]+)\s+"\d+x\d+"\)\s*$')
 
 
+def picture_line(block: str) -> str:
+    """The picture line that ends ``block``, or "" when the block has none."""
+    found = PICTURE.search(block)
+    return found.group(0).strip() if found else ""
+
+
 def picture_address(block: str) -> str:
     """The address of the picture line that ends ``block`` (the Story's cover, as ``roundup_picture.picture_of`` made it), or "" when the block has none."""
     found = PICTURE.search(block)
