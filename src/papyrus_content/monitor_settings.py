@@ -295,10 +295,10 @@ def prime_rubric(roster: Roster, caller: Caller, request: Mapping, invoke_prime_
     if answer.get("state") in ("needs_writing", "working"):
         if answer["state"] == "needs_writing":
             invoke_prime_rubric({"monitorId": monitor_id, "publicationId": own["publicationId"], "send": False, "write": True}, wait=False)
-        return {"monitor": monitor_id, "publication": own["publicationId"], "sent": False, "state": "writing", "hint": HINTS["prime-rubric-writing"]}
+        return {"monitor": monitor_id, "publication": own["publicationId"], "sent": False, "rubricState": "writing", "hint": HINTS["prime-rubric-writing"]}
     if send:
         _audit(roster, caller, monitor_id, "prime-rubric", None, {"outcome": answer.get("outcome"), "revision": answer.get("revision")}, request.get("reason"), ["primeRubric"])
-    return {"monitor": monitor_id, "publication": own["publicationId"], "sent": send, **{key: answer.get(key) for key in ("rubric", "characters", "fingerprint", "wouldSend", "outcome", "revision", "labOutcome", "state", "reason") if key in answer},
+    return {"monitor": monitor_id, "publication": own["publicationId"], "sent": send, **({"rubricState": answer["state"]} if "state" in answer else {}), **{key: answer.get(key) for key in ("rubric", "characters", "fingerprint", "wouldSend", "outcome", "revision", "labOutcome", "reason") if key in answer},
             "hint": HINTS["prime-rubric-send" if send else "prime-rubric"]}
 
 

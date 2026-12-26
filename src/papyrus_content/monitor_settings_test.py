@@ -380,7 +380,7 @@ def test_a_preview_that_needs_a_write_starts_it_in_the_background_once_and_answe
         calls.append((event, wait))
         return {"state": "needs_writing"} if wait else {}
     answer = handle(roster, who(("editor",)), "prime-rubric", {"id": "feed-mine"}, invoke_prime_rubric=invoke)
-    assert answer["state"] == "writing" and "again in a minute" in answer["hint"] and "rubric" not in answer
+    assert answer["rubricState"] == "writing" and "again in a minute" in answer["hint"] and "rubric" not in answer
     assert [wait for _, wait in calls] == [True, False] and calls[1][0]["write"] is True and calls[1][0]["send"] is False
 
 
@@ -392,4 +392,4 @@ def test_a_preview_while_a_write_is_running_starts_no_second_one(roster):
         calls.append(wait)
         return {"state": "working"}
     answer = handle(roster, who(("editor",)), "prime-rubric", {"id": "feed-mine"}, invoke_prime_rubric=invoke)
-    assert answer["state"] == "writing" and calls == [True]
+    assert answer["rubricState"] == "writing" and calls == [True]

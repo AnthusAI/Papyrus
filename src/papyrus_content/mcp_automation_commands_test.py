@@ -372,3 +372,37 @@ def test_monitors_run_mode_from_the_command_line_is_sent_as_a_list_of_modes():
 
     as_tool(PERSON, "monitors_run", {"id": "news-mom", "mode": "sections"}, staff(Client(MonitorsChange=changed)))
     assert sent[0]["modes"] == ["sections"]
+
+
+class SmallRoster:
+    ENDPOINT = "https://aaaaaaaaaaaaaaaaaaaaaaaaaa.appsync-api.us-east-1.amazonaws.com/graphql"
+
+    def __init__(self):
+        self.rows = {("feed-mine", "CONFIG#router"): {"publications": [{"publicationId": "mine", "appsyncEndpoint": self.ENDPOINT}]}}
+
+    def get(self, monitor_id, sk):
+        return self.rows.get((monitor_id, sk))
+
+    def put(self, monitor_id, sk, record):
+        self.rows[(monitor_id, sk)] = record
+
+
+def test_every_answer_of_monitors_prime_rubric_gets_through_the_adapter_and_is_not_shown_as_unavailable():
+    from . import monitor_settings
+
+    answers = {"ready": {"rubric": "Synthetic rubric for tests.", "characters": 27, "fingerprint": "abc", "wouldSend": True, "state": "ready"},
+               "no_rubric": {"rubric": "", "characters": 0, "fingerprint": "e3b0", "wouldSend": False, "state": "no_rubric"},
+               "sent": {"rubric": "r", "state": "sent", "outcome": "filled", "revision": 4},
+               "unchanged": {"rubric": "r", "state": "unchanged"},
+               "rubric_learned": {"rubric": "r", "state": "rubric_learned", "outcome": "hint", "revision": 5},
+               "needs_writing": {"state": "needs_writing"}, "working": {"state": "working"}}
+    for name, from_function in answers.items():
+        caller = monitor_settings.Caller(("admin",), SmallRoster.ENDPOINT, "person")
+        reply = monitor_settings.handle(SmallRoster(), caller, "prime-rubric", {"id": "feed-mine", "send": name in ("sent", "unchanged", "rubric_learned"), "reason": "why"},
+                                        invoke_prime_rubric=lambda event, wait=True, _answer=from_function: _answer)
+        assert "state" not in reply, name
+        client = Client(MonitorsChange=lambda variables, _reply=reply: answered("monitorsChange", _reply))
+        shown = as_tool(PERSON, "monitors_prime-rubric", {"id": "feed-mine"}, staff(client))
+        assert shown["publication"] == "mine" and ("rubricState" in shown) == ("state" in from_function), name
+        if name in ("needs_writing", "working"):
+            assert shown["rubricState"] == "writing" and "rubric" not in shown

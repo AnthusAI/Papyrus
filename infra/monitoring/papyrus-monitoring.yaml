@@ -1153,7 +1153,9 @@ Resources:
                 Action:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
-                Resource: !Sub "${RouterLogGroup.Arn}:*"
+                Resource:
+                  - !Sub "${RouterLogGroup.Arn}:*"
+                  - !Sub "${PrimeRubricLogGroup.Arn}:*"
               - Sid: FailedInvocations
                 Effect: Allow
                 Action: sqs:SendMessage
