@@ -275,8 +275,8 @@ Covers citation parsing, S3 key filters, stable message ids, GSI fields on statu
 updates, MIME archive copy/delete behavior, and scoped GraphQL loads (no full-table
 `listReferences` scans during processing).
 
-GitHub Actions workflow `.github/workflows/inbound-email-tests.yml` runs the same
-suite on pushes/PRs that touch inbound email code.
+The local gate runs the same suite on every pull request (`python-unit`), and the
+MIME classification test with the TypeScript tests (`amplify/functions/shared/email-submission.test.mjs`).
 
 ### Production checks
 
