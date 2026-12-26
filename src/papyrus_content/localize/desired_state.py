@@ -102,6 +102,14 @@ def requeue(client, record: dict[str, Any], *, run_key: str | None, reason: str,
     return True
 
 
+def taken_over(read_at_start: dict[str, Any] | None, latest: dict[str, Any] | None) -> bool:
+    """Whether someone else wrote the request while a run worked on it: the row is not as the run read it (its state, the time it was touched, the text it was written for).
+    Only a run writes its own request, so a change means a person or an import settled the translation meanwhile, and what the run made is not to replace it."""
+    if read_at_start is None or latest is None:
+        return False
+    return any(latest.get(name) != read_at_start.get(name) for name in ("state", "updatedAt", "runKey", "sourceContentHash"))
+
+
 def never_reported(record: dict[str, Any] | None, now: float) -> bool:
     """A request left ``started`` by a run that never reported back: it has not been touched for longer than the longest a run may take (the automation's own deadline, as
     ``automation_gate`` counts a run in flight) plus the grace. A run that is working puts its request back or ends it within that time, so nothing is working on this one."""
