@@ -84,9 +84,10 @@ def _opportunity_review(door, name, arguments, identity, dispatch):
 
 
 def announcement_write_door_operations() -> tuple[str, ...]:
+    from .announcements.learned_door import WRITE_OPERATIONS as LEARNED_WRITE_OPERATIONS
     from .announcements.review_handlers import DOOR_WRITE_OPERATIONS
 
-    return DOOR_WRITE_OPERATIONS
+    return (*DOOR_WRITE_OPERATIONS, *LEARNED_WRITE_OPERATIONS)
 
 
 PICTURE_OPERATIONS = ("image_candidate_add",)
@@ -246,6 +247,10 @@ def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | 
             payload, _, provenance = _declared(payload)   # the agent's declared provenance is recorded on the version it saves, beside the person whose session it runs in
             with editing_as(provenance):
                 return execute(name, payload, caller, guidelines_with_client(client, files))
+        from .announcements import learned_door
+
+        if name in (*learned_door.READ_OPERATIONS, *learned_door.WRITE_OPERATIONS):   # the learned rules page: an admin's, read and changed through the policy function (PPY-e705a8)
+            return execute(name, payload, caller, learned_door.handlers(client, files=files, environment=env, identity=identity))
         if door == "announcementsWrite":
             # A person's decision about a Delivery, which the person's own credential may not write (Delivery records are the pipeline's): the door checks who is
             # asking and writes with this function's role (announcements/review_handlers.door_write_handlers).

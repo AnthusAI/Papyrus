@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from behave import given, then, when
 
+from papyrus_content.command_registry import GRAMMAR, SYSTEM_READ
 from papyrus_content.staff_system import SystemSources
 
 ENVIRONMENT = ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_TENANT_ID", "PAPYRUS_SINGLE_PUBLICATION_BACKEND", "PAPYRUS_SITE_HOST", "PAPYRUS_CMS_AMPLIFY_APP_ID",
@@ -128,10 +129,12 @@ def nothing_read(context):
     assert context.amplify.calls == [] and context.table_reads == []
 
 
-@then("the help lists the stories group and not the system group")
-def help_groups(context):
+@then('the help lists "{words}" and none of the admin group\'s system reads')
+def help_lists_no_admin_read(context, words):
     text = context.answer["result"]["text"]
-    assert "  stories " in text and "  system " not in text, text
+    listed = {" ".join(line.split("  [")[0].split(" <")[0].split()) for line in text.splitlines() if "  [" in line}
+    admin_reads = {verb.words.removeprefix("system ") for verb in GRAMMAR if verb.noun == "system" and verb.lane == SYSTEM_READ}
+    assert words in listed and admin_reads and not listed & admin_reads, text
 
 
 @then('the answer is the error "wrong_tool" naming the read tool')

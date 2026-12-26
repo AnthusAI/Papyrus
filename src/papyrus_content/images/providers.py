@@ -38,10 +38,12 @@ class ProviderImage:
 
 
 class ProviderFailure(Exception):
-    """The provider refused or failed. ``code`` is ``provider_failed`` or ``provider_busy``."""
+    """The provider refused or failed. ``code`` is ``provider_failed`` or ``provider_busy``. ``nothing_charged``: the request was turned away before any picture was
+    made, so it cost nothing; otherwise what it cost is not known."""
 
-    def __init__(self, code: str, message: str, *, retryable: bool = True, retry_after_seconds: int | None = None):
+    def __init__(self, code: str, message: str, *, retryable: bool = True, retry_after_seconds: int | None = None, nothing_charged: bool = False):
         super().__init__(message)
+        self.nothing_charged = nothing_charged
         self.code, self.message, self.retryable, self.retry_after_seconds = code, message, retryable, retry_after_seconds
 
 
@@ -116,12 +118,12 @@ class OpenAIProvider:
             body["quality"] = request.quality
         status, headers, payload = self.post(self.endpoint, {"Authorization": f"Bearer {self.api_key()}"}, body)
         if status == 429:
-            raise ProviderFailure("provider_busy", "OpenAI is rate limiting image requests.", retry_after_seconds=int(headers.get("Retry-After") or 30))
+            raise ProviderFailure("provider_busy", "OpenAI is rate limiting image requests.", retry_after_seconds=int(headers.get("Retry-After") or 30), nothing_charged=True)
         if status >= 500:
             raise ProviderFailure("provider_failed", f"OpenAI answered {status}.")
         if status >= 400:
             message = (payload.get("error") or {}).get("message") or f"OpenAI answered {status}."
-            raise ProviderFailure("provider_failed", message, retryable=False)
+            raise ProviderFailure("provider_failed", message, retryable=False, nothing_charged=True)
         item = (payload.get("data") or [{}])[0]
         if not item.get("b64_json"):
             raise ProviderFailure("provider_failed", "OpenAI answered without a picture.", retryable=False)
@@ -136,6 +138,6 @@ def openai_from_environment() -> OpenAIProvider:
     def key() -> str:
         value = os.environ.get("OPENAI_API_KEY")
         if not value:
-            raise ProviderFailure("provider_failed", "OPENAI_API_KEY is not set.", retryable=False)
+            raise ProviderFailure("provider_failed", "OPENAI_API_KEY is not set.", retryable=False, nothing_charged=True)
         return value
     return OpenAIProvider(api_key=key)

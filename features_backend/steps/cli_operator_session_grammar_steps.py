@@ -20,6 +20,7 @@ for _path in (str(ROOT / "src"), str(ROOT)):
 from papyrus import cli  # noqa: E402
 from papyrus_content import cli_user_auth, grammar_cli, command_runner  # noqa: E402
 from papyrus_content.figures import design_system_cli, records  # noqa: E402
+from papyrus_content.parity import adapter as parity_adapter  # noqa: E402
 
 
 def _patch(context, target, name, value):
@@ -48,6 +49,7 @@ def ghost_site(context, host):
 def records_functions(context):
     context.wrapped = []
     _patch(context, grammar_cli, "_call_function", lambda verb, argv: context.wrapped.append((verb.words, list(argv))) or 0)
+    _patch(context, parity_adapter, "_function_of", lambda plan: lambda argv: context.wrapped.append((plan.words, list(argv))) or 0)   # a verb moved onto the caller's token
 
 
 @given("renewing a session is an error")

@@ -135,7 +135,7 @@ class FakeViewStore:
         self.table[sk] = deepcopy(prior or item)
         return deepcopy(self.table[sk])
 
-    def decision_times(self):
+    def decision_times(self, stop_reading_at=None):
         return ([r["decision"]["decidedAt"] for sk, r in sorted(self.table.items())
                  if sk.startswith("ROUTE#") and r.get("decision")], True)
 

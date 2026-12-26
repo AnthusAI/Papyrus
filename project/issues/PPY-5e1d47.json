@@ -10,9 +10,46 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "6b8fb68c-a9f6-4811-8a2e-7643d5d87bca",
+      "author": "unknown",
+      "text": "2026-12-25: the one thing it needs: two more timed new Stories on Machines on Machines, to show the time from saved to live on the site, with the numbers recorded here. PPY-ba8aca and PPY-42436a wait on PR 3079 going live.",
+      "created_at": "2026-12-25T09:45:34.451860Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-25"
+      }
+    },
+    {
+      "id": "a168b162-cc36-4768-9571-01d3eb9300ac",
+      "author": "unknown",
+      "text": "2026-12-25: the item-pages pass and Stories waited up to 27 minutes behind it on Machines on Machines. Cause: the 15-minute freshness sweep could never ask for a drain, because it acts for no tenant and scheduling stamped the task with the current tenant, which raised and was swallowed as papyrus_publish_drain_not_scheduled (seen 11:47 and 12:02 ET). A second factor: 18 page-refresh tasks held the lease almost back to back. Fixes: PR 3127 (sweep acts for the dedicated tenant, never drains unstamped on a shared stack, asks again for a paused pass after 2 minutes, wait log no longer reuses an old request) and PR 3128 (a Story waiting 5 minutes outranks a refresh, draft). Timed so far: 48276fdb 228 s, 075b3ec4 115.5 s. Stays open until a third Story appears on time after the release.",
+      "created_at": "2026-12-25T17:09:31.638807Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "story-wait-thread"
+      }
+    },
+    {
+      "id": "11620182-2a99-40be-a838-cb86493f8ebe",
+      "author": "unknown",
+      "text": "A new Story can wait up to 5 minutes behind a page refresh (PR 3128: a Story waiting 5 minutes or more outranks the refresh). Threshold stays as is; decide from the next timed Stories. PR 3151 puts back deferred refresh records that fell out of the queue.",
+      "created_at": "2026-12-25T20:44:06.107213Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "story-wait-thread"
+      }
+    }
+  ],
   "created_at": "2026-12-24T14:05:16.230729Z",
-  "updated_at": "2026-12-24T14:05:16.802530Z",
+  "updated_at": "2026-12-25T20:44:06.117220Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

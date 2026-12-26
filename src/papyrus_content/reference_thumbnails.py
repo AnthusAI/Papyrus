@@ -12,8 +12,9 @@ only that copy is published, so a reader's browser never contacts the platform a
 holds the result: the site path of the copy, or ``none`` when the platform has no thumbnail (recorded so nobody asks again). A network failure
 records nothing, so the next run tries again.
 
-Fetching happens in ``papyrus references capture-thumbnails`` (``references_thumbnails.py``), on a connection YouTube answers: nothing here is
-proven from a cloud address. This module holds the parts both the worker and the content-actions function use. Standard library and Pillow only.
+Fetching happens in ``papyrus references capture-thumbnails`` (``references_thumbnails.py``): on the caller's own connection from the command line, and
+in the staff door's function (``door_ops/b07_thumbnails.py``) for a hosted call. This module holds the parts the worker, the door and the
+content-actions function share. Standard library and Pillow only.
 """
 from __future__ import annotations
 
@@ -171,6 +172,11 @@ def read_picture(body: bytes, platform: str, source_url: str) -> Thumbnail:
             kind, (width, height) = picture.format, picture.size
     except Exception as error:  # noqa: BLE001 - Pillow raises several kinds for damaged files
         raise NoThumbnail("not a picture") from error
+    return checked_thumbnail(body, kind, width, height, platform, source_url)
+
+
+def checked_thumbnail(body: bytes, kind: str | None, width: int, height: int, platform: str, source_url: str) -> Thumbnail:
+    """The ``Thumbnail`` of a picture whose format and size are known. Raises ``NoThumbnail`` for a format we do not keep or a stand-in too narrow to be the video's."""
     if kind not in FORMATS:
         raise NoThumbnail(f"unsupported picture format {kind}")
     if width < MINIMUM_WIDTH.get(platform, DEFAULT_MINIMUM_WIDTH):

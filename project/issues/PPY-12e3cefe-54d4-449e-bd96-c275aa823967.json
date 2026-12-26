@@ -3,16 +3,101 @@
   "title": "Turn on the hygiene sweep on every site: lost-timer recovery has never run",
   "description": "The core hygiene agent was installed switched off by the release on 2026-12-15 on Machines on Machines, Anthus, Shipped and Threat Intelligence (checked read-only 2026-12-24; Distinctive Mark not checked, no connection), and has never run. So nothing has re-woken an overdue Delivery or a failed announce run, flagged a dead-letter queue or a failed deploy, or filled Today's hygiene line. Turn it on after PR 3000 is live (it keeps the sweep from waking any Delivery older than 48 hours that nobody approved, and adds the 48-hour announce recovery); first list, read-only, what the first sweep would do on each site and send it to the coordinator.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "a24b6604-9b23-4b58-ba2e-2ed6145db252",
+      "author": "unknown",
+      "text": "Ryan, 2026-12-24 17:04Z: \"Yes we need to continue the always-on agents architecture.\" (answering the coordinator's question about restarting it.) November's freeze is lifted for three steps only, in this order: (1) the cleanup (hygiene) agent, (2) the old start paths, (3) source intake and auto-accept. One shared piece of logic for every site, only settings differ; no change to an agreed design without asking; no web frontend work in the cloud. Step 1, started. State 2026-12-24: PR 3000 is live (6.52.0) and 6.52.1 fixed the notifications functions. Read-only first-sweep list for Machines on Machines sent to the coordinator and judged harmless (one flag on the old X thread draft 1222bfec; no wakes; nothing posted); Anthus, Threat Intelligence and Shipped lists sent too (nothing to do; Shipped's three old unreleased emails await a person and are skipped); Distinctive Mark not readable (connector expired). Enabling needs the automation record switched on and linked to a router publication, then the next production deploy creates the entry (sync-schedules ran by PR 3035 and 3043: one entry at a time, never erases siteUrls). Per site: list, then turn on, one site at a time, Machines on Machines first.",
+      "created_at": "2026-12-24T17:05:39.558830Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
+    },
+    {
+      "id": "0498697b-ed32-489c-9f9e-0e83a437ca35",
+      "author": "unknown",
+      "text": "2026-12-25: the cleanup sweep is on for Machines on Machines since Dec 24 and its first sweep is the 6:00 AM ET run today; the other four sites follow once that looks right (each site's list was read first: MoM expects one flag for the old X draft 1222bfec, Anthus and Threat Intelligence nothing, Shipped nothing because its three old hard-review emails are skipped). The one thing it needs: the check of that first sweep.",
+      "created_at": "2026-12-25T09:45:36.361948Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-25"
+      }
+    },
+    {
+      "id": "5a813b2d-c72a-4bcd-a642-bdeb1a540f47",
+      "author": "unknown",
+      "text": "The 6:00 AM ET Dec 25 run on Machines on Machines did nothing: outcome nothing, reason rung_off (hygiene's rung was off). It is not the first real sweep. The rung gets raised after the 7 AM newsletter, then one run; the other four sites wait for that. Today's line said clean meanwhile; fix is PR 3104 (draft).",
+      "created_at": "2026-12-25T11:22:21.829350Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-25"
+      }
+    },
+    {
+      "id": "9fe511f5-250a-4c89-b4db-2ac5977ae200",
+      "author": "unknown",
+      "text": "First real sweep on Machines on Machines: Dec 25, 10:07 AM ET (15:06Z) Run now at rung propose (policy version 12, release 6.56.0) ended asked / needs_a_person with one flag, for the old X draft 1222bfec (overdue since Dec 17), no wakes sent, nothing posted. Today reads 'Hygiene: 1 open flag for a person' and lists the overdue Delivery with its flag. Still to check: tomorrow's 6:00 AM ET run should be quiet (nothing new, no second flag for the same record and due time). Then the other four sites.",
+      "created_at": "2026-12-25T15:24:45.199191Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-25"
+      }
+    },
+    {
+      "id": "0949c873-01d2-4eeb-bf07-59881663a526",
+      "author": "unknown",
+      "text": "Plan, no changes made (2026-12-25): hygiene and agent policy on Threat Intelligence and Anth.us, which have no tenant.\n\n1. What PAPYRUS_TENANT_ID changes. Every function builds a tenant client: Item, PublishedItem, MediaAsset, PublishedMediaAsset and NewsroomSection get tenant-prefixed ids and index keys; about 55 more models get a tenantId, and lists go through the tenantId index, so every untenanted row becomes invisible to every reader. The site document starts publishing tenant_id, so the signed-in CLI and connector turn tenanted too. The runner sets the tenant for the agent's own child process and keys the policy by it.\n2. What would need stamping: all of those. The five prefixed models need `content adopt-tenant-data` (it re-keys each bare NewsroomSection by creating the prefixed row and deleting the bare one). The rest need `content backfill-tenant-id`. Row counts can't be read from the cloud. The M1 gets them from the read-only dry run of each command per site.\n3. Order that never hides content: none exists. Stamping hides a row from untenanted readers the moment it is written, and setting the variable hides unstamped rows from tenanted ones. There is no dual read. The window can be shortened (dry runs, stamp, set the variable and deploy right after), not removed. Undo is not built: the section re-key deletes the bare rows, and there is no reverse command.\n4. Better: let the policy and hygiene work on an untenanted dedicated stack. The site has one owner, so its policy can be keyed by the site's own id (the brand or publication id) with no tenant. Agent runs then write untenanted rows, which is what its readers list. Work: one resolver for \"who owns the policy\" used by the schedule check (it requires tenantId today), the runner's policy gate (UnlocatedPolicy when tenantId is missing), the budget, rung and listener commands (they refuse with no tenant), spend stop and unusual-cost. All shared logic, with a behaviour spec for each. About two PRs.\n5. Do the other agents run there today? By code, the runner needs tenantId and siteBucket on the wake, and a monitor agent gets them from its router publication entry, not from the site's variable. If the entry names a tenant, the run works but its child process writes rows stamped with that tenant, which an untenanted site's readers don't list. If it names none, every run fails with no_site_policy. I can't tell which from here. The M1 should read one recent ProcedureRun on each site (does it carry a tenantId?) and the router entry's tenantId.\n\nRecommendation: option 4. No live content is touched, the risk is in code that is tested first, and it keeps one owner per dedicated stack. Do not enable hygiene on those two sites until it and the item 5 check are done.\n",
+      "created_at": "2026-12-25T19:36:54.124887Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-25"
+      }
+    },
+    {
+      "id": "9a4868e8-da4f-44c0-8f32-6293948db1de",
+      "author": "unknown",
+      "text": "Update 2026-12-25 (live read by the M1): no agent has ever run on Anth.us or Threat Intelligence. All six Automations are disabled on both sites and carry no tenantId. Anth.us has no ProcedureRun rows; Threat Intelligence has two failed ones from October 19. Neither site has an item change feed function or any schedule entry. Their router entries name no tenantId or siteBucket on any monitor. Nothing live can break while this is built.\n\nPlan item 5 is therefore answered (they do not run today), and the untenanted support must also cover: the router's trigger check (validate_procedure_triggers refuses wakes with no tenantId or siteBucket), and the item change feed for a site with no tenant. Work list, in two draft PRs: part 1 (PR 3148) names the site as its own policyOwner in the schedule, the wake, the runner's policy gate, spend ledger and spend-stop timer, and Run now; part 2 covers the budget, rung and listener commands (an --owner flag when the client has no tenant), the spend brake, the router check and the feed. Only hygiene is switched on under Ryan's yes; the other five stay off unless he asks.\n",
+      "created_at": "2026-12-25T19:40:36.538784Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-25"
+      }
+    },
+    {
+      "id": "5ececc1a-04b0-47a4-b325-332082916f66",
+      "author": "unknown",
+      "text": "Dec 26, 6:00 AM ET (11:01Z) run on Machines on Machines, read only: ran once from the schedule at rung propose, ended asked / needs_a_person in 51 seconds, wrote nothing, sent no wakes, posted nothing. Today reads \"Hygiene: 1 open flag for a person\", the same single flag as Dec 25: the old X Delivery 1222bfec, overdue since Dec 17. No second flag for the same record and due time, and no deploy could-not-check flag. So the second sweep is quiet and right. Next: the other four sites, Shipped from its next deploy (the schedule step no longer stops on one agent, PR 3171), Anth.us and Threat Intelligence once 3148 (policy owner for a site with no tenant, merged) is released and their site records name policyOwner.\n",
+      "created_at": "2026-12-26T11:18:10.986426Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-26"
+      }
+    }
+  ],
   "created_at": "2026-12-24T05:36:56.784150Z",
-  "updated_at": "2026-12-24T05:36:56.785433Z",
+  "updated_at": "2026-12-26T11:18:11.000724Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

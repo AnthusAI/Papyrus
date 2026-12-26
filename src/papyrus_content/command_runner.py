@@ -272,6 +272,7 @@ from .story_reporting import working_rows
 from .story_public_mapping import PublicAddresses   # the public id and address beside the lineage id (PPY-1db4fe9c)
 from .mcp_story_writes import StaffStoryWrites
 from .navigation_commands import StaffNavigation   # CLI front end (PPY-6326a5 slice): sites list and today
+from .reference_pdf_attachment import StaffReferencePdfCommands
 from .mcp_reference_curation import StaffReferenceCuration, reference_progress   # references and knowledge (PPY-617c64, PPY-08bb30)
 from .mcp_knowledge import StaffKnowledge
 from .mcp_topics import StaffTopics   # PPY-5e07e7: topics model --dry-run
@@ -330,6 +331,7 @@ class StaffReads(
     StaffStoryWrites,
     StaffNavigation,
     StaffReferenceCuration,
+    StaffReferencePdfCommands,
     StaffKnowledge,
     StaffTopics,   # topics model --dry-run (PPY-5e07e7)
     StaffCoverage,   # what the newsroom already covers about a lead (PPY-1ef7bb)
@@ -1050,3 +1052,10 @@ class StaffReads(
 #: reviews list --kind: the three that are a review request's mode; publish-approval and handoff are read from who raised it and from the Assignments.
 KIND_MODES = {"flag": "flag", "soft-review": "soft_review", "hard-gate": "hard_gate"}
 
+
+# --- parity modules: the handlers of verbs moved onto the caller's token are put on the adapter, behind the role gate and with an audit record ---
+from .command_registry import PARITY as _PARITY  # noqa: E402
+from .parity import install_handlers as _install_parity_handlers  # noqa: E402
+
+_install_parity_handlers(StaffReads, _PARITY)
+# --- end parity modules ---

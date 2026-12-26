@@ -10,7 +10,7 @@ from . import grammar_cli, grammar_help, command_runner, mcp_tools, navigation_c
 from .cli_user_auth import SiteRequired
 from .command_grammar import CommandLineError, Run, parse_command, tokenize, usage_line
 from .command_registry import (
-    BY_PATH, CLI_GROUPS, GENERATED_CLI_ROUTES, GRAMMAR, GRAMMAR_CLI_ROUTES, OPERATOR_WRITE, Positional, Verb,
+    BY_PATH, CLI_GROUPS, GENERATED_CLI_ROUTES, GRAMMAR, GRAMMAR_CLI_ROUTES, OPERATOR_WRITE, PARITY, Positional, Verb,
 )
 from .navigation_commands import SiteEntry
 
@@ -309,7 +309,10 @@ def test_front_matter_file_fills_the_front_matter(monkeypatch, tmp_path):
     assert status == 2 and "Could not read the front matter" in err
 
 
-@pytest.mark.parametrize("route", sorted(GRAMMAR_CLI_ROUTES))
+ROUTES_OF_VERBS_RUN_THROUGH_THE_PARITY_ADAPTER = frozenset(verb.route for verb in GRAMMAR if verb.words in PARITY.declarations)   # their handlers answer {text, exitCode}; parity/A*_test.py proves both surfaces agree
+
+
+@pytest.mark.parametrize("route", sorted(GRAMMAR_CLI_ROUTES - ROUTES_OF_VERBS_RUN_THROUGH_THE_PARITY_ADAPTER))
 def test_cli_and_mcp_call_the_same_handler_with_the_same_arguments(monkeypatch, tmp_path, route):
     import shlex
 

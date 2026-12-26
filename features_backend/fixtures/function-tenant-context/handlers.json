@@ -1,12 +1,14 @@
 {
   "note": "Every function directory (scripts/generate-tenant-isolation-cases.ts readFunctions) is moved, exempt (it has no caller to take a tenant from, and says why) or pending. A pending function names the board sub-task of PPY-7dc463 that moves it, and the list only shrinks: a function leaves it in the PR that moves it.",
   "moved": [
+    "admin-operations",
     "agent-policy",
     "assignment-action",
     "category-action",
     "content-actions",
     "editorial-checks",
-    "newsroom-summary"
+    "newsroom-summary",
+    "staff-operations"
   ],
   "exempt": {
     "agent-health": "A scheduled health check (an EventBridge rate rule, amplify/agents/alarms.ts) that a dedicated stack alone deploys, with the agent resources its site names: it has no caller, takes no event input and reads only its own site's sparse attention index with its own role for its own site's metric; a shared stack has no agent resources and so no such function.",

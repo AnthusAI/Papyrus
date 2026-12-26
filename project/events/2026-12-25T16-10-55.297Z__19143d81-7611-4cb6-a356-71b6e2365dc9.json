@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "19143d81-7611-4cb6-a356-71b6e2365dc9",
+  "issue_id": "PPY-071c1d0c-cda1-45b4-a7ca-d693a996ae7b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T16:10:55.297Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "[GW7] Integration tooling and the written rule",
+    "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key GW7, phase 0, kind groundwork, parallel group P0-b.\n\nVerbs (0): \n\nMay touch: scripts/parity_integrate.py; scripts/parity_integrate_test.py; AGENTS.md (the auth row and the CLI/MCP rule); docs/operating-without-aws.md; docs/agent-briefs.md (the parity brief)\nMust not touch: src/papyrus_content/\n\nAcceptance: One command, python scripts/parity_integrate.py, run on an integration branch after merging group branches: removes wrapped entries that a parity module now replaces, regenerates the command docs and the feature chapter pages, checks that every ledger file left belongs to an open item and lowers the ceiling, and prints the verbs moved. Run twice it changes nothing. AGENTS.md says in one place: a new command is declared once and is on both surfaces; local, machine and break-glass are the only exceptions and each needs a ledger entry; group branches never touch the shared files listed in the brief.\n\nRisk: None.\nDepends on: GW1, GW2",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity",
+      "phase-0"
+    ]
+  }
+}

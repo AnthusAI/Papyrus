@@ -21,6 +21,19 @@ def record(**changes):
     return au.read_record(fx.automation_row(**changes))
 
 
+def test_a_client_for_no_tenant_refuses_to_create_a_row_on_a_site_whose_automations_belong_to_a_tenant():
+    client = FakeAuthoringClient({"Automation": [{**fx.automation_row(id="hygiene"), "tenantId": "anthus"}]})
+    with pytest.raises(AutomationError, match="belong to the tenant anthus.*PAPYRUS_TENANT_ID=anthus"):
+        au.create_automation(client, FIELDS, actor="a")
+    assert client.write_calls() == []
+
+
+def test_a_client_for_no_tenant_still_creates_a_row_on_a_site_with_no_tenant():
+    client = FakeAuthoringClient({"Automation": [fx.automation_row(id="hygiene")]})
+    au.create_automation(client, FIELDS, actor="a")
+    assert [c for c in client.write_calls()] == [("create", "Automation", "distinctive.ttab")]
+
+
 # --- the record rules ------------------------------------------------------------------------------------
 
 
@@ -711,3 +724,67 @@ def test_the_download_slots_of_many_attachments_are_asked_for_side_by_side():
     assert list(slots) == ["a-1", "a-2"] and slots["a-2"]["downloadUrl"] == "u-a-2"
     assert sorted(asked) == ["a-1", "a-2"], "each attachment once"
     assert client.create_model_attachment_downloads([]) == {}
+
+
+SITE_ENVIRONMENT = {"PAPYRUS_AGENT_PUBLICATION_ID": "anth-us", "PAPYRUS_GRAPHQL_ENDPOINT": "https://abcdefghijklmnopqrstuvwxyz.appsync-api.us-east-1.amazonaws.com/graphql",
+                    "PAPYRUS_TENANT_ID": "anth-us", "PAPYRUS_SITE_BUCKET": "anth-us-bucket"}
+
+
+def hygiene_record(enabled=True):
+    return au.read_record(scheduled_agent_row(enabled, {}))
+
+
+def test_run_now_is_offered_for_a_site_wide_agent_with_a_schedule_and_no_monitor():
+    assert hygiene_record()["runNow"]["available"] is True
+
+
+def test_run_now_of_a_site_wide_agent_starts_the_run_from_the_deploys_site_and_writes_no_monitor_row(monkeypatch):
+    for name, value in SITE_ENVIRONMENT.items():
+        monkeypatch.setenv(name, value)
+    started = []
+    result = au.run_now(hygiene_record(), reader=None, writer=None, invoke=started.append, actor="operator")
+    [request] = started
+    assert result["started"] is True
+    assert (request["publicationId"], request["tenantId"], request["siteBucket"]) == ("anth-us", "anth-us", "anth-us-bucket")
+    assert request["trigger"]["kind"] == "manual" and request["trigger"]["automationId"] == "hygiene" and "monitorId" not in request["trigger"]
+
+
+def test_run_now_of_a_site_wide_agent_still_sends_the_sites_model_key_parameter_until_the_site_record_is_required(monkeypatch):
+    for name, value in SITE_ENVIRONMENT.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("PAPYRUS_OPENAI_KEY_PARAMETER", "/amplify/shared/app/OPENAI_API_KEY")
+    started = []
+    au.run_now(hygiene_record(), reader=None, writer=None, invoke=started.append, actor="operator")
+    assert started[0]["openaiKeyParameter"] == "/amplify/shared/app/OPENAI_API_KEY"
+
+
+def test_run_now_of_a_site_wide_agent_says_what_the_deploy_does_not_name(monkeypatch):
+    for name in SITE_ENVIRONMENT:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PAPYRUS_AGENT_PUBLICATION_ID", "anth-us")
+    with pytest.raises(AutomationError, match="does not name appsyncEndpoint, siteBucket"):
+        au.run_now(hygiene_record(), reader=None, writer=None, invoke=lambda request: None, actor="operator")
+
+
+def test_run_now_of_a_switched_off_site_wide_agent_is_refused():
+    with pytest.raises(AutomationError, match="disabled"):
+        au.run_now(hygiene_record(enabled=False), reader=None, writer=None, invoke=lambda request: None, actor="operator")
+
+
+def scheduled_agent_row(enabled, config):
+    row = fx.automation_row()
+    row.update(id="hygiene", title="hygiene", procedureKey="operations_hygiene", enabled=enabled, trigger=json.dumps({"kind": "schedule", "config": config}),
+               definition=json.dumps({"wakes": {"schedule": {"cron": "0 6 * * *", "timeZone": "America/New_York"}}}), inputTemplate=json.dumps({}))
+    return row
+
+
+def test_a_site_with_no_tenant_names_itself_as_the_policy_owner_of_its_run_now(monkeypatch):
+    for name in ("PAPYRUS_TENANT_ID", "PAPYRUS_SITE_BUCKET"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr("papyrus_content.env.storage_bucket_from_amplify_outputs", lambda filepath=None: "anth-us-bucket")
+    monkeypatch.setenv("PAPYRUS_AGENT_PUBLICATION_ID", "anth-us")
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://abcdefghijklmnopqrstuvwxyz.appsync-api.us-east-1.amazonaws.com/graphql")
+    site = au.site_publication_from_environment(__import__("os").environ)
+    assert "tenantId" not in site and site["policyOwner"] == "anth-us"
+    monkeypatch.setenv("PAPYRUS_TENANT_ID", "anth-us")
+    assert "policyOwner" not in au.site_publication_from_environment(__import__("os").environ)

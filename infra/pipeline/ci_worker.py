@@ -36,6 +36,7 @@ import time
 from pathlib import Path
 from typing import Callable, Mapping
 
+import ci_failure_comment
 import ci_queue
 import ci_run_guard
 import ci_status
@@ -99,6 +100,7 @@ class SuiteRunner:
         # The suite's temp directory is inside the run's folder, so that deleting the folder deletes all it left. /tmp is short: a socket path has 104 bytes.
         self.base = base or Path("/tmp").resolve()
         self.logs = logs
+        self.last_logs: Path | None = None  # the folder the last run's logs were kept in (the worker reads it to comment on a failure)
 
     def _prepare(self, pr: PullRequest, worktree: Path) -> str | None:
         """Check the test merge commit out. Returns why it could not."""
@@ -152,6 +154,7 @@ class SuiteRunner:
                 tree.stop(reap=process.poll)
             kept = ci_run_guard.keep_logs(scratch, f"pr-{pr.number}-{pr.head_sha[:9]}", self.logs)
             ci_run_guard.remove_run_folder(scratch, self.root)
+            self.last_logs = kept
             if kept:
                 print(f"logs of #{pr.number}: {kept}", flush=True)
 
@@ -169,6 +172,17 @@ class Worker:
 
     def _post_pending(self, sha: str, text: str) -> None:
         ci_queue.post_pending(self.github, sha, text, {}, self.names)
+
+    def _comment(self, pr: PullRequest, report: dict | None, why: str, failed: bool) -> None:
+        """Keep the pull request's one failure-summary comment up to date. Never part of the verdict: any trouble is printed and the statuses stand."""
+        try:
+            logs = getattr(self.runner, "last_logs", None)
+            if failed:
+                ci_failure_comment.post(self.github, pr.number, ci_failure_comment.summarise(logs, report, pr.head_sha, why))
+            else:
+                ci_failure_comment.post(self.github, pr.number, ci_failure_comment.passed_text(pr.head_sha), create=False)
+        except Exception as error:  # noqa: BLE001  (a comment that cannot be written must never change a result)
+            print(f"could not update the failure comment on #{pr.number}: {str(error)[:200]}", flush=True)
 
     def _mark(self) -> ci_queue.Board:
         board = ci_queue.read_board(self.github, self.repo, self.names, self.lease.book)
@@ -259,11 +273,13 @@ class Worker:
         if report is None:
             ended = why.startswith((ci_run_guard.STALLED, ci_run_guard.TOO_LONG))
             self._post(pr.head_sha, "failure", f"the run was ended, {why}" if ended else f"the suite could not run: {why}")
+            self._comment(pr, None, why, True)
             return f"failed #{pr.number}: {why}"
         posted, left_out = ci_status.post_all(self.repo, pr.head_sha, report, post=lambda repo, sha, status: self.github.send(
             "POST", f"statuses/{sha}", state=status.state, context=self.names[status.context], description=status.description))
         for reason in left_out:  # a check with a missing group is never green: say so
             self._post(pr.head_sha, "failure", f"the run left out groups: {reason}")
+        self._comment(pr, report, "", any(g.get("result") != "pass" for g in report.get("groups", [])) or bool(left_out))
         return f"ran #{pr.number}: " + ", ".join(f"{self.names[s.context]} {s.state}" for s in posted)
 
 

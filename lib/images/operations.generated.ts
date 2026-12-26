@@ -58,6 +58,7 @@ export type ImageOperationName =
   | "announcements_retry"
   | "announcements_opportunities_search"
   | "announcements_scheduled"
+  | "announcements_missed"
   | "announcements_review_show"
   | "announcements_review_set"
   | "announcements_delivery_review_set"
@@ -109,6 +110,9 @@ export type ImageOperationName =
   | "stories_link_related"
   | "stories_link_concepts"
   | "stories_record_review"
+  | "announcements_compose"
+  | "announcements_assemble_issue"
+  | "announcements_deliver"
   | "stories_complete_step"
   | "stories_open_assignment"
   | "stories_record_research"
@@ -1751,6 +1755,30 @@ export type AnnouncementsScheduledResult = {
   next?: string | null;
 };
 
+/** The Stories that meet an announcement rule and have no Delivery a day after they could be announced. Lists only: it wakes nothing and posts nothing. */
+export type AnnouncementsMissedInput = {
+  /** How far back to look, in days; 14 when left out. */
+  days?: number;
+  /** How long a Story may wait with no Delivery before it is listed, in hours; 24 when left out. */
+  quietHours?: number;
+};
+
+export type AnnouncementsMissedResult = {
+  /** The start of the window. */
+  since: string;
+  missed: ({
+    story: string;
+    title: string;
+    stars?: number;
+    channel: string;
+    /** The rule that matches and that nothing stops it. */
+    words: string;
+    becameAnnounceableAt?: string | null;
+    /** The command that explains this Story. */
+    command: string;
+  })[];
+};
+
 /** Show the publication's announcement review and each override, and what a channel and kind would get. */
 export type AnnouncementsReviewShowInput = {
   /** Narrow to one channel, such as linkedin. */
@@ -2459,6 +2487,16 @@ export type AnnouncementsExplainResult = {
     /** The matching rule in words, such as Matched the rule for posts: 4 stars or more. */
     ruleWords?: string;
   }[];
+  /** The Story's announce or newsletter runs that failed and still need a person, newest first. A Story that qualifies and has none announced may have one of these. */
+  runsThatNeedAPerson?: ({
+    runId: string;
+    responsibility: string;
+    outcome: string;
+    reason?: string | null;
+    at?: string | null;
+    error?: string | null;
+    command: string;
+  })[];
   /** The Delivery asked about. */
   delivery?: string;
   recorded?: boolean;
@@ -3026,6 +3064,40 @@ export type StoriesRecordReviewResult = {
   version: string;
   hold: boolean;
   verdict?: string;
+};
+
+/** Compose a Story's announcements as the announce agent does: one Announcement for the Story and one Delivery for each channel and list that qualifies, written as a draft or as ready by the review rule. Nothing is written below the rung prepare. */
+export type AnnouncementsComposeInput = {
+  /** The lineage id of the Story. */
+  story: string;
+  version?: string;
+  change?: string;
+};
+
+export type AnnouncementsComposeResult = {
+  story: string;
+  announcement?: string | null;
+  created?: boolean;
+};
+
+/** Fill the coming issue of each periodic list from the Stories that qualified since the list's last sent issue, as the newsletter assembler does: the issue's Delivery and its working document, as a draft. It never approves, locks or sends. */
+export type AnnouncementsAssembleIssueInput = {
+  story?: string;
+  change?: string;
+};
+
+export type AnnouncementsAssembleIssueResult = {
+  lists: Record<string, unknown>[];
+};
+
+/** Hand to its channel a Delivery that is due and already allowed to go by its own review (approved, or the soft review's silence at the lock time), and write the attempt on it. A Delivery that is not allowed to go is not handed over. */
+export type AnnouncementsDeliverInput = {
+  delivery: string;
+};
+
+export type AnnouncementsDeliverResult = {
+  delivery: string;
+  state?: string;
 };
 
 /** Mark one step of a Story's checklist done, as this agent, with the findings note the step needs. The checklist's own rules apply: the records close a step they prove. */
@@ -3713,6 +3785,7 @@ export interface ImageOperations {
   announcements_retry: { input: AnnouncementsRetryInput; result: AnnouncementsRetryResult };
   announcements_opportunities_search: { input: AnnouncementsOpportunitiesSearchInput; result: AnnouncementsOpportunitiesSearchResult };
   announcements_scheduled: { input: AnnouncementsScheduledInput; result: AnnouncementsScheduledResult };
+  announcements_missed: { input: AnnouncementsMissedInput; result: AnnouncementsMissedResult };
   announcements_review_show: { input: AnnouncementsReviewShowInput; result: AnnouncementsReviewShowResult };
   announcements_review_set: { input: AnnouncementsReviewSetInput; result: AnnouncementsReviewSetResult };
   announcements_delivery_review_set: { input: AnnouncementsDeliveryReviewSetInput; result: AnnouncementsDeliveryReviewSetResult };
@@ -3764,6 +3837,9 @@ export interface ImageOperations {
   stories_link_related: { input: StoriesLinkRelatedInput; result: StoriesLinkRelatedResult };
   stories_link_concepts: { input: StoriesLinkConceptsInput; result: StoriesLinkConceptsResult };
   stories_record_review: { input: StoriesRecordReviewInput; result: StoriesRecordReviewResult };
+  announcements_compose: { input: AnnouncementsComposeInput; result: AnnouncementsComposeResult };
+  announcements_assemble_issue: { input: AnnouncementsAssembleIssueInput; result: AnnouncementsAssembleIssueResult };
+  announcements_deliver: { input: AnnouncementsDeliverInput; result: AnnouncementsDeliverResult };
   stories_complete_step: { input: StoriesCompleteStepInput; result: StoriesCompleteStepResult };
   stories_open_assignment: { input: StoriesOpenAssignmentInput; result: StoriesOpenAssignmentResult };
   stories_record_research: { input: StoriesRecordResearchInput; result: StoriesRecordResearchResult };
@@ -3845,6 +3921,7 @@ export const IMAGE_OPERATIONS = {
   announcements_retry: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements retry" },
   announcements_opportunities_search: { effect: "spend", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements opportunities search" },
   announcements_scheduled: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements scheduled list" },
+  announcements_missed: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements missed list" },
   announcements_review_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements review show" },
   announcements_review_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements set-review" },
   announcements_delivery_review_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements set-delivery-review" },
@@ -3896,6 +3973,9 @@ export const IMAGE_OPERATIONS = {
   stories_link_related: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories related link" },
   stories_link_concepts: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories concepts link" },
   stories_record_review: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
+  announcements_compose: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus images (no command offers it yet)" },
+  announcements_assemble_issue: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus images (no command offers it yet)" },
+  announcements_deliver: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus images (no command offers it yet)" },
   stories_complete_step: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories steps complete" },
   stories_open_assignment: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus assignments create" },
   stories_record_research: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus assignments apply-research-packet" },

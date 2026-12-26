@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Mapping
 
-from . import spend_ledger
+from . import spend_estimates, spend_ledger
 
 TAIL_PROBABILITY = 0.001   # "far outside the distribution": one run in a thousand from the same history lands above the bound
 FEWEST_EARLIER_RUNS = 2   # a standard deviation needs two values
@@ -165,16 +165,20 @@ def raise_cost_flag(client: Any, spend: Mapping[str, Any], run_id: str, judgemen
         request_id=flag_id(run_id))
 
 
-def spend_for_run(*, tenant_id: str, responsibility: str | None, document: Mapping[str, Any], cost_usd: Any, calls: int, unpriced_calls: int) -> dict[str, Any] | None:
+def spend_for_run(*, tenant_id: str, responsibility: str | None, document: Mapping[str, Any], cost_usd: Any, calls: int, unpriced_calls: int,
+                  estimated_usd: Any = None) -> dict[str, Any] | None:
     """What the ledger needs to count one run, whoever ran it (the procedure runner, the monitoring router's monitor stories): the site, the agent that made
     it, the budget period of the site's policy, the model calls with their cost, and the owner's per-run budget for the agent
     (``agents.<responsibility>.budgetUsdPerRun``, which only flags). None when the run made no model call. A site with no budget in its policy is counted by
-    the month."""
+    the month. ``estimated_usd`` is what the calls with no price count as (``model_cost.estimate_cost``); a caller that does not say has them counted at the
+    set estimate of a model call, so an unknown cost is never nothing."""
     if not calls:
         return None
+    if estimated_usd is None:
+        estimated_usd = float(spend_estimates.estimated_usd(spend_estimates.MODEL_CALL) * unpriced_calls)
     site, agent = document.get("site") or {}, (document.get("agents") or {}).get(responsibility or "") or {}
     return {"tenantId": tenant_id, "responsibility": responsibility, "period": (site.get("budget") or {}).get("period", "month"), "costUsd": cost_usd,
-            "calls": calls, "unpricedCalls": unpriced_calls, "budgetUsdPerRun": agent.get("budgetUsdPerRun")}
+            "estimatedUsd": estimated_usd, "calls": calls, "unpricedCalls": unpriced_calls, "budgetUsdPerRun": agent.get("budgetUsdPerRun")}
 
 
 def _positive_number(value: Any) -> float | None:
@@ -203,7 +207,7 @@ def watch_run(table: Any, client: Any, result: Mapping[str, Any], *, moment: dat
     over_budget = budget_usd_per_run is not None and cost_usd > budget_usd_per_run
     flag = raise_cost_flag(client, spend, run_id, judgement, budget_usd_per_run) if judgement.unusual or over_budget else None
     counted = spend_ledger.record_run(table, tenant_id=spend["tenantId"], responsibility=responsibility, run_id=run_id, period=spend["period"],
-                                      cost_usd=spend.get("costUsd"), calls=spend["calls"], unpriced_calls=spend.get("unpricedCalls", 0),
+                                      cost_usd=Decimal(str(spend.get("costUsd") or 0)) + Decimal(str(spend.get("estimatedUsd") or 0)), calls=spend["calls"], unpriced_calls=spend.get("unpricedCalls", 0),
                                       moment=moment or datetime.now(timezone.utc), add_to_history=fully_priced)
     decided = {"runId": run_id, "responsibility": responsibility, "counted": counted, **judgement.as_dict(), "budgetUsdPerRun": budget_usd_per_run,
                "overBudget": over_budget, "flag": flag.get("id") if flag else None}

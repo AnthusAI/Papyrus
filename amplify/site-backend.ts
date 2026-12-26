@@ -47,6 +47,7 @@ import { addCliRemoteLogin, planCliEnrollment, planCliRemoteLogin } from "./cli-
 import { addMcpOAuth, planMcpOAuth } from "./mcp-oauth/resource";
 import { addMcpStaffClient, assertDistinctMcpClients, planMcpStaffClient } from "./auth/mcp-staff-client";
 import { wireImageRounds } from "./mcp-tools/image-rounds";
+import { allowProcedureChecking } from "./mcp-tools/procedure-check";
 import { addMcpTools, mcpSiteSettingsFiles, mcpToolsOutput, readerPublication, storageUploadOrigin } from "./mcp-tools/resource";
 import { papyrusVersion } from "./functions/shared/python-bundle";
 import { storyPublicationRequestsAvailable, wireMcpStoryTables } from "./mcp-tools/story-availability";
@@ -58,7 +59,8 @@ import { enableItemStream } from "./agents/item-change-feed";
 import { allowChangeFeedRelay, enableFeedStreams, STORY_SOURCE_TABLES } from "./agents/change-feeds";
 import { FEED_STREAM_VIEW, planFeeds, tableStream, type FeedTable, type StreamReaderId } from "./agents/stream-readers";
 import { addAgentsStack } from "./agents/stack";
-import { isBootstrapStage, resolveExcludedModelGroups } from "./data/schema";
+import { AGENT_RUNTIME_OUTPUT, agentRuntimeOutput } from "./agents/runtime-output";
+import { firstDeployDoorsNotice, isBootstrapStage, resolveExcludedModelGroups } from "./data/schema";
 import { editorialChecks } from "./functions/editorial-checks/resource";
 import { automationView } from "./functions/automation-view/resource";
 import { imageService, setSiteFilesForImageServiceBundle } from "./functions/image-service/resource";
@@ -72,6 +74,9 @@ import { wireAnnouncements } from "./functions/announcements/wire";
 import { ADMIN_AGENT_POLICY_GRANT_STACK_NAME, ADMIN_AGENT_POLICY_GROUP, addAdminAgentPolicyGrant } from "./agents/admin-policy-grant";
 import { agentPolicy } from "./functions/agent-policy/resource";
 import { wireAgentPolicy } from "./functions/agent-policy/wire";
+import { adminOperations, staffOperations } from "./staff-operations/resource";
+import { resolveKnowledgeRunLedger } from "./staff-operations/knowledge-run-ledger";
+import { wireStaffOperations } from "./staff-operations/wire";
 import { proposalActions } from "./functions/proposal-actions/resource";
 import { wireProposalActions } from "./functions/proposal-actions/wire";
 import { monitoringView } from "./functions/monitoring-view/resource";
@@ -207,8 +212,13 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     throw new Error("The CLI signs in on the Prospectus federation client, which is Google-only, so it cannot be enabled when Google sign-in is disabled.");
   }
   const cliFederationCallbackUrls = cliFederationClientCallbackUrls(featureFlags.cliOnFederationClient, process.env);
+  const excludedModelGroups = resolveExcludedModelGroups(site.excludeModelGroups, process.env);
+  const firstDeployDoorsNoticeLine = firstDeployDoorsNotice(excludedModelGroups);
+  if (firstDeployDoorsNoticeLine) console.log(firstDeployDoorsNoticeLine);
+  const serverDoorsIncluded = !excludedModelGroups.includes("serverDoors");
   const backend = defineBackend({
     ...pluginFunctions,
+    ...(serverDoorsIncluded ? { adminOperations, staffOperations } : {}),
     agentPolicy,
     announcements,
     assignmentAction,
@@ -218,7 +228,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     contentActions,
     editorialChecks,
     imageService,
-    data: defineSiteData(pluginDefinitions, resolveExcludedModelGroups(site.excludeModelGroups, process.env)),
+    data: defineSiteData(pluginDefinitions, excludedModelGroups),
     knowledgeQuery,
     manageUserRole,
     monitoringView,
@@ -613,6 +623,9 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // Historical renditions are built from this site's stored originals. The projector can
   // distinguish a missing rendition from an existing object it lacks permission to read.
   contentActionsLambda.addToRolePolicy(new PolicyStatement({ actions: ["s3:GetObject"], resources: [mediaObjectArn] }));
+  // The gated write door (agentGatedWrite) reads the live agent policy, `tenants/<tenant>/site/agents/<version>.json`, before it makes an agent run's write. Read only: the policy
+  // is changed only through the agent-policy function.
+  contentActionsLambda.addToRolePolicy(new PolicyStatement({ actions: ["s3:GetObject"], resources: [`${storageBucket.bucketArn}/tenants/*/site/agents/*`] }));
   contentActionsLambda.addToRolePolicy(new PolicyStatement({
     actions: ["s3:ListBucket"], resources: [storageBucket.bucketArn],
     conditions: { StringLike: { "s3:prefix": ["media/*", "newsroom/spimes/media/*", "newsroom/spimes/snapshots/*"] } },
@@ -1083,6 +1096,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   backend.addOutput({
     custom: {
       publicForms: { endpoint: publicFormsEndpoint },
+      ...(featureFlags.agents && tenancyMode !== "shared" ? { [AGENT_RUNTIME_OUTPUT]: agentRuntimeOutput(siteBackendIdentity.brandId, site.agents?.openAiKeyParameter, { openai: imageKeyParameter }) } : {}),
       ...(mcpOAuth ? { mcpOAuth: { ...mcpOAuth, ...(mcpStaffProvider && mcpStaffClient ? { staff: { clientId: mcpStaffProvider.clientId, redirectUri: mcpStaffProvider.redirectUri, authorizeEndpoint: cognitoAuthorizeEndpoint(backend.auth.stack) } } : {}) } } : {}),
       // The draft preview loads the site's stylesheets, fonts and pictures from the site's public origin, and pictures not yet public from the storage bucket's preview addresses.
       ...(mcpTools ? { mcpTools: mcpToolsOutput(mcpTools, process.env, storageUploadOrigin(storageBucket.bucketName, Stack.of(storageBucket).region, Stack.of(storageBucket).urlSuffix), [...(s3ProjectionPublication?.environment.PAPYRUS_SITE_PUBLIC_URL ? [s3ProjectionPublication.environment.PAPYRUS_SITE_PUBLIC_URL] : []), storageUploadOrigin(storageBucket.bucketName, Stack.of(storageBucket).region, Stack.of(storageBucket).urlSuffix)]) } : {}),
@@ -1163,6 +1177,14 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
       if (mcpStaffClient) imageLambda.addEnvironment("CURATION_MCP_CLIENT_ID", mcpStaffClient.ref);
     });
   wireProposalActions(backend);
+  // The two server doors, with the rights amplify/staff-operations/grants lists and nothing else. A shared stack's doors are left without any and answer that they are not available.
+  if (serverDoorsIncluded && tenancyMode !== "shared") {
+    wireStaffOperations(backend, {
+      brandId: siteBackendIdentity.brandId, tenantId: backendTenantId, bucketName: storageBucket.bucketName, bucketArn: storageBucket.bucketArn,
+      monitoringTableName: (process.env.PAPYRUS_MONITORING_TABLE_NAME ?? "").trim(),
+      knowledgeRunLedger: resolveKnowledgeRunLedger(),
+    });
+  }
   // Announcements are off until the owner turns them on; the parameters and the lease are per site (the brand id names the site).
   wireAnnouncements(backend, siteBackendIdentity.brandId, tenancyMode !== "shared" && Boolean(backendTenantId));
   // Every always-on agent resource is in the one `agents` stack, which the first deploy of a new site leaves out (amplify/agents/stack.ts).
@@ -1170,9 +1192,13 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // with a tenant id only: a shared stack's rows carry tenants it does not act for, and the listener index is one site's document.
   const bootstrapStage = isBootstrapStage(process.env);
   const agentsEnabled = featureFlags.agents;
+  if (agentsEnabled && !site.agents?.openAiKeyParameter) {
+    console.warn("WARNING: agents are on and agents.openAiKeyParameter is not set in the site's backend configuration, so the wakes the feeds send carry no model key, and an agent that calls the OpenAI model (copy-edit, finish, a site's own agents) will fail with an invalid key. Set it to the name of the SSM parameter that holds the site's model key.");
+  }
   // `papyrus images generate` over the connector (PPY-8ea845): the tools function records the round and puts one wake on the site's wake queue; the runner makes the pictures with the key it reads itself.
   // The function gets permission to send to its own site's queue and the NAME of each provider's key parameter, never a key. A site with agents off or on a shared stack has no queue, so it is not offered.
   if (mcpTools && agentsEnabled && tenancyMode !== "shared") wireImageRounds(mcpTools.fn, siteBackendIdentity.brandId, { openai: imageKeyParameter });
+  if (mcpTools && agentsEnabled && tenancyMode !== "shared") allowProcedureChecking(mcpTools.fn);
   const { feedsRun, itemStream: itemStreamWanted } = itemStreamPlan({ agentsEnabled, tenancyMode, tenantId: backendTenantId, bootstrapStage });
   const itemStreamArn = itemStreamWanted ? enableItemStream(backend) : undefined;
   // The change feeds of the other tables (slice B3) follow the same rule, and no table gets a third stream reader: the readers that exist on each stream are counted
@@ -1311,6 +1337,11 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     const agentPolicyLambda = backend.agentPolicy.resources.lambda as LambdaFunction;
     contentActionsLambda.addEnvironment("PAPYRUS_AGENT_POLICY_FUNCTION", agentPolicyLambda.functionName);
     contentActionsLambda.addToRolePolicy(new PolicyStatement({ actions: ["lambda:InvokeFunction"], resources: [agentPolicyLambda.functionArn] }));
+    // The learned rules page changes the rules through the image service function's announcements door, which sends each change to the agent-policy function with the identity it was called with
+    // (announcements/learned_door.py): the function may invoke that one function and nothing else, and the function still checks the admin group on the identity it is given.
+    const imageServiceLambda = backend.imageService.resources.lambda as LambdaFunction;
+    imageServiceLambda.addEnvironment("PAPYRUS_AGENT_POLICY_FUNCTION", agentPolicyLambda.functionName);
+    imageServiceLambda.addToRolePolicy(new PolicyStatement({ actions: ["lambda:InvokeFunction"], resources: [agentPolicyLambda.functionArn] }));
   }
   wirePlugins(backend, plugins, contentActionsLambda, s3ProjectionPublication !== undefined);
   if (feedStreams !== undefined) {

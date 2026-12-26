@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "f1371c55-8da2-42ed-9af0-166923ce7e45",
+  "issue_id": "PPY-2ade6a5c-acb3-4453-97d4-617ed51156bf",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-25T15:37:22.434Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Audit and move into one adapter: item origin value, the context_<publicationId> cluster text, output names <publication>-relevance, Section classifier ids section-fit-<id>. Names only, no meaning: Cyclotron's stored ids keep their bytes. Prove: a stored classifier id still resolves; replay shows the same decisions.",
+        "to": "Move into one adapter: the origin value, the context_<publicationId> cluster text, output names <publication>-relevance, Section classifier ids section-fit-<id>. Names only: Cyclotron's stored ids keep their bytes and item field names (text, title, summary, source) keep being sent unchanged. Prove: a stored classifier id still resolves; replay shows the same decisions."
+      }
+    }
+  }
+}

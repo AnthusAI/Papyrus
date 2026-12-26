@@ -49,7 +49,7 @@ from .assignments_workflow import (
 from .catalog import message_record
 from .fact_check import Judge, check_claims, direction_gaps, literal_check, llm_judge, verified_only
 from .graphql_authoring import PapyrusGraphQLAuthoringClient
-from . import pdf_text
+from . import model_usage, pdf_text
 from .ideas.source_text import SourceFetcher, fetch_source, load_source, pdf_text_up_to
 from .ids import hash_short
 from .reference_capture import arxiv_id
@@ -721,6 +721,7 @@ def openai_llm(*, model: str = DEFAULT_LLM_MODEL, environ: Mapping[str, str] | N
         body = http(RESPONSES_URL, {"Authorization": f"Bearer {provider.api_key()}"},
                     {"model": model, "input": [{"role": "system", "content": system}, {"role": "user", "content": user}],
                      "text": {"format": schema}})
+        model_usage.record_response(body, agent="responses", model=model)
         text = ""
         for item in body.get("output") or []:
             for part in (item.get("content") if isinstance(item, dict) else None) or []:

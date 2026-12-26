@@ -81,6 +81,17 @@ class OneShotSchedules:
         except self.client.exceptions.ConflictException:
             self.client.update_schedule(**parameters)
 
+    def due_at(self, name: str) -> str | None:
+        """The UTC instant the entry fires at, or None when there is no entry (it fired and the service deleted it, or none was set)."""
+        try:
+            entry = self.client.get_schedule(Name=name, **({"GroupName": self.group} if self.group else {}))
+        except self.client.exceptions.ResourceNotFoundException:
+            return None
+        expression = str(entry.get("ScheduleExpression") or "")
+        if not (expression.startswith("at(") and expression.endswith(")")):
+            raise FollowUpError(f"the entry {name} is not a one-off timer: {expression!r}")
+        return expression[3:-1] + "Z"
+
     def clear(self, name: str) -> None:
         """Delete the entry. One the service already deleted after it fired is not an error."""
         try:
@@ -150,6 +161,10 @@ class FollowUpTimers:
         self.schedules.set(name, due_at, target, description=f"Wakes {owner} for {record_kind} {record_id} at {due_at}")
         return request["wakeKey"]
 
+
+    def pending_due_at(self, record_kind: str, record_id: str) -> str | None:
+        """When the record's follow-up fires, or None when none is waiting."""
+        return self.schedules.due_at(entry_name(record_kind, record_id))
 
     def schedule_continuation(self, request: Mapping[str, Any], *, due_at: str, record_id: str) -> str:
         """Set the one timer for a continuation of a run (slice A6): ``record_id`` is the run that asked, and ``request`` is the next run's request with its own key."""

@@ -1,6 +1,6 @@
 """Automations step 2 (PPY-112007): the monitoring router honours the Automation record before it starts a procedure.
 
-The rules, from papyrus_content/automation_gate.py: no record or an unreadable one starts exactly as before; a
+The rules, from papyrus_content/automation_gate.py: no record for the trigger starts exactly as before; records that cannot be read start nothing (the item waits and one flag says so); a
 disabled automation starts nothing and records "skipped"; maxConcurrent refuses with a recorded reason; the record's
 timeout travels with the request."""
 import json
@@ -8,11 +8,17 @@ import json
 import pytest
 
 from papyrus_content import automation_gate as gate
+from papyrus_content import monitoring_router
 from papyrus_content.monitoring_router import Router, RouterStore, run_router
 
 from test_monitoring_router import Delivery
 from test_monitoring_ttab import NOW
 from test_procedure_runner import TRIGGER, triggered_table
+
+@pytest.fixture(autouse=True)
+def no_waiting_between_reads(monkeypatch):
+    monkeypatch.setattr(monitoring_router, "AUTOMATION_READ_RETRY_SECONDS", 0)
+
 
 PROCEDURE = TRIGGER["procedureKey"]
 AUTOMATION = {"id": "distinctive.ttab", "enabled": True,
@@ -29,12 +35,33 @@ def automation(**changes):
 class SiteClient:
     """The site's AppSync client as the router sees it: it can list Automation records, or fail to."""
 
-    def __init__(self, rows=None, error=None):
-        self.rows, self.error, self.reads = rows or [], error, 0
+    def __init__(self, rows=None, error=None, failures_before_success=None):
+        self.rows, self.error, self.reads, self.reviews = rows or [], error, 0, {}
+        self.failures_left = failures_before_success
+
+    def get_record(self, model, record_id):
+        assert model == "ReviewRequest"
+        return self.reviews.get(record_id)
+
+    def create_record(self, model, record):
+        assert model == "ReviewRequest"
+        self.reviews[record["id"]] = record
+
+    def update_record(self, model, record):
+        assert model == "ReviewRequest"
+        self.reviews[record["id"]] = {**self.reviews[record["id"]], **record}
+
+    def list_by_index(self, index, key):
+        return [row for row in self.reviews.values() if row.get("reviewStateKey") == key]
 
     def list_records(self, model):
         assert model == "Automation"
         self.reads += 1
+        if self.failures_left is not None:
+            if self.failures_left > 0:
+                self.failures_left -= 1
+                raise self.error
+            return self.rows
         if self.error:
             raise self.error
         return self.rows
@@ -55,21 +82,18 @@ def trigger_rows(table):
 
 
 def baseline():
-    result, started = sweep(triggered_table(), object())   # an AppSync client with no Automation support at all: today's behaviour
+    result, started = sweep(triggered_table(), SiteClient([]))
     return result["counts"], started
 
 
 @pytest.mark.parametrize("client", [
     SiteClient([]),                                                  # no record at all
-    SiteClient(error=PermissionError("not authorized to call listAutomations")),   # the router's role may not read it (not deployed yet)
-    SiteClient(error=TimeoutError("AppSync timed out")),
     SiteClient([automation(procedureKey="some.other.procedure")]),    # a record for another procedure
     SiteClient([automation(trigger={"kind": "monitor", "config": {"monitorId": "hn", "publicationId": "distinctive"}})]),
     SiteClient([automation(trigger={"kind": "monitor", "config": {"monitorId": "ttab", "publicationId": "elsewhere"}})]),
     SiteClient([automation(trigger={"kind": "schedule", "config": {}})]),
     SiteClient([automation(trigger="{not json")]),                    # a record the router cannot read is no record
     SiteClient([{"id": "broken"}]),
-    object(),                                                          # a client without the call
 ])
 def test_with_no_usable_record_the_router_starts_exactly_as_it_always_did(client):
     expected_counts, expected = baseline()
@@ -80,7 +104,7 @@ def test_with_no_usable_record_the_router_starts_exactly_as_it_always_did(client
 
 def test_the_requests_and_rows_with_no_record_are_byte_for_byte_those_of_the_router_without_the_feature():
     table_a, table_b = triggered_table(), triggered_table()
-    _, plain = sweep(table_a, object())
+    _, plain = sweep(table_a, SiteClient([]))
     _, with_empty_site = sweep(table_b, SiteClient([]))
     assert plain == with_empty_site
     without_run_id = lambda rows: [{key: value for key, value in row.items() if key != "routerRunId"} for row in rows]   # a fresh uuid per sweep
@@ -88,7 +112,59 @@ def test_the_requests_and_rows_with_no_record_are_byte_for_byte_those_of_the_rou
     assert {row["status"] for row in trigger_rows(table_a)} == {"started"} and all("automationId" not in row for row in trigger_rows(table_a))
 
 
-def test_a_failure_while_counting_runs_starts_as_before():
+UNREADABLE = [
+    SiteClient(error=PermissionError("not authorized to call listAutomations")),
+    SiteClient(error=TimeoutError("AppSync timed out")),
+    object(),
+]
+
+
+@pytest.mark.parametrize("client", UNREADABLE)
+def test_records_that_cannot_be_read_start_nothing_and_the_items_wait(client):
+    table = triggered_table()
+    result, started = sweep(table, client)
+    assert started == [] and result["counts"]["proceduresStarted"] == 0
+    assert result["counts"]["procedureDeferred"] == 2 and result["counts"]["delivered"] == 2
+    rows = trigger_rows(table)
+    assert {row["status"] for row in rows} == {"deferred"} and all(row["reason"].startswith("deferred: the site's automations could not be read") for row in rows)
+    assert all(isinstance(row["request"], dict) and not row.get("automationId") for row in rows)
+
+
+def test_the_records_are_tried_a_few_times_before_the_items_wait():
+    site = SiteClient([automation()], error=TimeoutError("AppSync timed out"), failures_before_success=2)
+    result, started = sweep(triggered_table(), site)
+    assert site.reads == 3 and len(started) == 2 and result["counts"]["procedureDeferred"] == 0 and site.reviews == {}
+    failing = SiteClient(error=TimeoutError("AppSync timed out"))
+    sweep(triggered_table(), failing)
+    assert failing.reads == monitoring_router.AUTOMATION_READ_ATTEMPTS
+
+
+def test_one_flag_says_so_however_many_items_wait_and_it_is_not_raised_twice():
+    site = SiteClient(error=TimeoutError("AppSync timed out"))
+    table = triggered_table()
+    sweep(table, site)
+    sweep(table, site, now=NOW + 120)
+    flags = [row for row in site.reviews.values() if row["mode"] == "flag"]
+    assert len(flags) == 1 and flags[0]["state"] == "open" and flags[0]["raisedBy"] == "router:ttab"
+    assert "cannot read the site's automations" in flags[0]["reason"]
+
+
+def test_when_the_records_can_be_read_again_the_waiting_items_start_once_each_and_the_flag_is_withdrawn():
+    site = SiteClient(error=TimeoutError("AppSync timed out"))
+    table = triggered_table()
+    sweep(table, site)
+    site.error = None
+    site.rows = [automation()]
+    result, started = sweep(table, site, now=NOW + 120)
+    assert len(started) == 2 and result["counts"]["procedureRetried"] == 2
+    assert {row["status"] for row in trigger_rows(table)} == {"started"}
+    assert all(request["trigger"]["automationId"] == "distinctive.ttab" for request in started)
+    assert [row["state"] for row in site.reviews.values()] == ["withdrawn"]
+    again, started_again = sweep(table, site, now=NOW + 180)
+    assert started_again == [] and again["counts"]["procedureRetried"] == 0
+
+
+def test_a_failure_while_counting_runs_starts_nothing_and_the_item_waits():
     table = triggered_table()
     store = RouterStore(table)
 
@@ -98,7 +174,7 @@ def test_a_failure_while_counting_runs_starts_as_before():
     started = []
     result = run_router(store, "ttab", now=NOW + 60, cyclotron=None, deliver=Delivery(), appsync=lambda e, tenant=None: SiteClient([automation()]),
                         start_procedure=started.append, context_receipt=lambda c, p: {"contextHash": "h", "reason": None})
-    assert result["counts"]["proceduresStarted"] == 2 and all("timeoutSeconds" not in request for request in started)
+    assert started == [] and result["counts"]["proceduresStarted"] == 0 and result["counts"]["procedureDeferred"] == 2
 
 
 # --- enabled ----------------------------------------------------------------------------------------------------------------

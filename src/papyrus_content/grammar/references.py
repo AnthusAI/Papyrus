@@ -8,7 +8,7 @@ from ._wrapped import wrapped
 INSTRUCTION_HELP = ("When a person asked for this, --on-instruction-of names them and --quote gives their words: with both, the decision counts as that person's, so it teaches the Cyclotron. "
                     "Both are optional; without them an agent's decision on the hosted tools is its own and teaches nothing.")
 
-GROUP = Group("references", "Daily & Discovery", "Sources the newsroom has collected, to accept or reject.", ("Discover", "Curate", "Links", "Intake", "Text & metadata", "Classify & prove", "Maintain"), cli_migrated=True, sub_nouns={"text": "A Reference's captured text.", "concepts": "The Concepts a Reference is tagged with.", "related": "The References a Reference is linked to."})
+GROUP = Group("references", "Daily & Discovery", "Sources the newsroom has collected, to accept or reject.", ("Discover", "Curate", "Links", "Intake", "Text & metadata", "Classify & prove", "Maintain"), cli_migrated=True, sub_nouns={"text": "A Reference's captured text.", "concepts": "The Concepts a Reference is tagged with.", "related": "The References a Reference is linked to.", "uploads": "Upload addresses for a Reference's PDF."})
 
 VERBS: tuple[Verb, ...] = (
     Verb("references:show", "references", "show", "Discover", "Read one Reference with its version-id and revision.",
@@ -19,6 +19,19 @@ VERBS: tuple[Verb, ...] = (
          "Read the text the newsroom captured for a Reference, a slice at a time. --offset is where to start (default 0) and --length how many characters to return (1 to 50000, default 20000). "
          "The answer says the total length, whether the capture was cut short, and the offset to pass next. A Reference with no captured text says so.",
          ("papyrus references text show ref-123", "papyrus references text show ref-123 --offset 20000 --length 20000"), positionals=(ID,), sub_noun="text"),
+    Verb("references:uploads-create", "references", "create", "Text & metadata", "Ask for an upload address for a Reference's PDF.",
+         "Ask for a private upload address for one PDF of a Reference. Give the file's --filename, its length in --bytes (at most 8 MB) and its --sha256. The answer has the address, the headers to send "
+         "with it, and an upload id; the address is good for ten minutes and for exactly that length. PUT the file there, then run references attach-pdf --upload. On the command line, "
+         "references attach-pdf --file does all of this.",
+         ("papyrus references uploads create ref-123 --filename report.pdf --bytes 2097152 --sha256 0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a",),
+         positionals=(ID,), flags={"byteSize": "bytes"}, sub_noun="uploads", sign_in_only=True),
+    Verb("references:attach-pdf", "references", "attach-pdf", "Text & metadata", "Attach a PDF to a Reference and use its full text.",
+         "Store a PDF as an attachment of the Reference and replace its captured text with the PDF's full text, read by the same extractor as the newsroom's Upload PDF button, with the same size limit "
+         "(8 MB), editors-only permission and tenant check. Give --upload, the upload id from references uploads create after you put the file to its address. On the command line, --file PATH "
+         "instead takes the PDF from this machine and does the whole thing in one command. --dry-run checks the file and the Reference and changes nothing. A file that is not a PDF, or has no "
+         "text (a scan), is refused and its upload deleted. Read the result with references text show.",
+         ("papyrus references attach-pdf ref-123 --upload reference-pdf-upload-...", "papyrus references attach-pdf ref-123 --file report.pdf", "papyrus references attach-pdf ref-123 --file report.pdf --dry-run"),
+         positionals=(ID,), flags={"dryRun": "dry-run"}, cli_flags={"file": "file"}, local_inputs=("file",), sign_in_only=True),
     Verb("references:create", "references", "create", "Curate", "Add a source by its address; it is approved at once.",
          "Add a web address as a Reference. A source added by hand is approved at once and never waits in the pending queue; --stars also rates it (1 to 5) and --section files it in a section (a title, slug or id). "
          "--title and --rationale are required: say what the source is and why it belongs. An address that is already a Reference is not added twice; if it was waiting for approval it is approved. "
@@ -113,7 +126,7 @@ _SPECS = {
                                       "and an ingestion rationale; set PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300. Writes unless --dry-run."),
     "create-from-catalog-split": _Spec(_CATALOG_FILING | {"corpus-key": _TEXT, "research-corpus-key": _TEXT, "news-corpus-key": _TEXT}, ("catalog",),
                                        help="Operator: split a catalog into research and news corpora, then register each. Writes unless --dry-run."),
-    "capture-transcripts": _Spec(_VIDEO_PASS | {"dry-run": _SWITCH}, help="Read the transcripts of videos that have no captured content and save them, as the signed-in editor (no AWS credentials). "
+    "capture-transcripts": _Spec(_VIDEO_PASS | {"dry-run": _SWITCH, "operator": _SWITCH}, help="Read the transcripts of videos that have no captured content and save them, as the signed-in editor (no AWS credentials). "
                                                                            "Run it on a non-cloud connection: YouTube refuses cloud addresses. Writes unless --dry-run."),
     "capture-thumbnails": _Spec(_VIDEO_PASS | {"bucket": _TEXT, "identity-pool-id": _TEXT, "write": _SWITCH},
                                 help="Give each video Reference its own thumbnail, copied into the site's media storage and recorded on the Reference, as the signed-in editor (no AWS credentials). "
@@ -188,10 +201,10 @@ _SPECS = {
                                                 "approved Section proof. --doctrine is required unless --dry-run; --all reads the whole accepted partition. "
                                                 "With --corpus-key and no --config it uses the site's own derived settings, store and proof (the ones the section agent uses), and needs no doctrine."),
     "curate": _Spec({"corpus": _TEXT, "status": {"type": "string", "enum": ["pending", "accepted", "rejected", "archived", "all"]}, "limit": _INTEGER, "force": _SWITCH, "dry-run": _SWITCH,
-                     "start-grobid": _SWITCH, "grobid-url": _TEXT, "json": _SWITCH}, ("corpus",)),
+                     "start-grobid": _SWITCH, "grobid-url": _TEXT, "stages": _TEXT, "only-uncaptured": _SWITCH, "arrived-on": _TEXT, "json": _SWITCH}, ("corpus",)),
     "curate-recent": _Spec({"corpus-key": _TEXT, "reference": _MANY, "since-hours": _INTEGER, "since": _TEXT, "all": _SWITCH, "max-count": _INTEGER, "scan-limit": _INTEGER, "max-parallel": _INTEGER,
                             "model": _TEXT, "summary-max-tokens": _INTEGER, "refresh-summary": _SWITCH, "actor-label": _TEXT, "resume": _TEXT, "dry-run": _SWITCH, "pick-only": _SWITCH,
-                            "json": _SWITCH}, ("corpus-key",)),
+                            "stages": _TEXT, "only-uncaptured": _SWITCH, "arrived-on": _TEXT, "status": _TEXT, "json": _SWITCH}, ("corpus-key",)),
     "curate-quality": _Spec({"action": {"type": "string", "enum": ["set", "assess", "assess-batch", "get", "list"]}, "reference": _TEXT, "rating": _INTEGER, "min-rating": _INTEGER, "note": _TEXT,
                              "actor-label": _TEXT, "dry-run": _SWITCH, "refresh": _SWITCH, "persist-local-metadata": _TEXT, "model": _TEXT, "source-text": _TEXT, "source-text-file": _TEXT,
                              "corpus-key": _TEXT, "max-count": _INTEGER, "status": _TEXT, "only-missing": _TEXT, "scan-limit": _INTEGER, "limit": _INTEGER}, ("action",), (_QUALITY_ACTION,),

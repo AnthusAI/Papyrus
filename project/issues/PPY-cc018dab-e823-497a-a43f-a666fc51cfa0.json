@@ -1,0 +1,30 @@
+{
+  "id": "PPY-cc018dab-e823-497a-a43f-a666fc51cfa0",
+  "title": "Decide the commands that keep AWS sign-in, and delete finished one-off migrations",
+  "description": "Ryan decides the KEEP-AWS candidates (deploy, infrastructure, secrets, site copy, corpus sync); finished one-off backfills (about 69 verbs) get deleted instead of moved.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "4fdb1784-7dad-4b4d-b9f8-4756d4fe350b",
+      "author": "unknown",
+      "text": "Replaced by the 59 work items of plan-v2 under PPY-fd60dc.",
+      "created_at": "2026-12-25T16:11:57.316976Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-25T15:41:49.833079Z",
+  "updated_at": "2026-12-25T16:11:57.555628Z",
+  "closed_at": "2026-12-25T16:11:57.555329Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

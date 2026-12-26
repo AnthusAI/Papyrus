@@ -206,6 +206,8 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
              {"offset": {"type": "integer", "minimum": 0}, "length": {"type": "integer", "minimum": 1, "maximum": 50000}}),
     _command("references", "create", STAFF, "reference_add", {"url": {**STRING, "maxLength": 4096}, "title": {**STRING, "maxLength": 1000}, "rationale": {**STRING, "maxLength": 4000}},
              {"stars": STARS, "section": STRING}, writes="writes"),
+    _command("references", "uploads-create", STAFF, "reference_upload_create", {**LINEAGE, "filename": STRING, "byteSize": {"type": "integer", "minimum": 1}, "sha256": STRING}, writes="writes"),
+    _command("references", "attach-pdf", STAFF, "reference_attach_pdf", LINEAGE, {"upload": STRING, "dryRun": {"type": "boolean"}}, writes="writes", operator_extra={"file": STRING}),
     _command("references", "clear-rating", STAFF, "reference_clear_rating", REVISION, writes="writes"),
     _command("references", "set-section", STAFF, "reference_set_section", REVISION,
              {"section": STRING, "clear": {"type": "boolean"}}, writes="writes"),
@@ -372,6 +374,8 @@ class Verb:
     # Names in local_inputs that name a file the command line WRITES from the answer: name -> the answer's path, as dotted words ("rendering.html"). The hosted tools answer with the
     # content itself, so they have no such flag; the command line writes the file and the answer says where.
     local_outputs: dict[str, str] = field(default_factory=dict)
+    # Names in local_inputs the command line must be given: as the file's path or, for a file it reads, as the text the hosted tools take instead (``<name>Text`` or the verb's body).
+    required_files: tuple[str, ...] = ()
     # An operator CLI-only verb that wraps an existing CLI function, "package.module:function" (relative to papyrus_content, or absolute). It has route="" (no
     # registered command) and lane OPERATOR_WRITE. The CLI passes the words after the verb, unparsed, to the function as a list; it returns an int or None.
     cli_function: str = ""
@@ -519,6 +523,15 @@ from .guide_pointers import GUIDE_GROUPS as _GUIDE_GROUPS, GUIDE_OF_COMMAND as _
 GROUPS = tuple(_replace(group, guide=group.guide or _GUIDE_GROUPS.get(group.name, "")) for group in GROUPS)
 GRAMMAR: tuple[Verb, ...] = tuple(_replace(verb, guide=verb.guide or _GUIDE_OF_COMMAND.get(verb.words, "")) for module in _GROUP_MODULES for verb in module.VERBS)
 # --- end workflow guide pointers ---
+# --- parity modules (papyrus_content/parity): a verb moved onto the caller's token is declared in its own file there and found here, so a move edits nothing shared ---
+from . import parity as _parity  # noqa: E402
+
+PARITY = _parity.merge(_parity.discover(), registry=REGISTRY, grammar=GRAMMAR, groups=GROUPS)
+REGISTRY, GRAMMAR = PARITY.registry, PARITY.grammar
+BY_ROUTE.update({command.route: command for command in PARITY.new_commands})
+CLI_NATIVE_ROUTES_OUTSIDE_THE_REGISTRY_SCHEMA = frozenset(command.route for command in REGISTRY if command.cli_native)
+COMMANDS_THAT_ARE_NOT_OPERATOR_COMMANDS = frozenset(command.route for command in REGISTRY if not command.cli_available)
+# --- end parity modules ---
 
 GROUPS_BY_NAME = {group.name: group for group in GROUPS}
 BY_PATH = {verb.path: verb for verb in GRAMMAR}

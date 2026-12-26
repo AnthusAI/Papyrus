@@ -1,0 +1,59 @@
+{
+ "item": "DC2",
+ "verbs": {
+  "knowledge ontology associate": {
+   "category": "move",
+   "reason": "It counts as move until the owner makes decision DC2, and then this entry is rewritten with the outcome.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "knowledge ontology check-ready": {
+   "category": "move",
+   "reason": "It counts as move until the owner makes decision DC2, and then this entry is rewritten with the outcome.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "knowledge ontology diagnose": {
+   "category": "move",
+   "reason": "It counts as move until the owner makes decision DC2, and then this entry is rewritten with the outcome.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "knowledge ontology explain": {
+   "category": "move",
+   "reason": "It counts as move until the owner makes decision DC2, and then this entry is rewritten with the outcome.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "knowledge ontology profile": {
+   "category": "move",
+   "reason": "It counts as move until the owner makes decision DC2, and then this entry is rewritten with the outcome.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "knowledge ontology rank": {
+   "category": "move",
+   "reason": "It counts as move until the owner makes decision DC2, and then this entry is rewritten with the outcome.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "knowledge ontology recompute-authority": {
+   "category": "move",
+   "reason": "It counts as move until the owner makes decision DC2, and then this entry is rewritten with the outcome.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "knowledge ontology remove-duplicates": {
+   "category": "move",
+   "reason": "It counts as move until the owner makes decision DC2, and then this entry is rewritten with the outcome.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "knowledge ontology show-status": {
+   "category": "move",
+   "reason": "It counts as move until the owner makes decision DC2, and then this entry is rewritten with the outcome.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  }
+ }
+}

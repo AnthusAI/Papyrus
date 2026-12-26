@@ -3,8 +3,11 @@ by whoever holds the lease, and asked about later. The lock table is moto's Dyna
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
+import os
 import time
 import sys
 import unittest
@@ -37,6 +40,9 @@ ENVIRONMENT = {
     "AWS_DEFAULT_REGION": "us-east-1", "AWS_ACCESS_KEY_ID": "test", "AWS_SECRET_ACCESS_KEY": "test",
     "PAPYRUS_PUBLICATION_KIND": "s3-projection", "PAPYRUS_SITE_BUCKET": BUCKET, "PAPYRUS_PROJECTION_LOCK_TABLE": TABLE,
 }
+
+
+REAL_SCHEDULE_PROJECTION_TASK = handler.schedule_projection_task
 
 
 class Clock:
@@ -512,6 +518,32 @@ class AsynchronousPublishTest(LockTableCase):
         self.assertEqual(parts, [None, "story-5"])
         self.assertEqual(self.jobs_status("__item-pages__")["state"], DONE)
 
+    def test_a_deferred_task_waiting_in_the_queue_does_not_stop_a_part_of_the_pass(self) -> None:
+        clock = SimpleNamespace(now=0.0)
+        fake_time = SimpleNamespace(monotonic=lambda: clock.now, time=time.time, sleep=time.sleep)
+        parts_that_stopped: list[bool] = []
+
+        def pass_with_a_deferred_task_waiting(context, *, except_item_id=None, after=None, out_of_time=None, finish=True):
+            handler.publish_jobs_from_environment().defer_task({"task": "home-page-snapshot"})
+            clock.now += handler.PASS_GUARANTEED_SECONDS + 1
+            parts_that_stopped.append(out_of_time())
+            return ProjectionReport()
+
+        handler.schedule_item_pages(None)
+        with mock.patch.object(handler, "time", fake_time), mock.patch.object(handler, "project_item_pages", side_effect=pass_with_a_deferred_task_waiting):
+            handler.handler({"projectionTask": self.scheduled[0]}, self.invocation(900))
+        self.assertEqual(parts_that_stopped, [False])
+        self.assertEqual(self.jobs_status("__item-pages__")["state"], DONE)
+
+    def test_the_last_part_of_the_pass_logs_one_line_saying_the_pass_finished(self) -> None:
+        handler.schedule_item_pages(None)
+        with mock.patch.object(handler, "project_item_pages", side_effect=lambda *_arguments, **_keywords: ProjectionReport()), mock.patch("builtins.print") as printed:
+            handler.handler({"projectionTask": self.scheduled[0]}, self.invocation(900))
+        lines = [json.loads(call.args[0]) for call in printed.call_args_list if call.args and str(call.args[0]).startswith("{")]
+        finished = [line for line in lines if line.get("event") == "papyrus_item_pages_finished"]
+        self.assertEqual(len(finished), 1)
+        self.assertIsNotNone(finished[0]["requestedAt"])
+
     def test_a_pass_on_a_site_that_publishes_steadily_still_finishes_because_each_part_gets_its_guaranteed_time_and_saves_its_progress(self) -> None:
         clock = SimpleNamespace(now=0.0)
         fake_time = SimpleNamespace(monotonic=lambda: clock.now, time=time.time, sleep=time.sleep)
@@ -592,6 +624,93 @@ class AsynchronousPublishTest(LockTableCase):
         self.assertGreaterEqual(result["oldestMinutes"], 10)
         self.assertIn(task, [{key: value for key, value in asked.items() if key != "tenantId"} for asked in self.scheduled[asked_before:]])
 
+    def test_a_pass_paused_between_parts_is_asked_for_again_by_the_sweep_after_two_minutes_not_ten(self) -> None:
+        job, _joined = self.jobs.request("__item-pages__", None)
+        self.jobs.start("__item-pages__", job["jobId"])
+        self.jobs.pause("__item-pages__", job["jobId"], "story-5")
+        asked_before = len(self.scheduled)
+        real_check = handler.freshness_check
+        paused_at = self.jobs.clock()
+        with mock.patch.object(handler, "freshness_check", side_effect=lambda jobs: real_check(jobs, clock=lambda: paused_at + 30)):
+            handler.run_freshness_check()
+        self.assertEqual(len(self.scheduled), asked_before)
+        with mock.patch.object(handler, "freshness_check", side_effect=lambda jobs: real_check(jobs, clock=lambda: paused_at + 3 * 60)):
+            result = handler.run_freshness_check()
+        self.assertLess(result["oldestMinutes"], 10)
+        self.assertEqual(self.scheduled[asked_before:], [{"task": "drain"}])
+
+    def _drain_the_scheduled_freshness_check_asks_for(self, environment: dict, tenant_acted_for: str | None, unset: tuple = ()) -> list[dict]:
+        job, _joined = self.jobs.request("__item-pages__", None)
+        self.jobs.start("__item-pages__", job["jobId"])
+        self.jobs.pause("__item-pages__", job["jobId"], "story-5")
+        paused_at = self.jobs.clock()
+        invoked: list[dict] = []
+        lambda_client = SimpleNamespace(invoke=lambda **arguments: invoked.append(json.loads(arguments["Payload"])))
+        real_check = handler.freshness_check
+        with mock.patch.object(handler, "schedule_projection_task", REAL_SCHEDULE_PROJECTION_TASK), \
+                mock.patch.dict("os.environ", {"AWS_LAMBDA_FUNCTION_NAME": "content-actions", **environment}), \
+                mock.patch.object(handler, "current_tenant_context", return_value=SimpleNamespace(tenant_id=tenant_acted_for)), \
+                mock.patch("papyrus_content.tenancy.is_shared_stack", return_value=False), mock.patch("papyrus_content.tenant_context.is_shared_stack", return_value=False), \
+                mock.patch("boto3.client", return_value=lambda_client), \
+                mock.patch.object(handler, "freshness_check", side_effect=lambda jobs: real_check(jobs, clock=lambda: paused_at + 3 * 60)):
+            for name in unset:
+                os.environ.pop(name, None)
+            handler.handler({"projectionTask": {"task": "freshness-check"}}, None)
+        return invoked
+
+    def test_the_scheduled_freshness_check_on_a_dedicated_stack_asks_for_the_drain_it_finds_waiting_as_the_stacks_fixed_tenant(self) -> None:
+        invoked = self._drain_the_scheduled_freshness_check_asks_for({"PAPYRUS_TENANT_ID": "dedicated-tenant"}, "dedicated-tenant")
+        self.assertEqual(invoked, [{"projectionTask": {"task": "drain", "tenantId": "dedicated-tenant"}}])
+
+    def test_the_scheduled_freshness_check_on_a_stack_with_no_tenant_asks_for_the_drain_with_none_named(self) -> None:
+        invoked = self._drain_the_scheduled_freshness_check_asks_for({}, None, unset=("PAPYRUS_TENANT_ID",))
+        self.assertEqual(invoked, [{"projectionTask": {"task": "drain"}}])
+
+    def test_on_a_shared_stack_the_freshness_check_schedules_nothing_and_says_so_loudly(self) -> None:
+        job, _joined = self.jobs.request("__item-pages__", None)
+        self.jobs.start("__item-pages__", job["jobId"])
+        self.jobs.pause("__item-pages__", job["jobId"], "story-5")
+        paused_at = self.jobs.clock()
+        real_check = handler.freshness_check
+        printed: list[str] = []
+        asked_before = len(self.scheduled)
+        with mock.patch("papyrus_content.tenancy.is_shared_stack", return_value=True), \
+                mock.patch("builtins.print", side_effect=lambda *args, **kwargs: printed.append(" ".join(map(str, args)))), \
+                mock.patch.object(handler, "freshness_check", side_effect=lambda jobs: real_check(jobs, clock=lambda: paused_at + 3 * 60)):
+            handler.handler({"projectionTask": {"task": "freshness-check"}}, None)
+        self.assertEqual(len(self.scheduled), asked_before)
+        self.assertTrue([line for line in printed if "papyrus_freshness_sweep_cannot_schedule_on_shared_stack" in line])
+
+    def test_a_deferred_task_recorded_but_missing_from_the_queue_is_put_back_by_the_sweep_and_asked_for_again(self) -> None:
+        task = {"task": "page-refresh-rerender", "scope": "story", "jobKey": "rerender#story#a#purge#", "jobId": "job-1"}
+        key = self.jobs.defer_task(task)
+        self.jobs.take(key)
+        self.assertEqual(self.jobs.queued_items(), set())
+        asked_before = len(self.scheduled)
+        handler.run_freshness_check()
+        self.assertIn({"task": "page-refresh-rerender", "scope": "story", "jobKey": "rerender#story#a#purge#", "jobId": "job-1"}, [{k: v for k, v in asked.items() if k != "tenantId"} for asked in self.scheduled[asked_before:]])
+
+    def test_a_sweep_that_cannot_look_for_lost_deferred_tasks_still_measures_and_says_so(self) -> None:
+        with mock.patch.object(type(self.jobs), "requeue_orphaned_deferred_tasks", side_effect=PermissionError("AccessDeniedException: not authorized to perform dynamodb:Scan")), \
+                contextlib.redirect_stdout(io.StringIO()) as printed:
+            answer = handler.run_freshness_check()
+        self.assertTrue(answer["ok"])
+        self.assertIn("papyrus_deferred_task_requeue_failed", printed.getvalue())
+        self.assertIn("AccessDeniedException", printed.getvalue())
+
+    def test_deferring_the_same_task_again_puts_its_record_back_in_the_queue(self) -> None:
+        task = {"task": "home-page-snapshot"}
+        key = self.jobs.defer_task(task)
+        self.jobs.take(key)
+        self.assertEqual(self.jobs.defer_task(task), key)
+        self.assertEqual(self.jobs.queued_items(), {key})
+
+    def test_page_refreshes_of_one_request_deferred_several_times_are_asked_for_once(self) -> None:
+        older = {"task": "page-refresh-rerender", "jobKey": "rerender#story#a#purge#", "jobId": "job-1"}
+        newer = {"task": "page-refresh-rerender", "jobKey": "rerender#story#a#purge#", "jobId": "job-2"}
+        other = {"task": "page-refresh-rerender", "jobKey": "rerender#story#b#purge#", "jobId": "job-3"}
+        self.assertEqual(handler.without_repeated_refreshes([older, newer, other]), [newer, other])
+
     def test_a_build_task_that_still_raises_names_its_task_in_the_failure(self) -> None:
         with mock.patch.object(handler, "_run_projection_task", side_effect=self.busy_site()):
             with self.assertRaises(handler.ProjectionTaskFailed) as raised:
@@ -647,6 +766,14 @@ class AsynchronousPublishTest(LockTableCase):
         self.assertGreaterEqual(built[0]["writtenAt"], built[0]["requestedAt"])
         self.assertIn("waitSeconds", built[0])
 
+    def test_a_rebuild_of_a_story_whose_last_build_is_done_logs_no_wait_from_the_old_request(self) -> None:
+        self.publish()
+        handler.handler({"projectionTask": self.scheduled[0]}, None)
+        printed: list[str] = []
+        with mock.patch("builtins.print", side_effect=lambda *args, **kwargs: printed.append(" ".join(map(str, args)))):
+            handler.handler({"projectionTask": {"task": "item", "itemId": "story-1"}}, None)
+        self.assertEqual([line for line in printed if "papyrus_story_pages_built" in line], [])
+
     def test_every_invocation_is_one_metered_run_named_after_what_it_does(self) -> None:
         self.assertEqual(handler.metered_caller({"fieldName": "publishItem"}), ("lambda:content-actions:publishItem", False))
         self.assertEqual(handler.metered_caller({"projectionTask": {"task": "item"}}), ("lambda:content-actions:item", False))
@@ -654,6 +781,26 @@ class AsynchronousPublishTest(LockTableCase):
 
     def jobs_status(self, item_id: str = "story-1") -> dict:
         return PublishJobs(self.table, BUCKET).status(item_id)
+
+
+class RealFreshnessSweepTest(LockTableCase):
+    """The scheduled freshness check with nothing mocked about who it acts for: the handler itself must put the stack's tenant in force before it schedules anything."""
+
+    def test_a_dedicated_stack_sweep_with_no_caller_acts_for_its_fixed_tenant_and_the_drain_it_asks_for_names_it(self) -> None:
+        job, _joined = self.jobs.request("__item-pages__", None)
+        self.jobs.start("__item-pages__", job["jobId"])
+        self.jobs.pause("__item-pages__", job["jobId"], "story-5")
+        paused_at = self.jobs.clock()
+        invoked: list[dict] = []
+        lambda_client = SimpleNamespace(invoke=lambda **arguments: invoked.append(json.loads(arguments["Payload"])))
+        real_check = handler.freshness_check
+        with mock.patch.object(handler, "schedule_projection_task", REAL_SCHEDULE_PROJECTION_TASK), \
+                mock.patch.dict("os.environ", {"AWS_LAMBDA_FUNCTION_NAME": "content-actions", "PAPYRUS_TENANT_ID": "dedicated-tenant"}), \
+                mock.patch("papyrus_content.tenancy.is_shared_stack", return_value=False), mock.patch("papyrus_content.tenant_context.is_shared_stack", return_value=False), \
+                mock.patch("boto3.client", return_value=lambda_client), \
+                mock.patch.object(handler, "freshness_check", side_effect=lambda jobs: real_check(jobs, clock=lambda: paused_at + 3 * 60)):
+            handler.handler({"projectionTask": {"task": "freshness-check"}}, None)
+        self.assertEqual(invoked, [{"projectionTask": {"task": "drain", "tenantId": "dedicated-tenant"}}])
 
 
 if __name__ == "__main__":

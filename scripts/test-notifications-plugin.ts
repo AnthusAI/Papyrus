@@ -308,7 +308,7 @@ template.hasResourceProperties("AWS::SQS::Queue", {
 });
 template.hasResourceProperties("AWS::Lambda::Function", {
   FunctionName: notificationsLinkedInName("example"),
-  Environment: { Variables: Match.objectLike({ LINKEDIN_QUEUE_URL: Match.anyValue(), X_CONNECTION_TABLE: Match.anyValue(), PAPYRUS_TENANT_ID: "example-tenant" }) },
+  Environment: { Variables: Match.objectLike({ LINKEDIN_QUEUE_URL: Match.anyValue(), LINKEDIN_CONNECTION_TABLE: Match.anyValue(), LINKEDIN_REFRESH_LEASE_SECONDS: Match.anyValue(), PAPYRUS_TENANT_ID: "example-tenant" }) },
 });
 for (const name of [notificationsFunctionName("example"), notificationsEmailName("example"), "papyrus-notifications-flush-example", "papyrus-notifications-ses-example"]) {
   const [fn] = Object.values(template.findResources("AWS::Lambda::Function", { Properties: { FunctionName: name } })) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>;
@@ -333,7 +333,12 @@ for (const field of X_SETTLE_FIELDS) assert.ok(linkedInPolicy.includes(`types/${
 assert.ok(!linkedInPolicy.includes("SES") && !/ses:/.test(linkedInPolicy), "the LinkedIn function mails nothing");
 assert.ok(!linkedInPolicy.includes("SPEND#") && !linkedInPolicy.includes("AnnouncementSettings"), "no spend ledger and no announcement settings");
 assert.ok(!linkedInPolicy.includes("announcements/x/"), "not the X account's token parameters");
-const linkedInGrants = JSON.parse(readFileSync("amplify/plugins/notifications/linkedin-function-grants.json", "utf8")) as { parametersRead: string[]; parametersReadAndWritePrefixes: string[] };
+const variablesOfFunction = (name: string): Record<string, string> =>
+  (Object.values(template.findResources("AWS::Lambda::Function", { Properties: { FunctionName: name } })) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>)[0].Properties.Environment.Variables;
+const routerVariableNames = new Set(Object.keys(variablesOfFunction(notificationsFunctionName("example"))));
+const linkedInOwnVariableNames = Object.keys(variablesOfFunction(notificationsLinkedInName("example"))).filter((name) => !routerVariableNames.has(name)).sort();
+const linkedInGrants = JSON.parse(readFileSync("amplify/plugins/notifications/linkedin-function-grants.json", "utf8")) as { parametersRead: string[]; parametersReadAndWritePrefixes: string[]; environmentNamesBeyondTheRouters: string[] };
+assert.deepEqual(linkedInOwnVariableNames, [...linkedInGrants.environmentNamesBeyondTheRouters].sort(), "the LinkedIn function is wired to exactly the stores its role covers (no X settings, spend ledger or X endpoints)");
 const linkedInParameterResources = [...new Set(linkedInPolicy.match(/parameter\/papyrus\/example\/[A-Za-z0-9/*_-]+/g) ?? [])].sort();
 assert.deepEqual(
   linkedInParameterResources,

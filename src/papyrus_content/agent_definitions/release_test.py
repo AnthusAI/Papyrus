@@ -17,6 +17,9 @@ class Site:
     def list_tenant_rows(self, model, fields):
         return list(self.rows.values())
 
+    def list_row_owners(self, model, **ignored):
+        return [{"id": row["id"], "tenantId": row.get("tenantId")} for row in self.rows.values()]
+
     def get_record(self, model, record_id):
         return self.rows.get(record_id)
 
@@ -107,8 +110,19 @@ def test_registered_schedules_skip_retired_and_unscheduled():
     assert list(registered_schedules([live, retired, changes_only, {"id": "d"}])) == ["a"]
 
 
+def test_an_automation_that_carries_a_tenant_id_on_a_site_with_no_tenant_stops_the_apply_and_does_not_name_the_backfill(core, tmp_path):
+    site = Site()
+    site.list_tenant_rows = lambda model, fields: []   # the untenanted read lists only rows with no tenantId: this one carries one
+    site.rows["rate"] = {"id": "rate", "tenantId": "anth-us"}
+    code, body = run([], site, core, tmp_path)
+    message = body["error"]["message"]
+    assert code == 2 and "rate" in message and "carries a tenantId" in message and "this site has no tenant" in message
+    assert "clear-tenant-id" in message and "delete the row" in message and "backfill-tenant-id" not in message and site.writes == 0
+
+
 def test_an_automation_that_exists_without_a_tenant_id_stops_the_apply_and_names_the_backfill(core, tmp_path):
     site = Site()
+    site.tenant_id = "alpha"
     site.list_tenant_rows = lambda model, fields: []   # the tenantId index lists nothing: the row carries no tenantId
     site.rows["rate"] = {"id": "rate"}
     code, body = run([], site, core, tmp_path)
@@ -120,9 +134,12 @@ class StoreSite(Site):
     tenant_id = "alpha"
 
 
-def listeners_run(argv, core, tmp_path, store):
+def listeners_run(argv, core, tmp_path, store, site=None):
     out = io.StringIO()
-    code = cli.listeners_command([*argv, "--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: StoreSite(), site_store_factory=lambda client: store)
+    if site is None:
+        site = StoreSite()
+        run([], site, core, tmp_path)
+    code = cli.listeners_command([*argv, "--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: site, site_store_factory=lambda client: store)
     return code, json.loads(out.getvalue())
 
 
@@ -160,7 +177,7 @@ def test_listeners_on_an_untenanted_site_write_no_index_and_do_not_stop_the_buil
     code = cli.listeners_command(["--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: Site(), site_store_factory=stores.append)
     envelope = json.loads(out.getvalue())
     assert code == 0 and envelope["result"] == {"action": "skipped", "index": None} and stores == []
-    assert "tenanted site" in envelope["warnings"][0]
+    assert "no tenant" in envelope["warnings"][0] and "woken by a schedule (the cleanup agent) are not affected" in envelope["warnings"][0]
 
 
 def test_an_untenanted_site_has_no_periodic_lists_and_reads_no_site_store():
@@ -281,3 +298,45 @@ def test_wakes_that_name_a_stage_need_the_automation_they_are_checked_against():
     assert [problem.line for problem in definition.validate_definition("bot-one", data)] == ["automation"]
     data.update(automation="bot.one", wakes={"monitor": {"id": "TTAB"}})
     assert [problem.line for problem in definition.validate_definition("bot-one", data)] == ["wakes.monitor"]
+
+
+def test_the_listener_index_names_the_automation_a_definition_is_registered_onto(core, tmp_path, monkeypatch):
+    from papyrus_content.site_store import SiteStore
+    from papyrus_content.site_store_test import FakeS3, FakeTable
+
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    site = StoreSite()
+    site.rows["site.rating"] = {"id": "site.rating", "title": "Rating", "enabled": True, "trigger": {"kind": "event", "config": {}}, "procedureKey": "story.rate", "responsibility": "rate"}
+    run([], site, core, tmp_path)
+    assert site.rows["site.rating"]["definitionId"] == "rate" and "rate" not in site.rows
+    store = SiteStore(FakeS3(), "bucket", FakeTable(), now=lambda: "2026-11-18T00:00:00Z")
+    code, body = listeners_run([], core, tmp_path, store, site)
+    assert code == 0
+    agents = {entry["agent"] for entries in store.read_current("alpha", "listeners")["changes"].values() for entry in entries}
+    assert "site.rating" in agents and "rate" not in agents
+
+
+def test_a_definition_registered_nowhere_is_warned_about_and_the_others_are_still_listed(core, tmp_path, monkeypatch):
+    from papyrus_content.site_store import SiteStore
+    from papyrus_content.site_store_test import FakeS3, FakeTable
+
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    site = StoreSite()
+    run([], site, core, tmp_path)
+    del site.rows["section"]
+    store = SiteStore(FakeS3(), "bucket", FakeTable(), now=lambda: "2026-11-18T00:00:00Z")
+    out = io.StringIO()
+    code = cli.listeners_command(["--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: site, site_store_factory=lambda client: store)
+    body = json.loads(out.getvalue())
+    agents = {entry["agent"] for entries in store.read_current("alpha", "listeners")["changes"].values() for entry in entries}
+    assert code == 0 and "rate" in agents and "section" not in agents
+    assert any("section" in warning and "left out of the listener index" in warning for warning in body["warnings"])
+
+
+def test_two_adopted_automations_of_one_responsibility_stop_the_apply_and_write_nothing(core, tmp_path):
+    site = Site()
+    for name in ("site.rating", "site.rating-again"):
+        site.rows[name] = {"id": name, "title": name, "enabled": True, "trigger": {"kind": "event", "config": {}}, "procedureKey": "story.rate", "responsibility": "rate"}
+    code, body = run([], site, core, tmp_path)
+    message = body["error"]["message"]
+    assert code == 2 and "site.rating" in message and "site.rating-again" in message and "a definition lands on one" in message and site.writes == 0

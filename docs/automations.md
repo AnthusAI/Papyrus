@@ -15,8 +15,9 @@ describes that, links to it, controls it, costs it and shows what it did.
 |---|---|
 | `monitor` triggers | Live, because the monitoring router already runs them. The router's `procedureTriggers` entry still says what starts and with what input; the record mirrors it and now governs it (below). |
 | `event` trigger "story enters a stage" | **Live from the command line and the runner** (below, "Story-state triggers"). |
-| `schedule` trigger | **Live** (below, "The schedule trigger"). The time and zone come from the agent's registered definition; the record names the router publication that gives each tick the site's endpoint, model key and policy location (`config.monitorId` and `config.publicationId`, both or neither, set with `papyrus procedures update-automation`). The console and the command line show the time and zone in words, not "not yet supported". Its input is static. |
+| `schedule` trigger | **Live** (below, "The schedule trigger"). The time and zone come from the agent's registered definition; the record names the router publication that gives each tick the site's endpoint, model key and policy location (`config.monitorId` and `config.publicationId`, both or neither, set with `papyrus procedures update-automation`). A site-wide agent such as hygiene needs no monitor: with neither set, its tick takes the site's publication id, endpoint, tenant and bucket (and the model key name, when set) from the deploy that runs `sync-schedules` (`PAPYRUS_GRAPHQL_ENDPOINT`, `PAPYRUS_TENANT_ID`, the storage bucket in `amplify_outputs.json`, `PAPYRUS_OPENAI_KEY_PARAMETER`); a router publication that lacks the tenant or bucket gets them from the deploy too. The console and the command line show the time and zone in words, not "not yet supported". Its input is static. |
 | `manual` trigger, other `event` kinds | Stored, and shown as "not yet supported". Nothing in this record starts them; their run history (the runs that name the agent) still shows, below. |
+| `enabled` (agents the change feeds wake) | **A disabled agent gets no wake at all.** The Item and other change feeds read the agent's Automation record by id (held 60 seconds) before putting a wake on the queue, so a disabled agent records no run of "nothing to do: disabled" for every change. The runner still refuses a disabled agent, so a stale answer costs one such run record and nothing more. A record that cannot be read is logged (`papyrus_agent_enabled_unreadable`) and the wake is sent, so a failing read never holds up the site's feed; the runner decides. Spec: `features_backend/agents/item-change-feed.feature`. |
 | `enabled` | **Real for monitor automations.** The router reads the record before each start. A disabled automation starts nothing, and the trigger row says `skipped` with the reason "automation disabled". |
 | `limits.timeoutSeconds` | **Enforced.** It goes to the runner with the request and becomes the procedure's deadline, capped at 840 s (the runner Lambda's 15 minutes less its recording margin). |
 | `limits.maxConcurrent` | **Optional; unset means no limit, as before.** When set, a new start at the limit is **deferred**, not dropped: the trigger row says `deferred` with the reason ("deferred: concurrency limit: 1 running, at most 1 at a time") and the router starts it on a later run when there is room. |
@@ -89,6 +90,11 @@ How a deferred item is retried:
   the item and the row moves to `starting`, then `started` (with `retriedAt`), and the runner takes it from there. If the
   automation is full, the rest keep waiting. If the automation was disabled meanwhile the row becomes `skipped`. If the
   record has gone, the item starts as before. A retry that fails to start is recorded `startFailed`.
+* **Records that cannot be read start nothing.** The router reads the site's Automation records up to three times, a short while apart. If none of the tries
+  reads them (a permission, a timeout, a failure while counting the runs in flight), the item is recorded `deferred` with the reason "the site's automations
+  could not be read", keeps its request, and the router raises one flag per site and monitor (`rr-router-automations-unreadable-<monitor>-<publication>-<day>`,
+  raised by `router:<monitor>`). The same retry that starts items waiting for room starts these, each once, as soon as the records can be read; the flag is
+  withdrawn then. A trigger no record governs is not this case: it starts as before. Spec: `features_backend/agents/automation-limits-and-run-now.feature`.
 * Every retry builds the item's wake key from the row (the automation, or the procedure when none governed it; the
   Reference id; a new Reference), the form the first start used, and ignores any key stored on the row. A row deferred
   before wake keys existed therefore starts like any other, and a retry is the same wake as the first attempt, so it
@@ -99,7 +105,7 @@ How a deferred item is retried:
   its model key parameter, its tenant and its bucket (the agent policy's location). A row can wait for days, and the router config can be fixed while it
   waits; the retry then starts under the fixed config, not the one the row was deferred under. The runner reads the router's config row for this when a freed
   slot starts the next item; a publication the router no longer lists starts nothing and the row keeps waiting.
-* **Closing a waiting item on purpose.** `papyrus procedures skip-trigger --monitor ID --source SOURCE_ID --reason WHY [--procedure KEY] [--dry-run]` (it writes unless `--dry-run`) closes one trigger row that is `deferred`, `notRunnable` or `startFailed` as `skipped`, with the reason, `skippedBy`, `skippedAt` and the declared provenance, so no sweep or freed slot starts it. A row that is starting, started, running or finished is refused. It uses the monitoring table through the operator's AWS credentials, like Run now. Spec: `features_backend/agents/skip-trigger-row.feature`.
+* **Closing a waiting item on purpose.** `papyrus procedures skip-trigger --monitor ID --source SOURCE_ID --reason WHY [--procedure KEY] [--dry-run]` (it writes unless `--dry-run`) closes one trigger row that is `deferred`, `notRunnable` or `startFailed` as `skipped`, with the reason, `skippedBy`, `skippedAt` and the declared provenance, so no sweep or freed slot starts it. A row that is starting, started, running or finished is refused. An editor or an admin runs it on their own sign-in, through the site's staff door, for the site's own publication; the door reads the table's name from the parameter the monitoring stack writes (`/papyrus/monitoring/table-name`), so a site sets nothing, and in an account with no such parameter the command answers that it is not available. The row records the person and the agent acting for them. A row that is not among the newest runs the site shows needs `--procedure`. With `--auth iam` it uses the monitoring table directly. Spec: `features_backend/agents/skip-trigger-row.feature` and `parity-b01-skip-catch-up.feature`.
 * Retries happen as often as the router runs (every 15 minutes), one per free slot per run at most.
 * Setting the limit: `papyrus procedures update-automation --id distinctive.ttab --max-concurrent 4`. Clear it with
   `--max-concurrent none`. A record created before this change was given `maxConcurrent: 1` by the old default; if you
@@ -661,7 +667,28 @@ Distinctive's record (`distinctive.ttab`) exists already. Releasing this change 
    stack). It must come after step 1, or runs are recorded without their cost. It needs nothing else changed in the stack.
 4. **Deploy the router** (`papyrus-monitoring`): a new router zip, and the changed template with
    `RouterAutomationReadPolicy` (one read field) and `dynamodb:UpdateItem` on the table for the router role. This step waits
-   for the Distinctive session's OK. Until the router can read the record (the policy, or step 1), it behaves as before.
+   for the Distinctive session's OK. Until the router can read the records (the policy, or step 1), its starts wait and one flag says so.
    Without `UpdateItem` the router could never move a row from `starting` to `started` (a latent gap, harmless: the
    runner moves the row on); with the grant it does, and counts of rows work the same either way.
 5. Check with `papyrus procedures show --id distinctive.ttab` and `papyrus procedures runs list --id distinctive.ttab`.
+
+## Catching an agent up on a Story it missed
+
+The change feed wakes an agent when a change happens, and never sends an earlier change again. When an agent starts listening after a Story already reached what it listens for
+(a definition shipped later, or the agent was switched on later), `papyrus procedures catch-up --agent A --subject STORY --monitor M --publication P` builds the wakes the feed would
+have made from the Story's records as they stand now (its stage and each checklist step's state) and keeps the ones the agent's filters match. They carry the feed's own keys, so a wake
+the agent already ran for is reported as run and not sent. It is a dry run unless `--send` is given, and a switched-off agent is refused. A rating or a new version is not caught up.
+
+An editor or an admin runs the dry run on their own sign-in, through the site's staff door. `--send` needs `--auth iam` for now: the door has no right to use the wake queue, so it says that sending is not available on your sign-in yet, starts nothing and exits with 1. When it is
+given that right, it checks the site's budget for every paid wake before it starts any, and the runner checks it again for each run.
+
+A paid agent does not start at once when the feed wakes it: it waits for its quiet window (30 minutes after an agent's change by default) in one timer for the Story. Catch-up reads that timer: where one is
+pending it sends nothing, because a second wake with another key would start the agent twice, and the dry run says when the timer fires (`waitingForQuietWindowUntil`). Ten minutes of silence from a paid agent
+after a change is the window, not a missed wake.
+
+## The listener index names the registered automation
+
+A wake carries the id of the agent's Automation record, and the runner and the policy gate read that record by it. `papyrus procedures write-listeners` therefore lists each definition under the
+id of the automation it is registered onto (the one that carries its `definitionId`), which is the definition's own id unless the definition landed on an automation adopted before the
+definitions existed. A definition no automation carries yet is left out with a warning, so one unregistered definition never silences the other agents. `papyrus procedures apply-definitions --dry-run` shows each definition beside its automation id,
+so a pair that differs is visible there.

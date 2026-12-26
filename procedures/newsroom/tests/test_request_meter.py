@@ -141,3 +141,10 @@ def test_a_wrapped_handler_runs_once_per_invocation(capsys):
         return "ok"
     assert handler({"task": "auto-accept"}, None) == "ok"
     assert json.loads(capsys.readouterr().out.strip().splitlines()[-1])["caller"] == "lambda:router:auto-accept"
+
+
+def test_a_page_refresh_has_its_own_budget_that_fits_the_one_site_index_read_it_makes():
+    base, per_unit = request_meter.budget_parameters("lambda:content-actions:refreshSitePages")
+    assert (base, per_unit) == (request_meter.CONTENT_ACTIONS_PAGE_REFRESH_BASE, 0)
+    assert base > request_meter.DEFAULT_BUDGET[0]
+    assert request_meter.budget_parameters("lambda:content-actions:publishItem")[0] == request_meter.CONTENT_ACTIONS_PUBLISH_BASE

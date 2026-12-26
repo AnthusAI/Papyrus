@@ -1001,6 +1001,21 @@ const schema = a.schema({
     .authorization((allow) => [allow.groups(contentWriteGroups)])
     .handler(functionHandler("contentActions", contentActions)),
 
+  // The flags the copy-edit step waits on, and dismissing one with a reason (the same dismissal as `papyrus guidelines findings dismiss`; the person is read from the token).
+  copyEditFlags: a
+    .query()
+    .arguments({ input: a.json().required() })
+    .returns(a.json())
+    .authorization((allow) => [allow.groups(contentWriteGroups)])
+    .handler(functionHandler("contentActions", contentActions)),
+
+  dismissFinding: a
+    .mutation()
+    .arguments({ input: a.json().required() })
+    .returns(a.json())
+    .authorization((allow) => [allow.groups(contentWriteGroups)])
+    .handler(functionHandler("contentActions", contentActions)),
+
   // The runner's write of an issue Story (docs/design/announcement-delivery-design.md, 2.1.1): the runner holds no site table, so this function makes the atomic write. It accepts only an
   // IAM principal of the account (issue_story_save_action).
   issueStorySave: a
@@ -1111,7 +1126,7 @@ const schema = a.schema({
       reason: a.string(),
     })
     .returns(a.ref("NewsroomSummary"))
-    .authorization((allow) => [allow.groups(categoryWriteGroups)])
+    .authorization((allow) => [allow.groups(categoryWriteGroups), allow.authenticated("identityPool")])
     .handler(functionHandler("newsroomSummary", newsroomSummary)),
 
   ModelAttachmentUploadSlot: a.customType({
@@ -1726,6 +1741,8 @@ const schema = a.schema({
       definition: a.json(),
       /** When the release found this agent's definition gone from Git and retired it (PPY-df3e74); empty while the definition is in Git. A retired agent is disabled and names no schedule; its registered copy stays as history. */
       definitionRetiredAt: a.datetime(),
+      /** The admin's approval of this agent's work as free (it calls no paid model): the digest of the procedure and definition approved (src/papyrus_content/agent_policy/free_work.py). Only the admin group writes it; without one that matches, the agent's runs count as paid. */
+      freeWorkApproval: a.string().authorization((allow) => [allow.group("editor").to(["read"]), allow.group(adminGroup).to(authoringOperations)]),
       inputTemplate: a.json(),
       limits: a.json(),
       createdBy: a.string(),
@@ -3353,7 +3370,7 @@ export function defineSiteData(pluginDefinitions: Record<string, unknown> = {}, 
   const hasPlugins = Object.keys(pluginDefinitions).length > 0;
   return defineData({
     name: "PapyrusCmsApi",
-    functions: sharedFunctions(),
+    functions: sharedFunctions(excludeModelGroups.includes("serverDoors") ? ["staffOperations", "adminOperations"] : []),
     schema: excludeModelGroups.length > 0
       ? schemaExcludingGroups(excludeModelGroups, pluginDefinitions)
       : hasPlugins ? schemaWithPlugins(pluginDefinitions) : leanSchema,

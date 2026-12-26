@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Mapping
 
-from .command_registry import STAFF_COMMAND_WORDS, verb_words
+from .command_registry import PARITY, STAFF_COMMAND_WORDS, verb_words
 from .tenancy import is_shared_stack
 from .staff_system import SYSTEM_READ_COMMANDS, configured_system_commands
 from .images import round_wake
@@ -30,7 +30,7 @@ KNOWLEDGE_COMMANDS = verb_words("knowledge proposals list", "knowledge proposals
                                 "knowledge sections unlink-concept", "knowledge relations list")
 #: The Reference writes follow the decision switch.
 REFERENCE_WRITES = verb_words("references create", "references clear-rating", "references set-section", "references concepts link", "references concepts unlink",
-                              "references related link")
+                              "references related link", "references uploads create", "references attach-pdf")
 #: Merging Concepts moves rows the editor's session cannot: it is a command-line operator action. Saving a Story from a body file and a folder of pictures reads files on the
 #: caller's machine, which a hosted tool has none of: there a picture comes in with images candidates create (an upload or an address) and goes on with images apply.
 COMMAND_LINE_ONLY = verb_words("stories save-revision-from-files")
@@ -52,6 +52,13 @@ READ_TEXT = verb_words("references text show")
 ALL_SETS = (REFERENCE_READS, REFERENCE_DECISIONS, TENANT_UNKEYED, KNOWLEDGE_COMMANDS, REFERENCE_WRITES, COMMAND_LINE_ONLY, DISCOVERY_COMMANDS, TENANT_DOCUMENT_SEARCH,
             STORY_LINKS, TENANT_NEVER, STORY_DRAFTS, STORY_PUBLISH_REQUESTS, READ_TEXT, HOSTED_UNAVAILABLE_COMMANDS, IMAGE_ROUND_COMMANDS, VISUAL_COMMANDS,
             SYSTEM_READ_COMMANDS)
+
+
+def moved_reference_writes() -> frozenset[str]:
+    """The Reference verbs a parity module moved that write: they follow the same switch as the other Reference writes (PAPYRUS_MCP_REFERENCE_SINGLE_TENANT)."""
+    from .command_registry import BY_PATH
+
+    return frozenset(words for words in PARITY.declarations if words.startswith("references ") and BY_PATH[tuple(words.split())].access == "write")
 
 
 def hosted_commands(environ: Mapping[str, str], *, tenant: str | None, single_publication: bool, shared_stack: bool | None = None) -> frozenset[str]:
@@ -81,7 +88,7 @@ def hosted_commands(environ: Mapping[str, str], *, tenant: str | None, single_pu
     if tenant and not single_publication:
         available -= KNOWLEDGE_COMMANDS | READ_TEXT | REFERENCE_WRITES
     if not reference_decisions:
-        available -= REFERENCE_WRITES
+        available -= REFERENCE_WRITES | moved_reference_writes()
     elif tenant:
         available |= REFERENCE_WRITES
     if tenant:
@@ -94,6 +101,8 @@ def hosted_commands(environ: Mapping[str, str], *, tenant: str | None, single_pu
     if tenant and not single_publication:
         available -= VISUAL_COMMANDS   # guideline and candidate rows need a one-publication backend
     available -= SYSTEM_READ_COMMANDS - configured_system_commands(environ)
-    if (is_shared_stack() if shared_stack is None else shared_stack) and tenant and environ.get("PAPYRUS_SEARCH_DOCUMENT_BUCKET"):
+    on_shared_stack = is_shared_stack() if shared_stack is None else shared_stack
+    if on_shared_stack and tenant and environ.get("PAPYRUS_SEARCH_DOCUMENT_BUCKET"):
         available |= TENANT_DOCUMENT_SEARCH   # the caller's tenant's own document
+    available -= PARITY.withheld_words(shared_stack=on_shared_stack, tenant=tenant, single_publication=single_publication)   # a moved verb's own declaration of where it is offered
     return frozenset(available)

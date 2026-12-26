@@ -202,7 +202,7 @@ ERRORS = (
     ErrorCode("capability_unsupported", "The configured model cannot do what was asked.", details="alternatives lists fallbacks the caller may opt into"),
     ErrorCode("provider_failed", "The image provider refused or failed.", retryable=True, details="providerMessage, retryable"),
     ErrorCode("provider_busy", "The image provider is busy. Try again shortly.", retryable=True, details="retryAfterSeconds"),
-    ErrorCode("spend_ceiling_exceeded", "The site's spending ceiling for a round or a day is reached, so this picture was not made.", details="the ceiling"),
+    ErrorCode("spend_ceiling_exceeded", "The site's spending ceiling for a round or a day, or its AI budget, is reached or would be exceeded, so this picture was not made.", details="the ceiling"),
     ErrorCode("batch_expired", "The picture was not ready within the batch window (24 hours). Nothing was charged.", retryable=True),
     ErrorCode("stale_version", "The Story or the Delivery has a newer version than the one you named. Read it again.",
               details="for a Delivery, replacedBy names the version that replaced the one you read (number, by, at) and head the newest version"),
@@ -985,6 +985,19 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         notes="Read from the sparse due index, so only a Delivery with something pending is listed; one that is already overdue is on `history`. Each line is the Delivery's own line "
               "with the Stories it announces and its words.",
     ),
+    Operation(
+        "announcements_missed", ("missed", "list"), "The Stories that meet an announcement rule and have no Delivery a day after they could be announced. Lists only: it wakes nothing and posts nothing.", "read",
+        obj({"days": whole("How far back to look, in days; 14 when left out.", minimum=1), "quietHours": whole("How long a Story may wait with no Delivery before it is listed, in hours; 24 when left out.", minimum=0)}),
+        record({"since": text("The start of the window."),
+                "missed": many(record({"story": text(), "title": text(), "stars": whole(minimum=0), "channel": text(), "words": text("The rule that matches and that nothing stops it."),
+                                       "becameAnnounceableAt": {"type": ["string", "null"]}, "command": text("The command that explains this Story.")},
+                                      ("story", "title", "channel", "words", "command")))}, ("since", "missed")), (),
+        (Example({}, {"since": "2026-12-11T00:00:00Z", "missed": [{"story": "slow-water", "title": "Slow water", "stars": 5, "channel": "x",
+                                                                   "words": "Matches rule 1, the rule for articles: 5 stars or more. Nothing stops it: it is announced on x when the announce agent next runs (soft review).",
+                                                                   "becameAnnounceableAt": "2026-12-14T09:00:00Z", "command": "papyrus announcements explain --story slow-water"}]}),), group="announcements",
+        notes="Reads the published head rows newest first from the head-stage index down to the window, then each Story's answer as `explain` gives it. A line is a Story and channel whose answer is still "
+              "would_announce after the quiet period: the cause can be a failed run, a wake that never arrived or a run that found nothing to do. Nothing is woken or posted.",
+    ),
 )
 
 OPERATIONS = OPERATIONS + ANNOUNCEMENT_OPERATIONS
@@ -1340,6 +1353,9 @@ LIST_OPERATIONS: tuple[Operation, ...] = (
                                          "words": text(), "delivery": text(),
                                          "matchedRule": whole("The number of the announcement rule that matched the Story (from 1), when one did."),
                                          "ruleWords": text("The matching rule in words, such as Matched the rule for posts: 4 stars or more.")}, ("channel", "announced", "rule", "words"))),
+                "runsThatNeedAPerson": many(record({"runId": text(), "responsibility": text(), "outcome": text(), "reason": {"type": ["string", "null"]}, "at": {"type": ["string", "null"]},
+                                                    "error": {"type": ["string", "null"]}, "command": text()}, ("runId", "responsibility", "outcome", "command")),
+                                            "The Story's announce or newsletter runs that failed and still need a person, newest first. A Story that qualifies and has none announced may have one of these."),
                 "delivery": text("The Delivery asked about."), "recorded": flag(), "words": text(), "storyVersion": {"type": ["integer", "null"]}, "model": {"type": ["string", "null"]},
                 "guidelineLayers": many({"type": "object"}, "Each guideline layer the draft read: scope, itemId, versionNumber, contentHash."),
                 "examples": many(record({"delivery": text(), "state": text(), "scope": {"type": ["string", "null"]}}, ("delivery", "state")), "The examples the draft read, and whether each is still on.")}, ()),
@@ -1713,6 +1729,33 @@ STORY_OPERATIONS: tuple[Operation, ...] = (
         (Example({"story": "story-1", "version": "item-story-1-v2", "review": {"verdict": "approve"}, "model": "gpt-6-luna", "contextHash": "sha256:0f3a"},
                  {"version": "item-story-1-v2", "hold": False, "verdict": "approve"}),),
         positional=("story",), group="stories", command_line=NOT_ON_THE_COMMAND_LINE, agent_rung="draft",
+    ),
+    Operation(
+        "announcements_compose", ("compose",), "Compose a Story's announcements as the announce agent does: one Announcement for the Story and one Delivery for each channel and list that qualifies, written as a draft or as ready by the review rule. Nothing is written below the rung prepare.", "write",
+        obj({"story": STORY_LINEAGE, "version": {"type": "string"}, "change": {"type": "string"}}, ("story",)),
+        record({"story": text(), "announcement": {"type": ["string", "null"]}, "created": flag()}, ("story",)),
+        ("not_found",),
+        (Example({"story": "story-1", "change": "stage_entered"}, {"story": "story-1", "announcement": "announcement-1", "created": True}),),
+        positional=("story",), group="announcements", command_line=NOT_ON_THE_COMMAND_LINE, agent_rung="prepare",
+        notes="Run only by the announce agent's wake. The records it writes are the Announcement and the Deliveries of the Story, and the Delivery's follow-up timers.",
+    ),
+    Operation(
+        "announcements_assemble_issue", ("assemble-issue",), "Fill the coming issue of each periodic list from the Stories that qualified since the list's last sent issue, as the newsletter assembler does: the issue's Delivery and its working document, as a draft. It never approves, locks or sends.", "write",
+        obj({"story": {"type": "string"}, "change": {"type": "string"}}),
+        record({"lists": many(record({}))}, ("lists",)),
+        ("not_found",),
+        (Example({"story": "story-1", "change": "stage_entered"}, {"lists": []}),),
+        group="announcements", command_line=NOT_ON_THE_COMMAND_LINE, agent_rung="draft",
+        notes="Run only by the newsletter assembler's wake.",
+    ),
+    Operation(
+        "announcements_deliver", ("deliver",), "Hand to its channel a Delivery that is due and already allowed to go by its own review (approved, or the soft review's silence at the lock time), and write the attempt on it. A Delivery that is not allowed to go is not handed over.", "write",
+        obj({"delivery": text()}, ("delivery",)),
+        record({"delivery": text(), "state": text()}, ("delivery",)),
+        ("not_found",),
+        (Example({"delivery": "announcement-1#x#handle-1#g1"}, {"delivery": "announcement-1#x#handle-1#g1", "state": "sent"}),),
+        positional=("delivery",), group="announcements", command_line=NOT_ON_THE_COMMAND_LINE, agent_rung="prepare",
+        notes="The review rule on the Delivery decides whether it may go; the rung only sets the lowest rung an agent writes the attempt at. A person's own release is announcements_release.",
     ),
     Operation(
         "stories_complete_step", ("complete-step",), "Mark one step of a Story's checklist done, as this agent, with the findings note the step needs. The checklist's own rules apply: the records close a step they prove.", "write",

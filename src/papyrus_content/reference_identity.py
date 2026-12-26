@@ -173,6 +173,15 @@ class IdentityIndex:
         for key in identity_keys(row):
             self._by_key.setdefault(key, []).append(row)
 
+    def remove(self, row: dict[str, Any]) -> None:
+        """Take a row out of every key it was held under (the row as it was added, so its keys are the ones it was added with)."""
+        for key in identity_keys(row):
+            held = [other for other in self._by_key.get(key, ()) if other.get("id") != row.get("id")]
+            if held:
+                self._by_key[key] = held
+            else:
+                self._by_key.pop(key, None)
+
     def hits(self, candidate: dict[str, Any]) -> list[dict[str, Any]]:
         """Distinct existing rows sharing any identity key with the candidate."""
         found: dict[str, dict[str, Any]] = {}

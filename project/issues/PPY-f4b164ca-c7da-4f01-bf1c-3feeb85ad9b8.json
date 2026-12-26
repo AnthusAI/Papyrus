@@ -3,7 +3,7 @@
   "title": "Machines on Machines newsletter launch on the unified system",
   "description": "**Goal.** Machines on Machines launches its newsletter directly on the unified system: weekly cadence, Ryan as the sole approver, and signup opens only after deliverability readiness passes.\n\n**Build.** Enable the notifications plugin on MoM with a public roundup kind (weekly), Story types declared for articles, sole approver Ryan, sending identity `mail.machines-on-machines.anth.us` (PPY-c522bf). The signup placements stay hidden until the readiness check passes; then they appear in one deploy together with the subscribe and manage pages. Outward-facing sends: the first issue and every issue need Ryan's explicit approval; no automated send.\n\n**Specification.**\n```gherkin\nFeature: Machines on Machines newsletter\n  Scenario: Signup closed until ready\n    Given deliverability readiness has not passed\n    Then no signup form or subscribe page link is shown on the site\n\n  Scenario: Signup opens\n    When the readiness check passes\n    Then signup placements appear and a confirmed reader joins the weekly roundup\n\n  Scenario: Living weekly issue\n    When the weekly period begins (Monday 04:00 in the America/New_York publication zone)\n    Then that period's issue Story is created automatically and fills with qualifying three-star articles through the week\n    And Ryan is told when it is ready to approve\n\n  Scenario: Send time across daylight saving\n    Given the weekly send is Monday 04:00 America/New_York\n    When the clocks change in spring or autumn\n    Then the issue still goes out at 04:00 local time on Monday, stored as UTC and shown in the publication zone\n\n  Scenario: Sole approver\n    When anyone but Ryan tries to approve\n    Then it is refused\n\n  Scenario: First send\n    Given Ryan approved the first issue\n    Then it goes to the warm-up cohort only, then widens by the warm-up plan\n```\n\n**Depends on:** public audiences, ownership, issue kind, selection, Analytics events, deliverability readiness.\n**Related:** PPY-31455f.\n\n**Answered (Ryan, 2026-11-12):** (1) The weekly send is Monday 04:00 Eastern for now, and it may change. The zone is America/New_York; the scheduler works in the publication time zone, handles daylight saving there, stores the time as UTC and shows it in the publication zone (umbrella decisions). The send time is list configuration, not code. Still blocked by the DMARC task PPY-6bcae9.\n\n**Open questions for Ryan:** (1) Do the first subscribers come only from the site, or also a list you hold?",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -67,12 +67,44 @@
       "id": "eba1e801-b171-4a79-be84-b6f86ec0de5d",
       "author": "claude",
       "text": "2026-12-24 (Ryan): newsletters are on hold until manual test sends prove the issue assembly. Brought back from the parked group; scheduled sending stays off.",
-      "created_at": "2026-12-24T05:14:46.000000Z"
+      "created_at": "2026-12-24T05:14:46.000000Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a9193936-2e0f-4e36-912d-b8613bbbdd3a",
+      "author": "unknown",
+      "text": "Ryan, 2026-12-24 (another chat, relayed by the coordinator): \"Yes start regular emails, I don't see anything to fix. And update the board about that.\" He had reviewed the daily and weekly test emails. The launch is under way for Machines on Machines (daily and weekly). Moved to in progress. The first issue's send and the first weekly's send still need to reach subscribers before this closes.",
+      "created_at": "2026-12-24T15:01:33.100987Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
+    },
+    {
+      "id": "2a4b8ca5-62d6-493a-8701-4e306f554e11",
+      "author": "unknown",
+      "text": "2026-12-25: folded into PPY-56d9c1. Both said the same thing: Machines on Machines' daily and weekly now send on the unified system (daily from Dec 25 7:00 AM ET, weekly from Dec 28 4:00 AM ET), and the work closes when the first daily and the first weekly have reached subscribers. PPY-56d9c1 owns that. Ryan's decisions kept here: the weekly is Monday 04:00 Eastern, and the first subscribers come only from the site.",
+      "created_at": "2026-12-25T09:45:30.815393Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-25"
+      }
+    },
+    {
+      "id": "a0330746-f1ab-4766-956c-58adc31bf15c",
+      "author": "unknown",
+      "text": "Closed as folded into PPY-56d9c1 (see the comment above).",
+      "created_at": "2026-12-25T09:45:31.488217Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-12T12:46:03.801571Z",
-  "updated_at": "2026-12-24T05:14:46.000000Z",
-  "closed_at": null,
+  "updated_at": "2026-12-25T09:45:31.748371Z",
+  "closed_at": "2026-12-25T09:45:31.747925Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

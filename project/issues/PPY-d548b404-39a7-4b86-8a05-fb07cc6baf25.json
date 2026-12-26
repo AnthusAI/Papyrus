@@ -39,16 +39,29 @@
       "type": "relates-to"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b4ac0583-02e7-495c-bab1-a77952894ff2",
+      "author": "unknown",
+      "text": "Ryan, 2026-12-24 (another chat, relayed by the coordinator): \"Yes start regular emails, I don't see anything to fix. And update the board about that.\" He had reviewed the daily and weekly test emails. Test copies are reviewed and approved, so the dry-run wait is over for MoM; what is left is the live sends reaching subscribers with one Today line each. Stays open until they have.",
+      "created_at": "2026-12-24T15:01:34.650955Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
+    }
+  ],
   "created_at": "2026-11-22T19:02:56.438415Z",
-  "updated_at": "2026-11-22T19:02:58.884551Z",
+  "updated_at": "2026-12-24T15:01:34.667823Z",
   "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
   "agent": {
     "platform": "claude-code",
     "model": "claude-opus-5-5",
     "name": "claude"
-  },
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {}
+  }
 }

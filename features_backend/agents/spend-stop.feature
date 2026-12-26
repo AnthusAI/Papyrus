@@ -5,7 +5,10 @@ Feature: At the budget, paid agent work waits and says so
   then. The first wake that waits raises one flag for the admins; every later wake in the same cycle finds that flag and raises no other. When the cycle
   turns, one timer puts every waiting wake back on the site's queue in the order the wakes arrived, and each runs under its own key and its own run record.
   An admin who raises the budget releases them at once. A released wake re-checks the budget when it arrives, so a budget that is still too small leaves it
-  waiting. Work whose definition is free never reads the budget, and reading, editing and serving never pass through the runner at all.
+  waiting. A run is also judged with what it is expected to cost, and that amount is set aside in the ledger before it starts, in one conditional write, so a run
+  that would take the site over its budget waits too, and of two that arrive together only as many start as there is room for. The real cost replaces what was
+  set aside when the run ends. Work whose definition is free, and confirmed as free by the engine or by an admin, never reads the budget; free work nobody has
+  confirmed counts as paid. Reading, editing and serving never pass through the runner at all.
 
   Background:
     Given a site whose "rate" agent is at the rung "propose" with a budget of 5 dollars a week
@@ -22,10 +25,67 @@ Feature: At the budget, paid agent work waits and says so
 
   Scenario: A free check still runs at the budget
     Given the "rate" agent's registered definition says it is free
+    And an admin approved the "rate" agent's work as free
     When the wake "rate|schedule|2026-11-18T08:30:00Z" arrives
     Then the rate procedure ran 1 time
     And the run record of "rate|schedule|2026-11-18T08:30:00Z" is completed with the outcome "acted"
     And the admins were sent no budget flag
+
+  Scenario: Free work that nobody confirmed counts as paid, and the admins can list it
+    Given the "rate" agent's registered definition says it is free
+    When the wake "rate|schedule|2026-11-18T08:30:00Z" arrives
+    Then the rate procedure ran 0 times
+    And the run record of "rate|schedule|2026-11-18T08:30:00Z" is waiting for "budget cycle" until "2026-11-23T00:00:00Z"
+    And the list of agents that count as paid until an admin approves them names "rate"
+
+  Scenario: A run that would take the site over its budget waits, and says what it was expected to cost
+    Given the site's budget is raised so that 0.05 dollars of it are left
+    When the paid wake "rate|schedule|2026-11-18T08:30:00Z" arrives
+    Then the rate procedure ran 0 times
+    And the run record of "rate|schedule|2026-11-18T08:30:00Z" is waiting for "budget cycle" until "2026-11-23T00:00:00Z"
+    And its summary says "would be exceeded" and "expected to cost $0.10"
+
+  Scenario: Two paid wakes that arrive together cannot both take the last of the budget
+    Given the site's budget is raised so that 0.15 dollars of it are left
+    When the paid wakes "rate|schedule|2026-11-18T08:30:00Z" and "rate|schedule|2026-11-19T08:30:00Z" arrive at the same moment
+    Then the rate procedure ran 1 time
+    And 1 run record is waiting for "budget cycle"
+    And 0.10 dollars are set aside in the ledger for the week of 2026-11-16
+
+  Scenario Outline: However a run ends, only what it used stays counted
+    Given the site's budget is raised so that 1.00 dollars of it are left
+    When the paid wake "rate|schedule|2026-11-18T08:30:00Z" arrives and its run "<ending>"
+    Then the ledger's week of 2026-11-16 holds <spent> dollars spent and 0 dollars set aside
+
+    Examples:
+      | ending                                      | spent |
+      | succeeds and used 0.03 dollars              | 5.03  |
+      | succeeds and used no model                  | 5     |
+      | succeeds and does not say what it used      | 5.10  |
+      | fails after it used 0.03 dollars            | 5.03  |
+      | fails before it used anything               | 5     |
+      | runs out of time after it used 0.03 dollars | 5.03  |
+
+  Scenario: A second delivery of a wake whose run is under way leaves the money with that run
+    Given the site's budget is raised so that 1.00 dollars of it are left
+    When the paid wake "rate|schedule|2026-11-18T08:30:00Z" arrives
+    And the queue delivers the wake "rate|schedule|2026-11-18T08:30:00Z" once more while its run is under way
+    Then the ledger's week of 2026-11-16 holds 5 dollars spent and 0.10 dollars set aside
+
+  Scenario: Money set aside for a run that never ended is given back at the next check
+    Given the site's budget is raised so that 0.15 dollars of it are left
+    When the paid wake "rate|schedule|2026-11-18T08:30:00Z" arrives
+    And the runner's clock reads "2026-11-18T18:00:00Z"
+    And the paid wake "rate|schedule|2026-11-18T17:59:00Z" arrives
+    Then the rate procedure ran 2 times
+    And the ledger's week of 2026-11-16 holds 5 dollars spent and 0.10 dollars set aside
+
+  Scenario: Before the check goes live, a person reads what it would change and whether a normal week fits
+    Given the "rate" agent's registered definition says it is free
+    And the "rate" agent ran 140 times in the 14 days before "2026-11-18T09:00:00Z" and each run cost 0.01 dollars
+    When the budget report for the site is asked for at "2026-11-18T09:00:00Z"
+    Then it names "rate" as changing from free to paid, with 70 runs a week and 7.0 dollars a week at the estimate
+    And its result is "estimates do not fit"
 
   Scenario: A Delivery's scheduled send is free work and goes at the budget
     Given the ledger holds 5 dollars of spend for the month of 2026-11-01

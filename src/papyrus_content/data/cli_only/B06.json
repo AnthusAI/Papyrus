@@ -1,0 +1,41 @@
+{
+ "item": "B06",
+ "verbs": {
+  "knowledge corpus query": {
+   "category": "move",
+   "reason": "Not moved yet: work item B06 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-70a8bd"
+  },
+  "knowledge corpus update-vector-index": {
+   "category": "move",
+   "reason": "Not moved yet: work item B06 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "knowledge signals report-concepts": {
+   "category": "move",
+   "reason": "Not moved yet: work item B06 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "knowledge signals report-trends": {
+   "category": "move",
+   "reason": "Not moved yet: work item B06 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "knowledge wiki publish": {
+   "category": "move",
+   "reason": "Not moved yet: work item B06 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "knowledge wiki sync": {
+   "category": "move",
+   "reason": "Not moved yet: work item B06 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  }
+ }
+}

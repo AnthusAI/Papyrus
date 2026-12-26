@@ -161,11 +161,7 @@ class WakeGate:
 
     def _delay(self, request: dict[str, Any], trigger: Mapping[str, Any]) -> dict[str, Any]:
         wake = agent_wakes.wake_of(request)
-        # An agent whose run reads everything that changed (the newsletter assembler fills the whole coming issue) is folded on the agent itself: ten Stories that qualify in a
-        # minute, each its own subject, are still ONE timer and one run (``foldedBy: agent`` in its definition).
-        subject = wake["agent"] if trigger.get("foldedBy") == FOLDED_BY_AGENT else trigger.get("story") or (trigger.get("subject") or {}).get("id")
-        if not subject:
-            raise ValueError("a paid wake waits for quiet on a subject, and this one names none")
+        record_kind, subject = quiet_timer_of(request)
         now = self._clock()
         seconds = self.window_seconds(trigger.get("actorKind"))
         due = (_time_of(trigger.get("at"), now) + timedelta(seconds=seconds)).replace(microsecond=0)
@@ -173,8 +169,19 @@ class WakeGate:
         base = {name: value for name, value in request.items() if name != "wakeKey"}
         base["input"] = {name: value for name, value in (base.get("input") or {}).items() if name != "version"}
         base["trigger"] = {name: value for name, value in trigger.items() if name != "version"}
-        self.timers.sync(COALESCE_RECORD_PREFIX + wake["agent"], subject, due_at, owner=wake["agent"], base=base, waiting_for=WAITING_FOR)
+        self.timers.sync(record_kind, subject, due_at, owner=wake["agent"], base=base, waiting_for=WAITING_FOR)
         return {"status": "waiting", "dueAt": due_at, "agent": wake["agent"], "subject": subject, "windowSeconds": seconds}
+
+
+def quiet_timer_of(request: Mapping[str, Any]) -> tuple[str, str]:
+    """The record kind and subject of the one quiet-window timer a paid wake sets. An agent whose run reads everything that changed (the newsletter assembler fills the whole coming
+    issue) is folded on the agent itself: ten Stories that qualify in a minute, each its own subject, are still ONE timer and one run (``foldedBy: agent`` in its definition)."""
+    trigger = request.get("trigger") or {}
+    agent = agent_wakes.wake_of(dict(request))["agent"]
+    subject = agent if trigger.get("foldedBy") == FOLDED_BY_AGENT else trigger.get("story") or (trigger.get("subject") or {}).get("id")
+    if not subject:
+        raise ValueError("a paid wake waits for quiet on a subject, and this one names none")
+    return COALESCE_RECORD_PREFIX + agent, subject
 
 
 def raise_loop_review(client: Any, *, story: str, agent: str, hops: int, limit: int, round: int = 0) -> dict[str, Any]:

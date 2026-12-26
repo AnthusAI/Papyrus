@@ -51,7 +51,7 @@ KNOWLEDGE_QUERY_EXCLUDED = frozenset({"cli.py", "lambda_handler.py"})
 # brings list_cadence/*): images/handlers imports them inside a function, for the console's list-settings operations.
 # The monitoring workers neither publish reader-facing stories nor render their history. These
 # lazy imports are needed only by the publishing and projection Lambdas, where S3 retains snapshots.
-ROUTER_EXCLUDED = frozenset({"projection/standard/projector", "projection/spime_source", "spime_media", "biblicus_runner", "agent_definitions/cli", "agent_policy/__init__", "announcements/review_handlers", "announcements/review_policy", "announcements/deliveries", "announcements/records",
+ROUTER_EXCLUDED = frozenset({"projection/standard/projector", "projection/spime_source", "spime_media", "biblicus_runner", "agent_definitions/cli", "agent_policy/__init__", "agent_policy/free_work", "agent_policy/usage_impact", "announcements/review_handlers", "announcements/review_policy", "announcements/deliveries", "announcements/records",
                          "announcements/list_handlers", "announcements/lines", "announcements/explain", "announcements/blocked_drafts",
                          "announcements/edit_handlers", "announcements/delivery_versions", "announcements/delivery_lock", "announcements/delivery_timers", "announcements/delivery_text", "announcements/list_settings_handlers"})
 # Pure-Python packages copied into the worker zips (the Lambda runtime has boto3/botocore only): PyYAML and idna. (youtube-transcript-api and the
@@ -175,13 +175,13 @@ def locked_wheel_packages(roots=ROUTER_WHEEL_ROOTS) -> dict[str, dict]:
 def lambda_reads(member: str) -> bool:
     """Whether a running Lambda can read this file of an unpacked wheel. Left out: an installer's manifest (``*.dist-info/RECORD``, which only
     pip reads; ``METADATA`` and entry points stay for ``importlib.metadata``), type stubs (``*.pyi``, ``py.typed``) and a package's own test
-    suite (``<package>/tests/``). They were a tenth of the router zip's headroom under its size cap."""
+    suite and benchmarks (``<package>/tests/``, ``<package>/benchmarks/``). They were a tenth of the router zip's headroom under its size cap."""
     parts = member.split("/")
     if parts[0].endswith(".dist-info") and parts[-1] == "RECORD":
         return False
     if member.endswith(".pyi") or parts[-1] == "py.typed":
         return False
-    return not (len(parts) > 2 and parts[1] in ("tests", "test"))
+    return not (len(parts) > 2 and parts[1] in ("tests", "test", "benchmarks"))
 
 
 def _lambda_wheel_entries(packages: dict[str, dict]) -> dict[str, bytes]:

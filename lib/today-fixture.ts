@@ -110,9 +110,15 @@ export const FIXTURE_TODAY: TodayOverview = {
   overdue: [overdueDelivery],
   rows: [announce, rate, translate],
   failureGroups: [
-    { title: "Announce", procedureKey: "announce", reason: "procedure_error", cause: "Lua execution error: the site origin is not known for <delivery>", count: 3, firstAt: "2026-11-14T14:00:00Z", lastAt: "2026-11-16T14:00:00Z",
-      firstLocal: "Saturday 14 November, 9:00 AM", lastLocal: "Monday 16 November, 9:00 AM", lastRunId: "run-announce-2", runIds: ["run-announce-0", "run-announce-1", "run-announce-2"],
+    { title: "Announce on X", procedureKey: "announce", reason: "door_responsibility_mismatch", cause: "gated write door refused the write of a delivery (door_responsibility_mismatch)", count: 1,
+      firstAt: "2026-11-16T15:30:00Z", lastAt: "2026-11-16T15:30:00Z", firstLocal: "Monday 16 November, 10:30 AM", lastLocal: "Monday 16 November, 10:30 AM", lastRunId: "run-announce-x-9",
+      runIds: ["run-announce-x-9"], command: "papyrus procedures runs show run-announce-x-9" },
+    { title: "Announce", procedureKey: "announce", reason: "procedure_error", cause: "Lua execution error: the site origin is not known for <delivery>", count: 3, firstAt: "2026-11-14T14:00:00Z", lastAt: "2026-11-15T14:00:00Z",
+      firstLocal: "Saturday 14 November, 9:00 AM", lastLocal: "Sunday 15 November, 9:00 AM", lastRunId: "run-announce-2", runIds: ["run-announce-0", "run-announce-1", "run-announce-2"],
       command: "papyrus procedures runs show run-announce-2" },
+    { title: "Translate", procedureKey: "translate_story", reason: "timed_out", cause: "timed out after 840 s", count: 2, firstAt: "2026-11-12T14:00:00Z", lastAt: "2026-11-13T14:00:00Z",
+      firstLocal: "Thursday 12 November, 9:00 AM", lastLocal: "Friday 13 November, 9:00 AM", lastRunId: "run-translate-old-1", runIds: ["run-translate-old-0", "run-translate-old-1"],
+      command: "papyrus procedures runs show run-translate-old-1" },
   ],
   didNotRun: [
     { automationId: "digest.weekly", title: "Weekly digest", state: "Did not run", whyCode: "disabled", why: "Disabled: the router starts nothing for a disabled automation" },

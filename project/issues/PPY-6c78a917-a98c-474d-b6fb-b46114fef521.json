@@ -3,17 +3,24 @@
   "title": "Citation check times out over hosted MCP on a Story with many sources",
   "description": "`stories citations record` answered site_timeout on a Story with 13 sources, so fact_check could not close. Cause: sources were read in parallel but with no shared budget (45s each), so one slow source held the whole call past the connector's limit. Fix: one 20s shared reading budget; a source with no answer in time is reported unreachable (a readable finding asking for sourceText), never counted as read.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "verify-2026-12-24",
+      "author": "claude-code",
+      "text": "Fix merged as PR 2977 and live since 6.47.0; Machines on Machines runs 6.54.2. Verified 2026-12-24 on a real Story there: 'Who Owns Your Secrets?' (c9847eae, version 8, 17 uncarried sources including slow court PDFs). A `stories citations record` with the right textDigest and no answers returned a normal answer (115 findings, nothing recorded) instead of site_timeout, and the slow sources came back as 'readable' findings: 'unreachable, no answer within 10 seconds ... give it as sourceText'. They were not counted as read. The recent check on 'AI Can Find More Than We Can Check' (48276fdb v12) was not proof: its worklist shows all 18 sources and all 35 passages carried from an earlier check, so none were fetched.",
+      "created_at": "2026-12-24T17:22:43.772365Z"
+    }
+  ],
   "created_at": "2026-12-24T00:00:03.207546Z",
-  "updated_at": "2026-12-24T00:00:03.207546Z",
-  "closed_at": null,
+  "updated_at": "2026-12-24T17:22:43.772365Z",
+  "closed_at": "2026-12-24T17:22:43.772365Z",
   "agent": {
     "platform": "claude-code",
     "model": "claude-sonnet-5-5",

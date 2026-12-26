@@ -544,7 +544,7 @@ A video's card shows the video's own picture, not whatever its page declared as 
 * **Recording**: the `correctReferenceCapture` action takes a `thumbnail` object alone (`{state: "stored", path, sha256, width, height, mediaType, platform, sourceUrl}` or `{state: "none", reason}`) and `reference_thumbnails.record_thumbnail` writes `thumbnailPath` on the Reference. It refuses a Reference that is not a video and one whose `preview` attachment says `via: editor` (an image an editor chose is never replaced; the snapshot keeps that image too). The write changes a field the home-page trigger watches, so one debounced snapshot run publishes a batch of them.
 * **Once**: the worker reads videos through the medium index (`<corpus>#video#<status>`, accepted and pending by default, newest first, never a scan) and skips every video whose `thumbnailPath` is set, `none` included. The first run is the backfill; each later run only has work for videos that arrived since. A new version of a Reference (a corpus move or a changed record) carries the value.
 * **Previews by default**: without `--write` it lists what it would fetch and contacts nothing.
-* **Where it runs**: only where the platforms answer. YouTube refuses cloud addresses for transcripts and nobody has measured whether `img.youtube.com` answers them, so no cloud function fetches a picture. If a measurement later shows it does, `reference_thumbnails.fetch_thumbnail` and `record_thumbnail` are what the router would call at creation.
+* **Where it runs**: only where the platforms answer. YouTube refuses cloud addresses for transcripts and nobody has measured whether `img.youtube.com` answers them. The command line therefore fetches on the caller's own connection. A call through the hosted tools has none, so the site's staff door (`reference.capture_thumbnail`, `src/papyrus_content/door_ops/b07_thumbnails.py`) fetches through the one safe fetch and stores the copy, and the caller's own request records it. A platform that refuses the server (401, 403, 429, a 5xx or no answer) records nothing, and the answer sends the caller to the command line. The router still fetches no picture at creation.
 
 ## 4f. A Reference is titled with its page, not its address (2026-11-05)
 
@@ -689,3 +689,17 @@ The p.apyr.us documentation should gain a short "Create a Story from a Reference
   only captured has a summary vector but no passage vectors until its text is also indexed (a follow-up; it needs a re-index, not a deploy).
 * Publication doctrine in the summary prompt; the citation graph from GROBID references (stored as fields,
   not yet linked as References).
+
+## Capturing text only
+
+`papyrus references curate --stages capture` (and `references curate-recent --stages capture`) reads each page or PDF and stores its text and nothing else: the
+summary and GROBID stages are not planned, and the run is given no summarizer and no GROBID address, so no key in the environment can start them. The dry run
+prints the stages it would run and how many References it would take. `--only-uncaptured` keeps References whose stored `captureState` is empty, `--arrived-on
+YYYY-MM-DD` keeps one UTC arrival day, videos are left out (`capture-transcripts` reads them; the dry run counts them as `videosLeftOut`), and `--limit` (`--max-count` on curate-recent) caps the batch. `curate-recent --stages capture` starts no Assignment and
+makes no model call to choose References. A later full run adds the summary without capturing again.
+
+Capturing writes the curation card, `Reference.captureState`, `contentNeededKey` and, when the page declares one, the title and publication date. It writes no
+`retrievedAt` or `contentHash`, so the change feed's `recaptured` entry is not raised and no agent is woken, no Cyclotron work queued and no announcement started.
+
+`papyrus references capture-transcripts` stores a transcript as machine-captured text: provenance "captured by machine", origin `youtube-transcript`, the person
+who ran it, and no completeness assessment, so it is never a training label. `--operator` runs it with the site's AWS credentials and stores the text directly.

@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Template } from "aws-cdk-lib/assertions";
 import { MODEL_KEY_PARAMETER_ENV } from "../amplify/agents/model-key";
+import { AGENT_RUNTIME_OUTPUT, agentRuntimeOutput } from "../amplify/agents/runtime-output";
 import { SITE_ORIGIN_ENV, siteUrlsFile } from "../amplify/agents/site-origin";
 import { agentPieces } from "../amplify/agents/pieces";
 import { ITEM_FEED_API_FIELDS, ITEM_STREAM_VIEW, type ItemChangeFeedSource } from "../amplify/agents/item-change-feed";
@@ -442,6 +443,11 @@ for (const id of ["item-change-feed", "change-feeds"]) {
   const keyedPolicy = JSON.stringify(Object.values(keyedTemplate.findResources("AWS::IAM::Policy")));
   assert.ok(!keyedPolicy.includes("ssm:") && !keyedPolicy.includes("kms:"), `${id}: the feed holds no right to the key: it only names the parameter`);
 }
+// The backend tells the site's deploy step which site it is and its key parameters' names, for the record the procedure runner reads (src/papyrus_content/site_runtime_record.py).
+assert.equal(AGENT_RUNTIME_OUTPUT, "agentRuntime");
+assert.deepEqual(agentRuntimeOutput(SAMPLE_BRAND, KEY_PARAMETER, { openai: "/amplify/shared/app/OPENAI_API_KEY" }), { site: SAMPLE_BRAND, openaiKeyParameter: KEY_PARAMETER, providerKeyParameters: { openai: "/amplify/shared/app/OPENAI_API_KEY" } });
+assert.ok(!("openaiKeyParameter" in agentRuntimeOutput(SAMPLE_BRAND, undefined, {})), "a site that names no model key says none");
+
 // The site's public address (the announce agent verifies a post's link against it; the assembler links each blurb with it): the one name PAPYRUS_SITE_ORIGIN, which the deploy
 // already sets from the site's configuration, goes on both feeds. A feed without it sends wakes whose run stops with "Set SITE_ORIGIN".
 assert.equal(SITE_ORIGIN_ENV, "PAPYRUS_SITE_ORIGIN");

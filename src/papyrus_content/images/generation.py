@@ -160,6 +160,10 @@ class Generation:
             if candidate["status"] == "running" and only(candidate):
                 self.store.save_candidate({**candidate, "status": "failed", "error": error})
 
+    def refuse_round(self, round_id: str, code: str, message: str) -> None:
+        """End every picture not begun yet as failed, with the reason in words."""
+        self._fail(round_id, {"code": code, "message": message, "retryable": True}, only=lambda candidate: not candidate.get("startedAt"))
+
     def make_round(self, round_id: str, *, seconds_available: float | None = None) -> None:
         """Make every picture of a recorded round that is still ``running``, one after another. The one place a picture is made, from the command line and from the site's background runner.
 
@@ -207,10 +211,12 @@ class Generation:
         try:
             image = provider.generate(ProviderRequest(candidate["prompt"], candidate["model"], wanted["width"], wanted["height"], wanted.get("quality"), wanted["speed"]))
         except ProviderFailure as failure:
+            candidate = {**candidate, "costKnown": failure.nothing_charged}
             return fail(failure.code, failure.message, failure.retryable)
         path = f"{FILE_FOLDER}/{candidate['roundId']}/{candidate['id']}.{image.media_type.split('/')[-1]}"
         self.store.put_file(path, image.data)
-        cost = actual_cost(candidate["model"], image.input_tokens, image.output_tokens, wanted["speed"])
+        reported = image.input_tokens or image.output_tokens
+        cost = actual_cost(candidate["model"], image.input_tokens, image.output_tokens, wanted["speed"]) if reported else None   # no tokens reported is not a free picture
         self.store.save_candidate({**candidate, "status": "ready", "filePath": path, "mediaType": image.media_type, "width": image.width, "height": image.height, "costUsd": cost or 0.0,
                                    "costKnown": cost is not None, "usage": {"inputTokens": image.input_tokens, "outputTokens": image.output_tokens}, "providerRef": image.provider_ref,
                                    "checks": free_checks(image.data, image.media_type)})

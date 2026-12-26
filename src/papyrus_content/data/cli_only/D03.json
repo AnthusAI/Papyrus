@@ -1,0 +1,101 @@
+{
+ "item": "D03",
+ "verbs": {
+  "system content backfill-body-attachments": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "system content backfill-feed-fields": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "system content backfill-operational-indexes": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "system content backfill-public-id-claims": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "system content convert-bodies": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "system content convert-guideline-files": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "system content migrate-board-stages": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "system content migrate-reference-links": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "system content record-pre-switch-addresses": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "system content scrub-inline-bodies": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "system messages backfill-bodies": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "system messages backfill-note-bodies": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "system messages convert-insights-to-notes": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "system messages export-legacy-comments": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "system messages import-legacy-comments": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "system messages scrub-inline-content": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  }
+ }
+}

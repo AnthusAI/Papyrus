@@ -339,6 +339,11 @@ def no_rule_writes(context):
 class ListenerSite:
     tenant_id = TENANT
 
+    def list_tenant_rows(self, model_name, fields):
+        from papyrus_content.agent_definitions import definition, release
+
+        return [{"id": item.id, "definitionId": item.id} for item in release.load(None, definition.CORE_DIRECTORY)]
+
 
 def run_listeners(context, lane: str, *, client_factory, site_store_factory) -> None:
     import contextlib

@@ -31,6 +31,9 @@ def reference_progress(card: dict, *, requested: dict | None = None) -> dict:
         progress["problem"] = f"The prediction could not be requested: {requested['error']}"
     progress["note"] = ("Capture, preview and prediction are complete." if done else
                         "Capture, preview and prediction continue on the site; run references show to see the progress.")
+    if capture == "thin":
+        progress["captureNote"] = ("The captured text is short or may be cut off. Run references text show for the reasons. If you hold the full source as a PDF, "
+                                   "attach it with references attach-pdf and the full text replaces the capture.")
     return progress
 
 

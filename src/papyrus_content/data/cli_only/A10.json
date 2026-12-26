@@ -1,0 +1,11 @@
+{
+ "item": "A10",
+ "verbs": {
+  "guidelines apply-copy-edits": {
+   "category": "move",
+   "reason": "Not moved: it runs the classifier lane and the rewrite options, which call a paid model with a key the hosted tools do not hold (the check itself needs the paid-run route); it moves with that route, not the caller's token.",
+   "lane": "cli",
+   "tracked": "PPY-a7d30c"
+  }
+ }
+}

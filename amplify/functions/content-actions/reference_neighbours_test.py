@@ -54,3 +54,32 @@ def test_a_site_without_the_index_says_so_and_a_missing_reference_is_not_found(m
     assert module.reference_neighbours_action({"kind": "section", "referenceId": "nobody"})["errors"][0]["code"] == "reference-not-found"
     with pytest.raises(module.PublishError):
         module.reference_neighbours_action({"kind": "other"})
+
+
+def field_event(identity):
+    return {"fieldName": "referenceNeighbours", "identity": identity, "arguments": {"input": '{"kind": "section", "referenceId": "target"}'}}
+
+
+IDENTITY_POOL_ACCOUNT_WITHOUT_GROUP = {
+    "accountId": "123456789012",
+    "userArn": "arn:aws:sts::123456789012:assumed-role/amplify-auth-role/CognitoIdentityCredentials",
+    "cognitoIdentityId": "us-east-1:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "cognitoIdentityPoolId": "us-east-1:pool",
+    "cognitoIdentityAuthType": "authenticated",
+}
+
+
+def test_a_signed_in_account_without_a_group_is_refused_through_the_identity_pool(monkeypatch):
+    site(monkeypatch, ["a"] * 10)
+    with pytest.raises(PermissionError):
+        module._handle_field(field_event(IDENTITY_POOL_ACCOUNT_WITHOUT_GROUP))
+
+
+@pytest.mark.parametrize("identity", [
+    {"sub": "editor-sub", "claims": {"cognito:groups": ["editor"]}},
+    {"accountId": "123456789012", "userArn": "arn:aws:sts::123456789012:assumed-role/section-runner/function"},
+], ids=["an editor's session (the CLI signed in, the hosted tools, the console)", "an operator or worker on its own IAM role"])
+def test_an_editor_and_an_operator_role_are_still_answered(monkeypatch, identity):
+    site(monkeypatch, ["a"] * 10)
+    answer = module._handle_field(field_event(identity))
+    assert answer["ok"] is True

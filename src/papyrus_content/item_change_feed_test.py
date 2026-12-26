@@ -48,6 +48,13 @@ def test_a_stale_record_of_an_earlier_move_is_not_the_writer_of_this_one():
     assert change.actor_kind == "person"
 
 
+def test_a_move_recorded_as_a_bulk_migration_is_no_stage_entry():
+    move = {"at": "t", "from": "idea", "to": "draft", "by": "board-stage-migration", "bulkMigration": True}
+    assert feed.changes_of(story(), story(stage="draft", metadata=json.dumps({"stageMoves": [move]})), "MODIFY") == []
+    ordinary = {**move, "bulkMigration": False}
+    assert [change.what for change in feed.changes_of(story(), story(stage="draft", metadata=json.dumps({"stageMoves": [ordinary]})), "MODIFY")] == ["stage_entered.draft"]
+
+
 @pytest.mark.parametrize("old,new", [(story(), story(versionState="superseded")), (story(stage="idea"), story(stage="idea", metadata='{"a": 1}'))])
 def test_other_updates_are_no_change(old, new):
     assert feed.changes_of(old, new, "MODIFY") == []
@@ -122,14 +129,17 @@ def test_the_handler_sends_through_the_wake_queue_and_reports_a_failed_record():
     environment = {"PAPYRUS_AGENT_PUBLICATION_ID": "sample", "PAPYRUS_GRAPHQL_ENDPOINT": SITE.appsync_endpoint, "PAPYRUS_TENANT_ID": "alpha", "PAPYRUS_SITE_BUCKET": "bucket"}
     index = type("Index", (), {"document": staticmethod(lambda: {"changes": {"Item/version_created": [listener("fact-check")]}})})()
     sent = []
-    assert module.handler(event, index=index, send=sent.append, environment=environment, gate=NO_GATE) == {"batchItemFailures": []}
+    assert module.handler(event, index=index, send=sent.append, environment=environment, gate=NO_GATE, enabled=lambda agent: True) == {"batchItemFailures": []}
     assert [agent_wakes.wake_of(request)["key"] for request in sent] == ["fact-check|s|s-v4|version_created"]
 
     def refuse(request):
         raise OSError("queue unavailable")
 
-    assert module.handler(event, index=index, send=refuse, environment=environment, gate=NO_GATE) == {"batchItemFailures": [{"itemIdentifier": "7"}]}
+    assert module.handler(event, index=index, send=refuse, environment=environment, gate=NO_GATE, enabled=lambda agent: True) == {"batchItemFailures": [{"itemIdentifier": "7"}]}
     assert module.handler({"Records": []}, index=index, send=refuse, environment=environment) == {"batchItemFailures": []}
+    sent.clear()
+    assert module.handler(event, index=index, send=sent.append, environment=environment, gate=NO_GATE, enabled=lambda agent: False) == {"batchItemFailures": []}
+    assert sent == [], "a disabled agent gets no wake"
 
 
 # --- a rating changed in place (PPY-e3bb2b) --------------------------------------------------------------------------------------------------------
@@ -197,3 +207,12 @@ def test_a_site_origin_that_is_not_a_plain_https_address_is_not_put_on_a_wake():
     assert feed.Site.from_environment({**base, "PAPYRUS_SITE_ORIGIN": "http://news.example"}).site_origin is None
     assert feed.Site.from_environment({**base, "PAPYRUS_SITE_ORIGIN": "https://news.example/path"}).site_origin is None
     assert feed.Site.from_environment({**base, "PAPYRUS_SITE_ORIGIN": " https://news.example "}).site_origin == "https://news.example"
+
+
+def test_a_wake_for_a_site_with_no_tenant_names_the_site_as_its_policy_owner_and_one_with_a_tenant_does_not():
+    environment = {"PAPYRUS_AGENT_PUBLICATION_ID": "sample", "PAPYRUS_GRAPHQL_ENDPOINT": SITE.appsync_endpoint, "PAPYRUS_SITE_BUCKET": "bucket"}
+    [change] = feed.changes_of(story(), story(stage="draft"), "MODIFY")
+    untenanted = feed.wake_request(change, listener("announce"), feed.Site.from_environment(environment))
+    tenanted = feed.wake_request(change, listener("announce"), feed.Site.from_environment({**environment, "PAPYRUS_TENANT_ID": "alpha"}))
+    assert untenanted["policyOwner"] == "sample" and "tenantId" not in untenanted
+    assert tenanted["tenantId"] == "alpha" and "policyOwner" not in tenanted

@@ -85,3 +85,25 @@ def test_the_aws_readers_only_read():
 
     job = hygiene.amplify_newest_job(Amplify(), "app", "main")()
     assert job == {"jobId": "9", "status": "FAILED", "endedAt": "t", "reason": "step BUILD failed (log https://log)"}
+
+
+def test_a_sweep_that_could_not_check_something_raises_one_flag_for_it_a_day_and_says_what_it_lacked(monkeypatch):
+    client = Client()
+    install(monkeypatch, client)
+    answer = run(client, newest_deploy=None)
+    answer_again = run(client, newest_deploy=None)
+    assert answer["state"] == hygiene.NEEDS_A_PERSON and answer_again["state"] == hygiene.NEEDS_A_PERSON
+    [flag] = client.flags.values()
+    assert flag["request_id"] == "hygiene-could-not-check-the-newest-deploy-20261214"
+    assert "PAPYRUS_CMS_AMPLIFY_APP_ID" in flag["reason"] and "could not check the newest deploy" in flag["reason"]
+
+
+def test_a_reader_that_fails_raises_a_flag_with_the_reason(monkeypatch):
+    client = Client()
+    install(monkeypatch, client)
+
+    def refused():
+        raise PermissionError("not allowed to list jobs")
+
+    answer = run(client, newest_deploy=refused)
+    assert answer["couldNotCheck"] and any("PermissionError" in flag["reason"] for flag in client.flags.values())

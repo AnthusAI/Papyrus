@@ -94,14 +94,14 @@ class StaffAutomationCommands:
 
     def _operation_handlers(self) -> dict:
         from . import agent_poke_in_handlers, handoff_handlers, rating_handlers
-        from .announcements import edit_handlers, handlers, list_handlers, list_settings_handlers, review_handlers
+        from .announcements import edit_handlers, handlers, learned_rule_handlers, list_handlers, list_settings_handlers, review_handlers
 
         def factory():
             return self.client
 
         merged: dict = {}
         door = review_handlers.PERSON_SESSION if getattr(self.client, "person_session", False) else True
-        for module in (agent_poke_in_handlers, handlers, list_handlers, list_settings_handlers, edit_handlers, review_handlers, handoff_handlers, rating_handlers):
+        for module in (agent_poke_in_handlers, handlers, list_handlers, list_settings_handlers, edit_handlers, review_handlers, learned_rule_handlers, handoff_handlers, rating_handlers):
             # The person's session client may not write Delivery records (PPY-e7a232): the announcements modules send those writes through the write door, as the plain command line does.
             merged.update(module.signed_in_handlers(factory, **({"door": door} if module in (handlers, edit_handlers, review_handlers) else {})))
         return merged
@@ -397,9 +397,12 @@ class StaffAutomationCommands:
             if not dimension or not value:
                 raise tools.InvalidArgument("--scope takes DIMENSION=VALUE, for example --scope channel=linkedin.", field="scope")
             named[dimension] = value
-        tenant_id = getattr(self.client, "tenant_id", None)
+        from .site_tenancy import policy_owner_of_client
+
+        tenant_id = policy_owner_of_client(self.client)
         if not tenant_id:
-            raise tools.InvalidArgument("The site's tenant is not known, so the policy of one site cannot be named. On the command line, pass --site or sign in to the site.")
+            raise tools.InvalidArgument("The site's tenant is not known, and the site's runtime record names no policy owner for it, so the policy of one site cannot be named. "
+                                        "On the command line, pass --site or sign in to the site; a site with no tenant needs its deploy to have written its record.")
         try:
             policy = definitions_cli._policy_store_for_site(self.client)
         except ValueError as error:   # the command line does not know the site's bucket: the message says how to sign in
@@ -413,10 +416,10 @@ class StaffAutomationCommands:
 
     # --- monitors ------------------------------------------------------------------------------------------------------------------------------
 
-    _MONITOR_LISTS = {"runs": "runs", "router-runs": "routerRuns", "items": "items", "email-submissions": "emailSubmissions", "classifier-status": "cyclotronStatus"}
+    _MONITOR_LISTS = {"runs": "runs", "router-runs": "routerRuns", "items": "items", "email-submissions": "emailSubmissions", "classifier-status": "cyclotronStatus", "feedback-waiting": "feedbackWaiting"}
 
     def _monitoring(self, principal, section: str, cursor: str | None, held: bool, scope: str) -> dict:
-        from .monitoring_view_cli import OVERVIEW_QUERY, PAGE_QUERY
+        from .monitoring_view_cli import FEEDS_SUMMARY_QUERY, PAGE_QUERY
         tools = _tools()
         if _on_iam_lane(principal):
             raise tools.Unavailable("Monitors read through your papyrus login session: run this without --auth iam.")
@@ -425,7 +428,7 @@ class StaffAutomationCommands:
         if cursor and section == "feeds":
             raise tools.InvalidArgument("Invalid argument: cursor. It continues a page of one list, not the feeds.", field="cursor")
         who = "the whole pipeline (--scope all) is for admins, and monitoring is for editors and admins" if scope == "all" else "monitoring is for editors and admins"
-        query, field, variables = ((OVERVIEW_QUERY, "monitoringOverview", {"scope": scope}) if section == "feeds" else
+        query, field, variables = ((FEEDS_SUMMARY_QUERY, "monitoringOverview", {"scope": scope, "summary": True}) if section == "feeds" else
                                    (PAGE_QUERY, "monitoringPage", {"list": self._MONITOR_LISTS[section], "cursor": cursor, "filter": "held" if held else None, "scope": scope}))
         try:
             return self._fetch(query, field, variables, "Monitoring")
@@ -491,6 +494,16 @@ class StaffAutomationCommands:
 
     def monitor_disable(self, principal, *, id: str, reason: str | None = None, scope: str | None = None) -> dict:
         return self._monitor_change(principal, "disable", scope, {"id": id, "reason": reason})
+
+    def monitor_prime_rubric(self, principal, *, id: str, send: bool | None = None, reason: str | None = None) -> dict:
+        """The rubric that would prime this site's classifier, exactly as it would be sent (no Cyclotron call); with ``send`` an admin sends it."""
+        return self._monitor_change(principal, "prime-rubric", None, {"id": id, "send": send, "reason": reason})
+
+    def monitor_pause_site(self, principal, *, publication: str, monitor: str | None = None, dryRun: bool | None = None, reason: str | None = None, scope: str | None = None) -> dict:
+        return self._monitor_change(principal, "pause-site", scope, {"publication": publication, "monitor": monitor, "dryRun": dryRun, "reason": reason})
+
+    def monitor_resume_site(self, principal, *, publication: str, monitor: str | None = None, dryRun: bool | None = None, reason: str | None = None, scope: str | None = None) -> dict:
+        return self._monitor_change(principal, "resume-site", scope, {"publication": publication, "monitor": monitor, "dryRun": dryRun, "reason": reason})
 
     # --- assignments ---------------------------------------------------------------------------------------------------------------------------
 

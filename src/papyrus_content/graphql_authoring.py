@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import contextvars
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
@@ -63,6 +64,9 @@ PROPOSAL_FIELDS = (
     "targetCategoryKey graphEntityId relationshipType displayName shortTitle subtitle description "
     "evidenceItemIds suggestedSeedItemIds suggestedHoldoutItemIds sourceSnapshotId proposedAt "
     "reviewedAt reviewedBy updatedAt"
+)
+LEXICAL_STEERING_RULE_FIELDS = (
+    "id tenantId ruleKind term normalizedTerm scope status corpusId classifierId categorySetId categoryKey note source createdBy createdAt updatedAt metadata"
 )
 DECISION_FIELDS = "id proposalId categorySetId action actorSub actorLabel note selectedCategoryKey createdAt"
 SEMANTIC_RELATION_TYPE_FIELDS = (
@@ -243,6 +247,7 @@ LIST_DEFINITIONS: dict[str, dict[str, str]] = {
     "CategoryKeyword": {"field": "listCategoryKeywords", "fields": CATEGORY_KEYWORD_FIELDS},
     "SteeringProposal": {"field": "listSteeringProposals", "fields": PROPOSAL_FIELDS},
     "SteeringDecision": {"field": "listSteeringDecisions", "fields": DECISION_FIELDS},
+    "LexicalSteeringRule": {"field": "listLexicalSteeringRules", "fields": LEXICAL_STEERING_RULE_FIELDS},
     "SemanticRelationType": {"field": "listSemanticRelationTypes", "fields": SEMANTIC_RELATION_TYPE_FIELDS},
     "SemanticRelation": {"field": "listSemanticRelations", "fields": SEMANTIC_RELATION_FIELDS},
     "Message": {"field": "listMessages", "fields": MESSAGE_FIELDS},
@@ -1305,12 +1310,12 @@ class PapyrusGraphQLAuthoringClient:
         print(f"papyrus: the data API at {host} has no {HEAD_STAGE_KEY_FIELD} yet (the deploy that adds the head stage index); stories are written "
               "without it. After that deploy, `papyrus stories backfill-head-index --apply` fills it in.", file=sys.stderr)
 
-    def list_records(self, model_name: str, *, page_size: int = 100) -> list[dict[str, Any]]:
-        """EVERY row of the model: a whole-table read that costs one request per ``page_size`` rows (100). Outside a named sweep (`request_meter.sweep`)
+    def list_records(self, model_name: str, *, page_size: int = 100, fields: str | None = None) -> list[dict[str, Any]]:
+        """EVERY row of the model (the columns in ``fields`` when given, else the model's whole selection): a whole-table read that costs one request per ``page_size`` rows (100). Outside a named sweep (`request_meter.sweep`)
         it is logged and counted as an unbounded list; read through an index (`list_by_index`, `index_many`) instead."""
         request_meter.note_unbounded_list(model_name)
         definition = LIST_DEFINITIONS[model_name]
-        query = _list_query(definition["field"], definition["fields"])
+        query = _list_query(definition["field"], fields or definition["fields"])
         items: list[dict[str, Any]] = []
         next_token = None
         while True:
@@ -1572,9 +1577,9 @@ class PapyrusGraphQLAuthoringClient:
 
     def list_by_index(
         self, index_name: str, key_value: str, *, limit: int = 100, sort_eq: str | None = None, sort_condition: dict[str, Any] | None = None,
-        max_items: int | None = None
+        max_items: int | None = None, fields: str | None = None
     ) -> list[dict[str, Any]]:
-        """Every row of one index partition. ``sort_eq`` (for an index whose definition names a ``sortKey``) keeps only the rows with that sort value;
+        """Every row of one index partition. ``fields`` names the columns to read instead of the index's whole selection, for a reader of a big partition that needs a few. ``sort_eq`` (for an index whose definition names a ``sortKey``) keeps only the rows with that sort value;
         ``sort_condition`` keeps the rows whose sort value meets one key condition (``{"le": value}``, ``{"between": [low, high]}``): a key condition, so only
         those rows are read. ``max_items`` stops the read once that many rows are in hand (the first ones in sort order, oldest first), so a bounded
         reader never pages through a whole partition."""
@@ -1589,7 +1594,7 @@ class PapyrusGraphQLAuthoringClient:
         query = _index_query(
             definition["field"],
             definition["partitionKey"],
-            definition["fields"],
+            fields or definition["fields"],
             definition.get("partitionType", "String"),
             sort_key,
         )
@@ -1944,9 +1949,29 @@ def _download_slot(slot: dict[str, Any]) -> dict[str, Any]:
     return slot
 
 
+_CALLER_CLIENT: contextvars.ContextVar[Any] = contextvars.ContextVar("papyrus_caller_client", default=None)
+
+
+@contextlib.contextmanager
+def caller_client(client: Any):
+    """Within this context, ``create_authoring_client`` hands out ``client`` (the caller's own sign-in) and reads neither the environment nor any sign-in file.
+    The value lives in the context of the running thread or task, so two calls in one warm process never see each other's client."""
+    token = _CALLER_CLIENT.set(client)
+    try:
+        yield client
+    finally:
+        _CALLER_CLIENT.reset(token)
+
+
 def create_authoring_client(tenant_id: str | None = None, *, site_tenant: bool = True) -> tuple[PapyrusGraphQLAuthoringClient, dict[str, Any]]:
+    caller = _CALLER_CLIENT.get()
+    if caller is not None:
+        return caller, {}
     refuse_guest_auth("this command")
-    return PapyrusGraphQLAuthoringClient(tenant_id=tenant_id, site_tenant=site_tenant), {}
+    from .agent_gate.door_client import for_environment
+
+    # A process an agent's wake started has a run context: its record writes go through the site's gated write door (agent_gate/door_client.py).
+    return for_environment(PapyrusGraphQLAuthoringClient(tenant_id=tenant_id, site_tenant=site_tenant)), {}
 
 
 def model_attachment_upload_variables(attachment: dict[str, Any]) -> dict[str, Any]:

@@ -933,6 +933,11 @@ test("signed out, the typed Vote and the Flag control fail closed and say why", 
   await context.close();
 });
 
+async function waitForWrites(state: { writes: unknown[] }, count: number): Promise<void> {
+  // The "Flag sent" message from the previous send is still on screen when the next one goes out, so seeing it does not mean this send has reached the server.
+  for (let attempt = 0; attempt < 200 && state.writes.length < count; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+}
+
 test("the Flag control offers the three kinds, requires a reason, and sends target or name for the kind", async () => {
   const context = await browser.newContext();
   const state = fake({ snapshot: typedSnapshot() });
@@ -955,12 +960,14 @@ test("the Flag control offers the three kinds, requires a reason, and sends targ
   await flag.locator("textarea[name=reason]").fill("It is about chips.");
   await flag.getByRole("button", { name: "Send flag" }).click();
   await flag.getByText("Flag sent. Thank you.").waitFor();
+  await waitForWrites(state, 2);
   await open_.click();
   await flag.locator("select[name=kind]").selectOption("better_name");
   await flag.locator("input[name=name]").fill("Edge inference");
   await flag.locator("textarea[name=reason]").fill("Clearer.");
   await flag.getByRole("button", { name: "Send flag" }).click();
   await flag.getByText("Flag sent. Thank you.").waitFor();
+  await waitForWrites(state, 3);
   const subject = { type: "proposal", id: "prop-1" };
   const sent = (): Array<[string, Record<string, unknown>]> => state.writes.map((write) => [write.path, write.body]);
   assert.deepEqual(sent(), [

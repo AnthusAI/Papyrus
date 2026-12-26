@@ -3,7 +3,7 @@
   "title": "Start sending newsletters: scheduled and approved sends on every site",
   "description": "Ryan, 2026-12-23: start sending newsletters waits in the backlog until the newsletter technology is built, reviewed and tested; sends for development and review are manual meanwhile, and the hold on scheduled emails stays. Holds: MoM weekly and daily schedules (PPY-f4b164), deliverability readiness (PPY-a85725, PPY-6bcae9), analytics (PPY-5a1607), and moving Shipped and Distinctive Mark. Unfinished build work keeps its own items.",
   "type": "epic",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -22,10 +22,46 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-23"
       }
+    },
+    {
+      "id": "7c4cd7d5-a746-4433-bc32-031ae311eab6",
+      "author": "unknown",
+      "text": "Ryan, 2026-12-24 (another chat, relayed by the coordinator): \"Yes start regular emails, I don't see anything to fix. And update the board about that.\" He had reviewed the daily and weekly test emails. The hold on scheduled emails ends for Machines on Machines only: its regular daily and weekly sends start. Moved to in progress. Every other site stays on hold (Shipped and Distinctive Mark move in PPY-67d383, still backlog). Closes itself after the first daily and the first weekly have reached subscribers, as the newsletter thread does the send work.",
+      "created_at": "2026-12-24T15:01:31.597959Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
+    },
+    {
+      "id": "ec52becf-5735-4085-a42a-a1406eaeeb73",
+      "author": "unknown",
+      "text": "2026-12-25 (owner of the first sends, now holding PPY-f4b164's content): the one thing it needs is the first Machines on Machines daily (Dec 25, 7:00 AM ET) and weekly (Dec 28, 4:00 AM ET) reaching subscribers, checked by the newsletter thread. Other sites stay on hold and their children stay in backlog.",
+      "created_at": "2026-12-25T09:45:32.445848Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-25"
+      }
+    },
+    {
+      "id": "58e71e87-cc4d-4923-a1c5-08da33a9376a",
+      "author": "unknown",
+      "text": "First regular Machines on Machines newsletter sent, 2026-12-25 (Ryan, 2026-12-24 16:23Z: \"Yes, let the Machines on Machines daily and weekly newsletters send automatically to subscribers\").\n\n- The daily list is on rung publish_soft (lists version 6, set from the operator command line because the hosted tools could not write the lists document; fixed in PR 3063). The Dec 25 issue went on its own: due 7:00 AM ET, sent 7:01 AM, 2 sent, 2 delivered, no failures, bounces or complaints.\n- The Dec 28 weekly is on soft review (Monday 4:00 AM ET). The weekly list itself is still prepare until the operator command line changes it.\n- Fixes this needed: PR 3055 (an issue's landing page publishes from the send's own gate; its editor checklist would have refused it), PR 3056 (an issue more than three hours late waits for a person), PR 3063 (hosted list and policy changes go to the policy function).\n- Other sites stay on hold. This epic stays open for them.\n",
+      "created_at": "2026-12-25T12:12:36.539855Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "newsletter-thread"
+      }
     }
   ],
   "created_at": "2026-12-24T00:00:20.211645Z",
-  "updated_at": "2026-12-24T00:01:01.197728Z",
+  "updated_at": "2026-12-25T12:12:36.550495Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

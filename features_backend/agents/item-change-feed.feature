@@ -27,6 +27,15 @@ Feature: Every change to a Story or its checklist wakes the agents that listen f
     And the wake says the Story entered reporting and who moved it
     And the wake is in the message group of "stage-copy" and "story-1"
 
+  Scenario: A bulk migration of the board wakes nobody
+    When the board migration moves the Story "story-1" to "reporting"
+    Then the queue holds 0 wakes
+
+  Scenario: A disabled agent gets no wake, so it records no run of nothing to do
+    Given the agent "sources-check" is disabled
+    When a person saves version 4 of the Story "story-1"
+    Then the queue holds 1 wake, for the agent "fact-check"
+
   Scenario: A move to a stage nobody listens for sends nothing
     When a person moves the Story "story-1" to "review" in the console board
     Then the queue holds 0 wakes

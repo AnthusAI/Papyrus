@@ -157,8 +157,10 @@ def _(context):
 @then("the transcript of the newest video was saved with the capture action as the signed-in editor")
 def _(context):
     first = context.site.saved_calls[0]
-    assert first["referenceId"] == reference_id(NEWEST) and first["assessment"] == "incomplete" and "editor" not in first
-    assert context.site.card(reference_id(NEWEST))["edits"][0]["editedBy"] == "editor-signed-in"
+    assert first["referenceId"] == reference_id(NEWEST) and first["origin"] == "youtube-transcript" and "assessment" not in first and "editor" not in first
+    card = context.site.card(reference_id(NEWEST))
+    assert card["edits"][0]["runBy"] == "editor-signed-in" and card["edits"][0]["provenance"] == "captured by machine"
+    assert card["labels"] == []
 
 
 @then("the saved text is the spoken words as one paragraph")

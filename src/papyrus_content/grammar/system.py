@@ -154,6 +154,9 @@ VERBS: tuple[Verb, ...] = OPERATOR_AND_SESSION_VERBS + (
     Verb("system:costs-show", "system", "show", "Inspect", "Show what the site's AI work has cost this day, week and month.",
          f"Show the AI spend of the site in the current budget cycles: dollars, calls, calls with no price on file (a total with any is partial) and whether runs are halted and why. --period shows one cycle; "
          f"--responsibility shows one agent's spend. {ADMIN}", ("papyrus system costs show", "papyrus system costs show --period week --responsibility rating"), sub_noun="costs", lane=SYSTEM_READ),
+    Verb("system:costs-impact", "system", "impact", "Inspect", "Show which agents count as paid and whether a week fits the budget.",
+         f"Show, from the last 14 days of runs, which automations count as paid, what a normal week of each costs as recorded and at the estimate set aside while a run is under way, "
+         f"and the site's real budget with what is spent this period. Reads only. {ADMIN}", ("papyrus system costs impact",), sub_noun="costs", lane=SYSTEM_READ),
     Verb("system:corpora-show", "system", "show", "Inspect", "Show each corpus, its catalog file and whether it matches the records.",
          f"Show the site's corpora: role, item count, the catalog file in storage (exists, size, when it changed) and any issue (a catalog file that is missing, cannot be read, or lists a different number of items than the records). "
          f"--corpus-key shows one. {ADMIN}", ("papyrus system corpora show", "papyrus system corpora show --corpus-key mom"), sub_noun="corpora", lane=SYSTEM_READ),
@@ -203,6 +206,8 @@ VERBS: tuple[Verb, ...] = OPERATOR_AND_SESSION_VERBS + (
     _operator("content", "adopt-tenant-data", "content_adopt_tenant_data", "Adopt rows written before tenants into a tenant.", writes=True, options={"tenant": TEXT, "models": TEXT, "apply": SWITCH, "json": SWITCH}, required=("tenant",)),
     _operator("content", "backfill-tenant-id", "content_backfill_tenant_id", "Stamp the tenant id on rows written without one.", writes=True,
               options={"tenant": TEXT, "models": TEXT, "apply": SWITCH, "json": SWITCH}, required=("tenant",)),
+    _operator("content", "clear-tenant-id", "content_clear_tenant_id", "Clear the tenant id of named rows on a site that has no tenant.", writes=True,
+              options={"model": TEXT, "ids": TEXT, "apply": SWITCH, "json": SWITCH}, required=("ids",)),
     _operator("content", "convert-guideline-files", "content_convert_guideline_files", "Convert the writing guidelines to guideline files, once.", writes=True,
               options={"apply": SWITCH, "section": REPEATED_TEXT, "language": REPEATED_TEXT}),
     _operator("corpora", "check-local", "corpora_check_local", "Check a corpus's local folder and storage against the steering config.", writes=False, options=CORPUS_STATE_OPTIONS),
@@ -316,6 +321,8 @@ def _costs(result: dict, arguments: dict) -> list[str]:
     lines = [f"{result['scope']} for {result['tenant']}"]
     lines += [f"  {cycle['period']:5} since {cycle['cycleStart']}  ${cycle['usd']}  {cycle['calls']} calls" + (f"  partial: {cycle['unpricedCalls']} calls have no price" if cycle["partial"] else "") for cycle in result["cycles"]]
     lines.append(f"halted: {result['halted']}" if result["halted"] else "not halted")
+    if result.get("note"):
+        lines.append(result["note"])
     return lines
 
 

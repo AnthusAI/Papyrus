@@ -14,7 +14,9 @@ It reads videos through the medium index (``listReferencesByMediumFeedAndArrival
 (including ``none``), so each video is fetched once however often this runs. The first run is the backfill. It previews by default (no network, no
 writes), like ``backfill-medium``; ``--write`` does the work.
 
-Nothing in the cloud fetches a thumbnail: whether ``img.youtube.com`` answers cloud addresses has not been measured, and YouTube refuses them for transcripts.
+A hosted call has no connection of its own, so there the site's staff door does steps 1 and 2 (``obtain``; see ``door_ops/b07_thumbnails.py``) and step 3 stays the
+caller's own request. YouTube refuses cloud addresses for transcripts, and whether its picture host answers them has not been measured. A refusal therefore records nothing,
+and the advice is to run the verb from the command line.
 """
 from __future__ import annotations
 
@@ -80,10 +82,11 @@ def upload_with(store: Any) -> Callable[[str, Thumbnail], None]:
 class Run:
     def __init__(self, client: Any, *, statuses: list[str], corpus_ids: list[str], pace: float, limit: int | None, write: bool, out: TextIO,
                  fetch: Callable[[str], Thumbnail] = fetch_thumbnail, upload: Callable[[str, Thumbnail], None] | None = None,
-                 open_store: Callable[[], Any] | None = None, sleep: Callable[[float], None] = time.sleep) -> None:
+                 open_store: Callable[[], Any] | None = None, obtain: Callable[[dict[str, Any], str], dict[str, Any]] | None = None, sleep: Callable[[float], None] = time.sleep) -> None:
         self.client, self.statuses, self.corpus_ids = client, statuses, corpus_ids
         self.pace, self.limit, self.write, self.out = pace, limit, write, out
         self.fetch, self.upload, self.open_store, self.sleep = fetch, upload, open_store, sleep
+        self.obtain = obtain or self.fetch_here_and_store
         self.counts: dict[str, int] = {}
         self.unreachable_in_a_row = 0
         self.asked = False
@@ -138,7 +141,7 @@ class Run:
             self.sleep(self.pace)
         self.asked = True
         try:
-            thumbnail = self.fetch(address)
+            request = self.obtain(row, address)
         except NoThumbnail as reason:
             self.unreachable_in_a_row = 0
             if self.record(row, none_request(str(reason))):
@@ -151,10 +154,14 @@ class Run:
                 raise
             return
         self.unreachable_in_a_row = 0
+        if self.record(row, request):
+            self.line("stored", row, f"{platform}\t{request['width']}x{request['height']}\t{request['path']}")
+
+    def fetch_here_and_store(self, row: dict[str, Any], address: str) -> dict[str, Any]:
+        thumbnail = self.fetch(address)
         request = stored_request(row, thumbnail)
         self.store(request["path"], thumbnail)
-        if self.record(row, request):
-            self.line("stored", row, f"{platform}\t{thumbnail.width}x{thumbnail.height}\t{request['path']}")
+        return request
 
     def store(self, path: str, thumbnail: Thumbnail) -> None:
         try:
@@ -185,9 +192,11 @@ class Run:
 
 
 def command(argv: list[str], *, client=None, out: TextIO | None = None, fetch: Callable[[str], Thumbnail] | None = None,
-            upload: Callable[[str, Thumbnail], None] | None = None, sleep: Callable[[float], None] = time.sleep) -> int:
+            upload: Callable[[str, Thumbnail], None] | None = None, obtain: Callable[[dict[str, Any], str], dict[str, Any]] | None = None,
+            sleep: Callable[[float], None] = time.sleep) -> int:
     out = out or sys.stdout
-    os.environ["PAPYRUS_GRAPHQL_AUTH"] = "user"   # the signed-in lane only; never IAM
+    if client is None:
+        os.environ["PAPYRUS_GRAPHQL_AUTH"] = "user"   # with no client given, the signed-in lane only; a given client is already on its caller's lane
     try:
         args = build_parser().parse_args(argv)
         statuses = statuses_from(args.status)
@@ -205,7 +214,7 @@ def command(argv: list[str], *, client=None, out: TextIO | None = None, fetch: C
             return open_media_store(args.bucket, args.identity_pool_id)
 
         run = Run(client, statuses=statuses, corpus_ids=corpus_ids, pace=args.pace, limit=args.limit, write=args.write, out=out,
-                  **({"fetch": fetch} if fetch else {}), upload=upload, open_store=open_store, sleep=sleep)
+                  **({"fetch": fetch} if fetch else {}), upload=upload, open_store=open_store, obtain=obtain, sleep=sleep)
         return run.execute()
     except GraphQLRequestError as error:
         text = str(error)

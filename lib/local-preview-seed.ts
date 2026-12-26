@@ -8,7 +8,7 @@ import type { ResearchPacketView } from "./research-packet";
 import { EMPTY_STORY_REPORTING_TRAIL, type ReferenceStory, type StoryReportingTrail, type TrailAgentNote, type TrailAssignment, type TrailReference, type TrailThread, type TrailVersion } from "./story-reporting-trail";
 import { contentItemHeadStageKey, contentItemStageKeys, type ContentItemVersionRecord } from "./content-item-lifecycle";
 import { getContentItemStageDefinitions } from "./site-brand";
-import { noteProblem, stepChangeProblem, summarizeStoryChecklist, type StoryStepNote, type StoryStepRecord } from "./story-checklist";
+import { noteProblem, stepChangeProblem, summarizeStoryChecklist, type CopyEditFlag, type CopyEditFlagsResult, type StoryStepNote, type StoryStepRecord } from "./story-checklist";
 import { localPreviewStoryFixture } from "./local-preview-story-fixture";
 import { LOCAL_PREVIEW_TENANTS, getLocalPreviewTenantId } from "./local-preview-tenant";
 import { resolveWallTime, wallTimeOf, type ScheduleFields } from "./story-schedule";
@@ -175,9 +175,36 @@ export function addLocalPreviewStoryStepNote(lineageId: string, stepKey: string,
   }));
 }
 
+/** The flags the preview's copy-edit step waits on: two that ask for a decision and one already dismissed; a dismissal made in the preview moves a flag to the second list. */
+const PREVIEW_COPY_EDIT_FLAGS: CopyEditFlag[] = [
+  { id: "flag-1", policyId: "no-hype", severity: "warn", status: "violation", message: "Hype wording; say what the product does.", excerpt: "a game-changing new way to publish" },
+  { id: "flag-2", policyId: "claims-need-sources", severity: "error", status: "review", message: "A figure with no source named.", excerpt: "more than 80 percent of newsrooms" },
+  { id: "flag-3", policyId: "plain-numbers", severity: "warn", status: "violation", message: "Spell out numbers under ten.", excerpt: "3 editors", reason: "A product name, quoted as written.", by: "Preview editor", actorKind: "person", at: "2026-10-01T09:30:00.000Z" },
+];
+const previewDismissed = new Map<string, Map<string, CopyEditFlag>>();
+
+export function localPreviewCopyEditFlags(lineageId: string): CopyEditFlagsResult {
+  if (!previewChecklistOf(lineageId).length) throw new Error(`No story found for lineage ${lineageId}.`);
+  const made = previewDismissed.get(lineageId) ?? new Map<string, CopyEditFlag>();
+  const dismissed = PREVIEW_COPY_EDIT_FLAGS.flatMap((flag) => (flag.reason ? [flag] : made.has(flag.id) ? [made.get(flag.id) as CopyEditFlag] : []));
+  return { ok: true, lineageId, versionId: `${lineageId}-v3`, versionNumber: 3, checked: true, open: PREVIEW_COPY_EDIT_FLAGS.filter((flag) => !flag.reason && !made.has(flag.id)), dismissed };
+}
+
+/** What the backend does for `dismissFinding`, for the preview: a reason is required, and the dismissal is recorded as the preview editor. */
+export function dismissLocalPreviewFlag(lineageId: string, findingId: string, reason: string): void {
+  const flags = localPreviewCopyEditFlags(lineageId);
+  const flag = flags.open.find((candidate) => candidate.id === findingId);
+  if (!reason.trim()) throw new Error("A dismissal needs a reason: say why the text is right as it stands.");
+  if (!flag) throw new Error(`No open flag ${findingId} in the stored check.`);
+  const made = previewDismissed.get(lineageId) ?? new Map<string, CopyEditFlag>();
+  made.set(findingId, { ...flag, reason: reason.trim(), by: "Preview editor", actorKind: "person", at: new Date().toISOString() });
+  previewDismissed.set(lineageId, made);
+}
+
 /** Forgets the preview's changes (a test starts from the sample steps). */
 export function resetLocalPreviewStoryChecklists(): void {
   previewChecklistChanges.clear();
+  previewDismissed.clear();
 }
 
 const HOUR = ONE_HOUR_IN_MILLISECONDS;

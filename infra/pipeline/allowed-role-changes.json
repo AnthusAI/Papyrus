@@ -167,6 +167,10 @@
     {
       "fingerprint": "f9b0ab958a0e",
       "reason": "PPY-480dea: the RouterConfigApplier custom resource and its function are gone (removed in v6.34.1), so the custom-resource invoke statement no longer names RouterConfigApplierFunction*; it only narrows."
+    },
+    {
+      "fingerprint": "5083ce6dcb07",
+      "reason": "The stack-deploy role (ComputeAndIdentityPolicy, Sid TheRunnersCheckAlias) may create, get, update and delete aliases of the papyrus-procedure-runner function only, and nothing else: exactly those four lambda alias actions, Allow, on that one function ARN. The RunnerCheckAlias resource in infra/procedures/papyrus-procedure-runner.yaml is the alias under which the hosted tools check a procedure's source; CloudFormation could not create it without this right (the 6.60.0 stack deploy rolled back on it). It is the only statement the plan flagged."
     }
   ]
 }

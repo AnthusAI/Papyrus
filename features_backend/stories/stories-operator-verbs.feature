@@ -54,6 +54,6 @@ Feature: The remaining stories commands run on the unified grammar
       | story_writing:stories_outline          | stories write-outline         |
 
   Scenario: An operator command is refused without AWS credentials
-    When the person types "papyrus stories repair-versions --story story-1"
+    When the person types "papyrus stories write-outline --story story-1"
     Then the CLI fails with exit code 1
-    And the CLI error says "papyrus stories repair-versions is an operator command"
+    And the CLI error says "papyrus stories write-outline is an operator command"

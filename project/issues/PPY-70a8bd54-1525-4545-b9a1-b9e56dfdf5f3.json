@@ -1,0 +1,30 @@
+{
+  "id": "PPY-70a8bd54-1525-4545-b9a1-b9e56dfdf5f3",
+  "title": "Group 2: reference and Concept curation without AWS",
+  "description": "references accept-automatically, decide-relevance, labels, text extraction, concepts rename/link; capture-transcripts stays local but sends text through a hosted route.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "c37207ef-8085-4c25-b4c5-f88c9e31a0e3",
+      "author": "unknown",
+      "text": "Replaced by the 59 work items of plan-v2 under PPY-fd60dc.",
+      "created_at": "2026-12-25T16:11:54.271038Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-25T15:41:47.097838Z",
+  "updated_at": "2026-12-25T16:11:54.450988Z",
+  "closed_at": "2026-12-25T16:11:54.450654Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

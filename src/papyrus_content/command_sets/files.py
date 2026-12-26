@@ -4,5 +4,5 @@ from __future__ import annotations
 from ..command_registry import STAFF, STRING, RegisteredCommand
 
 COMMANDS: tuple[RegisteredCommand, ...] = (
-    RegisteredCommand("files", "request", STAFF, "files_request", {"purpose": STRING, "accept": STRING, "imageType": STRING}, {"story": STRING, "reference": STRING}),
+    RegisteredCommand("files", "request", STAFF, "files_request", {"purpose": STRING, "accept": STRING}, {"imageType": STRING, "story": STRING, "reference": STRING}),
 )

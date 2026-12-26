@@ -3,7 +3,7 @@
   "title": "Newsletter issue landing page: publish it before the send, closing line in the email, size check at send time",
   "description": "Build work in progress with the release session: PR 2967 (landing page, merged) is the first piece; left are publishing the page before the send, the closing line in the email linking to it, and the size check at send time. Recorded 2026-12-23 so the finished newsletter items can close.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -22,10 +22,34 @@
         "model": "claude-sonnet-5-5",
         "name": "thread-fixes"
       }
+    },
+    {
+      "id": "fdbe5d81-983d-4c99-b424-3896b299c17a",
+      "author": "unknown",
+      "text": "2026-12-24, on the coordinator's word: the weekly's landing page is live as a draft with the new layout (MoM PR 674, on 6.54.0) and lists all 85 Stories; PR 2967 (page) is merged. Left, and only provable when the weekly goes out: the page is published before the send, the closing line in the email links to it, and the size check at send time. Moved to in progress until the first weekly has gone.",
+      "created_at": "2026-12-24T15:02:07.474570Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
+    },
+    {
+      "id": "5dee43dd-f69e-436f-a01b-10034dde47f8",
+      "author": "unknown",
+      "text": "2026-12-25: now also holds the send-time size check from PPY-a50886 (closed as folded in). The one thing it needs: the first weekly (Dec 28, 4:00 AM ET) published its landing page before the send, the email's closing line links to it, and the size check measured the issue at send time. Nothing can be built or proven before then.",
+      "created_at": "2026-12-25T09:45:33.811847Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-25"
+      }
     }
   ],
   "created_at": "2026-12-24T00:00:21.317461Z",
-  "updated_at": "2026-12-24T02:44:38.079693Z",
+  "updated_at": "2026-12-25T09:45:33.826801Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -21,6 +21,11 @@ class NoCapturedText(Exception):
         self.details = details
 
 
+def _edited_source_kind(edit: dict[str, Any] | None) -> str:
+    via = (edit or {}).get("via")
+    return "pdf" if via == "editor_pdf" else (edit or {}).get("origin") or "editor_text"
+
+
 def read_reference_text(client: Any, reference_id: str, *, offset: int = 0, limit: int | None = DEFAULT_LIMIT) -> dict[str, Any]:
     """The slice ``[offset, offset + limit)`` of the stored text and its facts. ``limit`` of None or 0 returns everything from ``offset``."""
     if offset < 0 or (limit is not None and limit < 0):
@@ -36,7 +41,11 @@ def read_reference_text(client: Any, reference_id: str, *, offset: int = 0, limi
              "captureStatus": capture.get("status") or "none", "captureReason": capture.get("reason")}
     if not text:
         raise NoCapturedText("no captured text", facts)
-    edited = any(edit.get("kind") == "text" for edit in (card or {}).get("edits") or [])
+    text_edits = [edit for edit in (card or {}).get("edits") or [] if edit.get("kind") == "text"]
+    edited = bool(text_edits)
+    current_edit = next((edit for edit in reversed(text_edits) if edit.get("sortKey") == ((card or {}).get("current") or {}).get("textSortKey")), text_edits[-1] if text_edits else None)
+    if edited:
+        signals = (card or {}).get("editedSignals") or {}
     end = len(text) if not limit else min(len(text), offset + limit)
     piece = text[offset:end]
     return {
@@ -45,10 +54,12 @@ def read_reference_text(client: Any, reference_id: str, *, offset: int = 0, limi
         "totalCharacters": len(text), "offset": offset, "returnedCharacters": len(piece),
         "nextOffset": end if end < len(text) else None,
         "source": "edited by editor" if edited else (capture.get("textVia") or capture.get("via") or capture.get("sourceKind") or "capture"),
-        "sourceKind": capture.get("sourceKind"), "capturedAt": capture.get("capturedAt"),
+        "sourceKind": _edited_source_kind(current_edit) if edited else capture.get("sourceKind"),
+        "capturedAt": (current_edit or {}).get("editedAt") if edited else capture.get("capturedAt"),
         "destinationUrl": capture.get("destinationUrl"),
-        # `truncated` is true when the capture itself was cut at the reader's size guard; it says nothing about this slice (see nextOffset).
+        # `truncated` is true when the text now held was cut at the reader's size guard; it says nothing about this slice (see nextOffset). Text an editor replaced is judged by its own
+        # signals, never the replaced capture's.
         "truncated": bool(signals.get("responseTruncated")),
-        "pdfPageCount": signals.get("pdfPageCount"),
+        "pdfPageCount": signals.get("pdfPageCount") if not edited else signals.get("pdfPageCount", (current_edit or {}).get("pdfPageCount")),
         "flags": completeness_flags(signals),
     }

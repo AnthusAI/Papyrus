@@ -987,6 +987,34 @@ def references_discover_citation_led(flags: list[str]) -> None:
     run_citation_led_discovery(flags)
 
 
+def references_curate_recent_capture_only(options: dict[str, Any], references: list[str], apply: bool, json_output: bool) -> None:
+    """``curate-recent --stages capture``: read the pages and store their text, and nothing else. It starts no Assignment, runs no model to pick
+    References and writes no summary or GROBID output; the References are named with --reference or chosen by --only-uncaptured, --arrived-on and --status."""
+    from .reference_curation import Services, curate_corpus, curate_reference, default_services, parse_stages
+    from .reference_curation_store import AttachmentStore, find_reference
+    from .tenant_knowledge_keys import corpus_id_for_key
+
+    stages = parse_stages(normalize_string(options.get("stages")))
+    client, _ = create_authoring_client()
+    limit = normalize_positive_integer(options.get("max-count"), "--max-count")
+    if references:
+        services = default_services(client, stages=stages) if apply else None
+        items = [curate_reference(client, find_reference(client, reference_id), services=services or Services(store=AttachmentStore(client)),
+                                  dry_run=not apply, stages=stages) for reference_id in references[:limit]]
+        result: dict[str, Any] = {"stages": sorted(stages), "dryRun": not apply, "items": items, "counts": {"considered": len(items)}}
+    else:
+        result = curate_corpus(client, corpus_id=corpus_id_for_key(options["corpus-key"]), status=normalize_string(options.get("status")) or "accepted",
+                               limit=limit, dry_run=not apply, stages=stages, only_uncaptured=bool(options.get("only-uncaptured")),
+                               arrived_on=normalize_string(options.get("arrived-on")),
+                               services=default_services(client, stages=stages) if apply else None)
+    if json_output:
+        print(json.dumps(result, indent=2, sort_keys=True))
+        return
+    counts = result["counts"]
+    print("references\tcurate-recent\tstages=" + ",".join(result["stages"]) + "\t" + "\t".join(f"{key}={value}" for key, value in counts.items())
+          + ("\tdry-run" if not apply else ""))
+
+
 def references_curate_recent(flags: list[str]) -> None:
     options = parse_options(flags)
     references = parse_repeated_option(flags, "reference")
@@ -995,6 +1023,12 @@ def references_curate_recent(flags: list[str]) -> None:
     json_output = parse_boolean_option(options.get("json"), False, "--json")
     if not options.get("corpus-key"):
         raise ValueError("references curate-recent requires --corpus-key <key>.")
+    if normalize_string(options.get("stages")):
+        from .reference_curation import ALL_STAGES, parse_stages
+
+        if parse_stages(normalize_string(options.get("stages"))) != ALL_STAGES:
+            references_curate_recent_capture_only(options, references, apply and not dry_run, json_output)
+            return
     curate_all = parse_boolean_option(options.get("all"), False, "--all")
     if parse_boolean_option(options.get("refresh-quality"), False, "--refresh-quality"):
         raise ValueError(

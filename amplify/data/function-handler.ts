@@ -35,7 +35,8 @@ export function functionHandler(name: string, fn: HandlerFunction) {
   return a.handler.function(shared);
 }
 
-/** Every function that a schema handler refers to by shared name, for `defineData({ functions })`. */
-export function sharedFunctions(): Record<string, HandlerFunction> {
-  return Object.fromEntries(registered);
+/** Every function that a schema handler refers to by shared name, for `defineData({ functions })`, which creates each one it is given: leave out those whose fields the schema leaves out. */
+export function sharedFunctions(functionsLeftOut: readonly string[] = []): Record<string, HandlerFunction> {
+  const sharedNamesLeftOut = new Set(functionsLeftOut.map(sharedFunctionName));
+  return Object.fromEntries([...registered].filter(([sharedName]) => !sharedNamesLeftOut.has(sharedName)));
 }

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .env import PAPYRUS_ROOT, resolve_corpora_file
-from . import run_attention, run_bodies, run_outcomes, wake_keys
+from . import model_usage, run_attention, run_bodies, run_outcomes, spend_estimates, wake_keys
 from .graphql_authoring import PapyrusGraphQLAuthoringClient
 
 REQUIRED_PROCEDURES_CONFIG_PATH = resolve_corpora_file("corpora/papyrus-required-procedures.json")
@@ -819,6 +819,7 @@ def start_cloud_procedure_run(
         env.get("PYTHONPATH"),
     )
     env.setdefault("TACTUS_TRACE_LLM_MESSAGES", "1")
+    model_usage.record_charge(spend_estimates.NESTED_PROCEDURE, agent=procedure_key, provider="tactus")
     completed = subprocess.run(
         command,
         cwd=PAPYRUS_ROOT,

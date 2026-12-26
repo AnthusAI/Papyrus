@@ -135,6 +135,23 @@ def operator_creates(context, automation_id):
                                           "trigger": {"kind": "schedule", "config": {}}}, actor="operator", now=NOW)
 
 
+@when('an operator who acts for no tenant creates the automation "{automation_id}"')
+def tenantless_operator_creates(context, automation_id):
+    context.mutations_before = context.api.mutations
+    context.error = None
+    try:
+        au.create_automation(tenant_client(context.api, None), {"id": automation_id, "title": automation_id, "procedureKey": "rate_items", "enabled": True,
+                                                                 "trigger": {"kind": "schedule", "config": {}}}, actor="operator", now=NOW)
+    except au.AutomationError as error:
+        context.error = error
+
+
+@then('the create is refused naming "{name}" and "{setting}"')
+def create_refused(context, name, setting):
+    assert isinstance(context.error, au.AutomationError), context.error
+    assert name in str(context.error) and setting in str(context.error), str(context.error)
+
+
 @when('an operator switches off the automation "{automation_id}"')
 def operator_disables(context, automation_id):
     au.update_automation(context.client, automation_id, {"enabled": False}, actor="operator", now=NOW)
@@ -239,6 +256,11 @@ def deploy_refused(context, name, command):
     assert name in str(context.error) and command in str(context.error), str(context.error)
 
 
+@then('the build\'s refusal does not name "{command}"')
+def deploy_refusal_does_not_name(context, command):
+    assert command not in str(context.error), str(context.error)
+
+
 @then("no write was sent")
 def nothing_written(context):
     assert context.api.mutations == context.mutations_before, f"{context.api.mutations - context.mutations_before} write(s)"
@@ -328,12 +350,12 @@ def build_publishes_listeners(context):
     context.listeners_out = json.loads(buffer.getvalue())
 
 
-@then("the step succeeds, writes no index and says agents that listen run on a tenanted site")
+@then("the step succeeds, writes no index and says agents woken by a schedule are not affected")
 def listeners_skipped(context):
     assert context.listeners_code == 0, context.listeners_out
     assert context.listeners_out["result"] == {"action": "skipped", "index": None}, context.listeners_out
     assert context.store_reads == [], context.store_reads
-    assert "run on a tenanted site" in context.listeners_out["warnings"][0], context.listeners_out
+    assert "Agents woken by a schedule" in context.listeners_out["warnings"][0] and "are not affected" in context.listeners_out["warnings"][0], context.listeners_out
 
 
 @given('the site holds the automation "{automation_id}" written without a tenant and last updated at "{stamp}"')

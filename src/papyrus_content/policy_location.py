@@ -11,5 +11,13 @@ S3_BUCKET = re.compile(r"^[a-z0-9][a-z0-9.-]{2,62}$")
 
 
 def policy_location(publication: dict) -> dict[str, str]:
-    """The ``tenantId`` and ``siteBucket`` of a router publication that name where its site policy is; what it does not name is left out."""
-    return {key: publication[key] for key in ("tenantId", "siteBucket") if publication.get(key)}
+    """The ``tenantId``, ``policyOwner`` and ``siteBucket`` of a router publication that name where its site policy is; what it does not name is left out.
+
+    A site with a tenant keeps its policy under that tenant. A dedicated site with none has one owner, so it names itself as the ``policyOwner`` and its runs write no
+    ``tenantId`` (its own readers list only rows without one)."""
+    return {key: publication[key] for key in ("tenantId", "policyOwner", "siteBucket") if publication.get(key)}
+
+
+def policy_owner_of(request: dict) -> str | None:
+    """The key the site's agent policy is stored under for a wake: its tenant, else the owner the untenanted site names."""
+    return request.get("tenantId") or request.get("policyOwner") or None

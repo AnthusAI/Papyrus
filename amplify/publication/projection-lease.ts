@@ -5,7 +5,7 @@ import type { IFunction } from "aws-cdk-lib/aws-lambda";
 /** The shared lock table's name (created by the cloud knowledge run stack). The Lambda finds it through this SSM parameter. */
 export const PROJECTION_LOCK_TABLE_PARAMETER = "/papyrus/projection-lock/table-name";
 export const PROJECTION_LOCK_TABLE_NAME = "papyrus-projection-locks";
-export const PROJECTION_LOCK_TABLE_ACTIONS = ["dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:UpdateItem", "dynamodb:GetItem"];
+export const PROJECTION_LOCK_TABLE_ACTIONS = ["dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:UpdateItem", "dynamodb:GetItem", "dynamodb:Scan"];
 
 export function projectionLeaseParameterArn(region: string, account: string): string {
   return `arn:aws:ssm:${region}:${account}:parameter${PROJECTION_LOCK_TABLE_PARAMETER}`;
