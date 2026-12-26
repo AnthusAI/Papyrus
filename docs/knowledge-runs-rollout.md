@@ -54,6 +54,8 @@ IMAGE_TAG=$(PAPYRUS_SPEC='papyrus-newsroom[markus] @ git+https://github.com/Anth
 
 > `cdk deploy` matches the real stack name, so `--parameters` takes `papyrus-scheduled-job-knowledge-run-<site>:Param=value`, not the construct id `KnowledgeRun-<site>`.
 
+> The first deploy that gives a site's state machine its fixed name replaces the machine: follow [Replacing the state machine](knowledge-cloud-run.md#replacing-the-state-machine).
+
 `<site-graphql-endpoint>` is the site's AppSync GraphQL URL (the `data.url` in its `amplify_outputs.json`); the literal API ids are kept out of the repository.
 
 ### shipped

@@ -122,6 +122,8 @@ export type KnowledgeRunSettings = {
 /** `KnowledgeRunSettings` with every default applied, for one publication in one account. */
 export type KnowledgeRunConfig = {
   publication: string;
+  /** The site file's `brand`; it can differ from the `siteId`, as DataParade's does. */
+  brandId: string;
   /** Set only when the site names a corpus of its own; the tasks then get `KNOWLEDGE_CORPUS_KEY`. */
   corpusKey?: string;
   /** Absolute path of the committed settings directory; set only when the site names one. */
@@ -364,7 +366,7 @@ function resolveSettingsDirectory(relative: string, siteFileDirectory: string | 
  * `siteFileDirectory` is where the site file lives: the `settingsDirectory` is relative to it.
  */
 export function resolveKnowledgeRunConfig(
-  site: Pick<AmplifyAppShellSiteConfig, "siteId" | "repository" | "aws" | "knowledgeRun">,
+  site: Pick<AmplifyAppShellSiteConfig, "siteId" | "brand" | "repository" | "aws" | "knowledgeRun">,
   environment: Record<string, string | undefined> = process.env,
   siteFileDirectory?: string,
 ): KnowledgeRunConfig {
@@ -379,6 +381,7 @@ export function resolveKnowledgeRunConfig(
   if (memoryMiB < vCpu * 2048) fail("memoryMiB", `must be at least 2048 MiB per vCPU (${vCpu * 2048}) for ${vCpu} vCPU`);
   return {
     publication,
+    brandId: site.brand,
     ...(settings.corpusKey !== undefined ? { corpusKey: settings.corpusKey } : {}),
     ...(settings.settingsDirectory !== undefined ? { settingsDirectory: resolveSettingsDirectory(settings.settingsDirectory, siteFileDirectory) } : {}),
     reuseImageRepository: settings.reuseImageRepository ?? false,

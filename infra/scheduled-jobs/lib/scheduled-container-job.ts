@@ -58,6 +58,8 @@ export type ScheduledContainerJobProps = {
   /** Short id of the job kind, such as `knowledge-run`. Names the ECR repository and the schedule. */
   jobId: string;
   publication: string;
+  /** Setting or changing it on a deployed stack replaces the state machine and loses its execution history. */
+  stateMachineName?: string;
   pipeline: PipelineDefinition;
   /** ECR image tag. The repository is created by this construct, so the first deploy can use a placeholder. */
   imageTag: string;
@@ -303,6 +305,7 @@ export class ScheduledContainerJob extends Construct {
       removalPolicy: RemovalPolicy.RETAIN,
     });
     this.stateMachine = new sfn.StateMachine(this, "StateMachine", {
+      stateMachineName: props.stateMachineName,
       stateMachineType: sfn.StateMachineType.STANDARD,
       queryLanguage: sfn.QueryLanguage.JSONATA,
       definitionBody: sfn.DefinitionBody.fromChainable(sfn.Chain.start(taskStates[0].entry)),

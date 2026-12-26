@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 import { App, Stack } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import * as iam from "aws-cdk-lib/aws-iam";
+import { wakeQueueNames } from "../amplify/agents/wake-queue";
 import { parseSiteConfig } from "../infra/amplify-app-shell/lib/site-config";
-import { KnowledgeRunStack, knowledgeRunLedgerTableNameParameter, knowledgeRunStackName } from "../infra/scheduled-jobs/lib/knowledge-pipeline";
+import { KnowledgeRunStack, knowledgeRunLedgerTableNameParameter, knowledgeRunStackName, knowledgeRunStateMachineName } from "../infra/scheduled-jobs/lib/knowledge-pipeline";
 import { KNOWLEDGE_STAGE_NAMES, resolveKnowledgeRunConfig } from "../infra/scheduled-jobs/lib/knowledge-run-config";
 import { PROJECTION_LOCK_PARAMETER_NAME, PROJECTION_LOCK_TABLE_NAME, ProjectionLockStack } from "../infra/scheduled-jobs/lib/projection-lock-stack";
 import { ScheduledContainerJob } from "../infra/scheduled-jobs/lib/scheduled-container-job";
@@ -630,6 +631,39 @@ const siteExpectations: Record<string, { hour: number; key: string; corpusKey?: 
   dataparade: { hour: 11, key: "/amplify/shared/d35q7zv4zad2we/OPENAI_API_KEY", corpusKey: "data-parade" },
   "machines-on-machines": { hour: 12, key: SHIPPED_KEY, corpusKey: "ai-ml-research", distribution: "E1PTZ8B9ZF9GCU", referenceDocuments: "corpora/ai-ml-research/extracted/markitdown/raw/" },
 };
+const pinnedStateMachineNames: { brandId: string; stateMachineName: string }[] = JSON.parse(
+  fs.readFileSync(path.resolve(here, "../infra/scheduled-jobs/state-machine-names.json"), "utf8"),
+);
+for (const { brandId, stateMachineName } of pinnedStateMachineNames) {
+  assert.equal(knowledgeRunStateMachineName(brandId), stateMachineName);
+  assert.match(stateMachineName, /^[A-Za-z0-9_-]{1,80}$/, `${stateMachineName} is a name Step Functions takes`);
+  const siteOfTheWakeQueue = wakeQueueNames(brandId).queue.replace(/^papyrus-/, "").replace(/-agent-wakes\.fifo$/, "");
+  assert.equal(stateMachineName, `papyrus-${siteOfTheWakeQueue}-knowledge-run`, `${brandId}: the state machine and the wake queue name the same site`);
+}
+assert.throws(() => knowledgeRunStateMachineName("..."), /must contain a letter or digit/);
+
+function assertOneFixedStateMachine(siteTemplate: Template, brandId: string): void {
+  const machines = Object.entries<any>(siteTemplate.findResources("AWS::StepFunctions::StateMachine"));
+  assert.equal(machines.length, 1);
+  const [stateMachineLogicalId, machine] = machines[0];
+  const pinned = pinnedStateMachineNames.find((entry) => entry.brandId === brandId);
+  assert.ok(pinned, `${brandId} is pinned in state-machine-names.json`);
+  assert.equal(machine.Properties.StateMachineName, pinned.stateMachineName);
+  assert.equal(stateMachineLogicalId, "JobStateMachineE2E0FF72", "the logical id stays, so a deployed stack replaces its machine once and for the name only");
+  const stateMachineReference = { Ref: stateMachineLogicalId };
+  const [scheduleResource] = Object.values<any>(siteTemplate.findResources("AWS::Scheduler::Schedule"));
+  assert.deepEqual(scheduleResource.Properties.Target.Arn, stateMachineReference);
+  assert.deepEqual(policyStatements(siteTemplate, "JobScheduleRoleDefaultPolicy")[0].Resource, stateMachineReference);
+  const watchdogFunction = Object.values<any>(siteTemplate.findResources("AWS::Lambda::Function")).find((fn) => fn.Properties.Environment?.Variables?.STATE_MACHINE_ARN);
+  assert.deepEqual(watchdogFunction.Properties.Environment.Variables.STATE_MACHINE_ARN, stateMachineReference);
+  const listing = policyStatements(siteTemplate, "JobMissedWeekWatchdogServiceRoleDefaultPolicy").find((statement) => statement.Action === "states:ListExecutions");
+  assert.deepEqual(listing.Resource, stateMachineReference);
+  const failureAlarm = Object.values<any>(siteTemplate.findResources("AWS::CloudWatch::Alarm")).find((alarm) => alarm.Properties.Metrics);
+  const watchedMachines = failureAlarm.Properties.Metrics.filter((metric: any) => metric.MetricStat).map((metric: any) => metric.MetricStat.Metric.Dimensions);
+  assert.deepEqual(watchedMachines, Array(3).fill([{ Name: "StateMachineArn", Value: stateMachineReference }]));
+  assert.deepEqual(siteTemplate.toJSON().Outputs.StateMachineArn.Value, stateMachineReference);
+}
+
 const seenHours = new Set<number>();
 for (const [siteId, expected] of Object.entries(siteExpectations)) {
   const site = JSON.parse(fs.readFileSync(path.join(exampleDirectory, `${siteId}.site.json`), "utf8"));
@@ -650,6 +684,7 @@ for (const [siteId, expected] of Object.entries(siteExpectations)) {
   if (expected.distribution) assert.equal(resolved.edgeDistributionId, expected.distribution);
   const built = new KnowledgeRunStack(new App(), `KnowledgeRun-${siteId}`, resolved, { env, imageTag: "test" });
   assert.equal(built.stackName, knowledgeRunStackName(siteId));
+  assertOneFixedStateMachine(Template.fromStack(built), resolved.brandId);
   // A stack that reuses the account's one ECR repository has 41 resources, one fewer than Shipped's 42 (43 with the CDK metadata a synth adds).
   const builtTemplate = Template.fromStack(built);
   assert.equal(Object.keys(builtTemplate.toJSON().Resources).length, resolved.reuseImageRepository ? 41 : 42, `${siteId}: the same resources as Shipped, less the shared repository when reused`);
