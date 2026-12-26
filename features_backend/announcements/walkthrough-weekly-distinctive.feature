@@ -20,7 +20,7 @@ Feature: Walkthrough: the weekly Distinctive Mark email, from the first Story of
     And the editor "ellie" writes the entry of "silver-marks" in "roundup:weekly:2026-W48" as "Ellie on silver"
     And the editor "ellie" takes "paper-moon" out of "roundup:weekly:2026-W48" because "we ran one like it"
     And the Story "last-call" goes live with 4 stars at "2026-11-21T15:00:00Z"
-    Then the issue "roundup:weekly:2026-W48" holds "silver-marks, red-seal, last-call"
+    Then the issue "roundup:weekly:2026-W48" holds "red-seal, silver-marks, last-call"
     When "ryan" approves the issue "roundup:weekly:2026-W48"
     Then nobody was mailed
     When the clock moves on to "2026-11-23T12:05:00Z"
@@ -38,7 +38,7 @@ Feature: Walkthrough: the weekly Distinctive Mark email, from the first Story of
     Then nobody was mailed
     And Today for "2026-11-24" has the issue "roundup:weekly:2026-W48" Overdue, waiting for a person's approval, with one flag
     When the Story "red-seal" goes live with 5 stars at "2026-11-25T15:00:00Z"
-    Then the issue "roundup:weekly:2026-W49" holds "silver-marks, red-seal"
+    Then the issue "roundup:weekly:2026-W49" holds "red-seal, silver-marks"
     When the clock moves on to "2026-11-30T12:05:00Z"
     Then the issue "roundup:weekly:2026-W48" is cancelled because "not released before the next period; items carried forward"
     And nobody was mailed

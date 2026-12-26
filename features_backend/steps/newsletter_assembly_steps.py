@@ -3,6 +3,7 @@ in-memory records of the records specs. A burst of Stories is one wake: that is 
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from behave import given, step, then, when
@@ -175,6 +176,26 @@ def kept_within_limit(context, limit):
 def story_page_moved(context, story):
     context.picks = [Pick(pick.story, pick.url + "-moved" if pick.story == story else pick.url, pick.blurb.replace(pick.url, pick.url + "-moved") if pick.story == story else pick.blurb,
                           pick.stars, pick.source, pick.links) for pick in context.picks]
+
+
+@step('the Story "{story}" links to the page of "{linked}"')
+def story_links_to(context, story, linked):
+    context.picks = [replace(pick, links=[url_of(linked)]) if pick.story == story else pick for pick in context.picks]
+
+
+@step('the words for "{story}" become "{words}"')
+def words_become(context, story, words):
+    context.picks = [replace(pick, blurb=words) if pick.story == story else pick for pick in context.picks]
+
+
+@then('the refill updated "{names}"')
+def refill_updated(context, names):
+    assert context.filled.refreshed == [part.strip() for part in names.split(",")], context.filled
+
+
+@then('the issue does not hold the words "{words}"')
+def words_absent(context, words):
+    assert words not in text_of(context), text_of(context)
 
 
 @step("the issue's email has room for exactly the first {count:d} of these Stories")
