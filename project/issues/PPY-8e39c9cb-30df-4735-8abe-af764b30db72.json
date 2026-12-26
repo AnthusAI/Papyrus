@@ -1,0 +1,26 @@
+{
+  "id": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "title": "Code health review follow-ups (2026-12-26)",
+  "description": "Follow-ups from the read-only code health review of develop at 4ebbe609 on 2026-12-26 (duplication, unused code, fallbacks, session leftovers, test coverage and organization). Items already on the board keep their own ids: the fallback removal (PPY-3504bf), one schema file (PPY-37ce1c), the steering workspace split (PPY-609c94), shared step vocabulary (PPY-79dfc6), features no runner executes (PPY-9e89c0), and the CLI and connector epic (PPY-fd60dc) for the parity module names and the old lane.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [
+    "cleanup"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T15:59:04.054780Z",
+  "updated_at": "2026-12-26T15:59:04.061256Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}

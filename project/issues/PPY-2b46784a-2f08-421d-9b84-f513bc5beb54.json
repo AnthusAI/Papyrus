@@ -1,0 +1,26 @@
+{
+  "id": "PPY-2b46784a-2f08-421d-9b84-f513bc5beb54",
+  "title": "Remove Python modules and functions that nothing references",
+  "description": "Remove rehydration_commands.py and its test, papyrus/git_hooks.py, node_lib_bridge.py, handoff_cli.py and the single functions whose name occurs nowhere else in this repository, Papyrus-web or the five site repositories (Threat-Intelligence, Distinctive-web, Shipped-web, Anth.us-web, Machines-on-Machines). Not in scope: the dormant editions and story-cycle code, one-shot verbs, and anything a site names.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "labels": [
+    "cleanup"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T15:59:35.685951Z",
+  "updated_at": "2026-12-26T15:59:35.686951Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}

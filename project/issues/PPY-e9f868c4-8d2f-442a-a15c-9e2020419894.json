@@ -1,0 +1,26 @@
+{
+  "id": "PPY-e9f868c4-8d2f-442a-a15c-9e2020419894",
+  "title": "A site-defined checklist step cannot be marked done in one click from the console",
+  "description": "The server treats every step a site defines for itself as manual and requires a findings note to mark it done (newsroom_process.py, story_checklist.py). The console decides from a fixed list of seven step keys (lib/story-checklist.ts MANUAL_STEP_KEYS) and saves any other step as done with no note, so the server refuses the save. The step's stored record does not carry the manual flag today. Fix: store the flag with the step, have the console read it, and drop the fixed list. Console work is done on the Mac. Not yet reproduced in a running console.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "labels": [
+    "cleanup"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T15:59:39.112028Z",
+  "updated_at": "2026-12-26T15:59:39.113072Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "PPY-c7844260-815b-4e3d-89f4-89e125fa45ea",
+  "title": "Decide what to keep of spikes/ and the scripts nobody calls",
+  "description": "spikes/ is 42 files and 23,500 lines (20,721 are spikes/tenant-claims-2/package-lock.json); docs/plans still cite the spike paths as evidence, and the second tenant-claims spike says its runtime scenarios were not run. Twenty scripts have no caller (for example scripts/regenerate-edition-forum-2026-06-05.sh, scripts/dispatch-immediate-ai-ml-academic-research.cjs, scripts/lib/papyrus-identifier-backfill.cjs); some may still be run by hand. For each: keep with a caller or a doc that names it, or delete. Then shrink procedures/guards/pilot_identifier_baseline.json to match.",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "labels": [
+    "cleanup"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T15:59:37.431050Z",
+  "updated_at": "2026-12-26T15:59:37.431987Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}

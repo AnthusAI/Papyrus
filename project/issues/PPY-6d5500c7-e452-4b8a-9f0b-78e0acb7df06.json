@@ -1,0 +1,26 @@
+{
+  "id": "PPY-6d5500c7-e452-4b8a-9f0b-78e0acb7df06",
+  "title": "Replace steps that only re-run another test by name",
+  "description": "23 console step files have empty Given and When steps and a Then that runs a node test by name; 41 backend step files run pytest or a scripts/test-* file by name. AGENTS.md says a Then never checks only another test's exit code, and in the backend suite the same test runs twice in one gate run. For each: write steps that check the behaviour, or turn the feature into a documentation page. Lists are in the review's appendices H and I.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "labels": [
+    "cleanup"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T15:59:42.650461Z",
+  "updated_at": "2026-12-26T15:59:42.651473Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}
