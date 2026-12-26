@@ -901,6 +901,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | claimAssignment                      | denied, or returns nothing of "beta" |
       | completeAssignment                   | denied, or returns nothing of "beta" |
       | completeModelAttachmentUpload        | denied, or returns nothing of "beta" |
+      | copyEditFlags                        | denied, or returns nothing of "beta" |
       | correctReferenceCapture              | denied, or returns nothing of "beta" |
       | createCategorySetDraft               | denied, or returns nothing of "beta" |
       | createConceptLink                    | denied, or returns nothing of "beta" |
@@ -918,6 +919,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | describeConcept                      | denied, or returns nothing of "beta" |
       | describeEditorialLanguages           | denied, or returns nothing of "beta" |
       | discardCategorySetDraft              | denied, or returns nothing of "beta" |
+      | dismissFinding                       | denied, or returns nothing of "beta" |
       | draftEditorialQuestions              | denied, or returns nothing of "beta" |
       | editMessage                          | denied, or returns nothing of "beta" |
       | editProposal                         | denied, or returns nothing of "beta" |

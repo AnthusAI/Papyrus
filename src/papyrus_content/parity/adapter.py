@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, NamedTuple
 
 from ..command_registry import EDITORIAL, STAFF, Positional, RegisteredCommand, Verb, argument_name
-from .roles import INSTRUCTION_ARGUMENTS, ParityDeclaration, ParityDeclarationError
+from .roles import INSTRUCTION_ARGUMENTS, ParityDeclaration, ParityDeclarationError, site_is_unsettled
 
 REFUSED_ON_THE_CONNECTOR = ("auth", "backend", "site", "tenant", "endpoint", "profile")
 BATCH_SECONDS_ON_THE_CONNECTOR = 20.0
@@ -127,7 +127,8 @@ def move_wrapped_verb(wrapped_verb: Verb, declaration: ParityDeclaration | None 
     moved_verb = Verb(f"{wrapped_verb.noun}:{command_word}", wrapped_verb.noun, wrapped_verb.verb, wrapped_verb.stage, wrapped_verb.summary, wrapped_verb.help, wrapped_verb.examples,
                       sub_noun=wrapped_verb.sub_noun, lane=EDITORIAL, positionals=tuple(Positional(argument_name(item.name), item.label, item.variadic) for item in wrapped_verb.positionals),
                       flags=flags, required=tuple(name for name in required if name not in file_arguments),
-                      body=BODY_ARGUMENT if single_body else "", guide=wrapped_verb.guide)
+                      body=BODY_ARGUMENT if single_body else "", guide=wrapped_verb.guide,
+                      before_site_checks=wrapped_verb.before_site_checks, required_files=tuple(name for name, spelling in file_flags.items() if argument_name(spelling) in required))
     plan = _Plan(wrapped_verb.words, wrapped_verb.cli_function, spelling_of, tuple(options), {name: options[spelling]["type"] for name, spelling in
                  ((argument_name(spelling), spelling) for spelling in options)}, {name: bool(options[spelling_of[name]].get("repeatable")) for name in spelling_of},
                  tuple(argument_name(item.name) for item in wrapped_verb.positionals), {argument_name(item.name): item.variadic for item in wrapped_verb.positionals},
@@ -215,7 +216,8 @@ def _exit_code(value: Any) -> int:
 
 
 def _captured_run(function: Callable, argv: list[str], client: Any, *, capture_errors: bool, on_the_command_line: bool) -> dict:
-    """Run the function with the caller's client in this thread's context, capturing what it prints. Returns text, errors, exit code and any exception."""
+    """Run the function with the caller's client in this thread's context, capturing what it prints. Returns text, errors, exit code and any exception.
+    With no client (a command-line run that has settled no site) the function settles its own site when it asks for one."""
     from ..graphql_authoring import caller_client
 
     out, err = io.StringIO(), io.StringIO()
@@ -224,7 +226,8 @@ def _captured_run(function: Callable, argv: list[str], client: Any, *, capture_e
     with contextlib.ExitStack() as stack:
         for redirect in redirects:
             stack.enter_context(redirect)
-        stack.enter_context(caller_client(client))
+        if client is not None:
+            stack.enter_context(caller_client(client))
         try:
             outcome["exitCode"] = _exit_code(function(argv))
         except SystemExit as stop:
@@ -324,8 +327,13 @@ def run_wrapped(plan: _Plan, staff: Any, arguments: Mapping[str, Any]) -> dict:
     with tempfile.TemporaryDirectory(prefix="papyrus-parity-") as scratch:
         folder = Path(scratch)
         paths = _file_inputs(plan, arguments, dict(getattr(staff, "local_inputs", None) or {}), folder, on_the_command_line=on_the_command_line)
-        outputs = {name: folder / f"output-{name}" for name in plan.file_outputs}
-        paths.update({spelling: str(outputs[name]) for name, spelling in plan.file_outputs.items()})
+        files_the_function_writes_itself = getattr(staff, "local_outputs", None) if on_the_command_line else None
+        if files_the_function_writes_itself is None:
+            outputs = {name: folder / f"output-{name}" for name in plan.file_outputs}
+            paths.update({spelling: str(outputs[name]) for name, spelling in plan.file_outputs.items()})
+        else:
+            outputs = {}
+            paths.update({plan.file_outputs[name]: str(path) for name, path in files_the_function_writes_itself.items()})
         batch_arguments = dict(arguments)
         if plan.paging and not on_the_command_line:
             wanted = arguments.get(argument_name(plan.paging.batch_flag))
@@ -337,9 +345,12 @@ def run_wrapped(plan: _Plan, staff: Any, arguments: Mapping[str, Any]) -> dict:
             from ..env import load_dotenv
 
             load_dotenv()
-        outcome = _run_serially(plan, _function_of(plan), argv, getattr(staff, "client", None), on_the_command_line=on_the_command_line)
+        client = None if on_the_command_line and site_is_unsettled(staff) else staff.client
+        outcome = _run_serially(plan, _function_of(plan), argv, client, on_the_command_line=on_the_command_line)
         error = outcome["error"]
         if error is not None:
+            if on_the_command_line:
+                print(outcome["text"], end="")
             if on_the_command_line or isinstance(error, (ToolError, PermissionError)) or type(error).__name__ == "GraphQLRequestError":
                 raise error
             if isinstance(error, ValueError):

@@ -354,3 +354,17 @@ def test_the_command_without_the_monitoring_table_says_so(cli):
     cli.state["table"] = None
     with pytest.raises(AutomationError, match="needs the monitoring table"):
         cli("--id", "distinctive.ttab", "--input", json.dumps(INPUT))
+
+
+def test_a_run_started_for_a_translation_names_the_translation_story_and_source_version_on_its_trigger():
+    translation_input = {"story": "content-item-who-owns-your-secrets-19316304faa1b82c", "language": "es-419", "source_version": 13}
+
+    (request,) = start(supplied_input=translation_input)[2]
+
+    assert request["trigger"]["localization"] == {"lineage": "content-item-who-owns-your-secrets-19316304faa1b82c--es-419", "version": 13}
+
+
+def test_a_run_whose_input_names_no_language_has_no_translation_on_its_trigger():
+    (request,) = start()[2]
+
+    assert "localization" not in request["trigger"]

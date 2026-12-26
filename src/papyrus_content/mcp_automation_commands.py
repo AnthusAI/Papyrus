@@ -416,7 +416,7 @@ class StaffAutomationCommands:
 
     # --- monitors ------------------------------------------------------------------------------------------------------------------------------
 
-    _MONITOR_LISTS = {"runs": "runs", "router-runs": "routerRuns", "items": "items", "email-submissions": "emailSubmissions", "classifier-status": "cyclotronStatus"}
+    _MONITOR_LISTS = {"runs": "runs", "router-runs": "routerRuns", "items": "items", "email-submissions": "emailSubmissions", "classifier-status": "cyclotronStatus", "feedback-waiting": "feedbackWaiting"}
 
     def _monitoring(self, principal, section: str, cursor: str | None, held: bool, scope: str) -> dict:
         from .monitoring_view_cli import FEEDS_SUMMARY_QUERY, PAGE_QUERY

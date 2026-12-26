@@ -39,6 +39,15 @@ Feature: The runner reads the site's agent policy before it starts a run
     Then the procedure ran once
     And the run record names the responsibility "accept", policy version 1 and the rung "draft"
 
+  Scenario: A run's record names its responsibility while the procedure runs, so the site's write door finds it
+    The site's gated write door checks each write an agent's run makes against the run's own record. A record that named its responsibility
+    only when the run finished would have the first write of every run refused as a responsibility mismatch, whatever started the run.
+    Given the automation is adopted as "announce"
+    And the policy sets "announce" to "prepare"
+    When a wake arrives for the automation
+    Then the procedure ran once
+    And the run record named the responsibility "announce" and policy version 1 while the procedure ran
+
   Scenario: A site with no policy document starts no agent
     Given the automation is adopted as "accept"
     And the site has never saved an agent policy

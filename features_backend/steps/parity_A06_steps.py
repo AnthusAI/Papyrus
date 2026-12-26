@@ -1,4 +1,4 @@
-"""Steps for features_backend/knowledge/parity-A06.feature: the Concept curation verbs on a fake site that enforces the group rules, with AWS made unreachable."""
+"""Steps for features_backend/knowledge/parity-a06.feature: the Concept curation verbs on a fake site that enforces the group rules, with AWS made unreachable."""
 import json
 
 from behave import given, then, when

@@ -1,4 +1,4 @@
-"""Steps for features_backend/site/parity-B03.feature: the B03 verbs through run_command with a fake site that answers only refreshSitePages. No network, login or AWS."""
+"""Steps for features_backend/site/parity-b03.feature: the B03 verbs through run_command with a fake site that answers only refreshSitePages. No network, login or AWS."""
 import json
 from unittest import mock
 

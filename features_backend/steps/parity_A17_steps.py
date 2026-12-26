@@ -1,4 +1,4 @@
-"""Steps for features_backend/knowledge/parity-A17.feature: the three moved verbs with fake clients. No network, login or AWS."""
+"""Steps for features_backend/knowledge/parity-a17.feature: the three moved verbs with fake clients. No network, login or AWS."""
 import io
 import json
 

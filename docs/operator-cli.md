@@ -366,7 +366,7 @@ Sources the newsroom has collected, to accept or reject.
 | `papyrus references add-to-local-pod --url VALUE --title VALUE [--status VALUE] [--why VALUE] [--story VALUE] [--corpus-key VALUE] [--id VALUE] [--backend VALUE]` | Register a Reference in the local pod; no site is touched. | cli | CLI only |
 | `papyrus references make-catalog --input VALUE --output VALUE` | Turn a text file of URLs into a catalog file. | cli | CLI only |
 | `papyrus references prepare-catalog --catalog VALUE --output VALUE --corpus-key VALUE [--config VALUE]` | Add steering-config defaults to a catalog. | operator | CLI only |
-| `papyrus references create-from-catalog [--corpus-key VALUE] [--ingestion-rationale VALUE] [--dry-run] [--limit N] [--next-token VALUE] [--catalog-text VALUE] [--body TEXT] [--after VALUE]` | File a catalog's sources as pending References. | editorial | MCP and CLI |
+| `papyrus references create-from-catalog [--corpus-key VALUE] [--status VALUE] [--ingestion-rationale VALUE] [--dry-run] [--limit N] [--next-token VALUE] [--catalog-text VALUE] [--body TEXT] [--after VALUE]` | File a catalog's sources as pending References. | editorial | MCP and CLI |
 | `papyrus references create-from-catalog-split --catalog VALUE [--config VALUE] [--status VALUE] [--reason-code VALUE] [--ingestion-rationale VALUE] [--note VALUE] [--actor VALUE] [--classifier VALUE] [--skip-existing VALUE] [--title-subtitle-enrichment VALUE] [--dry-run] [--corpus-key VALUE] [--research-corpus-key VALUE] [--news-corpus-key VALUE]` | Split a catalog into research and news corpora and file each. | operator | CLI only |
 | `papyrus references capture-transcripts [--site VALUE] [--corpus-key VALUE] [--status VALUE] [--limit N] [--pace N] [--dry-run] [--operator]` | Capture the transcripts of video References. | cli | CLI only |
 | `papyrus references capture-thumbnails [--site VALUE] [--corpus-key VALUE] [--status VALUE] [--limit N] [--pace N] [--bucket VALUE] [--identity-pool-id VALUE] [--write]` | Capture thumbnails for References that have none. | cli | CLI only |
@@ -651,7 +651,7 @@ What monitors collect.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus monitors list [--section feeds|runs|router-runs|items|email-submissions|classifier-status] [--cursor VALUE] [--held] [--scope publication|all]` | List the site's monitoring feeds, or one page of a monitoring list. | editorial | MCP and CLI |
+| `papyrus monitors list [--section feeds|runs|router-runs|items|email-submissions|classifier-status|feedback-waiting] [--cursor VALUE] [--held] [--scope publication|all]` | List the site's monitoring feeds, or one page of a monitoring list. | editorial | MCP and CLI |
 | `papyrus monitors status <id> [--scope publication|all]` | Read a monitor's settings, routing and when it runs next. | editorial | MCP and CLI |
 | `papyrus monitors create <id> --type VALUE [--settings JSON] [--routing JSON] [--reason VALUE] [--scope publication|all]` | Create a monitor of any type, as data. | editorial | MCP and CLI |
 | `papyrus monitors update <id> [--settings JSON] [--routing JSON] [--reason VALUE] [--scope publication|all]` | Change a monitor's settings or your site's routing to it. | editorial | MCP and CLI |
@@ -781,6 +781,7 @@ Social announcements.
 | `papyrus announcements opportunities search --query VALUE [--reference VALUE] [--request-id VALUE]` | Run one X search; list the posts and their links. | editorial | MCP and CLI |
 | `papyrus announcements blocked list` | List the Stories that qualified and are waiting. | editorial | MCP and CLI |
 | `papyrus announcements explain [--story VALUE] [--delivery VALUE]` | Why a Story was or was not announced. | editorial | MCP and CLI |
+| `papyrus announcements missed list [--days N] [--quiet-hours N]` | List the Stories that met a rule and were never announced. | editorial | MCP and CLI |
 | `papyrus announcements hashtags list <story>` | List the hashtags a Story's announcement may use. | editorial | MCP and CLI |
 | `papyrus announcements versions list <delivery> [--version N] [--candidate VALUE]` | List a Delivery's versions and candidates. | editorial | MCP and CLI |
 | `papyrus announcements save-revision <delivery> [--replaces N] [--text VALUE] [--image-key VALUE] [--candidate]` | Save a Delivery's words as the next version. | editorial | MCP and CLI |
@@ -922,6 +923,7 @@ Writing, image and video guidelines.
 | `papyrus guidelines checks run --body TEXT [--story VALUE] [--section VALUE] [--language VALUE]` | Check draft text against the editorial policies. | editorial | CLI only |
 | `papyrus guidelines rewrites suggest --body TEXT [--finding-id VALUE] [--select VALUE] [--note VALUE] [--story VALUE] [--section VALUE] [--language VALUE]` | Suggest rewrites for one finding or passage. | editorial | CLI only |
 | `papyrus guidelines versions check <item-id>` | Run the editorial checks on a saved Story version. | editorial | MCP and CLI |
+| `papyrus guidelines findings dismiss <item-id> --finding-id VALUE --reason VALUE` | Dismiss one finding of a saved version's check, with a reason. | editorial | MCP and CLI |
 | `papyrus guidelines languages list` | Show how the site serves its languages. | editorial | MCP and CLI |
 | `papyrus guidelines set-languages --revision VALUE [--enable VALUE] [--disable VALUE] [--set-public VALUE] [--set-prefix VALUE] [--set-slug VALUE] [--set-segment VALUE] [--auto on|off] [--auto-automation VALUE] [--auto-publish on|off] [--dry-run]` | Change which languages the site writes in and serves. | editorial | MCP and CLI |
 | `papyrus guidelines files check <dir> <files...> [--scopes VALUE] [--language VALUE]` | Check files on this machine against guideline files in a folder. | editorial | CLI only |

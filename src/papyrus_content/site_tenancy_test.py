@@ -112,3 +112,5 @@ def test_the_records_of_every_site_are_found_by_path_and_matched_by_endpoint():
                                    {"Name": "/papyrus/sites/shipped/runtime", "Value": __import__("json").dumps(tenanted)},
                                    {"Name": "/papyrus/sites/broken/runtime", "Value": "not json"}]}
     assert {record["site"] for record in records.records_of_every_site(Parameters())} == {"anth-us", "shipped"}
+
+

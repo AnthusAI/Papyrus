@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Ban, ChevronDown, ChevronUp, Circle, CircleCheck, CircleHelp, ListChecks, MessageSquarePlus, RotateCcw, SkipForward, X, type LucideIcon } from "lucide-react";
+import { CopyEditFlags } from "./copy-edit-flags";
 import { addStoryChecklistNote, loadStoryChecklistSteps, saveStoryChecklistStep } from "./story-checklist-client";
 import {
   MANUAL_STEP_KEYS,
@@ -28,6 +29,7 @@ const CHOICES: { state: Exclude<Choice, "note">; label: string; icon: LucideIcon
   { state: "not_applicable", label: "Not applicable", icon: Ban },
 ];
 const FACT_CHECK_STEP_KEY = "fact_check";
+const COPY_EDIT_STEP_KEY = "copy_edit";
 const STATE_ICONS: Record<StoryStepState, LucideIcon> = { open: Circle, done: CircleCheck, skipped: SkipForward, not_applicable: Ban };
 /** A ticked box is a step that counts toward the progress: done, or not applicable. A skipped step was not done, so its box stays empty and its details say why. */
 const isTicked = (state: StoryStepState) => state === "done" || state === "not_applicable";
@@ -48,6 +50,7 @@ export function StoryChecklistPanel({ lineageId, storyIssueId, claims = [], onCh
   const [openSteps, setOpenSteps] = useState<Set<string>>(new Set());
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ stepKey: string; message: string } | null>(null);
+  const [flagsRefresh, setFlagsRefresh] = useState(0);   // bumped after every save, so the copy-edit step lists what is still open after a refused "done" too
   const load = useCallback(() => loadStoryChecklistSteps(lineageId).then(setSteps, reason => setError(reason instanceof Error ? reason.message : "Could not load the checklist.")), [lineageId]);
   useEffect(() => { setSteps(null); setError(null); setEditing(null); setOpenSteps(new Set()); void load(); }, [load]);
   const subTasks = useMemo(() => projectStoryStepIssues(storyIssueId, steps ?? []), [steps, storyIssueId]);
@@ -72,7 +75,7 @@ export function StoryChecklistPanel({ lineageId, storyIssueId, claims = [], onCh
     } catch (reason) {
       openStep(step.stepKey);
       setProblem({ stepKey: step.stepKey, message: reason instanceof Error ? reason.message : "The change could not be saved." });
-    } finally { setSavingKey(null); }
+    } finally { setSavingKey(null); setFlagsRefresh(count => count + 1); }
   };
   const saveNote = async (step: StoryStepRecord) => {
     const found = noteProblem(text);
@@ -131,6 +134,7 @@ export function StoryChecklistPanel({ lineageId, storyIssueId, claims = [], onCh
               {problem?.stepKey === step.stepKey ? <p role="alert" className="story-checklist-note" data-step-problem>{problem.message}</p> : null}
             </div>
             {step.stepKey === FACT_CHECK_STEP_KEY && claims.length ? <StoryClaimList claims={claims} /> : null}
+            {step.stepKey === COPY_EDIT_STEP_KEY ? <CopyEditFlags lineageId={lineageId} refresh={flagsRefresh} onDismissed={() => { void load(); onChanged?.(); }} /> : null}
             {step.notes.length ? <StepNotes notes={step.notes} expanded={expandedNotes.has(step.stepKey)} onToggle={() => setExpandedNotes(current => { const next = new Set(current); if (!next.delete(step.stepKey)) next.add(step.stepKey); return next; })} /> : null}
             </div> : null}
           </li>;

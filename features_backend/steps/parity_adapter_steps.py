@@ -7,9 +7,9 @@ import types
 from behave import given, then, when
 
 from papyrus_content import proposals_commands
-from papyrus_content.command_registry import BY_PATH
 from papyrus_content.command_runner import InvalidArgument, Principal
 from papyrus_content.graphql_authoring import create_authoring_client
+from papyrus_content.grammar import readers
 from papyrus_content.grammar._wrapped import wrapped
 from papyrus_content.parity.adapter import PagingRule, move_wrapped_verb
 from papyrus_content.parity.roles import EDITOR, ParityDeclaration
@@ -65,7 +65,7 @@ def _hosted(client):
 
 @given('the wrapped command "{words}" is moved onto the caller\'s token')
 def step_moved(context, words):
-    context.move = move_wrapped_verb(BY_PATH[tuple(words.split())], ParityDeclaration(least_role=EDITOR))
+    context.move = move_wrapped_verb(next(verb for verb in readers.VERBS if verb.words == words), ParityDeclaration(least_role=EDITOR))
 
 
 @when('a person whose site holds two proposals runs it with state "{state}"')

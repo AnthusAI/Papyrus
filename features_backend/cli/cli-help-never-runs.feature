@@ -31,11 +31,11 @@ Feature: Asking any command for help never runs it
     Given a world where touching a backend client, the network or a file fails the test
     When the operator runs "papyrus knowledge concepts rename --key person--ada --name Ada --actor ai --bogus"
     Then the exit code is 2
-    And the error says "Unknown flag '--bogus'." and shows the usage line "papyrus knowledge concepts rename --key VALUE --name VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]"
+    And the error says "Unknown flag '--bogus'." and shows the usage line "papyrus knowledge concepts rename --key VALUE --name VALUE --actor VALUE [--actor-name VALUE] [--dry-run]"
     And nothing was touched
     When the operator runs "papyrus knowledge concepts rename --key person--ada --actor ai"
     Then the exit code is 2
-    And the error says "Missing --name." and shows the usage line "papyrus knowledge concepts rename --key VALUE --name VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]"
+    And the error says "Missing --name." and shows the usage line "papyrus knowledge concepts rename --key VALUE --name VALUE --actor VALUE [--actor-name VALUE] [--dry-run]"
     And nothing was touched
 
   Scenario: A stories, readers, procedures, guidelines or reviews command with a wrong flag or a missing one answers with its usage line and runs nothing

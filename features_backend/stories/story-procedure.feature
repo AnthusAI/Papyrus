@@ -79,11 +79,11 @@ Feature: One definition of the Story procedure
     When the procedure is assessed
     Then the procedure step "copy_edit" is "not_done"
 
-  Scenario: A warning-level violation does not block copy-edit
+  Scenario: A warning-level violation keeps copy-edit open until it is fixed or dismissed with a reason
     Given a Story at the "review" stage
     And a finished check of the current version with a warning-level violation
     When the procedure is assessed
-    Then the procedure step "copy_edit" is "done"
+    Then the procedure step "copy_edit" is "not_done"
 
   Scenario: Copy-edit is unknown when the check record cannot be read
     Given a Story at the "review" stage
