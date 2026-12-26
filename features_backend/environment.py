@@ -94,6 +94,10 @@ def before_scenario(context, scenario):
     def offline(url):
         raise OSError("offline in specs")
 
+    from papyrus_content import site_runtime_record
+    from papyrus_content.site_runtime_record_fakes import SitesThatAgreeWithTheirPublications
+
+    site_runtime_record.RECORDS = SitesThatAgreeWithTheirPublications()
     public_paths.fetch_text = offline   # a spec never reads a real site's sitemap; one that needs the live address gives its own fetch
     public_paths._cache.clear()
     _start_signed_out(context)

@@ -39,3 +39,10 @@ def records_of(*records, now=lambda: 0.0):
     for record in records:
         store.hold(record)
     return SiteRecords(read=lambda site: stored_text(store, site), now=now)
+
+
+class SitesThatAgreeWithTheirPublications:
+    """Stands in for the runner's records in a test that starts a wake without caring about the site's record: every site's own values are its publication's."""
+
+    def own_values_for(self, publication):
+        return publication

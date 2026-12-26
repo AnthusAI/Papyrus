@@ -24,3 +24,11 @@ def _site_without_enrollment_for_local_login(monkeypatch):
     from papyrus_content import cli_user_auth
 
     monkeypatch.setattr(cli_user_auth, "site_enrolls", lambda config, **kwargs: False)
+
+
+@pytest.fixture(autouse=True)
+def _sites_agree_with_their_publications(monkeypatch):
+    from papyrus_content import site_runtime_record
+    from papyrus_content.site_runtime_record_fakes import SitesThatAgreeWithTheirPublications
+
+    monkeypatch.setattr(site_runtime_record, "RECORDS", SitesThatAgreeWithTheirPublications())

@@ -387,10 +387,20 @@ def test_a_wake_started_from_a_router_publication_that_lags_behind_its_site_pass
     assert site_runtime_record.RECORDS.request_at_its_site(request, agent_wakes.site_id(request["publicationId"]))["openaiKeyParameter"] == "/papyrus/distinctive/openai-api-key"
 
 
-def test_a_wake_from_a_site_without_a_record_still_carries_the_router_publications_values(monkeypatch):
+def test_a_site_whose_record_is_missing_or_unreadable_starts_nothing_and_says_why(monkeypatch):
     from papyrus_content import site_runtime_record
     from papyrus_content.site_runtime_record_fakes import records_of
 
     monkeypatch.setattr(site_runtime_record, "RECORDS", records_of())
-    request = start()[2][0]
-    assert request["openaiKeyParameter"] == "/amplify/shared/app/OPENAI_API_KEY" and request["tenantId"] == "distinctive"
+    table, invoked = WritableTable(), []
+    with pytest.raises(AutomationError, match="has no record at /papyrus/sites/distinctive/runtime"):
+        start(table=table, invoked=invoked)
+    assert table.puts == [] and invoked == []
+
+    def unreadable(site):
+        raise PermissionError("AccessDenied")
+
+    monkeypatch.setattr(site_runtime_record, "RECORDS", site_runtime_record.SiteRecords(read=unreadable))
+    with pytest.raises(AutomationError, match="cannot be read from here"):
+        start(table=table, invoked=invoked)
+    assert table.puts == [] and invoked == []

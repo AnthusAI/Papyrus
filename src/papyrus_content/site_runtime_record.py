@@ -105,6 +105,10 @@ def read_from_parameter_store(site: str) -> str | None:
     return stored_text(boto3.client("ssm"), site)
 
 
+class SiteRecordUnavailable(ValueError):
+    """The sender cannot take the site's own values: the site has no record, or it cannot be read here. The message says what to do."""
+
+
 class SiteRecords:
     """The records of the sites this container has served, each kept for a minute. A record that is missing, malformed or unreadable is never kept
     and never replaced by an older one."""
@@ -146,19 +150,23 @@ class SiteRecords:
             raise WakeSiteRejected(f"the message's {', '.join(wrong)} is not what the record of the site {site!r} says; nothing was run", site)
         return placed(request, record)
 
+    def own_values_for(self, publication: dict[str, Any]) -> dict[str, Any]:
+        """A router publication with the site's own endpoint, tenant, bucket and key parameter, for a sender that starts a wake from inside the site. The runner refuses a
+        wake whose values differ from the site's record, and a router publication can lag behind its site, so a wake built from one would never start. A site whose record
+        is missing or cannot be read here sends nothing: ``SiteRecordUnavailable`` says why, so the request fails there, with its reason, and not silently in the runner."""
+        site = site_id(publication["publicationId"])
+        try:
+            record = self.fresh(site)
+        except Exception as unreadable:
+            raise SiteRecordUnavailable(f"The record of the site {site!r} ({parameter_name(site)}) cannot be read from here ({unreadable}), so no run was started.") from unreadable
+        if record is None:
+            raise SiteRecordUnavailable(f"The site {site!r} has no record at {parameter_name(site)}; its deploy writes it (papyrus procedures sync-schedules), so no run was started.")
+        own = {name: record[name] for name in SITE_FIELDS if record.get(name)}
+        return {**{name: value for name, value in publication.items() if name not in SITE_FIELDS}, **own}
 
-def with_the_sites_own_values(publication: dict[str, Any], records: "SiteRecords | None" = None) -> dict[str, Any]:
-    """A router publication with the site's own endpoint, tenant, bucket and key parameter, for a sender that starts a wake from inside the site. The runner refuses a
-    wake whose values differ from the site's record, and a router publication can lag behind its site, so a wake built from one would never start. A site with no
-    record, or one that cannot be read here, keeps the publication as it is: the runner is the one that decides."""
-    try:
-        record = (records or RECORDS).fresh(site_id(publication["publicationId"]))
-    except Exception:
-        return publication
-    if record is None:
-        return publication
-    own = {name: record[name] for name in SITE_FIELDS if record.get(name)}
-    return {**{name: value for name, value in publication.items() if name not in SITE_FIELDS}, **own}
+
+def with_the_sites_own_values(publication: dict[str, Any]) -> dict[str, Any]:
+    return RECORDS.own_values_for(publication)
 
 
 def warn_of_a_missing_record(site: str) -> None:
@@ -183,6 +191,20 @@ def disagreements(request: dict, record: dict) -> list[str]:
 def placed(request: dict, record: dict) -> dict:
     expected = expected_fields(request, record)
     return {**{name: value for name, value in request.items() if name not in expected}, **{name: value for name, value in expected.items() if value is not None}}
+
+    def own_values_for(self, publication: dict[str, Any]) -> dict[str, Any]:
+        """A router publication with the site's own endpoint, tenant, bucket and key parameter, for a sender that starts a wake from inside the site. The runner refuses a
+        wake whose values differ from the site's record, and a router publication can lag behind its site, so a wake built from one would never start. A site whose record
+        is missing or cannot be read here sends nothing: ``SiteRecordUnavailable`` says why, so the request fails there, with its reason, and not silently in the runner."""
+        site = site_id(publication["publicationId"])
+        try:
+            record = self.fresh(site)
+        except Exception as unreadable:
+            raise SiteRecordUnavailable(f"The record of the site {site!r} ({parameter_name(site)}) cannot be read from here ({unreadable}), so no run was started.") from unreadable
+        if record is None:
+            raise SiteRecordUnavailable(f"The site {site!r} has no record at {parameter_name(site)}; its deploy writes it (papyrus procedures sync-schedules), so no run was started.")
+        own = {name: record[name] for name in SITE_FIELDS if record.get(name)}
+        return {**{name: value for name, value in publication.items() if name not in SITE_FIELDS}, **own}
 
 
 RECORDS = SiteRecords()

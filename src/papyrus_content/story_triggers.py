@@ -172,7 +172,10 @@ def _start(client, automation, *, row, chain, reader, writer, invoke, stamp, sit
                         if entry.get("publicationId") == config["publicationId"]), None)
     if publication is None or not publication.get("openaiKeyParameter"):
         return {"status": "refused", "reason": "the router has no publication with a model key for this automation"}
-    publication = site_runtime_record.with_the_sites_own_values(publication)
+    try:
+        publication = site_runtime_record.with_the_sites_own_values(publication)
+    except site_runtime_record.SiteRecordUnavailable as unavailable:
+        return {"status": "refused", "reason": str(unavailable)}
     if site_endpoint is not None and publication.get("appsyncEndpoint") != site_endpoint:
         return {"status": "refused", "reason": "this automation's publication belongs to another site"}
     rows = reader.rows_with_prefix(config["monitorId"], stage_prefix(automation["id"]))

@@ -843,7 +843,10 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, writ
                         if entry.get("publicationId") == config["publicationId"]), None)
     if publication is None:
         raise AutomationError("the router does not deliver to this automation's publication, so there is nothing to run it with.")
-    publication = site_runtime_record.with_the_sites_own_values(publication)
+    try:
+        publication = site_runtime_record.with_the_sites_own_values(publication)
+    except site_runtime_record.SiteRecordUnavailable as unavailable:
+        raise AutomationError(str(unavailable)) from unavailable
     if site_endpoint is not None and publication.get("appsyncEndpoint") != site_endpoint:
         raise AutomationError("this automation's publication belongs to another site.")
     if not publication.get("openaiKeyParameter"):
