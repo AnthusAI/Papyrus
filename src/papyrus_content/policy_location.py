@@ -21,3 +21,19 @@ def policy_location(publication: dict) -> dict[str, str]:
 def policy_owner_of(request: dict) -> str | None:
     """The key the site's agent policy is stored under for a wake: its tenant, else the owner the untenanted site names."""
     return request.get("tenantId") or request.get("policyOwner") or None
+
+
+UNTENANTED_SITE_LEDGER_PREFIX = "publication:"
+
+
+def ledger_site_for(tenant_id: str | None, policy_owner: str | None) -> str | None:
+    """The name a site's money is kept under in the spend ledger and its halt switch: the tenant, else the untenanted site's own name behind ``publication:``, which is where
+    its spend was counted before it named an owner. Every reader and writer of the ledger takes the name from here, so one site never has two sets of rows."""
+    if tenant_id:
+        return tenant_id
+    return f"{UNTENANTED_SITE_LEDGER_PREFIX}{policy_owner}" if policy_owner else None
+
+
+def ledger_site_of(request: dict) -> str | None:
+    """The ledger name of the site a wake or request is for."""
+    return ledger_site_for(request.get("tenantId"), request.get("policyOwner"))

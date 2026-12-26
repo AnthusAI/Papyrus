@@ -32,7 +32,7 @@ from decimal import Decimal
 from typing import Any, Callable, Mapping
 
 from . import spend_brake, spend_stop, unusual_cost
-from .policy_location import policy_owner_of
+from .policy_location import ledger_site_for, policy_owner_of
 # The submodules, not the package: the router's zip leaves agent_policy/__init__ out (infra/monitoring/build.py, ROUTER_EXCLUDED).
 from .agent_policy.run_gate import PolicyNotLocated, PolicyUnreadable, RunDecision, SiteCatalogue
 from .agent_policy.resolve import PolicyState
@@ -101,12 +101,9 @@ def index_spend(run_id: str, vectors: Mapping[str, Any]) -> RunSpend:
     return RunSpend(run_id, INDEX_RESPONSIBILITY, float(vectors.get("costUsd") or 0.0), int(vectors.get("embeddingRequests") or 0), 0)
 
 
-UNTENANTED_SITE_PREFIX = "publication:"
-
-
 def untenanted_site(publication_id: str) -> SitePolicy:
     """A publication on a site with no tenant: counted as its own site in the ledger, with no saved policy (the default budget, every agent setting unset)."""
-    return SitePolicy(f"{UNTENANTED_SITE_PREFIX}{publication_id}", PolicyState(0, fresh_policy()))
+    return SitePolicy(ledger_site_for(None, publication_id), PolicyState(0, fresh_policy()))
 
 
 def site_policy_from_bucket(s3: Any) -> Callable[[Mapping[str, Any], Any], SitePolicy]:
@@ -127,7 +124,7 @@ def site_policy_from_bucket(s3: Any) -> Callable[[Mapping[str, Any], Any], SiteP
             state = AgentPolicyStore(SiteStore(s3, publication["siteBucket"], SiteCatalogue(client))).read(owner)
         except Exception as error:
             raise PolicyUnreadable(f"The agent policy could not be read: {type(error).__name__}: {error}") from error
-        return SitePolicy(owner, state)
+        return SitePolicy(ledger_site_for(publication.get("tenantId"), publication.get("policyOwner")), state)
 
     return read
 
