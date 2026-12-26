@@ -3,6 +3,7 @@ import * as React from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FIXTURE_TODAY } from "../lib/today-fixture";
+import { failedInLast24Hours, failureGroupLine, failureReasonWords } from "../lib/failure-groups";
 import { OTHER_WORDS, OUTCOME_WORDS, automationsHref, overdueWakeRefusedText, stopRefusedText, withoutGoingOut, overdueWakeSentText, costText, countWords, dayTitle, dollars, reasonsText, reviewRequestHref, withoutAttentionRun, type TodayResult } from "../lib/today-overview";
 
 function text(html: string): string {
@@ -160,6 +161,28 @@ async function main() {
   assert.ok(text(render({ state: "unavailable" })).includes("could not be read right now"));
   assert.ok(text(render({ error: "forbidden" })).includes("Today is for editors and admins"));
   assert.ok(!render({ error: "forbidden" }).includes("What ran"), "a refused request shows no data");
+
+
+  // Failing: one line for each agent and reason with its count and latest time, newest first; each opens to its runs; the reason is in plain words with its code beside it;
+  // a group that failed in the last 24 hours is marked, an older one is not.
+  const groups = [...html.matchAll(/data-today-failure-group="([^"]+)"[^>]*?data-today-failure-recent="(true|false)"/g)];
+  assert.deepEqual(groups.map((group) => group[1]), ["run-announce-x-9", "run-announce-2", "run-translate-old-1"], "groups are newest first");
+  assert.deepEqual(groups.map((group) => group[2]), ["true", "false", "false"], "only the group from the last 24 hours is marked recent");
+  assert.equal([...html.matchAll(/data-today-failure-recent-label/g)].length, 1, "one group carries the label");
+  for (const expected of [
+    "Announce on X · 1 run · latest Monday 16 November, 10:30 AM", "Announce · 3 runs · latest Sunday 15 November, 9:00 AM", "Translate · 2 runs · latest Friday 13 November, 9:00 AM",
+    "The site's write door refused the write: the run was not the one responsible for it ( door_responsibility_mismatch )", "The procedure stopped with an error ( procedure_error )",
+    "The run took too long and was stopped ( timed_out )", "Last 24 hours",
+  ]) assert.ok(page.includes(expected), `Failing shows: ${expected}`);
+  assert.ok(/<details>/.test(html) && !/<details open/.test(html), "a group is closed until opened");
+  assert.equal([...html.matchAll(/data-today-failure-run="/g)].length, 6, "opening a group lists each of its runs");
+  assert.equal(failureReasonWords(null), "No reason was recorded");
+  assert.equal(failureReasonWords("door_something_new"), "The site's write door refused a write: something new");
+  assert.equal(failureReasonWords("no_new_filing"), "No new filing");
+  assert.equal(failedInLast24Hours({ lastAt: "2026-11-15T17:00:00Z" }, "2026-11-16T17:00:00Z"), true, "exactly 24 hours is still recent");
+  assert.equal(failedInLast24Hours({ lastAt: "2026-11-15T16:59:59Z" }, "2026-11-16T17:00:00Z"), false);
+  assert.equal(failedInLast24Hours({ lastAt: null }, "2026-11-16T17:00:00Z"), false);
+  assert.equal(failureGroupLine({ title: "Announce", count: 1, lastLocal: null, lastAt: null }), "Announce · 1 run · latest time unknown");
 
   // Wording helpers.
   assert.equal(reasonsText({ under_channel_bar: 1, not_rated: 2 }), "2 not_rated, 1 under_channel_bar");

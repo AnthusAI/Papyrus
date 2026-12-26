@@ -46,6 +46,17 @@ POLICY_UNREADABLE = "policy_unreadable"
 NO_SITE_POLICY = "no_site_policy"
 
 
+DOOR_REFUSAL_PATTERN = re.compile(r"gated write door refused the \w+ of an? \w+ \(([a-z][a-z0-9_]{1,50})\)")
+DOOR_REFUSAL_REASON_PREFIX = "door_"
+
+
+def door_refusal_reason(error_text: str) -> str | None:
+    """The reason code for a run that failed because the site's gated write door refused one of its writes (``door_responsibility_mismatch``, ``door_unknown_run``, ...),
+    so the failure names the door and its code in the run list and does not read as a generic procedure error."""
+    found = DOOR_REFUSAL_PATTERN.search(error_text)
+    return f"{DOOR_REFUSAL_REASON_PREFIX}{found.group(1)}" if found else None
+
+
 class InvalidOutcome(ValueError):
     """A procedure declared an outcome the vocabulary does not allow."""
 
@@ -75,8 +86,8 @@ def finished_outcome(succeeded: bool, output: Any, error: str | None) -> dict[st
         except InvalidOutcome as invalid:
             return {"runStatus": "failed", "outcome": "failed", "outcomeReason": INVALID_OUTCOME, "error": str(invalid)}
     message = str(error or "failed")
-    return {"runStatus": "failed", "outcome": "failed", "outcomeReason": TIMED_OUT if message.startswith("timed out") else PROCEDURE_ERROR,
-            "error": message}
+    reason = TIMED_OUT if message.startswith("timed out") else (door_refusal_reason(message) or PROCEDURE_ERROR)
+    return {"runStatus": "failed", "outcome": "failed", "outcomeReason": reason, "error": message}
 
 
 def run_subject(trigger: dict | None) -> dict[str, str | None]:

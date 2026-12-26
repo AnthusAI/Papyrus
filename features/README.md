@@ -221,4 +221,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [A local test run only counts when the installed packages match the lock files](ci-lock-check.feature)
 - [The Announcements page sets up LinkedIn from any device](newsroom-announcements-linkedin.feature)
 - [An admin sees what the announcement drafter learned and switches any rule off](newsroom-learned-rules.feature)
+- [Today lists failing agents one line at a time, newest first, with the reason in plain words](today-failure-groups.feature)
 <!-- /generated:chapter-features -->

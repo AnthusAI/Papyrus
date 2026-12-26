@@ -32,3 +32,33 @@ def test_every_outcome_has_a_word_and_a_mark():
         mark, words = ro.OUTCOME_SHOWN[outcome]
         assert mark and words
     assert ro.outcome_shown({"runStatus": "completed"}) == ro.BEFORE_OUTCOMES
+
+
+def test_a_run_the_gated_write_door_refused_fails_with_the_doors_own_code_as_its_reason():
+    from papyrus_content import run_outcomes
+
+    error = ("Lua execution error: Named 'main' procedure execution failed: The site's gated write door refused the create of a AnnouncementDecision "
+             "(responsibility_mismatch): Run procedure-run-wake-e9a4 was recorded for the responsibility None, not 'announce'.")
+    ended = run_outcomes.finished_outcome(False, None, error)
+    assert (ended["runStatus"], ended["outcome"], ended["outcomeReason"]) == ("failed", "failed", "door_responsibility_mismatch")
+    assert run_outcomes.finished_outcome(False, None, "boom")["outcomeReason"] == run_outcomes.PROCEDURE_ERROR
+
+
+def test_the_doors_refusal_text_is_the_text_the_run_outcome_reads(monkeypatch):
+    from papyrus_content import run_outcomes
+    from papyrus_content.agent_gate.door_client import GatedClient, writing_for
+
+    class Refusing:
+        tenant_id = None
+
+        def graphql(self, query, variables):
+            return {"agentGatedWrite": {"ok": False, "error": "unknown_run", "message": "no such run"}}
+
+    client = GatedClient(Refusing(), "run-1", "announce", 7)
+    try:
+        with writing_for("announcements_compose"):
+            client.create_record("Item", {"id": "x"})
+    except Exception as error:
+        assert run_outcomes.door_refusal_reason(str(error)) == "door_unknown_run"
+    else:
+        raise AssertionError("the door's refusal was not raised")

@@ -785,3 +785,16 @@ body:has(.newsroom-organizer)>[data-staging-banner]{flex-shrink:0}
 .announcements__reply-draft{display:grid;gap:12px;margin-block:12px;padding:12px;border-radius:8px;background:var(--ann-tone-soft,var(--kb-theme-paper,#fff))}
 .announcements__reply-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .announcements__reply-draft textarea{box-sizing:border-box;width:100%;padding:8px 12px;border:0;border-radius:8px;background:var(--ann-tone-strong);color:var(--administration-strong);font:400 14px/1.4 var(--kb-theme-ui-font);resize:vertical}
+
+/* Today > Failing: one line for each agent and reason, newest first; opens to its runs. Square, ink on paper, full-strength text, no inverted fill. A group that failed in the last 24 hours
+   has a heavy rule beside it and its label; older ones a light rule. */
+.today-failure-group{border:1px solid var(--org-ink);border-left-width:1px;background:var(--card-muted,var(--muted));color:var(--org-ink);font:14px/1.45 var(--kb-theme-ui-font)}
+.today-failure-group[data-today-failure-recent=true]{border-left-width:8px}
+.today-failure-summary{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:10px 12px;cursor:pointer;list-style:none}
+.today-failure-summary::-webkit-details-marker{display:none}
+.today-failure-summary:focus-visible{outline:2px solid var(--org-ink);outline-offset:-2px}
+.today-failure-summary code,.today-failure-runs code{font:13px var(--kb-theme-mono-font,ui-monospace,monospace);color:var(--org-ink)}
+.today-failure-recent{display:inline-flex;align-items:center;gap:6px;font:700 13px/1.3 var(--kb-theme-ui-font);text-transform:uppercase;letter-spacing:.04em}
+.today-failure-group details[open] .today-failure-chevron{transform:rotate(180deg)}
+.today-failure-runs{padding:0 12px 12px;border-top:1px solid var(--org-ink);padding-top:10px}
+.today-failure-run{padding:8px 10px;border:1px solid var(--org-ink);background:var(--card,var(--org-paper))}

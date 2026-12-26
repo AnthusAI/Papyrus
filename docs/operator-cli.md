@@ -651,7 +651,7 @@ What monitors collect.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus monitors list [--section feeds|runs|router-runs|items|email-submissions|classifier-status] [--cursor VALUE] [--held] [--scope publication|all]` | List the site's monitoring feeds, or one page of a monitoring list. | editorial | MCP and CLI |
+| `papyrus monitors list [--section feeds|runs|router-runs|items|email-submissions|classifier-status|feedback-waiting] [--cursor VALUE] [--held] [--scope publication|all]` | List the site's monitoring feeds, or one page of a monitoring list. | editorial | MCP and CLI |
 | `papyrus monitors status <id> [--scope publication|all]` | Read a monitor's settings, routing and when it runs next. | editorial | MCP and CLI |
 | `papyrus monitors create <id> --type VALUE [--settings JSON] [--routing JSON] [--reason VALUE] [--scope publication|all]` | Create a monitor of any type, as data. | editorial | MCP and CLI |
 | `papyrus monitors update <id> [--settings JSON] [--routing JSON] [--reason VALUE] [--scope publication|all]` | Change a monitor's settings or your site's routing to it. | editorial | MCP and CLI |
@@ -781,6 +781,7 @@ Social announcements.
 | `papyrus announcements opportunities search --query VALUE [--reference VALUE] [--request-id VALUE]` | Run one X search; list the posts and their links. | editorial | MCP and CLI |
 | `papyrus announcements blocked list` | List the Stories that qualified and are waiting. | editorial | MCP and CLI |
 | `papyrus announcements explain [--story VALUE] [--delivery VALUE]` | Why a Story was or was not announced. | editorial | MCP and CLI |
+| `papyrus announcements missed list [--days N] [--quiet-hours N]` | List the Stories that met a rule and were never announced. | editorial | MCP and CLI |
 | `papyrus announcements hashtags list <story>` | List the hashtags a Story's announcement may use. | editorial | MCP and CLI |
 | `papyrus announcements versions list <delivery> [--version N] [--candidate VALUE]` | List a Delivery's versions and candidates. | editorial | MCP and CLI |
 | `papyrus announcements save-revision <delivery> [--replaces N] [--text VALUE] [--image-key VALUE] [--candidate]` | Save a Delivery's words as the next version. | editorial | MCP and CLI |
