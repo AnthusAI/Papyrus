@@ -230,13 +230,6 @@ def hash_delegation_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def read_delegation_token_file(path: str | Path) -> str:
-    token = Path(path).expanduser().read_text(encoding="utf-8").strip()
-    if not token:
-        raise ValueError("The delegation file is empty.")
-    return token
-
-
 def request_curation_delegation(
     graphql: GraphqlInvoker,
     *,
@@ -326,37 +319,6 @@ def record_delegated_curation(
             "note": _optional(note) or None,
             "reasonCode": _optional(reason_code) or None,
             "sectionId": _optional(section_id) or None,
-        },
-    )
-
-
-def record_delegated_stars(
-    graphql: GraphqlInvoker,
-    *,
-    reference_id: str,
-    stars: int | None,
-    delegation_token: str,
-    agent_label: str,
-    on_behalf_of: str,
-    instruction: str,
-) -> dict[str, Any]:
-    """Record a person's star rating (1 to 5, or None to clear it), relayed by an agent with the delegation the person granted.
-
-    The rules are ``setReferenceStars`` (``reference_stars``). The Reference's rating is filed as the person's rating relayed by the agent
-    under that delegation, never as the person's own direct one.
-    """
-    return _call(
-        graphql,
-        RECORD_DELEGATED_STARS_MUTATION,
-        "recordDelegatedStars",
-        {
-            "referenceId": _required(reference_id, "reference_id"),
-            "stars": validated_stars(stars),
-            "delegationId": delegation_id_from_token(_required(delegation_token, "delegation_token")),
-            "delegationToken": delegation_token,
-            "agentLabel": _required(agent_label, "agent_label"),
-            "onBehalfOf": _required(on_behalf_of, "on_behalf_of"),
-            "instruction": _required(instruction, "instruction"),
         },
     )
 
@@ -461,26 +423,6 @@ def review_reference_curation_as_signed_in_person(
             "note": _optional(note) or None,
             "reasonCode": _optional(reason_code) or None,
             "sectionId": _optional(section_id) or None,
-            "agentLabel": _optional(agent_label) or None,
-        },
-    )
-
-
-def set_reference_stars_as_signed_in_person(
-    graphql: GraphqlInvoker,
-    *,
-    reference_id: str,
-    stars: int | None,
-    agent_label: str = "",
-) -> dict[str, Any]:
-    """Rate (1 to 5, or None to clear) as the signed-in editor or admin. No delegation: the rating is the person's."""
-    return _call(
-        graphql,
-        SET_REFERENCE_STARS_MUTATION,
-        "setReferenceStars",
-        {
-            "referenceId": _required(reference_id, "reference_id"),
-            "stars": validated_stars(stars),
             "agentLabel": _optional(agent_label) or None,
         },
     )

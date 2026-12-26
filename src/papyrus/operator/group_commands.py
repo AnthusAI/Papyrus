@@ -89,15 +89,3 @@ def group_subcommands(group: str) -> list[str] | None:
     return names
   return None
 
-
-def generic_group_help(group: str) -> str | None:
-  names = group_subcommands(group)
-  if names is None:
-    return None
-  lines = [f"Usage: papyrus {group} <command> [options]", "", "Commands:"]
-  for name in names:
-    usage = COMMAND_USAGE.get((group, name))
-    lines.append(f"  {name}" + (f"  {usage}" if usage else ""))
-  lines.append("")
-  lines.append("Mutating commands write by default; pass --dry-run to preview.")
-  return "\n".join(lines)

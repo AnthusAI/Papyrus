@@ -185,11 +185,6 @@ def parse_address(address: str) -> tuple[str, str]:
     return name, found
 
 
-def video_id_of(address: str) -> str:
-    """The video id of a supported address (``ValueError`` as ``parse_address``)."""
-    return parse_address(address)[1]
-
-
 def parse_video(attributes: dict[str, str], written: str = "") -> VideoRequest:
     """Check the attributes of a ``::video{...}`` whose address is a registered provider's; ``ValueError`` names what to change."""
     where = "::video{...}"

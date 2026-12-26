@@ -112,13 +112,6 @@ def on_signed_in_lane(client: Any) -> bool:
         return False
 
 
-def _concept_in(nodes: list[dict[str, Any]], text: str) -> dict[str, Any]:
-    node = resolve_concept(nodes, text)
-    if node is None:
-        raise ValueError(f"No concept is named {text!r}. Name an existing concept by its name, alias, #hashtag or node key.")
-    return node
-
-
 def _lineage(node: dict[str, Any]) -> str:
     return str(node.get("lineageId") or node["id"])
 

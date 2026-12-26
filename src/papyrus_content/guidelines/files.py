@@ -83,10 +83,6 @@ class Loaded:
     problems: list[Problem] = field(default_factory=list)
 
 
-def _is_scalar(value: Any) -> bool:
-    return isinstance(value, (str, int, float)) and not isinstance(value, bool)
-
-
 def split_front_matter(text: str) -> tuple[Any, str] | None:
     """``(front matter as read, body)``, or None when the file does not open with a front matter block."""
     found = _FRONT.match(text.replace("\r\n", "\n"))

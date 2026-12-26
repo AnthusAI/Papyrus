@@ -122,11 +122,6 @@ def counts_text(counts: Mapping[str, int]) -> str:
     return ", ".join(parts) if parts else "no readers yet"
 
 
-def is_settled(counts: Mapping[str, int]) -> bool:
-    """Whether Caducus has nothing left to mail for the Delivery. The other counts can still move, because the provider reports delivery, bounces and complaints later."""
-    return not counts.get("queued")
-
-
 class DeliveryCounts:
     def __init__(self, deliveries: Deliveries):
         self.deliveries = deliveries

@@ -136,10 +136,6 @@ def _argv(check: Check, site: str) -> list[str]:
     return line.split()
 
 
-def _manual_site(check: Check, site: str) -> str:
-    return site if site and check.site == "all" else check.site
-
-
 def run_check(check: Check, runner: Runner, logs_factory: LogsClientFactory, site: str = "", now: Callable[[], float] = time.time) -> Result:
     if check.kind == "logs_absent":
         return _run_logs(check, logs_factory, now)

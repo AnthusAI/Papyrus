@@ -109,13 +109,6 @@ def _emit(payload: Any, output: str | None) -> None:
         sys.stdout.write(text)
 
 
-def _read_draft(path: str) -> str:
-    draft = Path(path).resolve()
-    if not draft.is_file():
-        raise ValueError(f"Draft file not found: {draft}")
-    return draft.read_text(encoding="utf-8")
-
-
 def _language(args: argparse.Namespace, settings: dict[str, Any]) -> str:
     return args.language or primary_language(settings)
 

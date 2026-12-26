@@ -64,10 +64,6 @@ def without_sub_tasks(rows):
     return [row for row in rows if row.get("type") != SUB_TASK_ITEM_TYPE]
 
 
-def is_untyped(item_type: str | None) -> bool:
-    return item_type == UNTYPED_ITEM_TYPE
-
-
 #: The sparse attribute only the head row of a lineage carries (docs/plans/story-head-stage-index.md). It equals the row's stage (tenant-prefixed by
 #: the authoring client on a tenant backend), so the index ``listItemsByHeadStageAndUpdatedAt`` holds one row per story. The same rule is
 #: contentItemHeadStageKey in lib/content-item-lifecycle.ts.

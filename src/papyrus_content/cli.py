@@ -732,41 +732,6 @@ def print_reference_registration_summary(plan: dict[str, Any], changes: list[dic
     print(f"references\tcreate-from-catalog\tapply\t{'yes' if apply else 'no'}")
 
 
-def sync_reference_vectors_after_registration(result: dict[str, Any], options: dict[str, Any]) -> dict[str, Any]:
-    if parse_boolean_option(options.get("vector-sync"), True, "--vector-sync") is False:
-        return {"lines": ["references\tvector-sync\tdisabled"]}
-    reference_ids = sorted(
-        {
-            change["expected"].get("lineageId") or change["expected"].get("id")
-            for change in result["changes"]
-            if change.get("modelName") == "Reference" and change.get("action") in {"create", "update"}
-        }
-    )
-    if not reference_ids:
-        return {"lines": ["references\tvector-sync\tskipped\tno GraphQL Reference changes"]}
-    lines = []
-    for index in range(0, len(reference_ids), 100):
-        batch = reference_ids[index : index + 100]
-        args = [
-            "run",
-            "papyrus",
-            "knowledge-vector-index",
-            "--action",
-            "sync",
-            "--force",
-            "--progress-every",
-            "0",
-            *sum([["--reference-id", reference_id] for reference_id in batch], []),
-        ]
-        completed = subprocess.run(["poetry", *args], cwd=PAPYRUS_ROOT, capture_output=True, text=True, check=False)
-        if completed.returncode != 0:
-            message = completed.stderr.strip() or completed.stdout.strip() or "vector sync failed"
-            lines.append(f"references\tvector-sync\tfailed\t{len(batch)}\t{message}")
-            raise RuntimeError(f"Reference registration updated GraphQL state but vector sync failed: {message}")
-        lines.append(f"references\tvector-sync\tsynced\t{len(batch)}")
-    return {"lines": lines}
-
-
 def maybe_enrich_reference_catalog_title_subtitle(
     catalog: dict[str, Any],
     options: dict[str, Any],
@@ -849,20 +814,6 @@ def _utc_now() -> str:
     from datetime import datetime, timezone
 
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-
-
-def require_reference_process_runtime(command_name: str) -> None:
-    runtime_role = str(os.environ.get("PAPYRUS_RUNTIME_ROLE") or "").strip().lower()
-    if runtime_role and runtime_role not in {"cli", "worker"}:
-        raise ValueError(
-            f"{command_name} requires utility worker runtime with reachable GROBID service/container. "
-            f"Current PAPYRUS_RUNTIME_ROLE={runtime_role!r} is not supported."
-        )
-    if os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
-        raise ValueError(
-            f"{command_name} requires utility worker runtime with reachable GROBID service/container. "
-            "API/Lambda runtime is not supported for process commands."
-        )
 
 
 def print_usage() -> None:

@@ -518,17 +518,6 @@ def build_steering_feedback_payload(
     }
 
 
-def merge_reviewed_proposal_state(expected: dict[str, Any], current: dict[str, Any] | None) -> dict[str, Any]:
-    if not current or current.get("status") not in REVIEWED_PROPOSAL_STATUSES:
-        return expected
-    return {
-        **expected,
-        "status": current.get("status"),
-        "reviewedAt": current.get("reviewedAt"),
-        "reviewedBy": current.get("reviewedBy"),
-    }
-
-
 @lru_cache(maxsize=4)
 def load_semantic_concept_seeds(filepath: str | None = None) -> tuple[dict[str, Any], ...]:
     path = Path(filepath) if filepath else DEFAULT_SEMANTIC_CONCEPTS_PATH
