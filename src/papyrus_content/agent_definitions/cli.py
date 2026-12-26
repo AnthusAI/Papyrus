@@ -240,7 +240,7 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
         lists = _lists_for_site(client, site_store_factory)
         sqs, scheduler = (aws_factory or _aws_clients)()
         result = schedules.reconcile_site(sqs, scheduler, rows, site, reader=(reader_factory or monitoring_reader_from_environment)(),
-                                          endpoint=os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT") or None, apply=not (dry_run or check), lists=lists,
+                                          endpoint=_site_endpoint(os.environ), apply=not (dry_run or check), lists=lists,
                                           site_origin=public_origin.from_environment(os.environ), site_urls=_story_urls(os.environ),
                                           deploy_site=_deploy_site(site, os.environ),
                                           only_entry=(entry if entry.startswith(schedules.ENTRY_PREFIX) else schedules.entry_name(entry)) if entry else None, as_if_enabled=as_if_enabled)
@@ -248,12 +248,29 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
         return refuse(str(error))
     action = "check" if check else "dry-run" if dry_run else "apply"
     changed = result["created"] or result["updated"] or result["deleted"]
+    if check and result.get("unscheduled"):
+        return refuse("These agents cannot be scheduled: " + "; ".join(f"{refused['entry']} ({refused['problem']})" for refused in result["unscheduled"]), "constraint_conflict")
     if check and changed:
         return refuse("The schedule group differs from the definitions: "
                       + "; ".join(f"{name} {word}" for word, names in (("is missing", result["created"]), ("differs", result["updated"]), ("is not named by any definition", result["deleted"])) for name in names)
                       + ". The deploy reconciles them (papyrus procedures sync-schedules).", "constraint_conflict")
     warnings = [] if result["groupDeployed"] else [f"The schedule group {result['group']} is not deployed yet, and no agent needs one."]
+    warnings += [f"NOT SCHEDULED, {refused['entry']}: {refused['problem']} Its existing schedule entry, if any, was left as it was." for refused in result.get("unscheduled", [])]
     return finish({"ok": True, "op": "agents_schedules", "result": {"action": action, **result}, "warnings": warnings}, 0)
+
+
+def _site_endpoint(environment) -> str | None:
+    """The site's GraphQL endpoint as the step's own client reaches it: the deploy's PAPYRUS_GRAPHQL_ENDPOINT, else the site's amplify_outputs.json, so a site whose build
+    environment does not set the variable is found the same way as one that does."""
+    from papyrus_content.env import graphql_endpoint
+
+    named = (environment.get("PAPYRUS_GRAPHQL_ENDPOINT") or "").strip()
+    if named:
+        return named
+    try:
+        return graphql_endpoint() or None
+    except ValueError:
+        return None
 
 
 def _deploy_site(site: str, environment) -> dict[str, str]:
@@ -261,7 +278,7 @@ def _deploy_site(site: str, environment) -> dict[str, str]:
     given), and the model key parameter when the deploy names one. Nothing here depends on a monitor's router entry."""
     from papyrus_content.env import storage_bucket_from_amplify_outputs
 
-    facts = {"publicationId": site, "appsyncEndpoint": environment.get("PAPYRUS_GRAPHQL_ENDPOINT"), "tenantId": environment.get("PAPYRUS_TENANT_ID"),
+    facts = {"publicationId": site, "appsyncEndpoint": _site_endpoint(environment), "tenantId": environment.get("PAPYRUS_TENANT_ID"),
              "siteBucket": storage_bucket_from_amplify_outputs(), "openaiKeyParameter": environment.get("PAPYRUS_OPENAI_KEY_PARAMETER"),
              "deployApp": environment.get("AWS_APP_ID"), "deployBranch": environment.get("AWS_BRANCH")}
     return {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
