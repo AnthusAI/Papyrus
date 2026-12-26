@@ -87,14 +87,14 @@ def figure_facts(client, version_id: str) -> dict[str, dict[str, Any]]:
 
 
 def with_image_variants(client, row: dict[str, Any], source: SourceVersion, current: dict[str, Any] | None,
-                        previous: list[AlignedBlock] | None) -> tuple[SourceVersion, list[AlignedBlock] | None, list[Any]]:
+                        previous: list[AlignedBlock] | None, figures: dict[str, dict[str, Any]] | None = None) -> tuple[SourceVersion, list[AlignedBlock] | None, list[Any]]:
     """What a run needs to know about pictures. The source with the figures and cover that hold words listed (advice for an editor, ``images_with_text``);
     the translation's language variants (``image_variants``); and the previous alignment with those variants put back to the original's pictures, because the
     run compares texts that name the original's pictures and :func:`save` applies the variants again."""
     variants = read_variants(_metadata(current).get("frontMatterYaml")) if current else []
     if variants and previous:
         previous = [replace(block, text=revert_body(block.text, variants)) for block in previous]
-    found = images_with_text(source.body, _metadata(row).get("frontMatterYaml"), figure_facts(client, row["id"]), variants)
+    found = images_with_text(source.body, _metadata(row).get("frontMatterYaml"), figures if figures is not None else figure_facts(client, row["id"]), variants)
     return replace(source, images_with_text=tuple(found)), previous, variants
 
 
@@ -257,9 +257,7 @@ def collect(client, *, story: str, language: str, judge, procedure_version: str,
     ``procedure_key`` (or the procedure of ``automation_id``) names the registered procedure whose earlier runs give the cost prediction; a caller that
     plans many Stories reads those runs once and passes them as ``history``, and one ``shared`` dict, in which what depends only on the site, the section and
     the language (the settings, the editing packs, the glossary, the register guidelines) is read once for the whole plan instead of once per Story."""
-    from ..read_memo import ReadsOnce
-
-    client = client if isinstance(client, ReadsOnce) else ReadsOnce(client)   # collect only reads: the guideline layers ask for the same records more than once
+    from ..concurrent_reads import EditorialStoreAnsweringOnce, read_side_by_side
 
     def once(key, read):
         if shared is None:
@@ -274,13 +272,19 @@ def collect(client, *, story: str, language: str, judge, procedure_version: str,
     from ..guidelines import GuidelineStore
     from ..guidelines.layering import resolve_guidelines
     from ..language_serving import serving_languages
-    from ..story_reporting import published_story_version
+    from ..story_reporting import published_item_id_for, story_versions
     from ..translation_glossary import resolve_glossary
     from .budget import predict
     from .checks import BlockChecker
     from .blocks import blocks_of
 
-    row = published_story_version(client, story)
+    store = EditorialStoreAnsweringOnce(GraphQLEditorialStore(execute=client.graphql, tenant_id=getattr(client, "tenant_id", None)))
+    published_item_read, versions_read, settings = read_side_by_side([
+        lambda: client.get_record("PublishedItem", published_item_id_for(story)),
+        lambda: story_versions(client, story),
+        lambda: once("settings", lambda: settings_from(store))])
+    source_id = (published_item_read or {}).get("sourceItemId")
+    row = next((version for version in versions_read if version["id"] == source_id), None) if published_item_read is not None else None
     if row is None:
         raise NothingToDo(f"Story {story} is not published; a Story is translated from its published version.")
     original = translation_original(row, getattr(client, "tenant_id", None))
@@ -288,24 +292,33 @@ def collect(client, *, story: str, language: str, judge, procedure_version: str,
         raise ValueError(f"Story {story} is itself a translation of {original}; translate the original, not its translation.")
     if _metadata(row).get("doNotLocalize"):
         raise NothingToDo(f"Story {story} is marked do not localize.")
-    store = GraphQLEditorialStore(execute=client.graphql, tenant_id=getattr(client, "tenant_id", None))
-    settings = once("settings", lambda: settings_from(store))
     source_language = story_language(row, settings)
     target = site_language(language, settings)
     if target == source_language:
         raise ValueError(f"Story {story} is already written in {target}.")
     source = source_version(row, source_language)
     lineage = localization_lineage_id(story, target)
-    current, previous = previous_alignment(client, lineage)
-    source, previous, variants = with_image_variants(client, row, source, current, previous)
     guidelines = GuidelineStore(client)
-    glossary = once(("glossary", target, source.section), lambda: resolve_glossary(guidelines, target, source.section))
-    pack = deepcopy(once(("pack", source.section, target), lambda: editing_pack_and_context(store, source.section, settings, target))[0])
-    pack["papyrusStarterPacks"] = [*starter_packs_for(target), *register_packs_for(target)]   # names the category of each finding; the policies come from the site
-    source_pack = deepcopy(once(("pack", source.section, source_language), lambda: editing_pack_and_context(store, source.section, settings, source_language))[0])
-    source_pack["papyrusStarterPacks"] = list(starter_packs_for(source_language))
+
+    def target_pack():
+        pack = deepcopy(once(("pack", source.section, target), lambda: editing_pack_and_context(store, source.section, settings, target))[0])
+        pack["papyrusStarterPacks"] = [*starter_packs_for(target), *register_packs_for(target)]   # names the category of each finding; the policies come from the site
+        return pack
+
+    def source_pack_read():
+        pack = deepcopy(once(("pack", source.section, source_language), lambda: editing_pack_and_context(store, source.section, settings, source_language))[0])
+        pack["papyrusStarterPacks"] = list(starter_packs_for(source_language))
+        return pack
+
+    (current, previous), figures, glossary, pack, source_pack, notes = read_side_by_side([
+        lambda: previous_alignment(client, lineage),
+        lambda: figure_facts(client, row["id"]),
+        lambda: once(("glossary", target, source.section), lambda: resolve_glossary(guidelines, target, source.section)),
+        target_pack,
+        source_pack_read,
+        lambda: once(("register", source.section, target), lambda: register_notes(resolve_guidelines(guidelines, "writing", source.section, target)))])
+    source, previous, variants = with_image_variants(client, row, source, current, previous, figures)
     lanes = {"rules": bool(settings["lanes"].get("rules", True)), "classifier": bool(settings["lanes"].get("classifier", False))}
-    notes = once(("register", source.section, target), lambda: register_notes(resolve_guidelines(guidelines, "writing", source.section, target)))
     checker = BlockChecker(source_language=source_language, target_language=target, glossary=glossary, copy_edit_pack=pack, judge=judge,
                            lanes=lanes, decision_model=decision_model, notes=notes)   # the judge reads the notes the translator does
     english = BlockChecker(source_language=source_language, target_language=source_language, glossary=glossary, copy_edit_pack=source_pack,

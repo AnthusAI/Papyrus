@@ -114,9 +114,7 @@ def test_outside_a_function_nothing_is_logged(monkeypatch, capsys):
     assert capsys.readouterr().err == ""
 
 
-def test_the_save_and_the_checks_that_the_request_was_not_changed_read_the_site_and_never_the_memo(monkeypatch):
-    from papyrus_content.read_memo import ReadsOnce
-
+def test_the_save_and_the_checks_that_the_request_was_not_changed_read_the_site_itself(monkeypatch):
     clock = Clock()
     a_story_of_blocks(monkeypatch, clock, blocks=3, seconds_per_check=0.1)
     clients_that_read_or_wrote = {}
@@ -135,4 +133,4 @@ def test_the_save_and_the_checks_that_the_request_was_not_changed_read_the_site_
     import_copy.import_translation(site_client, story="story", language="es-419", body="x", front_matter=None, written_by="Ana", applied_by="ana", reason="r",
                                    apply=True, deadline=None, clock=clock)
     assert set(clients_that_read_or_wrote) == {"versions", "current", "save", "settled"}
-    assert all(client is site_client and not isinstance(client, ReadsOnce) for client in clients_that_read_or_wrote.values())
+    assert all(client is site_client for client in clients_that_read_or_wrote.values())
