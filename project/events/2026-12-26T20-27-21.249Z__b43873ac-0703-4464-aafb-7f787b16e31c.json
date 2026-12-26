@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "b43873ac-0703-4464-aafb-7f787b16e31c",
+  "issue_id": "PPY-fd6ff6a5-3a9a-4e86-948f-e8734850a0cc",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T20:27:21.249Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Count web-distinctive's spend under the same name as the rest of its site",
+    "description": "The web-distinctive monitor's routing entry names no tenantId or siteBucket, so what it spends is counted under a separate name from the rest of Distinctive's spend. Do not just set tenantId on it: a tenantId makes the monitor read and write tenant-prefixed corpus ids and tenant-scoped rows, which could point it at a different corpus than the one it uses now. First read the site's /.well-known/papyrus-site.json and compare web-distinctive's corpusKey with ttab's corpus ids. The deploy's record step should also report a router entry with no tenantId when the site's record names one (follow-up after the publication key check).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": null,
+    "labels": [
+      "backlog"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "board-reconcile-2026-12-26"
+    }
+  }
+}
