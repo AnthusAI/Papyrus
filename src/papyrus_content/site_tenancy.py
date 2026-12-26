@@ -3,15 +3,16 @@
 The site's deploy lists a tenanted site's rows through the ``tenantId`` index and an untenanted site's rows (those with no ``tenantId``) by a named sweep, so a row written
 with the other kind of identity is invisible to the deploy and stops it. The caller's ``PAPYRUS_TENANT_ID`` is the weakest evidence of which kind of site this is, so a write
 is checked against the site's own declaration first: the document the site serves at ``/.well-known/papyrus-site.json`` (it carries ``tenant_id`` only for a tenanted site),
-reached through the signed-in site or the site's public origin. Where no document can be read, the rows themselves can still show a tenanted site (a row that carries a tenant
-while the caller names none); they never show an untenanted one, because a tenanted site's rows written before the backfill carry none either.
+reached through the signed-in site or the site's public origin. Where no document can be read, the site's runtime record (the one the shared runner reads, keyed by the site's
+endpoint) says it, and where that cannot be read either, the rows themselves can still show a tenanted site (a row that carries the tenant the caller names, or another). They never show an untenanted
+one, because a tenanted site's rows written before the backfill carry none either, so a caller naming a tenant that nothing corroborates is refused rather than trusted.
 """
 from __future__ import annotations
 
 import os
 from dataclasses import dataclass
 
-from . import request_meter, site_document, site_origin
+from . import request_meter, site_document, site_origin, site_runtime_record
 from .tenancy import tenant_id_from_environment
 
 
@@ -37,12 +38,13 @@ def declared_by_the_site_document(client) -> DeclaredTenancy:
     if signed_in_tenant:
         return DeclaredTenancy(True, signed_in_tenant, "the document the signed-in site serves")
     origin = site_origin.from_environment(os.environ)
-    if origin is None:
-        return UNKNOWN
-    document = site_document.for_site(origin, refresh=True)
-    if not document:
-        return UNKNOWN
-    return DeclaredTenancy(True, document.get("tenant_id"), f"the document {origin} serves")
+    document = site_document.for_site(origin, refresh=True) if origin is not None else None
+    if document:
+        return DeclaredTenancy(True, document.get("tenant_id"), f"the document {origin} serves")
+    record = site_runtime_record.record_of_the_endpoint(endpoint)
+    if record:
+        return DeclaredTenancy(True, record["tenantId"], "the site's runtime record")
+    return UNKNOWN
 
 
 def tenants_the_automations_belong_to(client) -> set[str]:
@@ -68,12 +70,18 @@ def refuse_a_write_that_disagrees_with_the_site(client) -> None:
                 f"site's deploy, which lists its tenant's rows through the tenantId index, would never see it. Set PAPYRUS_TENANT_ID={declared.tenant_id} and run the command again.")
         raise SiteTenancyMismatch(f"this site's tenant is {declared.tenant_id} ({declared.source}), but this command acts for the tenant {acting_for}. "
                                   f"Set PAPYRUS_TENANT_ID={declared.tenant_id} and run the command again.")
+    belonging = tenants_the_automations_belong_to(client)
     if acting_for is None:
-        belonging = tenants_the_automations_belong_to(client)
         if belonging:
             raise SiteTenancyMismatch(
                 f"this site's automations belong to the tenant {', '.join(sorted(belonging))}, but this command acts for no tenant, so the row it writes would carry no "
                 f"tenantId and the site's deploy would never see it. Set PAPYRUS_TENANT_ID={sorted(belonging)[0]} and run the command again.")
+        return
+    if acting_for not in belonging:
+        raise SiteTenancyMismatch(
+            f"this command acts for the tenant {acting_for}, but neither the site's document nor its runtime record could be read to say that the site has that tenant, and none of its "
+            "automations carries it. A row written now would carry a tenantId the site's deploy may not list, so nothing was written. Run it where the site's address is known "
+            "(PAPYRUS_SITE_ORIGIN) or where the site's runtime record can be read, or unset PAPYRUS_TENANT_ID if the site has no tenant.")
 
 
 def refuse_a_backfill_for_a_site_with_no_tenant(client, tenant_id: str) -> None:

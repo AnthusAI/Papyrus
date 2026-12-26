@@ -300,7 +300,7 @@ def test_wakes_that_name_a_stage_need_the_automation_they_are_checked_against():
     assert [problem.line for problem in definition.validate_definition("bot-one", data)] == ["wakes.monitor"]
 
 
-def test_the_listener_index_names_the_automation_a_definition_is_registered_onto(core, tmp_path, monkeypatch):
+def test_the_listener_index_names_the_automation_a_definition_is_registered_onto(core, tmp_path, monkeypatch, the_runtime_record_names_the_tenant):
     from papyrus_content.site_store import SiteStore
     from papyrus_content.site_store_test import FakeS3, FakeTable
 
@@ -316,7 +316,7 @@ def test_the_listener_index_names_the_automation_a_definition_is_registered_onto
     assert "site.rating" in agents and "rate" not in agents
 
 
-def test_a_definition_registered_nowhere_is_warned_about_and_the_others_are_still_listed(core, tmp_path, monkeypatch):
+def test_a_definition_registered_nowhere_is_warned_about_and_the_others_are_still_listed(core, tmp_path, monkeypatch, the_runtime_record_names_the_tenant):
     from papyrus_content.site_store import SiteStore
     from papyrus_content.site_store_test import FakeS3, FakeTable
 
@@ -340,6 +340,13 @@ def test_two_adopted_automations_of_one_responsibility_stop_the_apply_and_write_
     code, body = run([], site, core, tmp_path)
     message = body["error"]["message"]
     assert code == 2 and "site.rating" in message and "site.rating-again" in message and "a definition lands on one" in message and site.writes == 0
+
+
+@pytest.fixture
+def the_runtime_record_names_the_tenant(monkeypatch):
+    from papyrus_content import site_runtime_record
+
+    monkeypatch.setattr(site_runtime_record, "record_of_the_endpoint", lambda endpoint, **options: {"tenantId": "alpha", "policyOwner": None})
 
 
 @pytest.fixture
