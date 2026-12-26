@@ -1246,6 +1246,29 @@ def deferred_wake_key(row: dict) -> str:
     return wake_key_of(row)
 
 
+def auto_accept_pass(client, store, monitor_id: str, publication: dict, *, now: datetime, out_of_time=lambda: False, dry_run: bool = False) -> dict:
+    """The one pass over one publication that both the router's auto-accept task and the read-only preview run: the publication's own corpus,
+    positive label and stored policy, the monitor's own since row, and the status row only when it is a real run."""
+    return run_auto_accept(client, publication, publication["autoAccept"], now=now, dry_run=dry_run, out_of_time=out_of_time,
+                           since_row=SinceRow(store, monitor_id), status_row=None if dry_run else StatusRow(store, monitor_id))
+
+
+def preview_auto_accept(client, store, monitor_id: str, publication_id: str, *, now: datetime) -> dict:
+    """What the next real auto-accept pass would do for one publication of one monitor, writing nothing. Reads the monitor's stored router config."""
+    raw = store.get_router_config(monitor_id)
+    if raw is None:
+        raise ValueError(f"monitor {monitor_id} has no router configuration")
+    config = validate_router_config(raw)
+    publication = next((entry for entry in config["publications"] if entry["publicationId"] == publication_id), None)
+    if publication is None:
+        raise ValueError(f"monitor {monitor_id} does not list publication {publication_id}")
+    if config["mode"] != "live" or config["decisions"] != "cyclotron":
+        return {"publicationId": publication_id, "status": "not-applicable", "reason": "the monitor is not live with decisions from the Cyclotron: its pass accepts nothing", "dryRun": True}
+    if not publication["autoAccept"]["enabled"]:
+        return {"publicationId": publication_id, "status": "not-applicable", "reason": "automatic acceptance is off for this publication", "dryRun": True}
+    return auto_accept_pass(client, store, monitor_id, publication, now=now, dry_run=True)
+
+
 class RouterStore(DynamoStore):
     """Adds the router's keys to the collector's store (see docs/monitoring-cloud.md).
 
@@ -3468,9 +3491,8 @@ class Router:
                 result = {"publicationId": publication["publicationId"], "status": "skipped", "reason": "time budget"}
             else:
                 try:
-                    result = run_auto_accept(self.client(publication), publication, policy, now=datetime.fromtimestamp(self.now, timezone.utc),
-                                             out_of_time=lambda: self.time_left() < MIN_REMAINING_SECONDS, since_row=SinceRow(self.store, self.monitor_id),
-                                             status_row=StatusRow(self.store, self.monitor_id))
+                    result = auto_accept_pass(self.client(publication), self.store, self.monitor_id, publication, now=datetime.fromtimestamp(self.now, timezone.utc),
+                                              out_of_time=lambda: self.time_left() < MIN_REMAINING_SECONDS)
                 except Exception as error:  # noqa: BLE001 - never fails the run
                     result = {"publicationId": publication["publicationId"], "status": "failed", "reason": short(error)}
             results[publication["publicationId"]] = result
