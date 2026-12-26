@@ -8,6 +8,10 @@ from papyrus_content.agent_definitions import definition, release
 class AutomationsOfOneSite:
     def __init__(self):
         self.rows = {}
+        self.tenant_id = None
+
+    def list_row_owners(self, model, **ignored):
+        return [{"id": row["id"], "tenantId": row.get("tenantId")} for row in self.rows.values()]
 
     def list_tenant_rows(self, model, fields):
         return list(self.rows.values())
