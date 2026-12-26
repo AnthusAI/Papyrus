@@ -112,3 +112,27 @@ def test_outside_a_function_nothing_is_logged(monkeypatch, capsys):
     a_story_of_blocks(monkeypatch, clock, blocks=3, seconds_per_check=0.25)
     run_import(clock, deadline=None)
     assert capsys.readouterr().err == ""
+
+
+def test_the_save_and_the_checks_that_the_request_was_not_changed_read_the_site_and_never_the_memo(monkeypatch):
+    from papyrus_content.read_memo import ReadsOnce
+
+    clock = Clock()
+    a_story_of_blocks(monkeypatch, clock, blocks=3, seconds_per_check=0.1)
+    clients_that_read_or_wrote = {}
+
+    def noting(name, answer):
+        def note(client, *arguments, **keywords):
+            clients_that_read_or_wrote.setdefault(name, client)
+            return answer
+        return note
+
+    monkeypatch.setattr(import_copy, "_versions", noting("versions", []))
+    monkeypatch.setattr(import_copy, "save", noting("save", {"id": "saved"}))
+    monkeypatch.setattr(import_copy.desired_state, "current", noting("current", None))
+    monkeypatch.setattr(import_copy.desired_state, "settled", noting("settled", None))
+    site_client = object()
+    import_copy.import_translation(site_client, story="story", language="es-419", body="x", front_matter=None, written_by="Ana", applied_by="ana", reason="r",
+                                   apply=True, deadline=None, clock=clock)
+    assert set(clients_that_read_or_wrote) == {"versions", "current", "save", "settled"}
+    assert all(client is site_client and not isinstance(client, ReadsOnce) for client in clients_that_read_or_wrote.values())
