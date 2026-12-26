@@ -328,6 +328,24 @@ def run_backfill(context, *, apply: bool, rate: float = 5.0) -> None:
         context.client.update_record = original
 
 
+@given('every row of those stories carries the tenant "{tenant}"')
+def step_rows_carry_a_tenant(context, tenant):
+    for row in context.client.tables["Item"].values():
+        row["tenantId"] = tenant
+
+
+@when("an operator who names no tenant runs the head-index backfill without --apply")
+def step_backfill_dry_without_a_tenant(context):
+    assert getattr(context.client, "tenant_id", None) is None
+    run_backfill(context, apply=False)
+
+
+@then('the backfill stops and says the run names no tenant while the Stories carry "{tenant}"')
+def step_backfill_refused_for_no_tenant(context, tenant):
+    assert context.error is not None, context.output
+    assert f"carry the tenant {tenant}" in str(context.error) and "this run names no tenant" in str(context.error), str(context.error)
+
+
 @when("an operator runs the head-index backfill without --apply")
 def step_backfill_dry(context):
     run_backfill(context, apply=False)

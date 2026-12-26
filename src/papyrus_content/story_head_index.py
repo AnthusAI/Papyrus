@@ -146,7 +146,15 @@ def run_head_index(client: Any, *, apply: bool, stages: Iterable[str] | None = N
             raise ValueError(f"Unknown stage {stage!r}. Expected one of: {', '.join(HEAD_INDEX_STAGES)}.")
     with request_meter.sweep(SWEEP_NAME):   # the migration's one full read of story rows, stage by stage
         rows = read_stage_rows(client, chosen)
-    plan = plan_head_index(rows, tenant_id=getattr(client, "tenant_id", None))
+    tenant_id = getattr(client, "tenant_id", None)
+    tenants_the_rows_carry = sorted({str(row["tenantId"]) for row in rows if row.get("tenantId")})
+    if not tenant_id and tenants_the_rows_carry:
+        raise ValueError(
+            f"This site's Stories carry the tenant {', '.join(tenants_the_rows_carry)}, and this run names no tenant, so every key it planned would lack "
+            "the tenant and the Stories would leave the index the site reads. Set PAPYRUS_TENANT_ID, or sign in to the site, and run again. "
+            "Nothing was written."
+        )
+    plan = plan_head_index(rows, tenant_id=tenant_id)
     for entry in plan.muddled:
         rows_text = ", ".join(f"{row_id} ({state})" for row_id, state in entry["rows"])
         echo("\t".join(["stories", "head-index", "muddled", entry["lineageId"], rows_text, "run: papyrus stories repair-versions --story " + entry["lineageId"]]))

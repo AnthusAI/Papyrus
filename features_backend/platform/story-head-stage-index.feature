@@ -99,6 +99,15 @@ Feature: A story has exactly one row in the stage head index
     And it lists the head row of each story it would change
     And it wrote nothing
 
+  Scenario: The backfill refuses a site whose Stories carry a tenant when the run names none
+    Given a site with stories written before the head stage key existed:
+      | story   | versions | stage     |
+      | Rivers  | 2        | reporting |
+    And every row of those stories carries the tenant "mom"
+    When an operator who names no tenant runs the head-index backfill without --apply
+    Then the backfill stops and says the run names no tenant while the Stories carry "mom"
+    And it wrote nothing
+
   Scenario: The backfill writes one row per story, keeps update times, never touches superseded rows, and a second run changes nothing
     Given a site with stories written before the head stage key existed:
       | story   | versions | stage       |
