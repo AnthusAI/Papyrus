@@ -73,7 +73,7 @@ def test_the_documented_defaults():
 
 
 def test_the_policy_takes_the_curve_settings_and_refuses_the_rest():
-    assert validate_auto_accept("p", None) == {"enabled": True, "latencyQuantile": 0.9, "startBar": 0.98, "floorBar": 0.85, "halfLifeVotes": 75.0}
+    assert validate_auto_accept("p", None) == {"enabled": True, "latencyQuantile": 0.9, "startBar": 0.98, "floorBar": 0.85, "halfLifeVotes": 75.0, "minimumAgreement": 0.9, "agreementOverride": None}
     assert validate_auto_accept("p", {"startBar": 0.99, "floorBar": 0.9, "halfLifeVotes": 10})["halfLifeVotes"] == 10.0
     for bad in ({"precision": 0.9}, {"priorWeight": 5}, {"startBar": 1}, {"floorBar": 0}, {"startBar": 0.8, "floorBar": 0.9}, {"halfLifeVotes": 0},
                 {"halfLifeVotes": True}, {"floorBar": "0.8"}, {"maximum": 10}):

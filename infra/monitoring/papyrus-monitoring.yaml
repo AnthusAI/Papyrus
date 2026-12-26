@@ -2804,7 +2804,7 @@ Resources:
     Properties:
       Name: papyrus-monitoring-web-threat-intelligence-auto-accept
       Description: >-
-        Twice a day, at 3:34 and 15:34 New York time, the same auto-accept task for the web-threat-intelligence monitor
+        Twice a day, at 3:34 and 15:34 New York time, the same auto-accept task for the web monitor of the Threat Intelligence site
         (docs/monitoring-cloud.md#automatic-acceptance). A monitor that delivers by a fixed rule does nothing. No retry.
       ScheduleExpression: cron(34 3,15 * * ? *)
       ScheduleExpressionTimezone: America/New_York
