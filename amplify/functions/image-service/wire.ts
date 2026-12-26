@@ -5,6 +5,7 @@ import { allowFollowUpTimers } from "../../agents/schedule-group";
 import { setModelKeyParameter } from "../../agents/model-key";
 import { connectToSiteApi } from "../../site-api-access";
 import { allowTopicRunsAccess } from "../search-document/wire";
+import { MONITORING_TABLE_PARAMETER, monitoringViewParameterArn, monitoringViewTableArns } from "../monitoring-view/wire";
 import siteDocumentGrants from "../agent-policy/site-document-grants.json";
 
 /**
@@ -163,6 +164,16 @@ export function wireImageService(backend: any, followUps?: ImageServiceFollowUps
     for (const kind of siteDocumentGrants.imageServiceReadOnlySiteDocumentKinds) {
       lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/tenants/${followUps.tenantId}/site/${kind}/*`] }));
     }
+    // A facts check on words a person or an agent saved makes a model call, so it is set aside in and counted against the site's one AI budget (src/papyrus_content/announcements/recheck_budget.py):
+    // this site's AI totals, the reservations and the halt switches, and nothing else of the monitoring table.
+    lambda.addEnvironment("PAPYRUS_MONITORING_TABLE_PARAMETER", MONITORING_TABLE_PARAMETER);
+    lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["ssm:GetParameter"], resources: [monitoringViewParameterArn(stack.region, stack.account)] }));
+    lambda.addToRolePolicy(new PolicyStatement({
+      effect: Effect.ALLOW,
+      actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query"],
+      resources: monitoringViewTableArns(stack.region, stack.account).slice(0, 1),
+      conditions: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": [`SPEND#${followUps.tenantId}#ai*`, `SPEND#${followUps.tenantId}#reservations`, `SPEND#HALT#${followUps.tenantId}`, "SPEND#HALT#ALL"] } },
+    }));
     lambda.addEnvironment("PAPYRUS_AWS_ACCOUNT_ID", stack.account);
     lambda.addEnvironment("PAPYRUS_AWS_PARTITION", stack.partition);
   }

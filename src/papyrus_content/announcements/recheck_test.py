@@ -1,4 +1,6 @@
 """The facts check runs on the words a person saved, and its result belongs to that version and no other."""
+from datetime import datetime, timezone
+
 import pytest
 
 from papyrus_content.announcements import recheck
@@ -6,6 +8,7 @@ from papyrus_content.announcements.blocked_drafts import INPUTS
 from papyrus_content.announcements.deliveries import Deliveries, Plan
 from papyrus_content.announcements.delivery_versions import Versions
 from papyrus_content.announcements.eligibility import StoryFacts
+from papyrus_content.announcements.recheck_budget import BudgetStopped
 from papyrus_content.announcements.records import BLOCKED, CHECK_FAILED_CODE, READY, RecordError, blocked_reason_words
 from papyrus_content.announcements.records_fakes import MemoryDeliveryFiles, RecordsBackend
 
@@ -36,8 +39,24 @@ def delivery_blocked_by_its_first_draft():
     return deliveries, deliveries.block_draft(row, by="announce", note="check failed", now=NOW)
 
 
-def run(deliveries, row, text, judge):
-    return recheck.recheck(deliveries, row, text, story=facts, site_origin=lambda: ORIGIN, judge=lambda: judge, by="ryan", now=NOW)
+class BudgetWithRoom:
+    def __init__(self, stopped_with=None):
+        self.stopped_with, self.set_aside_for, self.counted = stopped_with, [], []
+
+    def clock(self):
+        return datetime(2026, 12, 26, 14, 0, tzinfo=timezone.utc)
+
+    def set_aside(self, run_id):
+        if self.stopped_with:
+            raise BudgetStopped(self.stopped_with)
+        self.set_aside_for.append(run_id)
+
+    def count(self, run_id, *, model_call_made):
+        self.counted.append((run_id, model_call_made))
+
+
+def run(deliveries, row, text, judge, budget=None):
+    return recheck.recheck(deliveries, row, text, story=facts, site_origin=lambda: ORIGIN, judge=lambda: judge, budget=budget or BudgetWithRoom(), by="ryan", now=NOW)
 
 
 def test_words_that_pass_take_a_delivery_blocked_by_its_first_draft_back_to_ready_under_its_review():
@@ -98,7 +117,7 @@ def test_saving_words_on_a_blocked_x_delivery_runs_the_check_on_that_version_and
 
     deliveries, blocked = delivery_blocked_by_its_first_draft()
     monkeypatch.setattr(edit_handlers, "_publication", lambda client: "machines-on-machines")
-    rechecker = review_handlers.rechecker_for(deliveries.client, deliveries, environ={"SITE_ORIGIN": ORIGIN}, story=facts, judge=judge_that_supports_only(["The agents held", "They didn't break out"]))
+    rechecker = review_handlers.rechecker_for(deliveries.client, deliveries, environ={"SITE_ORIGIN": ORIGIN}, story=facts, budget=BudgetWithRoom(), judge=judge_that_supports_only(["The agents held", "They didn't break out"]))
 
     answer = edit_handlers.draft(deliveries.client, {"delivery": blocked["id"], "replaces": 1, "text": CHOSEN_WORDS}, Caller(kind="person", subject="ryan"), None, deliveries.files,
                                  rechecker=rechecker)
@@ -113,10 +132,44 @@ def test_saving_words_that_fail_says_which_sentence_and_leaves_the_delivery_bloc
 
     deliveries, blocked = delivery_blocked_by_its_first_draft()
     monkeypatch.setattr(edit_handlers, "_publication", lambda client: "machines-on-machines")
-    rechecker = review_handlers.rechecker_for(deliveries.client, deliveries, environ={"SITE_ORIGIN": ORIGIN}, story=facts, judge=judge_that_supports_only([]))
+    rechecker = review_handlers.rechecker_for(deliveries.client, deliveries, environ={"SITE_ORIGIN": ORIGIN}, story=facts, budget=BudgetWithRoom(), judge=judge_that_supports_only([]))
 
     answer = edit_handlers.draft(deliveries.client, {"delivery": blocked["id"], "replaces": 1, "text": "The agents escaped."}, Caller(kind="person", subject="ryan"), None, deliveries.files,
                                  rechecker=rechecker)
 
     assert answer.result["checks"]["passed"] is False and answer.result["checks"]["problems"] == ["This claim is not in the Story: The agents escaped."]
+    assert deliveries.get(blocked["id"])["state"] == BLOCKED
+
+
+def test_a_check_the_budget_has_no_room_for_makes_no_call_and_changes_nothing():
+    deliveries, blocked = delivery_blocked_by_its_first_draft()
+    saved = Versions(deliveries).save(blocked["id"], replaces=1, text=CHOSEN_WORDS, by="ryan", owner="person", now=NOW)
+    budget = BudgetWithRoom(stopped_with="The AI budget is spent.")
+    with pytest.raises(BudgetStopped):
+        run(deliveries, saved.row, CHOSEN_WORDS, judge_that_supports_only([]), budget=budget)
+    assert budget.counted == []
+    assert deliveries.get(blocked["id"])["state"] == "blocked"
+
+
+def test_a_check_that_ran_is_set_aside_before_and_counted_after():
+    deliveries, blocked = delivery_blocked_by_its_first_draft()
+    saved = Versions(deliveries).save(blocked["id"], replaces=1, text=CHOSEN_WORDS, by="ryan", owner="person", now=NOW)
+    budget = BudgetWithRoom()
+    run(deliveries, saved.row, CHOSEN_WORDS, judge_that_supports_only(["The agents held", "They didn't break out"]), budget=budget)
+    assert [run_id for run_id, made in budget.counted] == budget.set_aside_for and all(made for run_id, made in budget.counted)
+
+
+def test_saving_words_at_the_budget_keeps_the_save_and_says_the_check_did_not_run(monkeypatch):
+    from papyrus_content.announcements import edit_handlers, review_handlers
+    from papyrus_content.images.handlers import Caller
+
+    deliveries, blocked = delivery_blocked_by_its_first_draft()
+    monkeypatch.setattr(edit_handlers, "_publication", lambda client: "machines-on-machines")
+    rechecker = review_handlers.rechecker_for(deliveries.client, deliveries, environ={"SITE_ORIGIN": ORIGIN}, story=facts, budget=BudgetWithRoom(stopped_with="The AI budget is spent."),
+                                              judge=judge_that_supports_only([]))
+
+    answer = edit_handlers.draft(deliveries.client, {"delivery": blocked["id"], "replaces": 1, "text": CHOSEN_WORDS}, Caller(kind="person", subject="ryan"), None, deliveries.files,
+                                 rechecker=rechecker)
+
+    assert answer.result["status"] == "saved" and answer.result["checks"]["stopped"] == "The AI budget is spent."
     assert deliveries.get(blocked["id"])["state"] == BLOCKED

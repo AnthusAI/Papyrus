@@ -959,8 +959,8 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         ("not_found", "constraint_conflict"),
         (Example({"delivery": "announcement-1#x#handle-1#g1"}, {"id": "announcement-1#x#handle-1#g1", "version": 2, "state": "ready", "passed": True, "unblocked": True, "problems": [],
                                                               "checks": [{"name": "length", "passed": True}, {"name": "facts", "passed": True}]}),),
-        positional=("delivery",), group="announcements", agent_rung=PERSON_ONLY, delegable=True,
-        notes="Makes the one model call a draft's facts check makes, on the words as they are now; nothing is sent and no review changes. Saving new words on an X Delivery (save-revision) runs the same check on the saved version, "
+        positional=("delivery",), group="announcements", agent_rung="draft", delegable=True,
+        notes="Makes the one model call a draft's facts check makes, on the words as they are now, counted against the site's AI budget (a site at its budget makes no call and says so); nothing is sent and no review changes. Saving new words on an X Delivery (save-revision) runs the same check on the saved version, "
               "so this is for a Delivery whose words were saved before, or to run the check again. Only an X Delivery that has not gone is checked. The answer never carries an older version's result: `version` is the one judged.",
     ),
     Operation(

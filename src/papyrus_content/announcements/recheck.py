@@ -17,6 +17,7 @@ from .deliveries import Deliveries
 from .drafting import check_draft
 from .eligibility import StoryFacts
 from .post import tagged_link
+from .recheck_budget import BudgetStopped, run_id_of
 from .records import CHECK_FAILED_CODE, CHECKED_VERSION, READY, RecordError, json_list, version_the_checks_judged
 
 X = "x"
@@ -41,14 +42,22 @@ def words_without_the_link(text: str, link: str) -> str:
 
 
 def recheck(deliveries: Deliveries, row: Mapping[str, Any], text: str, *, story: Callable[[], StoryFacts], site_origin: Callable[[], str],
-            judge: Callable[[], fact_check.Judge], by: str, now: str | None = None) -> Rechecked:
+            judge: Callable[[], fact_check.Judge], budget: Any, by: str, now: str | None = None) -> Rechecked:
     if row.get("channel") != X:
         raise RecordError(f"{row['id']} is a {row.get('channel')} Delivery; only the words of an X post are checked against the Story.")
     facts = story()
     if not facts.path:
         raise RecordError(f"{row['id']} cannot be checked: {facts.no_path}, so the post has no link to carry.")
     link = tagged_link(site_origin().rstrip("/") + facts.path)
-    judged = check_draft(words_without_the_link(text, link), link, facts, judge=judge())
+    run_id = run_id_of(str(row["id"]), int(row["version"]), budget.clock())
+    budget.set_aside(run_id)
+    model_call_made = False
+    try:
+        model = judge()
+        model_call_made = True
+        judged = check_draft(words_without_the_link(text, link), link, facts, judge=model)
+    finally:
+        budget.count(run_id, model_call_made=model_call_made)
     problems = [problem for check in judged if not check["passed"] for problem in check["problems"]]
     kept_inputs = [check for check in json_list(row.get("checks")) if check.get("name") == INPUTS]
     stored = [*({**check, "problems": list(check.get("problems") or [])} for check in judged), *kept_inputs, {"name": CHECKED_VERSION, "passed": True, "version": int(row["version"])}]

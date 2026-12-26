@@ -191,10 +191,10 @@ def correct(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     return Outcome({"id": written["id"], "generation": int(written["generation"]), "supersedes": written["supersedes"], "state": written["state"], "approval": written["approval"],
                     "checks": [{"name": check["name"], "passed": check["passed"]} for check in checks]}, _publication(client))
 
-def rechecker_for(client: Any, deliveries: Any, *, environ: Mapping[str, str] | None = None, judge: Any = None, story: Any = None) -> Callable[..., Any]:
+def rechecker_for(client: Any, deliveries: Any, *, environ: Mapping[str, str] | None = None, judge: Any = None, story: Any = None, budget: Any = None) -> Callable[..., Any]:
     """What runs the facts check on the newest words of one X Delivery (``recheck.recheck``), where the function's own model key and ``SITE_ORIGIN`` are. The Story, the origin and the judge are made only when
     a check needs them, so a Delivery on another channel never asks for a model key."""
-    from . import corrections, recheck
+    from . import corrections, recheck, recheck_budget
 
     environment = os.environ if environ is None else environ
 
@@ -215,18 +215,20 @@ def rechecker_for(client: Any, deliveries: Any, *, environ: Mapping[str, str] | 
 
     def run(row: Mapping[str, Any], text: str, *, by: str, now: str | None = None) -> Any:
         facts = story or (lambda: corrections.story_of(client, row["announcementId"], addresses=story_address.from_environment(environment)))
-        return recheck.recheck(deliveries, row, text, story=facts, site_origin=origin, judge=made_judge, by=by, now=now)
+        counted = budget or recheck_budget.budget_from_environment(client, environment)
+        return recheck.recheck(deliveries, row, text, story=facts, site_origin=origin, judge=made_judge, budget=counted, by=by, now=now)
 
     return run
 
 
 def recheck_delivery(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, files: Any = None, judge: Any = None, story: Any = None,
-                     environ: Mapping[str, str] | None = None, timers: Any = None) -> Outcome:
+                     environ: Mapping[str, str] | None = None, timers: Any = None, budget: Any = None) -> Outcome:
     """Run the facts check on the newest words of an X Delivery. A pass takes a Delivery that a failed check blocked back to ready under the review it has; a failure says which sentence of this
     version the Story does not support. It makes the one model call a draft's check makes, and sends nothing."""
     from . import corrections
     from .delivery_versions import Versions
     from .deliveries import Deliveries
+    from .recheck_budget import BudgetStopped
     from .records import RecordError
 
     deliveries = Deliveries(client, files, timers)
@@ -237,8 +239,8 @@ def recheck_delivery(client: Any, arguments: dict, caller: Caller, policy: Agent
         text = Versions(deliveries).text(row)
         if not text:
             raise ImageOperationError("constraint_conflict", f"{row['id']} has no words to check.")
-        done = rechecker_for(client, deliveries, environ=environ, judge=judge, story=story)(row, text, by=caller.subject or "papyrus-cli")
-    except corrections.CannotCheck as refused:
+        done = rechecker_for(client, deliveries, environ=environ, judge=judge, story=story, budget=budget)(row, text, by=caller.subject or "papyrus-cli")
+    except (corrections.CannotCheck, BudgetStopped) as refused:
         raise ImageOperationError("constraint_conflict", str(refused)) from refused
     except RecordError as refused:
         raise ImageOperationError("constraint_conflict", str(refused)) from refused

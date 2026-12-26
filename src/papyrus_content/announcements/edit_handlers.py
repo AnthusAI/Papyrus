@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, Callable
 from papyrus_content.editorial_context import hosted_publication
 from papyrus_content.images.handlers import Caller, Handler, ImageOperationError, Outcome
 from papyrus_content import story_address
+from .recheck_budget import BudgetStopped
 
 if TYPE_CHECKING:
     from papyrus_content.agent_policy import AgentPolicyStore
@@ -111,6 +112,9 @@ def draft(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore
     if rechecker is not None and owner != "machine" and saved.status == "saved" and text is not None and saved.row.get("channel") == "x":
         try:
             checked = rechecker(saved.row, versions.text(saved.row) or text, by=by)
+        except BudgetStopped as stopped:
+            result.update({"checks": {"version": int(saved.row["version"]), "passed": None, "stopped": str(stopped)}})
+            return Outcome(result, _publication(client))
         except RecordError as refused:
             raise _refused(refused) from refused
         result.update({"checks": {"version": checked.version, "passed": not checked.problems, "problems": checked.problems, "unblocked": checked.unblocked}})
