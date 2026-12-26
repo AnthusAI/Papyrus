@@ -125,3 +125,25 @@ def apply_needs_plan(context):
 @then('the workflow says no person approves a change')
 def workflow_says_no_approval(context):
     assert 'Nobody clicks anything' in context.workflow_text and 'required reviewers' not in context.workflow_text.lower()
+
+
+@given('the pull request role check workflow')
+def pull_request_check_workflow_loaded(context):
+    path = REPO_ROOT / '.github' / 'workflows' / 'role-change-check.yml'
+    context.pr_check_workflow = yaml.safe_load(path.read_text(encoding='utf-8'))
+
+
+@when('the step that runs the automatic check is read')
+def check_step_read(context):
+    steps = [step for step in context.pr_check_workflow['jobs']['check']['steps'] if 'role_stack.py check' in str(step.get('run', ''))]
+    assert len(steps) == 1, steps
+    context.check_step = steps[0]
+
+
+@then('the step runs with pipefail, or does not pipe the check into another command')
+def check_step_does_not_hide_refusal(context):
+    # A plain `run` without shell: bash uses `bash -e {0}`, so `check | tee` ends 0 even when the check refuses (this let a refused
+    # change through the pull request check in the 6.60.0 release). `shell: bash` adds -o pipefail.
+    step = context.check_step
+    assert '|' not in step['run'] or step.get('shell') == 'bash', step
+
