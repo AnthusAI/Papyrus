@@ -288,7 +288,7 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
     moment = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
     result: dict[str, Any] = {"publicationId": publication["publicationId"], "status": "skipped", "dryRun": dry_run,
                               "latencyQuantile": policy["latencyQuantile"], "startBar": policy["startBar"], "floorBar": policy["floorBar"],
-                              "halfLifeVotes": policy["halfLifeVotes"], "threshold": None, "votes": 0, "since": None, "sinceRecorded": False, "olderPending": 0,
+                              "halfLifeVotes": policy["halfLifeVotes"], "threshold": None, "votes": 0, "since": None, "sinceRecorded": False, "olderPending": 0, "arrivedSinceStart": 0, "waitedLongEnough": 0, "belowBar": 0, "notPositiveVerdict": 0,
                               "delaySeconds": None, "latencySamples": 0, "votesWithoutQueueArrival": 0, "withoutQueueArrival": 0, "candidates": 0, "accepted": 0, "unclassifiedVotes": 0, "reason": None}
     corpus_id, positive_label = publication["corpusId"], publication["positiveLabel"]
     if since_row is None and not dry_run:
@@ -341,12 +341,14 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
     created = {id(row): parse_time(str(row.get("createdAt") or "")) for row in untouched}
     arrived = [row for row in untouched if created[id(row)] is not None and since_moment is not None and created[id(row)] >= since_moment]
     result["olderPending"] = len(untouched) - len(arrived)
+    result["arrivedSinceStart"] = len(arrived)
     visible = {id(row): queue_arrival(row) for row in arrived}
     result["withoutQueueArrival"] = sum(1 for row in arrived if visible[id(row)] is None)   # no prediction yet, so not in the queue: not a candidate, and shown
     waiting = [row for row in arrived if visible[id(row)] is not None and (now - visible[id(row)]).total_seconds() >= delay]
     if not dry_run and recorded is None:
         since = since_row.record(publication["publicationId"], moment)   # only now, and only once: a dry run writes nothing
         result.update(since=since, sinceRecorded=True)
+    result["waitedLongEnough"] = len(waiting)
     result["status"] = "ran"
     examples: list[dict[str, Any]] = []
     request_meter.add_units(len(waiting))
@@ -363,7 +365,11 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
                 result["reason"] = f"stopped at {MAXIMUM_ACCEPTS_PER_RUN} accepted in this run: the rest wait for the next run"
                 break
             verdict = verdict_from_relations(relations.get(str(row.get("lineageId")), []), positive_label)
-            if verdict is None or not verdict.positive or verdict.confidence is None or verdict.confidence < bar:
+            if verdict is None or not verdict.positive or verdict.confidence is None:
+                result["notPositiveVerdict"] += 1
+                continue
+            if verdict.confidence < bar:
+                result["belowBar"] += 1
                 continue
             result["candidates"] += 1
             if dry_run:
