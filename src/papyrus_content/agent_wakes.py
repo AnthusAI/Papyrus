@@ -33,10 +33,19 @@ SERIAL_SUBJECT, SERIAL_AGENT, SERIAL_KEY_PREFIX = "subject", "agent", "key:"
 AGENT_SCOPE = "*"                # the scope of a whole agent: no subject id is this
 WAKE_FIELDS = ("key", "agent", "subject", "why", "scope")
 SQS_SOURCE = "aws:sqs"
+WAKE_QUEUE_ARN = re.compile(rf"arn:aws[a-z-]*:sqs:[a-z0-9-]+:[0-9]{{12}}:{re.escape(QUEUE_NAME_PREFIX)}([a-z0-9-]{{1,{SITE_ID_CHARACTERS}}}){re.escape(QUEUE_NAME_SUFFIX)}")
 
 
 class WakeError(ValueError):
     """A wake that cannot be sent, or a queue message that is not a wake."""
+
+
+class WakeSiteRejected(WakeError):
+    """A wake that did not come from the wake queue of the site it declares. `queue_site` is the queue's site, or None when no wake queue is named."""
+
+    def __init__(self, message: str, queue_site: str | None = None):
+        super().__init__(message)
+        self.queue_site = queue_site
 
 
 def site_id(identifier: object) -> str:
@@ -147,6 +156,29 @@ def request_from_event(event: Any) -> dict:
     if wake_of(request) != {name: wake.get(name) for name in WAKE_FIELDS} or set(wake) != set(WAKE_FIELDS):
         raise WakeError("the wake message's agent, subject, reason or scope does not match its wake key and trigger")
     return request
+
+
+def site_of_source_queue(event: Any) -> str | None:
+    """The site whose wake queue delivered this message, from the ARN SQS puts on the record (`eventSourceARN`), which a sender cannot set.
+    None when the record names no wake queue."""
+    found = WAKE_QUEUE_ARN.fullmatch(str(event["Records"][0].get("eventSourceARN") or ""))
+    return found.group(1) if found else None
+
+
+def require_the_queues_site(event: Any, request: dict) -> str:
+    """The site of the queue that delivered the wake. Who may send to a site's queue is decided by IAM, so the queue, not the message, says which
+    site a wake is for: a request that declares another site, or no site, or a record that names no wake queue, raises."""
+    queue_site = site_of_source_queue(event)
+    if queue_site is None:
+        raise WakeSiteRejected("the message does not name the wake queue it came from, so its site cannot be known; nothing was run")
+    declared = request.get("publicationId")
+    try:
+        matches = isinstance(declared, str) and site_id(declared) == queue_site
+    except WakeError:
+        matches = False
+    if not matches:
+        raise WakeSiteRejected(f"the message came from the wake queue of {queue_site!r} but declares the site {declared!r}; nothing was run", queue_site)
+    return queue_site
 
 
 def receive_count(event: Any) -> int:

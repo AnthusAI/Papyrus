@@ -287,9 +287,11 @@ def _offered(context, commands):
     assert set(commands.split(", ")) <= offered, set(commands.split(", ")) - offered
 
 
-@then('the hosted tools do not offer "{command}"')
-def _not_offered(context, command):
-    from papyrus_content.hosted_commands import hosted_commands
+@then('the hosted tools take the text of the file for "{command}" and no path')
+def _takes_the_text_of_the_file(context, command):
+    from papyrus_content.command_registry import BY_PATH
 
-    assert command not in hosted_commands({}, tenant=None, single_publication=False, shared_stack=False)
+    verb = BY_PATH[tuple(command.split())]
+    accepted = verb.command.schema_for(False)["properties"]
+    assert verb.local_inputs and all(f"{name}Text" in accepted and name not in accepted for name in verb.local_inputs), accepted
 # --- end an MCP session edits a section ---

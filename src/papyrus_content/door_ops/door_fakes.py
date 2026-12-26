@@ -1,0 +1,75 @@
+"""In-memory services for the doors' tests and Gherkin steps: a hold, a create-only audit store and a site API holding Messages."""
+from __future__ import annotations
+
+import copy
+import json
+from typing import Any
+
+from ..appsync_event import amplify_function_event, user_pool_identity
+from .door import DoorServices, RequestAlreadyRecorded
+
+NOW = "2026-12-25T12:00:00Z"
+SITE = "example-site"
+RUNNER_IDENTITY = {"accountId": "000000000000", "userArn": "arn:aws:sts::000000000000:assumed-role/papyrus-procedure-runner/run", "username": "AROAEXAMPLE:run"}
+SHARED_STACK_CHECKS = ("papyrus_content.tenancy.is_shared_stack", "papyrus_content.tenant_context.is_shared_stack")
+
+
+def set_shared_stack(monkeypatch: Any, shared: bool) -> None:
+    for shared_stack_check in SHARED_STACK_CHECKS:
+        monkeypatch.setattr(shared_stack_check, lambda: shared)
+
+
+class DoorWorld:
+    def __init__(self) -> None:
+        self.hold: Any = {"held": False, "since": None}
+        self.records: dict[str, dict[str, Any]] = {}
+        self.messages: dict[str, dict[str, Any]] = {}
+        self.updates: list[dict[str, Any]] = []
+        self.logged: list[dict[str, Any]] = []
+        self.record_failure: Exception | None = None
+        self.concurrent_change = False
+
+    def add_submission(self, message_id: str, **fields: Any) -> None:
+        self.messages[message_id] = {"id": message_id, "messageKind": "form_submission", "status": "active", "summary": "A question", "content": "Hello",
+                                     "metadata": json.dumps({"formId": "contact"}), "updatedAt": "2026-12-01T00:00:00Z", **fields}
+
+    def read_hold(self) -> Any:
+        if isinstance(self.hold, Exception):
+            raise self.hold
+        return self.hold
+
+    def record_once(self, key: str, record: dict[str, Any]) -> None:
+        if self.record_failure is not None:
+            raise self.record_failure
+        if key in self.records:
+            raise RequestAlreadyRecorded(key)
+        self.records[key] = copy.deepcopy(record)
+
+    def get_record(self, model: str, record_id: str) -> dict[str, Any] | None:
+        assert model == "Message"
+        return copy.deepcopy(self.messages.get(record_id))
+
+    def update_record_if(self, model: str, payload: dict[str, Any], condition: dict[str, Any]) -> bool:
+        assert model == "Message"
+        stored = self.messages[payload["id"]]
+        if self.concurrent_change:
+            stored["updatedAt"] = "2026-12-24T00:00:00Z"
+        if any(stored.get(name) != rule["eq"] for name, rule in condition.items()):
+            return False
+        self.updates.append(copy.deepcopy(payload))
+        stored.update(payload)
+        return True
+
+    def services(self) -> DoorServices:
+        return DoorServices(self.read_hold, self.record_once, lambda: self, SITE, lambda: NOW)
+
+
+def door_event(door: str, operation: str, input_fields: Any, *, identity: Any, request_id: str = "request-0001", **arguments: Any) -> dict[str, Any]:
+    given = {"op": operation, "requestId": request_id, "input": input_fields if isinstance(input_fields, str) or input_fields is None else json.dumps(input_fields), **arguments}
+    return amplify_function_event("Mutation", f"{door}Operation", given, identity)
+
+
+def person(name: str, *groups: str, **claims: Any) -> dict[str, Any]:
+    identity = user_pool_identity(name, list(groups), f"{name}@example.test")
+    identity["claims"].update(claims)
+    return identity

@@ -32,6 +32,7 @@ Feature: A site's Amplify build can run with a scoped role instead of account ad
     When the app shell template is synthesized
     Then the build role may read the monitoring table's name parameter and read the monitoring stack's table with GetItem and Query only, which `python -m papyrus.site_build sync-schedules` does to find each agent's router publication
     And it may read the site's list settings and read and write the site's listener index, as objects in this site's media bucket under tenants/<tenant>/site/lists/ and tenants/<tenant>/site/listeners/, which the schedules and listeners steps do
+    And it may read and write the one parameter /papyrus/sites/<site>/runtime of this site, where `sync-schedules` records where the site is for the shared procedure runner
     And it may read the shared Alexa developer credentials by name, write this site's own /papyrus/<site>/alexa/ parameters, change the invoke permission of this app's Alexa skill function and read the account-linking client of a user pool, which `papyrus-app alexa-sync` does
     And no grant for these steps is on IAM, STS, KMS or CloudFormation, and none names another site's parameters, queue or schedule group
 

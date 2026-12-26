@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "5a9e225a-8259-4f21-8c74-70539146c91c",
+  "issue_id": "PPY-08401981-ac20-47e3-a423-6e5b5930ba03",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-25T16:04:02.655Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "monitoring_routing.py and curation_host.py check cyclotron-publication/v1 and send publicationId and X-Papyrus-Publication/X-Papyrus-Binding headers. Move to cyclotron-decision/v1, bindingId and neutral header names, accepting both answers until live everywhere. Prove: contract tests with both answer shapes; replay one decided item per site on a copy and compare label, version and fingerprint; unchanged.",
+        "to": "Done locally (not pushed). The curation and priming path now accepts both contracts and both binding keys in Cyclotron's answers (cyclotron-decision/v1 with bindingId, cyclotron-publication/v1 with publicationId) through one helper, cyclotron_contract_names.py, and recognises the binding-changed 409 in both wordings. Finding: the X-Papyrus-Publication and X-Papyrus-Binding headers and /api/newsroom/curation/priming are Papyrus's own internal route between its web and its peer, not Cyclotron's contract; they stay as they are. Proof decisions stay the same: only the answer check widened; router, curation host and routing tests pass; no request body changed."
+      }
+    }
+  }
+}

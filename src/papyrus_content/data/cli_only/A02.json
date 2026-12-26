@@ -1,0 +1,17 @@
+{
+  "item": "A02",
+  "verbs": {},
+  "non_local_cli_flags": {
+    "assignments list": {
+      "flags": [
+        "backend",
+        "queue",
+        "section",
+        "status",
+        "type"
+      ],
+      "reason": "These flags are accepted on the command line only and are not files of this machine (queue, status, type, section and backend list a queue without naming a Story.) Work item A02 gives the connector the same inputs.",
+      "tracked": "PPY-324fde"
+    }
+  }
+}

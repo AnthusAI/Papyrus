@@ -127,7 +127,7 @@ def _layer_3(verb: Verb, surface: str = "mcp") -> str:
     for name, rule in schema["properties"].items():
         if name in verb.fixed or any(item.name == name for item in verb.positionals):
             continue
-        required = name in schema["required"] or name in verb.required
+        required = name in schema["required"] or name in verb.required or (cli and name in verb.required_files)
         spelling = verb.cli_flags[name] if cli and name in verb.cli_flags else verb.flag_name(name)
         lines.append(f"  --{spelling}  {_describe(verb, name, rule, required, surface)}{' (command line only, never the hosted tools)' if cli and name in verb.cli_flags else ''}")
     return "\n".join([*lines, "", "Examples:", *(f"  {example}" for example in verb.examples), *_recipe(verb)])

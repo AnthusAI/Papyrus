@@ -8,6 +8,7 @@ import { agentPolicySchemaDefinitions } from "../functions/agent-policy/schema";
 import { automationViewSchemaDefinitions } from "../functions/automation-view/schema";
 import { imageService } from "../functions/image-service/resource";
 import { imageServiceSchemaDefinitions } from "../functions/image-service/schema";
+import { staffOperationsSchemaDefinitions } from "../staff-operations/schema";
 import { proposalActionsSchemaDefinitions } from "../functions/proposal-actions/schema";
 import { messageActionsSchemaDefinitions } from "./message-actions";
 import { profileActionsSchemaDefinitions } from "./profile-actions";
@@ -44,7 +45,8 @@ const realtimeModel = <Fields extends Parameters<typeof a.model>[0]>(fields: Fie
  *
  * A group may hold only models that no other model relates to (`hasMany`, `belongsTo`) and that no custom operation
  * returns, because leaving them out must leave a valid schema. `editions` is the exception: `Item.editionItems` is
- * dropped with it (see `buildBaseDefinitions`).
+ * dropped with it (see `buildBaseDefinitions`). `serverDoors` holds the two door operations instead of models; their
+ * functions are left out with them (`amplify/site-backend.ts`), and an operator uses them only once the site is up.
  */
 export const OPTIONAL_MODEL_GROUPS = {
   editions: ["Edition", "EditionItem", "PublishedEdition", "PublishedEditionItem"],
@@ -59,6 +61,7 @@ export const OPTIONAL_MODEL_GROUPS = {
   localization: ["LocalizationRequest"],
   announcements: ["AnnouncementDecision", "Delivery"],
   publicIds: ["PublicIdClaim"],
+  serverDoors: ["staffOperation", "adminOperation"],
 } as const;
 
 /**
@@ -3259,6 +3262,7 @@ const definitions = {
   ...automationViewSchemaDefinitions,
   ...announcementsSchemaDefinitions,
   ...agentPolicySchemaDefinitions,
+  ...staffOperationsSchemaDefinitions,
   ...imageServiceSchemaDefinitions,
   ...proposalActionsSchemaDefinitions,
   ...messageActionsSchemaDefinitions,

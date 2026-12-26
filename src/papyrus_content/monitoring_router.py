@@ -81,6 +81,7 @@ from .email_submission_authorization import (
     publication_ids_for_editor,
 )
 from .policy_location import policy_location
+from .cyclotron_contract_names import answer_says_binding_changed
 from .cyclotron_machine_answers import CriteriaPending, OperationNotAvailable, answer_says_criteria_are_pending, answer_says_operation_is_unknown
 from .cyclotron_rubric import (FAILED, doctrine_from_context, prime_rubric_for_publication, priming_is_switched_on, rubric_from_sources,
                                rubric_row_sort_key)
@@ -1007,7 +1008,7 @@ class CyclotronClient:
             return RequestConflict(body_excerpt(status, payload))
         if status == 409 and FEEDBACK_CONFLICT_DETAIL in str(payload.get("detail") or ""):
             return FeedbackConflict(body_excerpt(status, payload))
-        if status == 409 and payload.get("detail") == BINDING_CHANGED_DETAIL:
+        if answer_says_binding_changed(status, payload):
             return StopSweep("binding_changed", "http 409")
         if status == 409 and (code == NOT_READY_CODE or payload.get("detail") == NOT_READY_DETAIL):
             return BindingNotReady(NOT_READY_CODE)

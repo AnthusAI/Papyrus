@@ -3368,7 +3368,7 @@ export function defineSiteData(pluginDefinitions: Record<string, unknown> = {}, 
   const hasPlugins = Object.keys(pluginDefinitions).length > 0;
   return defineData({
     name: "PapyrusCmsApi",
-    functions: sharedFunctions(),
+    functions: sharedFunctions(excludeModelGroups.includes("serverDoors") ? ["staffOperations", "adminOperations"] : []),
     schema: excludeModelGroups.length > 0
       ? schemaExcludingGroups(excludeModelGroups, pluginDefinitions)
       : hasPlugins ? schemaWithPlugins(pluginDefinitions) : leanSchema,

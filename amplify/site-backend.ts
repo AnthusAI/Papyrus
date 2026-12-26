@@ -58,6 +58,7 @@ import { enableItemStream } from "./agents/item-change-feed";
 import { allowChangeFeedRelay, enableFeedStreams, STORY_SOURCE_TABLES } from "./agents/change-feeds";
 import { FEED_STREAM_VIEW, planFeeds, tableStream, type FeedTable, type StreamReaderId } from "./agents/stream-readers";
 import { addAgentsStack } from "./agents/stack";
+import { AGENT_RUNTIME_OUTPUT, agentRuntimeOutput } from "./agents/runtime-output";
 import { isBootstrapStage, resolveExcludedModelGroups } from "./data/schema";
 import { editorialChecks } from "./functions/editorial-checks/resource";
 import { automationView } from "./functions/automation-view/resource";
@@ -72,6 +73,8 @@ import { wireAnnouncements } from "./functions/announcements/wire";
 import { ADMIN_AGENT_POLICY_GRANT_STACK_NAME, ADMIN_AGENT_POLICY_GROUP, addAdminAgentPolicyGrant } from "./agents/admin-policy-grant";
 import { agentPolicy } from "./functions/agent-policy/resource";
 import { wireAgentPolicy } from "./functions/agent-policy/wire";
+import { adminOperations, staffOperations } from "./staff-operations/resource";
+import { wireStaffOperations } from "./staff-operations/wire";
 import { proposalActions } from "./functions/proposal-actions/resource";
 import { wireProposalActions } from "./functions/proposal-actions/wire";
 import { monitoringView } from "./functions/monitoring-view/resource";
@@ -207,8 +210,11 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     throw new Error("The CLI signs in on the Prospectus federation client, which is Google-only, so it cannot be enabled when Google sign-in is disabled.");
   }
   const cliFederationCallbackUrls = cliFederationClientCallbackUrls(featureFlags.cliOnFederationClient, process.env);
+  const excludedModelGroups = resolveExcludedModelGroups(site.excludeModelGroups, process.env);
+  const serverDoorsIncluded = !excludedModelGroups.includes("serverDoors");
   const backend = defineBackend({
     ...pluginFunctions,
+    ...(serverDoorsIncluded ? { adminOperations, staffOperations } : {}),
     agentPolicy,
     announcements,
     assignmentAction,
@@ -218,7 +224,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     contentActions,
     editorialChecks,
     imageService,
-    data: defineSiteData(pluginDefinitions, resolveExcludedModelGroups(site.excludeModelGroups, process.env)),
+    data: defineSiteData(pluginDefinitions, excludedModelGroups),
     knowledgeQuery,
     manageUserRole,
     monitoringView,
@@ -1086,6 +1092,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   backend.addOutput({
     custom: {
       publicForms: { endpoint: publicFormsEndpoint },
+      ...(featureFlags.agents && tenancyMode !== "shared" ? { [AGENT_RUNTIME_OUTPUT]: agentRuntimeOutput(siteBackendIdentity.brandId, site.agents?.openAiKeyParameter, { openai: imageKeyParameter }) } : {}),
       ...(mcpOAuth ? { mcpOAuth: { ...mcpOAuth, ...(mcpStaffProvider && mcpStaffClient ? { staff: { clientId: mcpStaffProvider.clientId, redirectUri: mcpStaffProvider.redirectUri, authorizeEndpoint: cognitoAuthorizeEndpoint(backend.auth.stack) } } : {}) } } : {}),
       // The draft preview loads the site's stylesheets, fonts and pictures from the site's public origin, and pictures not yet public from the storage bucket's preview addresses.
       ...(mcpTools ? { mcpTools: mcpToolsOutput(mcpTools, process.env, storageUploadOrigin(storageBucket.bucketName, Stack.of(storageBucket).region, Stack.of(storageBucket).urlSuffix), [...(s3ProjectionPublication?.environment.PAPYRUS_SITE_PUBLIC_URL ? [s3ProjectionPublication.environment.PAPYRUS_SITE_PUBLIC_URL] : []), storageUploadOrigin(storageBucket.bucketName, Stack.of(storageBucket).region, Stack.of(storageBucket).urlSuffix)]) } : {}),
@@ -1166,6 +1173,10 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
       if (mcpStaffClient) imageLambda.addEnvironment("CURATION_MCP_CLIENT_ID", mcpStaffClient.ref);
     });
   wireProposalActions(backend);
+  // The two server doors, with the rights amplify/staff-operations/grants lists and nothing else. A shared stack's doors are left without any and answer that they are not available.
+  if (serverDoorsIncluded && tenancyMode !== "shared") {
+    wireStaffOperations(backend, { brandId: siteBackendIdentity.brandId, tenantId: backendTenantId, bucketName: storageBucket.bucketName, bucketArn: storageBucket.bucketArn });
+  }
   // Announcements are off until the owner turns them on; the parameters and the lease are per site (the brand id names the site).
   wireAnnouncements(backend, siteBackendIdentity.brandId, tenancyMode !== "shared" && Boolean(backendTenantId));
   // Every always-on agent resource is in the one `agents` stack, which the first deploy of a new site leaves out (amplify/agents/stack.ts).

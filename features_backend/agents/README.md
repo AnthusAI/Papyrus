@@ -155,4 +155,7 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [A Story whose announce run failed is announced again while it is still news, and a machine never sends an old post](announce-recovery.feature)
 - [An agent is caught up on a Story it never heard about](catch-up.feature)
 - [The listener index names the automation a definition is registered onto](listener-index-names-the-automation.feature)
+- [Editors and their agents raise, withdraw and follow review requests on their own sign-in](parity-a01.feature)
+- [Assignment verbs a person works run on the caller's own sign-in from the command line and the hosted tools](parity-a02.feature)
+- [The assignment reads an agent makes run on the caller's own sign-in from both surfaces](parity-a18.feature)
 <!-- /generated:chapter-features -->

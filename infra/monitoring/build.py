@@ -175,13 +175,13 @@ def locked_wheel_packages(roots=ROUTER_WHEEL_ROOTS) -> dict[str, dict]:
 def lambda_reads(member: str) -> bool:
     """Whether a running Lambda can read this file of an unpacked wheel. Left out: an installer's manifest (``*.dist-info/RECORD``, which only
     pip reads; ``METADATA`` and entry points stay for ``importlib.metadata``), type stubs (``*.pyi``, ``py.typed``) and a package's own test
-    suite (``<package>/tests/``). They were a tenth of the router zip's headroom under its size cap."""
+    suite and benchmarks (``<package>/tests/``, ``<package>/benchmarks/``). They were a tenth of the router zip's headroom under its size cap."""
     parts = member.split("/")
     if parts[0].endswith(".dist-info") and parts[-1] == "RECORD":
         return False
     if member.endswith(".pyi") or parts[-1] == "py.typed":
         return False
-    return not (len(parts) > 2 and parts[1] in ("tests", "test"))
+    return not (len(parts) > 2 and parts[1] in ("tests", "test", "benchmarks"))
 
 
 def _lambda_wheel_entries(packages: dict[str, dict]) -> dict[str, bytes]:

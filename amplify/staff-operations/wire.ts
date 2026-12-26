@@ -1,0 +1,93 @@
+import { Stack } from "aws-cdk-lib";
+import { Effect, PolicyStatement } from "aws-cdk-lib/aws-iam";
+import type { Function as LambdaFunction } from "aws-cdk-lib/aws-lambda";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { connectToSiteApi } from "../site-api-access";
+
+/**
+ * The IAM rights of the two doors come from `grants/*.json` and nowhere else, one file per work item, each line numbered as in the rights the owner approved.
+ * A file names a resource by kind (`item-table`), never by ARN, and a kind takes one action, so a file cannot ask for a wildcard or for a right this loader does not know.
+ */
+export const GRANTS_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), "grants");
+export const DOORS = ["staff", "admin"] as const;
+export type Door = (typeof DOORS)[number];
+export type DoorGrant = { line: number; door: Door; action: string; resources: string[]; operations: "every" | string[] };
+
+const ITEM_TABLE = "item-table";
+const AUDIT_RECORDS = "audit-records";
+const SITE_API_FIELD = /^site-api:(Query|Mutation)\/([A-Za-z][A-Za-z0-9]*)$/;
+const GRANT_KEYS = ["action", "door", "line", "operations", "resources"];
+
+function actionOf(resource: string): string | undefined {
+  if (resource === ITEM_TABLE) return "dynamodb:GetResourcePolicy";
+  if (resource === AUDIT_RECORDS) return "s3:PutObject";
+  return SITE_API_FIELD.test(resource) ? "appsync:GraphQL" : undefined;
+}
+
+export function readDoorGrants(directory: string = GRANTS_DIRECTORY): DoorGrant[] {
+  const grants: DoorGrant[] = [];
+  for (const file of fs.readdirSync(directory).filter((name) => name.endsWith(".json")).sort()) {
+    const document = JSON.parse(fs.readFileSync(path.join(directory, file), "utf8")) as { item?: unknown; grants?: unknown };
+    const refuse = (reason: string): never => { throw new Error(`amplify/staff-operations/grants/${file}: ${reason}`); };
+    if (document.item !== path.basename(file, ".json") || !Array.isArray(document.grants)) refuse("names its own work item and a list of grants");
+    for (const grant of document.grants as DoorGrant[]) {
+      if (JSON.stringify(Object.keys(grant).sort()) !== JSON.stringify(GRANT_KEYS)) refuse(`a grant has exactly the fields ${GRANT_KEYS.join(", ")}`);
+      if (!Number.isInteger(grant.line) || grants.some((earlier) => earlier.line === grant.line)) refuse(`grant line ${grant.line} is not a number of its own`);
+      if (!DOORS.includes(grant.door)) refuse(`line ${grant.line} names no door`);
+      if (grant.operations !== "every" && !(Array.isArray(grant.operations) && grant.operations.length > 0)) refuse(`line ${grant.line} names no operation`);
+      if (!Array.isArray(grant.resources) || grant.resources.length === 0) refuse(`line ${grant.line} names no resource`);
+      for (const resource of grant.resources) {
+        if (actionOf(resource) !== grant.action) refuse(`line ${grant.line} asks for ${grant.action} on ${resource}, which is not a right a door may hold`);
+      }
+      grants.push(grant);
+    }
+  }
+  return grants;
+}
+
+export type DoorSite = { brandId: string; tenantId: string; bucketName: string; bucketArn: string };
+
+/**
+ * Environment and IAM for both doors of a dedicated site. The audit records are create-only: the role may put an object under the site's own folder only with an
+ * `If-None-Match` header, so it cannot replace a record, and it can neither read nor delete one. A first deploy leaves the Item table out; the doors then have nothing to
+ * read the hold from and answer that they are not available. A shared stack is not wired: its one role would need every tenant's audit folder, which is not an approved right.
+ */
+export function wireStaffOperations(backend: any, site: DoorSite, grants: DoorGrant[] = readDoorGrants()): void {
+  const itemTable = backend.data.resources.tables.Item as { tableArn: string } | undefined;
+  if (itemTable === undefined) return;
+  const functions: Record<Door, LambdaFunction> = { staff: backend.staffOperations.resources.lambda, admin: backend.adminOperations.resources.lambda };
+  const auditFolder = site.tenantId || site.brandId;
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(auditFolder)) throw new Error(`The doors' audit folder must be a plain site or tenant id, not "${auditFolder}".`);
+  const apiId = backend.data.resources.graphqlApi.apiId as string;
+
+  for (const door of DOORS) {
+    const lambda = functions[door];
+    const stack = Stack.of(lambda);
+    const resourceArn = (resource: string): string => {
+      if (resource === ITEM_TABLE) return itemTable.tableArn;
+      if (resource === AUDIT_RECORDS) return `${site.bucketArn}/audit/operations/${auditFolder}/*`;
+      const [, type, field] = SITE_API_FIELD.exec(resource)!;
+      return `arn:aws:appsync:${stack.region}:${stack.account}:apis/${apiId}/types/${type}/fields/${field}`;
+    };
+    const ownGrants = grants.filter((grant) => grant.door === door);
+    for (const grant of ownGrants) {
+      lambda.addToRolePolicy(
+        new PolicyStatement({
+          effect: Effect.ALLOW,
+          actions: [grant.action],
+          resources: grant.resources.map(resourceArn),
+          ...(grant.resources.includes(AUDIT_RECORDS) ? { conditions: { Null: { "s3:if-none-match": "false" } } } : {}),
+        }),
+      );
+    }
+    if (ownGrants.some((grant) => grant.action === "appsync:GraphQL")) {
+      connectToSiteApi(lambda, backend.data.resources.cfnResources.cfnGraphqlApi.attrGraphQlUrl as string);
+    }
+    lambda.addEnvironment("PAPYRUS_ITEM_TABLE_ARN", itemTable.tableArn);
+    lambda.addEnvironment("PAPYRUS_DOOR_AUDIT_BUCKET", site.bucketName);
+    lambda.addEnvironment("PAPYRUS_DOOR_SITE_ID", site.brandId);
+    if (site.tenantId !== "") lambda.addEnvironment("PAPYRUS_TENANT_ID", site.tenantId);
+  }
+}
