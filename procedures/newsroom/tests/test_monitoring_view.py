@@ -876,3 +876,25 @@ def test_the_whole_pipeline_lists_every_routed_publication_and_an_unrouted_site_
     assert sorted(sk for sk in reads if sk.startswith("AUTOACCEPTSTATUS#")) == ["AUTOACCEPTSTATUS#anth-us", "AUTOACCEPTSTATUS#p-apyr-us", "AUTOACCEPTSTATUS#threat-intelligence"]
     elsewhere, _ = overview_with([acceptance_status_row()], endpoint="https://nowhere.appsync-api.us-east-1.amazonaws.com/graphql")
     assert elsewhere["autoAccept"] == []
+
+
+def test_the_waiting_votes_list_reads_each_sites_snapshot_and_only_the_whole_pipeline_reads_every_site():
+    class Store:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def get(self, sk):
+            return self.rows.get(sk)
+
+    router = {"publications": [{"publicationId": "mine", "appsyncEndpoint": "https://mine/graphql"}, {"publicationId": "old", "appsyncEndpoint": "https://old/graphql"}]}
+
+    def snapshot(publication_id, waiting):
+        return {"publicationId": publication_id, "asOf": "2026-12-25T10:00:00Z", "votes": 9, "waiting": waiting, "complete": True, "examined": 9, "alreadySent": 9 - waiting}
+
+    stores = {"m1": Store({"CONFIG#router": router, "FBWAITING#mine": snapshot("mine", 2), "FBWAITING#old": snapshot("old", 5)})}
+    mine = mv.feedback_waiting_rows(stores, groups=["editor"], site_endpoint="https://mine/graphql", scope="publication")
+    assert [(r["monitorId"], r["publicationId"], r["waiting"]) for r in mine["rows"]] == [("m1", "mine", 2)] and mine["list"] == "feedbackWaiting"
+    everyone = mv.feedback_waiting_rows(stores, groups=["admin"], site_endpoint="https://mine/graphql", scope="all")
+    assert sorted(r["publicationId"] for r in everyone["rows"]) == ["mine", "old"]
+    with pytest.raises(Forbidden):
+        mv.feedback_waiting_rows(stores, groups=["editor"], site_endpoint="https://mine/graphql", scope="all")

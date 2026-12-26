@@ -790,6 +790,8 @@ def run_freshness_check(*, may_schedule: bool = True) -> dict:
     jobs = publish_jobs_from_environment()
     if jobs is None:
         return {"ok": True, "skipped": "no projection lock table"}
+    for item_id in jobs.requeue_orphaned_deferred_tasks():
+        print(json.dumps({"event": "papyrus_deferred_task_requeued", "itemId": item_id}))
     result = freshness_check(jobs)
     print(freshness_metric_line(result))
     if result["oldestMinutes"] >= SWEEP_AFTER_MINUTES or pass_paused_too_long(jobs, result):
@@ -836,9 +838,15 @@ def defer_projection_task(jobs, task: dict, held: ProjectionLeaseHeld) -> dict:
     return {"ok": True, "deferred": True, "key": key}
 
 
+def without_repeated_refreshes(tasks: list[dict]) -> list[dict]:
+    """Page refreshes of the same request (one job key) deferred several times are asked for once, the newest: each is a whole build."""
+    newest_by_key = {task["jobKey"]: task for task in tasks if task.get("task") == PAGE_REFRESH_RERENDER_TASK and task.get("jobKey")}
+    return [task for task in tasks if task.get("task") != PAGE_REFRESH_RERENDER_TASK or not task.get("jobKey") or newest_by_key[task["jobKey"]] is task]
+
+
 def replay_deferred_tasks(jobs) -> None:
     """Ask again for each task that found the site busy; one that finds it busy again is deferred again."""
-    for task in jobs.take_deferred_tasks():
+    for task in without_repeated_refreshes(jobs.take_deferred_tasks()):
         schedule_projection_task({key: value for key, value in task.items() if key != "tenantId"}, "deferred task")
 
 

@@ -205,6 +205,8 @@ class FakeCyclotron:
         self.confidence = {}                  # (itemId, pub) -> confidence the machine API reports
         self.post_override, self.poll_override = {}, {}
         self.feedback_override = None
+        self.feedback_conflict_request_ids = set()
+        self.feedback_conflicts_next = 0
         self.status_answers = {}              # pub -> (status, body) for the read-only `status` operation; default is a fresh snapshot
         self.prime_rubric_answers = {}          # pub -> (status, body) for `primeRubric`; the default is a lab that does not know the operation yet
         self.prime_rubric_bodies = []
@@ -289,6 +291,9 @@ class FakeCyclotron:
                 self.set_item_text_bodies.append((pub, data))
                 return self.set_item_text_answers.get(pub) or (400, {"detail": "publication contract with a machine request id required"})
             if data["operation"] == "feedback":
+                if data["requestId"] in self.feedback_conflict_request_ids or self.feedback_conflicts_next > 0:
+                    self.feedback_conflicts_next = max(self.feedback_conflicts_next - 1, 0)
+                    return FEEDBACK_CONFLICT
                 return self.feedback_override or (200, {"status": "recorded", "feedbackId": "fb-" + data["requestId"][:8]})
             if pub in self.post_override:
                 return self.post_override[pub]
@@ -809,7 +814,7 @@ def test_feedback_maps_accepted_and_rejected_to_labels_with_deterministic_reques
                                           "caller": "anth-us.example", "reviewer": "user:sub-1"}
     assert sent["p-apyr-us"]["payload"]["label"] == "exclude"
     from hashlib import sha256
-    assert sent["anth-us"]["requestId"] == sha256("\n".join(["reference-anth-us-101", "accepted", "2026-10-21T01:00:00Z"]).encode()).hexdigest()
+    assert sent["anth-us"]["requestId"] == sha256("\n".join(["reference-anth-us-101", "accepted", "2026-10-21T01:00:00Z", "item:hn:hn-101"]).encode()).hexdigest()
     fb = [v for k, v in table.items.items() if k[1].startswith("FB#")]
     assert {f["outcome"] for f in fb} == {"sent"} and len(fb) == 2
     done = table.items[("MONITOR#hn", "DELIV#anth-us#reference-anth-us-101")]
@@ -1047,9 +1052,9 @@ def test_feedback_sends_the_editors_explanation_as_the_comment(table):
     assert sent["anth-us"]["payload"]["comment"] == "Just a product announcement."
     assert "comment" not in sent["p-apyr-us"]["payload"]                   # no explanation: the field is left out, never sent empty
     from hashlib import sha256
-    plain = sha256("\n".join(["reference-p-apyr-us-101", "accepted", "2026-10-21T01:00:00Z"]).encode()).hexdigest()
-    assert sent["p-apyr-us"]["requestId"] == plain                         # a vote without an explanation keeps the id it always had
-    withwhy = sha256("\n".join(["reference-anth-us-101", "rejected", "2026-10-21T01:00:00Z", "Just a product announcement."]).encode()).hexdigest()
+    plain = sha256("\n".join(["reference-p-apyr-us-101", "accepted", "2026-10-21T01:00:00Z", f"item:hn:{sent['p-apyr-us']['payload']['itemId']}"]).encode()).hexdigest()
+    assert sent["p-apyr-us"]["requestId"] == plain                         # a vote without an explanation leaves the explanation out of its id
+    withwhy = sha256("\n".join(["reference-anth-us-101", "rejected", "2026-10-21T01:00:00Z", "Just a product announcement.", "item:hn:hn-101"]).encode()).hexdigest()
     assert sent["anth-us"]["requestId"] == withwhy
     receipts = {v["publicationId"]: v for k, v in table.items.items() if k[1].startswith("FB#")}
     assert receipts["anth-us"]["explained"] is True and receipts["p-apyr-us"]["explained"] is False
@@ -1195,7 +1200,7 @@ def test_router_zip_imports_with_only_the_standard_library(tmp_path):
     assert not [name for name in names if name.split("/")[0] in {"youtube_transcript_api", "defusedxml", "requests", "urllib3", "certifi", "charset_normalizer"}], \
         "the router zip carries no YouTube transcript package, nor the packages only it needed"
     assert any(name.startswith("yaml/") for name in names) and any(name.startswith("idna/") for name in names)
-    assert out.stat().st_size < 6_750_000  # (12-24: the newsletter and LinkedIn code merged that day add about 3.5 KB, which crossed 6,700,000; batch 12-15 e: the measured related_content step and the automatic Reference links add about 4 KB, which crossed 6,600,000; 6.26: the quality decision, gated-write door, lists handlers and coverage lookup add about 130 KB; PPY-dd0653 and PPY-7b05f7: the agent context loader, the runbook generator and the `agents_runbook` row, about 30 KB; PPY-34785c: the neighbour evidence module and its gate in the section selector and the vote's recorded neighbourhood, about 20 KB; PPY-617c64 and PPY-08bb30: the references and knowledge handlers, the review writes and the grammar words net about 1 KB over the CLI commands they replace; PPY-ab68be: announcement hashtags chosen by their activity on X add the candidate proposal, the count through the broadcast function and the choice, measured 6,370,413 bytes; PPY-daf8fc: announcement rules as a list add the operation `announcements_settings_check`, the rule schemas and the rule-flag fields of the operation table, about 5 KB; PPY-45c2ef: monitor stories under the spend ledger bring the spend brake, ledger, unusual-cost flag and agent-policy reader, about 20 KB; the operation table grows with each operation the router carries but never calls: PPY-e4ae3a added three, PPY-51f96f one; PPY-9b8e59's review index and engine wake a few hundred bytes; PPY-97180c's agents_wake_overdue) PyYAML, the drafting modules, and the editorial gate's wheels (Humanus, the Jev client, pydantic-core, rpds); no YouTube transcript package (PPY-d294d8: YouTube refuses cloud addresses)
+    assert out.stat().st_size < 6_760_000  # (12-25: the feedback pass's per-site counts, conflict outcome and waiting snapshot, and the site-by-site feedback commands, about 6 KB, which crossed 6,750,000; 12-24: the newsletter and LinkedIn code merged that day add about 3.5 KB, which crossed 6,700,000; batch 12-15 e: the measured related_content step and the automatic Reference links add about 4 KB, which crossed 6,600,000; 6.26: the quality decision, gated-write door, lists handlers and coverage lookup add about 130 KB; PPY-dd0653 and PPY-7b05f7: the agent context loader, the runbook generator and the `agents_runbook` row, about 30 KB; PPY-34785c: the neighbour evidence module and its gate in the section selector and the vote's recorded neighbourhood, about 20 KB; PPY-617c64 and PPY-08bb30: the references and knowledge handlers, the review writes and the grammar words net about 1 KB over the CLI commands they replace; PPY-ab68be: announcement hashtags chosen by their activity on X add the candidate proposal, the count through the broadcast function and the choice, measured 6,370,413 bytes; PPY-daf8fc: announcement rules as a list add the operation `announcements_settings_check`, the rule schemas and the rule-flag fields of the operation table, about 5 KB; PPY-45c2ef: monitor stories under the spend ledger bring the spend brake, ledger, unusual-cost flag and agent-policy reader, about 20 KB; the operation table grows with each operation the router carries but never calls: PPY-e4ae3a added three, PPY-51f96f one; PPY-9b8e59's review index and engine wake a few hundred bytes; PPY-97180c's agents_wake_overdue) PyYAML, the drafting modules, and the editorial gate's wheels (Humanus, the Jev client, pydantic-core, rpds); no YouTube transcript package (PPY-d294d8: YouTube refuses cloud addresses)
     code = (
         "import sys; sys.path.insert(0, sys.argv[1])\n"
         "import papyrus_content.monitoring_router as r, papyrus_content.monitoring_intake as i, papyrus_content.editorial_context as e\n"
@@ -4004,3 +4009,167 @@ def test_a_paused_site_is_not_tried_again_and_its_waiting_deliveries_carry_on_wh
     go(table, store, cyclotron, now=6000, deliver=failing)
     go(table, store, cyclotron, now=6100, deliver=failing, task="collect")
     assert [key for key in table.items if key[1].startswith("DELIV#threat-intelligence#")]
+
+
+FEEDBACK_CONFLICT = (409, {"detail": "feedback identity has different content"})
+
+
+def test_a_vote_the_lab_holds_with_other_content_is_recorded_once_as_a_conflict_and_not_asked_again(table, capsys):
+    store, cyclotron = delivered_table(table)
+    refs = {"reference-anth-us-101": ref("accepted", "user:s")}
+    cyclotron.feedback_override = FEEDBACK_CONFLICT
+    first = feedback_run(table, store, cyclotron, refs)["feedback"]
+    assert first["conflict"] == 1 and first["sent"] == 0 and first["failed"] == 0 and first["sites"]["anth-us"]["conflict"] == 1
+    receipts = [value for key, value in table.items.items() if key[1].startswith("FB#")]
+    assert [receipt["outcome"] for receipt in receipts] == ["conflict"] and "different content" in receipts[0]["code"]
+    posts = len(feedback_posts(cyclotron))
+    again = feedback_run(table, store, cyclotron, refs, now=5100)["feedback"]
+    assert again["unchanged"] == 1 and again["conflict"] == 0 and len(feedback_posts(cyclotron)) == posts
+    assert again["sites"]["anth-us"]["conflict"] == 1
+    assert any('"feedback": "conflict"' in line for line in capsys.readouterr().out.splitlines())
+
+
+def test_a_conflict_receipt_says_what_the_earlier_vote_was(table):
+    store, cyclotron = delivered_table(table)
+    first = feedback_run(table, store, cyclotron, {"reference-anth-us-101": ref("accepted", "user:s")})["feedback"]
+    assert first["sent"] == 1
+    cyclotron.feedback_override = FEEDBACK_CONFLICT
+    changed = {"reference-anth-us-101": ref("rejected", "user:s", at="2026-10-22T01:00:00Z")}
+    again = feedback_run(table, store, cyclotron, changed, now=5100)["feedback"]
+    assert again["conflict"] == 1
+    receipt = next(value for key, value in table.items.items() if key[1].startswith("FB#") and value["outcome"] == "conflict")
+    assert receipt["earlier"]["label"] != receipt["label"] and receipt["earlier"]["sentAt"]
+
+
+def test_each_site_reports_its_own_counts_and_keeps_a_waiting_snapshot(table, capsys):
+    store, cyclotron = delivered_table(table)
+    refs = {"reference-anth-us-101": ref("accepted", "user:s"), "reference-p-apyr-us-101": ref("rejected", "user:t")}
+    capsys.readouterr()
+    feedback_run(table, store, cyclotron, refs)
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{") and '"feedback": "site"' in line]
+    anth = next(line for line in lines if line["publicationId"] == "anth-us")
+    assert anth["sent"] == 1 and anth["waiting"] == 0 and anth["leftOver"] == 0 and anth["skipped"]["no_delivery_row"] == 1
+    snapshot = table.items[("MONITOR#hn", "FBWAITING#anth-us")]
+    assert snapshot["waiting"] == 0 and snapshot["complete"] is True and snapshot["noDeliveryRow"] == 1 and snapshot["asOf"]
+
+
+def test_votes_that_could_not_be_sent_stay_in_the_waiting_count(table):
+    store, cyclotron = delivered_table(table)
+    cyclotron.feedback_override = (503, {"code": "provider_key_unavailable"})
+    feedback_run(table, store, cyclotron, {"reference-anth-us-101": ref("accepted", "user:s")})
+    assert table.items[("MONITOR#hn", "FBWAITING#anth-us")]["waiting"] == 1
+
+
+def test_the_site_looked_at_longest_ago_goes_first_and_a_big_site_leaves_time_for_the_others(table):
+    store, cyclotron = delivered_table(table)
+    for pub, when in (("anth-us", "2026-12-25T10:00:00Z"), ("p-apyr-us", "2026-12-25T08:00:00Z"), ("threat-intelligence", "2026-12-25T09:00:00Z")):
+        store.put_any("hn", {"pk": "MONITOR#hn", "sk": f"FBWAITING#{pub}", "publicationId": pub, "asOf": when, "waiting": 0})
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    router = mr.Router(store, config, monitor_id="hn", now=5000, run_id="r", cyclotron=client, appsync=lambda e: FakeAppSync({}), deliver=Delivery(), time_left=lambda: 600)
+    assert [publication["publicationId"] for publication in router.feedback_site_order()] == ["p-apyr-us", "threat-intelligence", "anth-us"]
+
+
+def test_a_site_with_many_votes_stops_at_its_share_so_the_next_site_is_reached(table):
+    store, cyclotron = delivered_table(table)
+    refs = {"reference-p-apyr-us-101": ref("accepted", "user:t")}
+    for number in range(200, 260):
+        refs[f"reference-anth-us-{number}"] = ref("accepted", "user:s")
+        delivered(store, "anth-us", f"reference-anth-us-{number}", f"hn-big-{number}")
+        table.items[("MONITOR#hn", f"DELIV#anth-us#reference-anth-us-{number}")].update(source={"revision": 1}, bindingRevision="1")
+    ticks = iter(range(10**6))
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    result = run_router(store, "hn", now=5000, task="feedback", cyclotron=client, appsync=lambda e: FakeAppSync(refs), deliver=Delivery(),
+                        time_left=lambda: 600 - next(ticks) * 2.0)["feedback"]
+    sites = result["sites"]
+    assert sites["anth-us"]["leftOver"] > 0 and sites["anth-us"]["stoppedBy"] == "site_share"
+    assert sites["p-apyr-us"]["sent"] == 1 and result["status"] in ("partial", "stopped")
+
+
+def test_a_changed_label_the_lab_holds_otherwise_is_sent_again_as_a_correction_under_an_id_derived_from_the_new_vote(table):
+    from papyrus_content.monitoring_router import correction_request_id
+    store, cyclotron = delivered_table(table)
+    assert feedback_run(table, store, cyclotron, {"reference-anth-us-101": ref("accepted", "user:s")})["feedback"]["sent"] == 1
+    changed = {"reference-anth-us-101": ref("rejected", "user:s", at="2026-10-22T01:00:00Z")}
+    cyclotron.feedback_conflicts_next = 1
+    corrected = feedback_run(table, store, cyclotron, changed, now=5100)["feedback"]
+    assert corrected["sent"] == 1 and corrected["conflict"] == 0 and corrected["sites"]["anth-us"]["corrected"] == 1
+    refused, correction = feedback_posts(cyclotron)[-2][2], feedback_posts(cyclotron)[-1][2]
+    assert correction["requestId"] == correction_request_id(refused["requestId"], correction["payload"]["label"], None)
+    assert correction["requestId"] != refused["requestId"] and correction["payload"]["label"] == refused["payload"]["label"]
+    receipts = {value["requestId"]: value for key, value in table.items.items() if key[1].startswith("FB#")}
+    assert receipts[refused["requestId"]]["outcome"] == "conflict" and receipts[refused["requestId"]]["correctedBy"] == correction["requestId"]
+    assert receipts[correction["requestId"]]["outcome"] == "sent" and receipts[correction["requestId"]]["correctionOf"] == refused["requestId"]
+    posts = len(feedback_posts(cyclotron))
+    again = feedback_run(table, store, cyclotron, changed, now=5200)["feedback"]
+    assert again["sent"] == 0 and again["unchanged"] == 1 and len(feedback_posts(cyclotron)) == posts
+
+
+def test_a_vote_whose_only_difference_is_a_revision_is_one_conflict_and_never_sent_again_as_a_correction(table):
+    store, cyclotron = delivered_table(table)
+    refs = {"reference-anth-us-101": ref("accepted", "user:s")}
+    assert feedback_run(table, store, cyclotron, refs)["feedback"]["sent"] == 1
+    request_id = feedback_posts(cyclotron)[0][2]["requestId"]
+    cyclotron.feedback_conflict_request_ids.add(request_id)
+    receipt_key = next(key for key in table.items if key[1] == f"FB#{request_id}")
+    table.items[receipt_key] = {**table.items[receipt_key], "outcome": "pending", "itemRevision": 99}
+    result = feedback_run(table, store, cyclotron, refs, now=5100)["feedback"]
+    assert result["conflict"] == 1 and result["sent"] == 0 and result["sites"]["anth-us"]["corrected"] == 0
+    assert len(feedback_posts(cyclotron)) == 2
+    assert table.items[receipt_key]["outcome"] == "conflict" and table.items[receipt_key]["changed"]["itemRevision"] is True
+    assert table.items[receipt_key]["changed"]["label"] is False and table.items[receipt_key]["changed"]["comment"] is False
+
+
+def test_every_retry_of_an_unrecorded_vote_sends_exactly_the_same_body_even_after_the_item_text_was_resent(table):
+    store, cyclotron = delivered_table(table)
+    refs = {"reference-anth-us-101": ref("accepted", "user:s")}
+    cyclotron.feedback_override = (500, {})
+    assert feedback_run(table, store, cyclotron, refs, now=6000)["feedback"]["pending"] == 1
+    delivery_key = next(key for key in table.items if key[1].startswith("DELIV#anth-us#"))
+    cyclotron.feedback_override = None
+    assert feedback_run(table, store, cyclotron, refs, now=7000)["feedback"]["sent"] == 1
+    bodies = [call[2] for call in feedback_posts(cyclotron)]
+    assert len(bodies) == 2 and bodies[0] == bodies[1]
+
+
+LEGACY_IDENTITY = ["reference-anth-us-101", "accepted", "2026-10-21T01:00:00Z"]
+
+
+def legacy_receipt_key():
+    from hashlib import sha256
+    return ("MONITOR#hn", f"FB#{sha256(chr(10).join(LEGACY_IDENTITY).encode()).hexdigest()}")
+
+
+def test_a_vote_sent_under_the_id_without_the_item_is_not_sent_again(table):
+    store, cyclotron = delivered_table(table)
+    key = legacy_receipt_key()
+    table.items[key] = {"pk": key[0], "sk": key[1], "requestId": key[1][3:], "publicationId": "anth-us", "referenceId": "reference-anth-us-101", "outcome": "sent", "label": "include"}
+    result = feedback_run(table, store, cyclotron, {"reference-anth-us-101": ref("accepted", "user:s")})["feedback"]
+    assert result["sent"] == 0 and result["unchanged"] == 1 and result["sites"]["anth-us"]["alreadySent"] == 1 and not feedback_posts(cyclotron)
+
+
+def test_a_vote_refused_because_another_monitors_item_held_its_id_goes_once_under_the_id_naming_its_own_item(table):
+    store, cyclotron = delivered_table(table)
+    key = legacy_receipt_key()
+    table.items[key] = {"pk": key[0], "sk": key[1], "requestId": key[1][3:], "publicationId": "anth-us", "referenceId": "reference-anth-us-101", "outcome": "invalid",
+                        "code": "409: feedback identity has different content"}
+    refs = {"reference-anth-us-101": ref("accepted", "user:s")}
+    result = feedback_run(table, store, cyclotron, refs)["feedback"]
+    assert result["sent"] == 1 and result["conflict"] == 0 and result["invalid"] == 0
+    request_id = feedback_posts(cyclotron)[0][2]["requestId"]
+    assert request_id != key[1][3:] and table.items[("MONITOR#hn", f"FB#{request_id}")]["outcome"] == "sent"
+    again = feedback_run(table, store, cyclotron, refs, now=5100)["feedback"]
+    assert again["sent"] == 0 and again["unchanged"] == 1 and len(feedback_posts(cyclotron)) == 1
+
+
+def test_the_waiting_count_leaves_out_a_refused_vote_that_has_not_been_sent_under_its_new_id_yet(table):
+    store, cyclotron = delivered_table(table)
+    key = legacy_receipt_key()
+    table.items[key] = {"pk": key[0], "sk": key[1], "requestId": key[1][3:], "publicationId": "anth-us", "referenceId": "reference-anth-us-101", "outcome": "invalid",
+                        "code": "409: feedback identity has different content"}
+    cyclotron.feedback_override = (500, {})
+    result = feedback_run(table, store, cyclotron, {"reference-anth-us-101": ref("accepted", "user:s")})["feedback"]
+    assert result["pending"] == 1
+    snapshot = table.items[("MONITOR#hn", "FBWAITING#anth-us")]
+    assert snapshot["waiting"] == 1 and snapshot["alreadySent"] == 0

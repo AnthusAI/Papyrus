@@ -1297,7 +1297,7 @@
    "ledger_lane": "operator-write",
    "operator_lane_run": {
     "aws_calls": [
-     "boto3.client at papyrus_content/monitoring_view.py:797 factory"
+     "boto3.client at papyrus_content/monitoring_view.py:816 factory"
     ],
     "example": "papyrus procedures catch-up --agent copy-edit --subject story-1 --monitor hn --publication site",
     "outcome": "reached_aws",
@@ -1419,7 +1419,7 @@
   },
   "procedures skip-trigger": {
    "aws_calls": [
-    "boto3.client at papyrus_content/monitoring_view.py:797 factory"
+    "boto3.client at papyrus_content/monitoring_view.py:816 factory"
    ],
    "example": "papyrus procedures skip-trigger --monitor ttab --source 98956100-EXA_13 --reason Analyzed by a hand-started run --dry-run",
    "expected_on_the_callers_token": true,
