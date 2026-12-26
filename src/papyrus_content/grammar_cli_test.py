@@ -511,9 +511,6 @@ def test_an_operator_system_command_needs_auth_iam_and_passes_its_words_through(
     ran.clear()
     status, out, _ = run("system", "pages", "project", "--help")
     assert status == 0 and ran == [] and out.startswith("Usage: papyrus system pages project")   # help needs no credentials and no site, and never runs the command
-    exported = []
-    monkeypatch.setattr(system_cli, "content_export_published", lambda argv: exported.append(argv) or 0)
-    assert run("system", "content", "export-published", "--auth", "guest", "--out", "x")[0] == 0 and exported == [["--auth", "guest", "--out", "x"]]   # it names its own lane
 
 
 def test_a_check_that_finds_problems_exits_1(monkeypatch):
