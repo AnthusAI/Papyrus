@@ -875,6 +875,7 @@ DOMAIN_VERBS = {
     "learn": "runs the learner over the edits people made and the posts they approved: a read of two kinds of records that writes only proposed rules, neither create nor update",
     "accept": "an admin's decision that makes a proposed learned rule live for the drafter: a state change with a recorded reason, neither create nor update of the rule's words",
     "retire": "takes an accepted learned rule out of the drafter's reading at any time: the rule and its history stay, so it is not a delete",
+    "prime-rubric": "shows, or with --send sends, the rubric that primes a site's classifier: a preview that writes only the saved rubric text, not a create or update of any record the person names",
     "enable": "turns a monitor on: a switch on a record's state, neither create nor update of its settings (the same word as disable)",
     "disable": "turns a monitor off: a switch on a record's state, neither create nor update of its settings",
     "status": "a monitor's settings, routing and when each part runs next: a read that joins records, neither a list nor a show of one",

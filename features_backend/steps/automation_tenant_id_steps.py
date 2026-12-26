@@ -350,12 +350,12 @@ def build_publishes_listeners(context):
     context.listeners_out = json.loads(buffer.getvalue())
 
 
-@then("the step succeeds, writes no index and says agents that listen run on a tenanted site")
+@then("the step succeeds, writes no index and says agents woken by a schedule are not affected")
 def listeners_skipped(context):
     assert context.listeners_code == 0, context.listeners_out
     assert context.listeners_out["result"] == {"action": "skipped", "index": None}, context.listeners_out
     assert context.store_reads == [], context.store_reads
-    assert "run on a tenanted site" in context.listeners_out["warnings"][0], context.listeners_out
+    assert "Agents woken by a schedule" in context.listeners_out["warnings"][0] and "are not affected" in context.listeners_out["warnings"][0], context.listeners_out
 
 
 @given('the site holds the automation "{automation_id}" written without a tenant and last updated at "{stamp}"')

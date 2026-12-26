@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "74ba2da1-838a-4eb2-963d-d47778bdd5dd",
+  "issue_id": "PPY-8af5126e-d807-41b2-b2b3-c15fd97491c4",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T02:17:46.271Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Leave newsletter issues out of the shared-text check",
+    "description": "Newsletter issues and their landing pages are no longer compared by the shared-text check, on every site. Fixed in PR 3155.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

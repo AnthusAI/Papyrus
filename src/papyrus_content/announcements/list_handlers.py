@@ -110,6 +110,7 @@ def missed(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStor
     from .lines import story_entries
     from .missed import DEFAULT_QUIET_PERIOD, DEFAULT_WINDOW, missed_announcements
     from papyrus_content.list_cadence.assembler import INDEX, PUBLISHED, ROW_PAGE, worth_reading
+    from papyrus_content.list_cadence.read_ahead import ReadAhead
 
     tenant = getattr(client, "tenant_id", None)
     if not tenant or policy is None:
@@ -123,11 +124,14 @@ def missed(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStor
     settings, state = rules.view(functions.read(), functions.status()), policy.read(str(tenant))
     addresses = story_address.from_environment(os.environ)
 
+    rows = list(worth_reading(client.iterate_newest_first(INDEX, PUBLISHED, page_size=ROW_PAGE), since, str(tenant)))
+    reads_ahead = ReadAhead(client)
+    reads_ahead.warm(str(row.get("lineageId") or row["id"]) for row in rows)
+
     def read_answer(lineage: str):
-        story = load_story(client, lineage, addresses=addresses)
+        story = load_story(reads_ahead, lineage, addresses=addresses)
         return story, explain_story(story, settings, state, story_entries(client, lineage, clock()))
 
-    rows = worth_reading(client.iterate_newest_first(INDEX, PUBLISHED, page_size=ROW_PAGE), since, str(tenant))
     return Outcome({"since": since, "missed": missed_announcements(rows, read_answer=read_answer, now=now, quiet_period=quiet)}, _publication(client))
 
 

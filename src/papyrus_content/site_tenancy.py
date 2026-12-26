@@ -82,3 +82,13 @@ def refuse_a_backfill_for_a_site_with_no_tenant(client, tenant_id: str) -> None:
         what = "no tenant" if declared.tenant_id is None else f"the tenant {declared.tenant_id}"
         raise SiteTenancyMismatch(f"this site has {what} ({declared.source}), not {tenant_id}. Stamping its rows with {tenant_id} would hide them from the site's deploy"
                                   + (", which lists only rows with no tenantId." if declared.tenant_id is None else "."))
+
+
+def policy_owner_of_client(client, *, read_record=None) -> str | None:
+    """The key a site's agent policy is stored under, as the site says: the client's own tenant, else the owner in the site's runtime record, found by the endpoint the client talks
+    to. Never from a flag or the caller's environment. None when the site names neither (it has no tenant and its record cannot be read), and the command refuses and says so."""
+    if getattr(client, "tenant_id", None):
+        return client.tenant_id
+    from .site_runtime_record import owner_in_the_record_of_the_endpoint
+
+    return owner_in_the_record_of_the_endpoint(getattr(client, "endpoint", None), read_record=read_record)

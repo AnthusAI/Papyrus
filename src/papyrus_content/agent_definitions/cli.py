@@ -18,6 +18,7 @@ from typing import TextIO
 from papyrus_content.actor_identity import actor_kind
 from papyrus_content.images.cli import ERROR_EXIT_CODE
 from papyrus_content.images.handlers import error_envelope
+from papyrus_content.site_tenancy import policy_owner_of_client
 
 from .. import agent_listeners as listeners
 from .. import site_origin as public_origin
@@ -44,8 +45,8 @@ APPLY_USAGE = ("Usage: papyrus procedures apply-definitions [--dir DIR] [--core 
                "  would change; --check also exits 2 when anything differs from Git. Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam).")
 
 
-UNTENANTED_LISTENERS = ("The site has no tenant, so no change feed reads a listener index and none is written: "
-                        "agents that listen for changes run on a tenanted site (PAPYRUS_TENANT_ID).")
+UNTENANTED_LISTENERS = ("The site has no tenant, so no change feed reads a listener index and none is written. Agents woken by a schedule (the cleanup agent) are not affected; "
+                        "agents that listen for changes need the feed, which a site with no tenant does not have yet (PPY-12e3ce).")
 LISTENERS_USAGE = ("Usage: papyrus procedures write-listeners [--dir DIR] [--core DIR] [--root DIR] [--dry-run | --check]\n"
                    "  Write the site's listener index: one small document, derived from the agent definitions in Git, that says which agents listen for which\n"
                    "  change (slice B2, PPY-8a374e). The Item change feed reads it to put a wake on the queue for each agent that listens, so it never lists the\n"
@@ -325,7 +326,10 @@ def _deploy_site(site: str, environment) -> dict[str, str]:
     facts = {"publicationId": site, "appsyncEndpoint": _site_endpoint(environment), "tenantId": environment.get("PAPYRUS_TENANT_ID"),
              "siteBucket": storage_bucket_from_amplify_outputs(), "openaiKeyParameter": environment.get("PAPYRUS_OPENAI_KEY_PARAMETER"),
              "deployApp": environment.get("AWS_APP_ID"), "deployBranch": environment.get("AWS_BRANCH")}
-    return {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
+    named = {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
+    if "tenantId" not in named:
+        named["policyOwner"] = site
+    return named
 
 
 def listeners_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, site_store_factory=None) -> int:
@@ -520,12 +524,13 @@ def set_budget_command(argv: list[str], stdout: TextIO | None = None, client_fac
     try:
         client = (client_factory or _client)()
         caller = (caller_factory or identify)(client, Caller(kind=actor_kind()))
-        tenant_id = getattr(client, "tenant_id", None)
+        tenant_id = policy_owner_of_client(client)
         if not tenant_id:
-            return refuse("The site's tenant is not known: pass --site, or sign in to the site, so the budget of one site is changed.", path="--site")
+            return refuse("The site's tenant is not known, and the site's runtime record does not name a policy owner for it either (it is read from the site, never from a flag): "
+                          "pass --site, sign in to the site, or run the site's deploy so it writes its record.", path="--site")
         policy = (policy_factory or _policy_store_for_site)(client)
 
-        result = change_budget(policy, tenant_id, caller, budget, values["--reason"], waiting=lambda: [row.get("wakeKey") for row in spend_stop.waiting_runs(client, tenant_id)],
+        result = change_budget(policy, tenant_id, caller, budget, values["--reason"], waiting=lambda: [row.get("wakeKey") for row in spend_stop.waiting_runs(client, getattr(client, "tenant_id", None))],
                                apply=apply)
         changed = result["changed"]
         if not apply:
@@ -535,7 +540,7 @@ def set_budget_command(argv: list[str], stdout: TextIO | None = None, client_fac
     except ValueError as error:
         return refuse(str(error))
     try:
-        result["release"] = spend_stop.release(client, (sender_factory or _wake_sender)(), tenant_id)
+        result["release"] = spend_stop.release(client, (sender_factory or _wake_sender)(), getattr(client, "tenant_id", None))
     except Exception as error:   # the budget is saved; the waiting wakes still run when the cycle turns, and running this again releases them
         return finish(error_envelope("agents_set_budget", "release_failed",
                                      f"The budget was saved (policy version {result['policyVersion']['after']}), but the waiting wakes could not be put back on the queue "
@@ -564,9 +569,10 @@ def set_run_budget(values: dict[str, str], apply: bool, finish, refuse, *, clien
     try:
         client = (client_factory or _client)()
         caller = (caller_factory or identify)(client, Caller(kind=actor_kind()))
-        tenant_id = getattr(client, "tenant_id", None)
+        tenant_id = policy_owner_of_client(client)
         if not tenant_id:
-            return refuse("The site's tenant is not known: pass --site, or sign in to the site, so the budget of one site is changed.", path="--site")
+            return refuse("The site's tenant is not known, and the site's runtime record does not name a policy owner for it either (it is read from the site, never from a flag): "
+                          "pass --site, sign in to the site, or run the site's deploy so it writes its record.", path="--site")
         policy = (policy_factory or _policy_store_for_site)(client)
 
         def edit(document: dict) -> None:
