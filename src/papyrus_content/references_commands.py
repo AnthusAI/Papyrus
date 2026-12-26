@@ -272,6 +272,41 @@ def references_auto_accept(flags: list[str]) -> None:
     print(json.dumps({"autoAccept": "rule-backfill", **backfill}))
 
 
+def references_undo_auto_accept(flags: list[str]) -> None:
+    """``papyrus references undo-automatic-acceptance --site KEY --since ISO_TIME --reason TEXT [--corpus-key KEY] [--apply] [--json]``.
+
+    Returns to pending the References the automatic acceptance accepted at or after ``--since`` and nobody decided since (``auto_accept.automatic_acceptances_since``).
+    Without ``--apply`` it only lists them. Each return is the signed-in person's own ``reopen`` with ``--reason`` as the note, so the site records who asked and why."""
+    from .auto_accept import automatic_acceptances_since
+    from .ideas.digest import parse_time
+    options = parse_options(flags)
+    site = normalize_string(options.get("site"))
+    since_text = normalize_string(options.get("since"))
+    reason = normalize_string(options.get("reason"))
+    if not site or not since_text or not reason:
+        raise ValueError("references undo-automatic-acceptance needs --site KEY, --since ISO_TIME and --reason TEXT.")
+    since = parse_time(since_text)
+    if since is None:
+        raise ValueError("--since must be a time such as 2026-12-26T00:00:00Z.")
+    apply = options.get("apply") is True
+    corpus_id = corpus_id_for_key(normalize_string(options.get("corpus-key")) or site)
+    client, _ = create_authoring_client()
+    listed = automatic_acceptances_since(client, corpus_id, since)
+    returned = []
+    for row in listed:
+        if apply:
+            newsroom_reference_actions.review_reference_curation_as_signed_in_person(
+                client.graphql, reference_id=str(row["id"]), action="reopen", note=reason, agent_label=_agent_option(options) or "undo-automatic-acceptance")
+        returned.append({"referenceId": row["id"], "title": row.get("title"), "acceptedAt": row.get("curationStatusUpdatedAt")})
+    result = {"corpusId": corpus_id, "since": since_text, "reason": reason, "dryRun": not apply, "matching": len(returned), "returnedToPending": len(returned) if apply else 0, "references": returned}
+    if options.get("json"):
+        print(json.dumps(result, indent=2))
+        return
+    for row in returned:
+        print(f"references\tundo-automatic-acceptance\t{'returned' if apply else 'would return'}\t{row['referenceId']}\t{row['title'] or ''}\t{row['acceptedAt']}")
+    print(f"references\tundo-automatic-acceptance\t{corpus_id}\t{'returned' if apply else 'would return'} {len(returned)}" + ("" if apply else "; add --apply to return them"))
+
+
 def references_accept_linked(flags: list[str]) -> None:
     """``papyrus references accept-linked --corpus-key KEY[,KEY...] [--agent NAME] [--dry-run] [--json]``.
 

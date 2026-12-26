@@ -175,6 +175,10 @@ _SPECS = {
                            help="Suggest related References and Concepts from the vector index, written as suggested links. Needs PAPYRUS_S3_VECTOR_INDEX_ARN; it fails signed in. "
                                 "Editors use stories links suggest and knowledge related list."),
     "accept-automatically": _Spec({"site": _TEXT, "corpus-key": _TEXT, "positive-label": _TEXT, "start-bar": _NUMBER, "floor-bar": _NUMBER, "half-life-votes": _NUMBER, "latency-quantile": _NUMBER, "since": _TEXT, "monitor": _TEXT, "dry-run": _SWITCH}, ("site",)),
+    "undo-automatic-acceptance": _Spec({"site": _TEXT, "corpus-key": _TEXT, "since": _TEXT, "reason": _TEXT, "apply": _SWITCH, "agent": _TEXT, "json": _SWITCH}, ("site", "since", "reason"),
+                                       help="Return to pending every Reference the automatic acceptance accepted at or after --since and that nobody has touched since: one whose latest decision is still "
+                                            "the Cyclotron's own. It only lists them until you add --apply. Each return is recorded as yours, with --reason, and a Reference an editor accepted, rejected "
+                                            "or rated since is left alone. The automatic acceptance does not record which monitor accepted, so the scope is the site."),
     "teach-site-sections": _Spec({"corpus-key": _TEXT, "tenant": _TEXT, "bucket": _TEXT, "json": _SWITCH}, ("corpus-key",),
                                  help="Teach the site's cyclotron from every Section choice a person made and save its store to the site's bucket, where the section agent reads it. "
                                       "Run it when a site is set up and when its Sections change."),
@@ -308,6 +312,7 @@ VERBS += _rows((
     ("promote-to-article", "Curate", _COMMANDS + "references_promote", "Save a draft article from a monitor record's Reference.", False, True),
     ("suggest-links", "Links", _COMMANDS + "references_suggest_links", "Suggest related References and Concepts from the vector index.", False, True),
     ("accept-automatically", "Classify & prove", _COMMANDS + "references_auto_accept", "Run the router's automatic acceptance against one site.", False, True),
+    ("undo-automatic-acceptance", "Classify & prove", _COMMANDS + "references_undo_auto_accept", "Return to pending what automatic acceptance accepted since a time.", True, True),
     ("teach-site-sections", "Classify & prove", "section_on_accept:references_teach_site_sections", "Teach the site cyclotron from people's Section choices.", False, True),
     ("assign-sections-automatically", "Classify & prove", "site_auto_section:references_auto_section", "Give accepted References the section the site is sure of.", True, True),
     ("curate", "Classify & prove", "reference_curation:references_curate", "Curate a corpus's References with the site's rules.", False, True),

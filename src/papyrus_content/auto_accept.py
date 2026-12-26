@@ -238,6 +238,17 @@ def accept_reference_automatically(client: Any, reference: Mapping[str, Any], *,
     return True
 
 
+def automatic_acceptances_since(client: Any, corpus_id: str, since: datetime) -> list[dict[str, Any]]:
+    """The accepted References whose latest decision is still the automatic acceptance's own, made at or after ``since``. A Reference a person (or an agent for a person) decided
+    since has another decider and is not listed, so an undo can never overwrite an editor."""
+    found = []
+    for row in current_references(client, corpus_id, "accepted"):
+        decided_at = parse_time(str(row.get("curationStatusUpdatedAt") or ""))
+        if (str(row.get("curationStatusUpdatedBy") or "") == AUTO_ACTOR and not is_person_vote(row) and decided_at is not None and decided_at >= since):
+            found.append(row)
+    return sorted(found, key=lambda row: str(row.get("curationStatusUpdatedAt") or ""))
+
+
 SINCE_SK_PREFIX = "STATE#autoAcceptSince#"
 
 
