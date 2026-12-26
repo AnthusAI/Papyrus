@@ -44,6 +44,14 @@ export function wireMonitoringView(backend: any, emailMonitorId = "hn"): void {
       resources: [`arn:aws:lambda:${stack.region}:${stack.account}:function:${MONITORING_COLLECTOR_FUNCTION}`],
     }),
   );
+  lambda.addEnvironment("PAPYRUS_MONITORING_PRIME_RUBRIC_FUNCTION", MONITORING_PRIME_RUBRIC_FUNCTION);
+  lambda.addToRolePolicy(
+    new PolicyStatement({
+      effect: Effect.ALLOW,
+      actions: ["lambda:InvokeFunction"],
+      resources: [`arn:aws:lambda:${stack.region}:${stack.account}:function:${MONITORING_PRIME_RUBRIC_FUNCTION}`],
+    }),
+  );
   lambda.addToRolePolicy(
     new PolicyStatement({
       effect: Effect.ALLOW,
@@ -89,6 +97,9 @@ export function monitorSettingsWriteStatement(region: string, account: string): 
 
 /** The collector's function name is fixed by the monitoring stack (`FunctionName: papyrus-monitoring-collector`). "Run now" starts one run of it in the background. */
 export const MONITORING_COLLECTOR_FUNCTION = "papyrus-monitoring-collector";
+
+/** The narrow function (monitoring stack) that only prepares or sends one publication's classifier rubric. The data API may invoke this function and no other router code. */
+export const MONITORING_PRIME_RUBRIC_FUNCTION = "papyrus-monitoring-prime-rubric";
 
 /** Lets the authenticated Reference-intake action verify a selected email receipt. */
 export function wireEmailReferenceIntake(lambda: LambdaFunction, emailMonitorId = "hn"): void {

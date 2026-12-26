@@ -14,7 +14,6 @@ import yaml
 from papyrus_content import monitoring_router as mr
 from papyrus_content.monitoring_cloud import DynamoStore, run_collection
 from papyrus_content.monitoring_router import validate_router_publications
-from papyrus_content.cyclotron_rubric import text_fingerprint
 from papyrus_content.monitoring_router import (
     CyclotronClient, RouterStore, build_decide_request, request_id, run_router, validate_request,
     validate_router_config)
@@ -3577,21 +3576,22 @@ def test_the_router_config_lists_the_publications_that_read_cluster_context():
 # --- priming each site's classifier with a rubric written from its editorial texts -----------------------------------------------
 
 RUBRIC_WRITTEN_BY_TEST = "Synthetic rubric for tests."
-RUBRIC_IN_USE_BY_TEST = "Include practical security news."
 
 
-def priming_run(table, store, cyclotron, *, rubrics=None, in_use=None, switched_on=True, now=6000, monitor_id="hn"):
+LAB_FILLED_ANSWER = {"revision": 4, "status": "saved", "outcome": "filled", "liveDecisionsChanged": False}
+
+
+def priming_run(table, store, cyclotron, *, rubrics=None, switched_on=True, now=6000, monitor_id="hn"):
     config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
     client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
     return mr.run_rubric_priming(store, config, client, monitor_id=monitor_id, now=now,
                                  write_rubric=lambda publication: (rubrics or {}).get(publication["publicationId"], RUBRIC_WRITTEN_BY_TEST),
-                                 read_rubric_in_use=lambda c, publication: (in_use or {}).get(publication["publicationId"], ""),
                                  switched_on=lambda: switched_on)
 
 
 def lab_accepts_rubrics(cyclotron):
     for publication_id in PUBS:
-        cyclotron.prime_rubric_answers[publication_id] = (200, {"revision": 4, "status": "saved"})
+        cyclotron.prime_rubric_answers[publication_id] = (200, LAB_FILLED_ANSWER)
 
 
 def test_nothing_is_sent_while_the_switch_is_off(table):
@@ -3606,7 +3606,7 @@ def test_a_sites_own_routing_entry_switch_primes_only_that_site(table):
     config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
     assert all("primeCyclotronRubric" not in publication for publication in config["publications"])
     client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
-    options = dict(monitor_id="hn", now=1, write_rubric=lambda p: RUBRIC_WRITTEN_BY_TEST, read_rubric_in_use=lambda c, p: "", switched_on=lambda: False)
+    options = dict(monitor_id="hn", now=1, write_rubric=lambda p: RUBRIC_WRITTEN_BY_TEST, switched_on=lambda: False)
     assert mr.run_rubric_priming(store, config, client, **options) == {"status": "disabled"}
     config["publications"][0]["primeCyclotronRubric"] = True
     result = mr.run_rubric_priming(store, config, client, **options)
@@ -3631,42 +3631,58 @@ def test_a_lab_without_the_operation_is_not_available_yet_and_leaves_no_record_o
     assert not [key for key in table.items if key[1].startswith("RUBRIC#")]
 
 
-def test_an_empty_live_rubric_is_primed_once_and_not_sent_again_until_the_written_rubric_changes(table):
+def test_a_rubric_is_primed_once_with_exactly_the_contract_payload_and_sent_again_only_when_it_changes(table):
     store, cyclotron = setup_router(table)
     lab_accepts_rubrics(cyclotron)
     first = priming_run(table, store, cyclotron)
     assert {outcome["state"] for outcome in first["publications"].values()} == {"sent"}
     for pub, body in cyclotron.prime_rubric_bodies:
-        assert body["payload"] == {"output": f"{pub}-relevance", "rubric": RUBRIC_WRITTEN_BY_TEST, "expectedFingerprint": None}
-    primed = {pub: RUBRIC_WRITTEN_BY_TEST for pub in PUBS}
-    again = priming_run(table, store, cyclotron, in_use=primed, now=7000)
+        assert body["payload"] == {"output": f"{pub}-relevance", "rubric": RUBRIC_WRITTEN_BY_TEST} and body["operation"] == "primeRubric"
+    again = priming_run(table, store, cyclotron, now=7000)
     assert {outcome["state"] for outcome in again["publications"].values()} == {"unchanged"} and len(cyclotron.prime_rubric_bodies) == len(PUBS)
-    changed = priming_run(table, store, cyclotron, in_use=primed, rubrics={pub: "A changed synthetic rubric." for pub in PUBS}, now=8000)
+    changed = priming_run(table, store, cyclotron, rubrics={pub: "A changed synthetic rubric." for pub in PUBS}, now=8000)
     assert {outcome["state"] for outcome in changed["publications"].values()} == {"sent"} and len(cyclotron.prime_rubric_bodies) == 2 * len(PUBS)
-    assert cyclotron.prime_rubric_bodies[-1][1]["payload"]["expectedFingerprint"] == text_fingerprint(RUBRIC_WRITTEN_BY_TEST)
 
 
-def test_a_rubric_the_votes_have_improved_is_never_replaced(table):
+def test_the_stored_row_keeps_the_revision_outcome_and_live_decisions_flag_for_the_report_to_cyclotron(table):
     store, cyclotron = setup_router(table)
     lab_accepts_rubrics(cyclotron)
     priming_run(table, store, cyclotron)
-    sent_before = len(cyclotron.prime_rubric_bodies)
-    learned = priming_run(table, store, cyclotron, in_use={pub: "A rubric the votes improved." for pub in PUBS},
-                          rubrics={pub: "A changed synthetic rubric." for pub in PUBS}, now=7000)
-    assert {outcome["state"] for outcome in learned["publications"].values()} == {"rubric_learned"} and len(cyclotron.prime_rubric_bodies) == sent_before
+    row = table.items[("MONITOR#hn", "RUBRIC#anth-us")]
+    assert (row["revision"], row["labStatus"], row["labOutcome"], row["liveDecisionsChanged"]) == (4, "saved", "filled", False)
 
 
-def test_a_rubric_already_in_use_that_papyrus_never_primed_is_left_alone(table):
+def test_a_hint_answer_is_shown_as_learned_and_a_failure_is_not_made_of_it(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.prime_rubric_answers["anth-us"] = (200, {"revision": 9, "status": "saved", "outcome": "hint", "liveDecisionsChanged": False})
+    outcome = priming_run(table, store, cyclotron)["publications"]["anth-us"]
+    assert outcome["state"] == "rubric_learned" and outcome["revision"] == 9 and outcome["labOutcome"] == "hint"
+
+
+def test_a_retry_after_a_503_sends_the_same_request_id(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.prime_rubric_answers["anth-us"] = (503, {"detail": "busy"})
+    priming_run(table, store, cyclotron)
+    cyclotron.prime_rubric_answers["anth-us"] = (200, LAB_FILLED_ANSWER)
+    priming_run(table, store, cyclotron, now=7000)
+    anth_us_ids = [body["requestId"] for pub, body in cyclotron.prime_rubric_bodies if pub == "anth-us"]
+    assert len(anth_us_ids) >= 2 and len(set(anth_us_ids)) == 1
+
+
+def test_every_error_the_lab_documents_is_shown_as_a_failure_that_is_retried(table):
+    store, cyclotron = setup_router(table)
+    for status, detail in ((400, "bad payload"), (403, "output outside the binding"), (409, "no such classifier")):
+        cyclotron.prime_rubric_answers["anth-us"] = (status, {"detail": detail})
+        outcome = priming_run(table, store, cyclotron, now=7000 + status)["publications"]["anth-us"]
+        assert outcome["state"] == "failed" and str(status) in outcome["reason"] and detail in outcome["reason"]
+    assert "primedFingerprint" not in table.items[("MONITOR#hn", "RUBRIC#anth-us")]
+
+
+def test_a_rubric_over_the_limit_is_never_sent(table):
     store, cyclotron = setup_router(table)
     lab_accepts_rubrics(cyclotron)
-    result = priming_run(table, store, cyclotron, in_use={pub: RUBRIC_IN_USE_BY_TEST for pub in PUBS})
-    assert {outcome["state"] for outcome in result["publications"].values()} == {"rubric_learned"} and cyclotron.prime_rubric_bodies == []
-
-
-def test_the_lab_refusing_a_learned_rubric_is_shown_as_learned_and_not_a_failure(table):
-    store, cyclotron = setup_router(table)
-    cyclotron.prime_rubric_answers["anth-us"] = (200, {"status": "refused_learned", "revision": 9})
-    assert priming_run(table, store, cyclotron)["publications"]["anth-us"] == {"state": "rubric_learned"}
+    outcome = priming_run(table, store, cyclotron, rubrics={"anth-us": "x" * 200_001})["publications"]["anth-us"]
+    assert outcome["state"] == "failed" and "200000" in outcome["reason"] and all(pub != "anth-us" for pub, _ in cyclotron.prime_rubric_bodies)
 
 
 def test_a_failed_send_is_shown_kept_for_retry_and_never_marks_the_rubric_as_primed(table):
@@ -3676,7 +3692,7 @@ def test_a_failed_send_is_shown_kept_for_retry_and_never_marks_the_rubric_as_pri
     assert first["publications"]["anth-us"]["state"] == "failed" and "503" in first["publications"]["anth-us"]["reason"]
     row = table.items[("MONITOR#hn", "RUBRIC#anth-us")]
     assert "primedFingerprint" not in row and row["lastFailureAt"]
-    cyclotron.prime_rubric_answers["anth-us"] = (200, {"revision": 2, "status": "saved"})
+    cyclotron.prime_rubric_answers["anth-us"] = (200, LAB_FILLED_ANSWER)
     assert priming_run(table, store, cyclotron, now=7000)["publications"]["anth-us"]["state"] == "sent"
 
 
@@ -3687,16 +3703,11 @@ def test_any_other_400_is_a_failure_and_not_a_missing_operation(table):
     assert outcome["state"] == "failed" and "rubric is not valid" in outcome["reason"]
 
 
-def test_an_empty_rubric_is_never_sent_and_an_unreadable_live_rubric_sends_nothing(table):
+def test_an_empty_rubric_is_never_sent(table):
     store, cyclotron = setup_router(table)
     lab_accepts_rubrics(cyclotron)
     assert priming_run(table, store, cyclotron, rubrics={"anth-us": ""})["publications"]["anth-us"]["state"] == "no_rubric"
-    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
-    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
-    sent_before = len(cyclotron.prime_rubric_bodies)
-    result = mr.run_rubric_priming(store, config, client, monitor_id="hn", now=9000, write_rubric=lambda p: RUBRIC_WRITTEN_BY_TEST,
-                                   read_rubric_in_use=lambda c, p: None, switched_on=lambda: True)
-    assert {outcome["state"] for outcome in result["publications"].values()} == {"failed"} and len(cyclotron.prime_rubric_bodies) == sent_before
+    assert all(pub != "anth-us" for pub, _ in cyclotron.prime_rubric_bodies)
 
 
 def test_a_rubric_send_names_pending_criteria_apart_from_a_failure_and_retries_next_run(table):
@@ -3707,7 +3718,7 @@ def test_a_rubric_send_names_pending_criteria_apart_from_a_failure_and_retries_n
     cyclotron.prime_rubric_answers["anth-us"] = (409, {"detail": "something else"})
     other = priming_run(table, store, cyclotron, now=6500)
     assert other["publications"]["anth-us"]["state"] == "failed" and "409" in other["publications"]["anth-us"]["reason"]
-    cyclotron.prime_rubric_answers["anth-us"] = (200, {"revision": 2, "status": "saved"})
+    cyclotron.prime_rubric_answers["anth-us"] = (200, LAB_FILLED_ANSWER)
     assert priming_run(table, store, cyclotron, now=7000)["publications"]["anth-us"]["state"] == "sent"
 
 
@@ -4011,6 +4022,158 @@ def test_a_paused_site_is_not_tried_again_and_its_waiting_deliveries_carry_on_wh
     assert [key for key in table.items if key[1].startswith("DELIV#threat-intelligence#")]
 
 
+def prepare(table, store, cyclotron, *, send, publication_id="anth-us", rubric=RUBRIC_WRITTEN_BY_TEST, now=6000):
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    return mr.prepare_rubric_for_publication(store, config, client, monitor_id="hn", publication_id=publication_id, send=send, now=now, write_rubric=lambda publication: rubric)
+
+
+def test_a_preview_shows_the_exact_text_its_length_and_fingerprint_and_calls_cyclotron_never(table):
+    from papyrus_content.cyclotron_rubric import text_fingerprint
+    store, cyclotron = setup_router(table)
+    calls_before = len(cyclotron.calls) if hasattr(cyclotron, "calls") else 0
+    answer = prepare(table, store, cyclotron, send=False)
+    assert answer == {"rubric": RUBRIC_WRITTEN_BY_TEST, "characters": len(RUBRIC_WRITTEN_BY_TEST), "fingerprint": text_fingerprint(RUBRIC_WRITTEN_BY_TEST),
+                      "wouldSend": True, "state": "ready"}
+    assert cyclotron.prime_rubric_bodies == [] and (not hasattr(cyclotron, "calls") or len(cyclotron.calls) == calls_before)
+
+
+def test_a_send_sends_one_publication_the_exact_previewed_text_once_and_ignores_the_hourly_switch(table):
+    store, cyclotron = setup_router(table)
+    cyclotron.prime_rubric_answers["anth-us"] = (200, LAB_FILLED_ANSWER)
+    previewed = prepare(table, store, cyclotron, send=False)
+    sent = prepare(table, store, cyclotron, send=True)
+    assert [pub for pub, _ in cyclotron.prime_rubric_bodies] == ["anth-us"]
+    assert cyclotron.prime_rubric_bodies[0][1]["payload"] == {"output": "anth-us-relevance", "rubric": previewed["rubric"]}
+    assert sent["state"] == "sent" and sent["revision"] == 4 and sent["outcome"] == "filled"
+    again = prepare(table, store, cyclotron, send=False, now=7000)
+    assert again["state"] == "unchanged" and again["wouldSend"] is False
+
+
+def test_a_publication_the_monitor_does_not_route_to_is_refused_without_a_call(table):
+    store, cyclotron = setup_router(table)
+    assert "error" in prepare(table, store, cyclotron, send=True, publication_id="another-site") and cyclotron.prime_rubric_bodies == []
+
+
+def test_the_narrow_handler_answers_for_the_one_publication_and_nothing_else(table, monkeypatch):
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    monkeypatch.setenv("TABLE_NAME", "unused")
+    store, cyclotron = setup_router(table)
+    monkeypatch.setattr(mr, "RouterStore", lambda _table: store)
+    assert mr.prime_rubric_handler({"monitorId": "hn"}, None) == {"error": "monitorId and publicationId are needed"}
+    assert mr.prime_rubric_handler({"monitorId": "missing", "publicationId": "anth-us"}, None)["error"].startswith("there is no router config")
+
+
+class FakeRubricSpend:
+    def __init__(self, stop=None):
+        self.stop, self.counted = stop, []
+
+    def stop_before_paid_work(self, publication, client, responsibility):
+        self.responsibility = responsibility
+        return self.stop, ("site" if self.stop is None else None)
+
+    def count(self, client, site, spend):
+        self.counted.append(spend)
+
+
+class StopForTest:
+    reason_code, reason = "budget_reached", "the budget is reached"
+
+
+def stored_writer(table, store, monkeypatch, *, sources, answers, spend=None, transport_available=True):
+    monkeypatch.setattr(mr, "make_appsync_client", lambda endpoint, tenant=None: object())
+    calls = []
+
+    def transport(url, headers, payload):
+        calls.append(payload)
+        return {"status": "completed", "output_text": answers.pop(0), "usage": {"input_tokens": 1000, "output_tokens": 100}}
+    spend = spend or FakeRubricSpend()
+    writer = mr.stored_model_rubric_writer(store, "hn", now=6000, read_sources=lambda publication: sources(), transport_factory=lambda: transport if transport_available else None,
+                                           spend_factory=lambda: spend)
+    return writer, calls, spend
+
+
+SOURCES_FOR_TEST = {"purpose": ["Synthetic purpose about harbour lamps."], "rules": ["Prefer primary maintenance logs over rumours."]}
+REWRITTEN_FOR_TEST = "Relevant: items on how harbour lamps work or fail, with maintenance evidence.\nNot relevant: advertising."
+
+
+def test_the_model_writes_once_per_source_change_stores_the_text_and_counts_the_cost(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    sources = dict(SOURCES_FOR_TEST)
+    writer, calls, spend = stored_writer(table, store, monkeypatch, sources=lambda: sources, answers=[REWRITTEN_FOR_TEST, "Relevant: a second synthetic rubric about lamps."])
+    publication = {"publicationId": "anth-us", "appsyncEndpoint": "https://x"}
+    assert writer(publication) == REWRITTEN_FOR_TEST and writer(publication) == REWRITTEN_FOR_TEST and len(calls) == 1
+    assert len(spend.counted) == 1 and spend.counted[0].calls == 1 and spend.counted[0].cost_usd > 0 and spend.responsibility == "cyclotron_rubric"
+    assert table.items[("MONITOR#hn", "RUBRICTEXT#anth-us")]["rubric"] == REWRITTEN_FOR_TEST
+    sources["rules"] = ["A changed rule about lens cleaning."]
+    assert writer(publication) == "Relevant: a second synthetic rubric about lamps." and len(calls) == 2
+
+
+def test_a_site_with_no_texts_has_an_empty_rubric_and_costs_nothing(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    writer, calls, spend = stored_writer(table, store, monkeypatch, sources=lambda: {}, answers=[])
+    assert writer({"publicationId": "anth-us", "appsyncEndpoint": "https://x"}) == "" and calls == [] and spend.counted == []
+
+
+def test_a_budget_stop_a_missing_key_and_a_copied_answer_store_and_send_nothing(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    publication = {"publicationId": "anth-us", "appsyncEndpoint": "https://x"}
+    stopped, calls, _ = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=[REWRITTEN_FOR_TEST], spend=FakeRubricSpend(StopForTest()))
+    with pytest.raises(mr.RubricNotWritten, match="budget"):
+        stopped(publication)
+    assert calls == []
+    keyless, _, _ = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=[], transport_available=False)
+    with pytest.raises(mr.RubricNotWritten, match="no model key"):
+        keyless(publication)
+
+
+def test_the_preview_and_the_send_use_the_same_saved_text_and_request_id(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    cyclotron.prime_rubric_answers["anth-us"] = (200, LAB_FILLED_ANSWER)
+    writer, calls, _ = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=[REWRITTEN_FOR_TEST])
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    previewed = mr.prepare_rubric_for_publication(store, config, client, monitor_id="hn", publication_id="anth-us", send=False, now=6000, write_rubric=writer)
+    sent = mr.prepare_rubric_for_publication(store, config, client, monitor_id="hn", publication_id="anth-us", send=True, now=6001, write_rubric=writer)
+    assert previewed["rubric"] == REWRITTEN_FOR_TEST == cyclotron.prime_rubric_bodies[0][1]["payload"]["rubric"] and len(calls) == 1 and sent["state"] == "sent"
+
+
+def test_a_rubric_that_could_not_be_written_is_a_shown_preview_error_and_the_hourly_failure(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    cyclotron.prime_rubric_answers["anth-us"] = (200, LAB_FILLED_ANSWER)
+    keyless, _, _ = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=[], transport_available=False)
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    answer = mr.prepare_rubric_for_publication(store, config, client, monitor_id="hn", publication_id="anth-us", send=False, now=6000, write_rubric=keyless)
+    assert "no model key" in answer["error"]
+    hourly = mr.run_rubric_priming(store, config, client, monitor_id="hn", now=6000, write_rubric=keyless, switched_on=lambda: True)
+    assert {outcome["state"] for outcome in hourly["publications"].values()} == {"failed"} and "no model key" in hourly["publications"]["anth-us"]["reason"]
+
+
+COPIED_FOR_TEST = "Relevant: Prefer primary maintenance logs over rumours."
+
+
+def test_a_copied_answer_gets_one_retry_that_says_what_was_copied_and_a_good_second_answer_is_kept(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    writer, calls, spend = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=[COPIED_FOR_TEST, REWRITTEN_FOR_TEST])
+    assert writer({"publicationId": "anth-us", "appsyncEndpoint": "https://x"}) == REWRITTEN_FOR_TEST and len(calls) == 2
+    assert "yourLastAnswerWasRefused" not in calls[0]["input"] and "yourLastAnswerWasRefused" in calls[1]["input"] and "prefer primary maintenance logs" in calls[1]["input"]
+    assert len(spend.counted) == 1 and spend.counted[0].calls == 2
+
+
+def test_two_refusals_stop_store_the_refusal_and_the_hourly_pass_does_not_try_again_but_a_preview_does(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    publication = {"publicationId": "anth-us", "appsyncEndpoint": "https://x"}
+    writer, calls, spend = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=[COPIED_FOR_TEST, COPIED_FOR_TEST])
+    with pytest.raises(mr.RubricNotWritten, match="repeats wording"):
+        writer(publication)
+    assert len(calls) == 2 and spend.counted[0].calls == 2 and "rubric" not in table.items[("MONITOR#hn", "RUBRICTEXT#anth-us")]
+    with pytest.raises(mr.RubricNotWritten, match="not tried again"):
+        writer(publication)
+    assert len(calls) == 2
+    previewing = mr.stored_model_rubric_writer(store, "hn", now=7000, read_sources=lambda p: SOURCES_FOR_TEST, transport_factory=lambda: lambda u, h, p: calls.append(p) or {
+        "status": "completed", "output_text": REWRITTEN_FOR_TEST, "usage": {"input_tokens": 10, "output_tokens": 10}}, spend_factory=lambda: spend, retry_refused=True)
+    assert previewing(publication) == REWRITTEN_FOR_TEST and len(calls) == 3
 FEEDBACK_CONFLICT = (409, {"detail": "feedback identity has different content"})
 
 
