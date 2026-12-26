@@ -25,13 +25,14 @@ from ..site_runtime_record_fakes import records_of, site_record
 from ..spend_brake_test import HaltableTable
 from ..tenant_context import build_event_tenant_context
 from . import KNOWLEDGE_PIPELINE, JobKind, catch_up, child, records, runner
+from ..tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
 ENDPOINT = "https://abc123.appsync-api.us-east-1.amazonaws.com/graphql"
 QUEUE_ARN = f"arn:aws:sqs:us-east-1:123456789012:papyrus-{SITE}-agent-wakes.fifo"
 QUEUE_URL = f"https://sqs.us-east-1.amazonaws.com/123456789012/papyrus-{SITE}-agent-wakes.fifo"
 SITE_BUCKET = "example-site-bucket"
 MODEL_KEY_PARAMETER = "/example/openai-key"
-SETTINGS_OF_ANOTHER_SITE = ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANT_ID", "PAPYRUS_SITE_ORIGIN", "SITE_URLS_JSON", "PAPYRUS_TENANCY_MODE", "PAPYRUS_SINGLE_PUBLICATION_BACKEND")
+SETTINGS_OF_ANOTHER_SITE = ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_TENANT_ID", "PAPYRUS_SITE_ORIGIN", "SITE_URLS_JSON", TENANCY_MODE_ENVIRONMENT_VARIABLE, "PAPYRUS_SINGLE_PUBLICATION_BACKEND")
 WORK = "papyrus_content.job_kinds.fakes:do_the_example_work"
 WORD = {"word": TextField(pattern=r"[A-Za-z0-9][A-Za-z0-9 -]{0,99}")}
 
