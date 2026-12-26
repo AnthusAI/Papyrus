@@ -142,7 +142,7 @@ A write made outside any `writing_for` block is refused (`UngatedWrite`): nothin
 | The Story tools of `tactus_tools` | the tool's own (`STORY_WRITE_OPERATIONS`), and `stories_set_stage` when it is given a stage |
 | Table operations run with a gate run (rating, handoffs, pictures) | the operation itself |
 | The announce agent | `announcements_compose`, `announcements_deliver` (from the rung `prepare`) |
-| The newsletter assembler | `announcements_assemble_issue` (from the rung `prepare`) |
+| The newsletter assembler | `announcements_assemble_issue` (from the rung `draft`) |
 | The section agent | `references_section_assign` |
 | The engine's move of a Story after a stage run (`finish_story_stage_run`) | `stories_save_version` for the bot's label, `stories_set_stage` for the move and its hop; the answers are printed as `doorWrites` and the run's own `gate` answer stays on the result |
 
