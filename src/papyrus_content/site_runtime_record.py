@@ -23,7 +23,7 @@ from .tenancy import TenantError, validate_tenant_id
 RECORD_VERSION = 1
 APPSYNC_ENDPOINT = re.compile(r"https://[a-z0-9]+\.appsync-api\.[a-z0-9-]+\.amazonaws\.com/graphql")
 SSM_PARAMETER = re.compile(r"/[A-Za-z0-9_./-]{1,1000}")
-SITE_FIELDS = ("appsyncEndpoint", "tenantId", "siteBucket", "openaiKeyParameter")
+SITE_FIELDS = ("appsyncEndpoint", "tenantId", "policyOwner", "siteBucket", "openaiKeyParameter")
 REQUIRED_FIELDS = ("appsyncEndpoint", "siteBucket")
 PROVIDER_KEYS = "providerKeyParameters"        # image rounds: the name of each picture provider's key parameter, by provider
 MESSAGE_PROVIDER_KEY = "providerKeyParameter"  # the one of them an image round wake may still carry
@@ -61,6 +61,8 @@ def checked_record(site: str, record: Any) -> dict[str, Any]:
         raise SiteRecordError("openaiKeyParameter is not an SSM parameter name")
     if not isinstance(provider_keys, dict) or not all(matches(SSM_PARAMETER, name) for name in provider_keys.values()):
         raise SiteRecordError(f"{PROVIDER_KEYS} does not name an SSM parameter for each provider")
+    if fields["policyOwner"] is not None and (fields["tenantId"] is not None or fields["policyOwner"] != site_id(site)):
+        raise SiteRecordError("policyOwner is only for a site with no tenant, and is the site itself")
     if fields["tenantId"] is not None:
         try:
             valid_tenant = isinstance(fields["tenantId"], str) and validate_tenant_id(fields["tenantId"]) == fields["tenantId"]
@@ -199,8 +201,10 @@ def record_of_deploy(site: str, facts: Mapping[str, Any], *, output: Mapping[str
 
     record = {"version": RECORD_VERSION, "site": site_id(site), "appsyncEndpoint": facts.get("appsyncEndpoint"), "siteBucket": facts.get("siteBucket"),
               "tenantId": first("tenantId", facts.get("tenantId")),
+              "policyOwner": None,
               "openaiKeyParameter": first("openaiKeyParameter", output.get("openaiKeyParameter"), facts.get("openaiKeyParameter")),
               PROVIDER_KEYS: dict(output.get(PROVIDER_KEYS) or facts.get(PROVIDER_KEYS) or {})}
+    record["policyOwner"] = None if record["tenantId"] else site_id(site)
     try:
         record = checked_record(site, record)
     except SiteRecordError as problem:
@@ -232,3 +236,39 @@ def write_record(parameters: Any, record: dict[str, Any], *, apply: bool, knows_
         parameters.put_parameter(Name=parameter_name(site), Value=json.dumps(record, sort_keys=True), Type="String", Overwrite=True,
                                  Description="Where this site is, for the shared procedure runner. Written by the site's deploy.")
     return result
+
+
+# --- an operator command's side -----------------------------------------------------------------------------------
+
+
+def records_of_every_site(parameters: Any) -> list[dict[str, Any]]:
+    """Every well-formed record under /papyrus/sites/ in this account; one that is not well formed is not a record of any site and is left out."""
+    found: list[dict[str, Any]] = []
+    token = None
+    while True:
+        page = parameters.get_parameters_by_path(Path="/papyrus/sites/", Recursive=True, **({"NextToken": token} if token else {}))
+        for entry in page.get("Parameters", []):
+            name = entry.get("Name", "")
+            site = name[len("/papyrus/sites/"):-len("/runtime")] if name.startswith("/papyrus/sites/") and name.endswith("/runtime") else None
+            if site:
+                try:
+                    found.append(parsed_record(site, entry.get("Value")))
+                except SiteRecordError:
+                    continue
+        token = page.get("NextToken")
+        if not token:
+            return found
+
+
+def owner_in_the_record_of_the_endpoint(endpoint: str | None, *, read_record: Callable[[str], dict[str, Any] | None] | None = None) -> str | None:
+    """The ``policyOwner`` of the site whose record names this endpoint, or None when no record does or the record names none (the site has a tenant)."""
+    if not endpoint:
+        return None
+    if read_record is None:
+        import boto3
+
+        found = [record for record in records_of_every_site(boto3.client("ssm")) if record["appsyncEndpoint"] == endpoint]
+    else:
+        record = read_record(endpoint)
+        found = [record] if record else []
+    return found[0]["policyOwner"] if len(found) == 1 else None

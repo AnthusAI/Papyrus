@@ -29,7 +29,7 @@ from .agent_policy import Gate, PolicyGate, PolicyNotLocated, PolicyUnreadable, 
 from .agent_policy.run_gate import RunDecision
 from .spend_brake import SpendBrake
 from .spend_stop import SpendStop, runner_timers
-from .policy_location import S3_BUCKET
+from .policy_location import S3_BUCKET, policy_owner_of
 from .model_cost import estimate_cost
 from .site_procedures import SKILL_SORT_KEY_PREFIX
 from .tenancy import TENANT_ID_ENVIRONMENT_VARIABLE, TenantError, validate_tenant_id
@@ -78,6 +78,14 @@ def validate_request(request: dict) -> dict:
             tenant_id = validate_tenant_id(tenant_id)
         except (TenantError, ValueError) as invalid:
             raise ProcedureNotRunnable("tenantId must be a valid publication tenant id") from invalid
+    policy_owner = request.get("policyOwner")
+    if policy_owner is not None:
+        try:
+            if not isinstance(policy_owner, str) or tenant_id:
+                raise ValueError("a policy owner is a string, and only an untenanted site names one")
+            policy_owner = validate_tenant_id(policy_owner)
+        except (TenantError, ValueError) as invalid:
+            raise ProcedureNotRunnable("policyOwner must be a valid site id, and only a wake with no tenantId names one") from invalid
     if site_bucket and not S3_BUCKET.match(site_bucket):
         raise ProcedureNotRunnable("siteBucket must be an S3 bucket name")
     deploy_app, deploy_branch = str(request.get("deployApp") or ""), str(request.get("deployBranch") or "")
@@ -95,7 +103,7 @@ def validate_request(request: dict) -> dict:
     return {"appsyncEndpoint": endpoint, "procedureKey": key, "wakeKey": wake_key, "openaiKeyParameter": parameter or None,
             "timeoutSeconds": None if timeout is None else min(timeout, MAX_TIMEOUT_SECONDS),
             "input": dict(request.get("input") or {}), "publicationId": str(request.get("publicationId") or ""),
-            "tenantId": tenant_id or None, "siteBucket": site_bucket or None, "deployApp": deploy_app or None, "deployBranch": deploy_branch or None, "siteOrigin": site_origin or None, "siteUrls": site_urls or None,
+            "tenantId": tenant_id or None, "policyOwner": policy_owner or None, "siteBucket": site_bucket or None, "deployApp": deploy_app or None, "deployBranch": deploy_branch or None, "siteOrigin": site_origin or None, "siteUrls": site_urls or None,
             "actorLabel": str(request.get("actorLabel") or "Papyrus procedure runner"),
             "trigger": request.get("trigger") if isinstance(request.get("trigger"), dict) else None,
             **({"settle": run_settle.EXPIRED} if settle_of(request) else {})}
@@ -266,9 +274,9 @@ def usage_record(outcome: dict) -> tuple[dict | None, float | None]:
 
 def spend_of(request: dict, decision, usage: dict | None, cost_usd: float | None) -> dict | None:
     """What the ledger needs to count this run (``unusual_cost.spend_for_run``). None when the run made no model call or names no site."""
-    if not usage or not request.get("tenantId"):
+    if not usage or not policy_owner_of(request):
         return None
-    return unusual_cost.spend_for_run(tenant_id=request["tenantId"], responsibility=decision.responsibility,
+    return unusual_cost.spend_for_run(tenant_id=policy_owner_of(request), responsibility=decision.responsibility,
                                       document=decision.state.document if decision.state is not None else {}, cost_usd=cost_usd,
                                       calls=usage.get("calls") or 0, unpriced_calls=usage.get("unpricedCalls", 0))
 
@@ -343,9 +351,9 @@ def stop_for_answer(client, run_id: str, request: dict, decision, answer: review
 def policy_for(request: dict, client, s3: Callable[[], Any]) -> Gate:
     """The gate that reads this request's site policy. A request that does not say where the policy is gets the gate that refuses it: the run
     record is made first, and the refusal is recorded on it (`no_site_policy`), so the automation's run list shows it."""
-    if not (request.get("tenantId") and request.get("siteBucket")):
+    if not (policy_owner_of(request) and request.get("siteBucket")):
         return UnlocatedPolicy()   # the run is refused and recorded as a failed run, not raised before it has a record
-    return PolicyGate.for_site(client, s3=s3(), bucket=request["siteBucket"], tenant_id=request["tenantId"])
+    return PolicyGate.for_site(client, s3=s3(), bucket=request["siteBucket"], tenant_id=policy_owner_of(request))
 
 
 def handoff_of(request: dict) -> dict[str, str] | None:
@@ -568,7 +576,7 @@ def child_environment(request: dict, openai_api_key: str | None) -> dict:
         environment["OPENAI_API_KEY"] = openai_api_key
     # Where the site's own store is, for a procedure that reads a site document (the announce agent reads the lists' settings). Never inherited from the runner's own process.
     environment.pop("PAPYRUS_SITE_BUCKET", None)   # the tenant id above is the request's own or absent; the bucket only goes with a tenant
-    if request.get("tenantId") and request.get("siteBucket"):
+    if policy_owner_of(request) and request.get("siteBucket"):
         environment["PAPYRUS_SITE_BUCKET"] = request["siteBucket"]
     # The site's public address, for a procedure that links to a Story (the announce agent's X post). Only a plain https origin is passed on.
     # The site's broadcast function, for a procedure that posts to X (the announce agent): named after the publication, which is the notifications plugin's site id.

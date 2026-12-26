@@ -902,7 +902,10 @@ def site_publication_from_environment(environment: Mapping[str, str]) -> dict[st
              "tenantId": environment.get("PAPYRUS_TENANT_ID"), "siteBucket": environment.get("PAPYRUS_SITE_BUCKET") or storage_bucket_from_amplify_outputs(),
              "openaiKeyParameter": environment.get("PAPYRUS_OPENAI_KEY_PARAMETER"),
              "deployApp": environment.get("PAPYRUS_CMS_AMPLIFY_APP_ID") or environment.get("AWS_APP_ID"), "deployBranch": environment.get("PAPYRUS_CMS_BRANCH") or environment.get("AWS_BRANCH")}
-    return {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
+    named = {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
+    if "tenantId" not in named and "publicationId" in named:
+        named["policyOwner"] = named["publicationId"]
+    return named
 
 
 def run_now_for_the_site_itself(automation: dict[str, Any], *, invoke, actor: str, supplied_input: Any = None, site_endpoint: str | None = None, now: str | None = None,
@@ -915,7 +918,9 @@ def run_now_for_the_site_itself(automation: dict[str, Any], *, invoke, actor: st
     if not automation["enabled"]:
         raise AutomationError("this automation is disabled; enable it before running it.")
     site = site_publication_from_environment(os.environ)
-    unnamed = [name for name in ("publicationId", "appsyncEndpoint", "tenantId", "siteBucket") if not site.get(name)]
+    unnamed = [name for name in ("publicationId", "appsyncEndpoint", "siteBucket") if not site.get(name)]
+    if not site.get("tenantId") and not site.get("policyOwner"):
+        unnamed.insert(2, "tenantId")
     if unnamed:
         raise AutomationError(f"the site's deploy does not name {', '.join(unnamed)}, so the runner would refuse the run; give the router publication of a monitor with "
                               "papyrus procedures update-automation <id> --monitor <monitor> --publication <publication>.")

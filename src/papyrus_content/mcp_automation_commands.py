@@ -397,9 +397,12 @@ class StaffAutomationCommands:
             if not dimension or not value:
                 raise tools.InvalidArgument("--scope takes DIMENSION=VALUE, for example --scope channel=linkedin.", field="scope")
             named[dimension] = value
-        tenant_id = getattr(self.client, "tenant_id", None)
+        from .site_tenancy import policy_owner_of_client
+
+        tenant_id = policy_owner_of_client(self.client)
         if not tenant_id:
-            raise tools.InvalidArgument("The site's tenant is not known, so the policy of one site cannot be named. On the command line, pass --site or sign in to the site.")
+            raise tools.InvalidArgument("The site's tenant is not known, and the site's runtime record names no policy owner for it, so the policy of one site cannot be named. "
+                                        "On the command line, pass --site or sign in to the site; a site with no tenant needs its deploy to have written its record.")
         try:
             policy = definitions_cli._policy_store_for_site(self.client)
         except ValueError as error:   # the command line does not know the site's bucket: the message says how to sign in

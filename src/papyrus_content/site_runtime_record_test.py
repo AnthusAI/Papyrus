@@ -9,8 +9,8 @@ from papyrus_content.site_runtime_record_fakes import ParameterStore, records_of
 
 SITE = "distinctive"
 RECORD = site_record(SITE)
-OTHER = {"appsyncEndpoint": "https://other.appsync-api.us-east-1.amazonaws.com/graphql", "tenantId": "other", "siteBucket": "other-bucket", "openaiKeyParameter": "/other/key"}
-CARRIED = {name: RECORD[name] for name in records.SITE_FIELDS}
+OTHER = {"appsyncEndpoint": "https://other.appsync-api.us-east-1.amazonaws.com/graphql", "tenantId": "other", "policyOwner": "other", "siteBucket": "other-bucket", "openaiKeyParameter": "/other/key"}
+CARRIED = {name: RECORD[name] for name in records.SITE_FIELDS if RECORD[name] is not None}
 FACTS = {**CARRIED, records.PROVIDER_KEYS: {}}
 BACKEND = {"site": SITE, "openaiKeyParameter": "/papyrus/shipped/openai-api-key", "providerKeyParameters": {"openai": "/amplify/shared/app/OPENAI_API_KEY"}}
 
@@ -178,3 +178,26 @@ def test_the_wrong_brand_or_endpoint_or_an_incomplete_deploy_writes_no_record():
         records.record_of_deploy(SITE, FACTS, publications=[OTHER])
     with pytest.raises(records.SiteRecordError, match="does not name appsyncEndpoint, siteBucket"):
         records.record_of_deploy(SITE, {})
+
+
+def test_the_deploy_of_a_site_with_no_tenant_writes_itself_as_the_policy_owner_and_one_with_a_tenant_writes_none():
+    facts = {**FACTS, "tenantId": None}
+    untenanted, _ = records.record_of_deploy(SITE, facts)
+    tenanted, _ = records.record_of_deploy(SITE, FACTS)
+    assert untenanted["tenantId"] is None and untenanted["policyOwner"] == SITE
+    assert tenanted["policyOwner"] is None and tenanted["tenantId"] == SITE
+
+
+def test_a_record_that_names_an_owner_beside_a_tenant_or_another_site_is_refused():
+    with pytest.raises(records.SiteRecordError, match="policyOwner"):
+        records.checked_record(SITE, {**RECORD, "policyOwner": SITE})
+    with pytest.raises(records.SiteRecordError, match="policyOwner"):
+        records.checked_record(SITE, {**RECORD, "tenantId": None, "policyOwner": "other"})
+
+
+def test_a_wake_cannot_claim_the_policy_of_another_site_than_its_record_names():
+    record = {**RECORD, "tenantId": None, "policyOwner": SITE}
+    store = records_of(record)
+    assert store.request_at_its_site({"publicationId": SITE}, SITE)["policyOwner"] == SITE
+    with pytest.raises(WakeSiteRejected):
+        store.request_at_its_site({"publicationId": SITE, "policyOwner": "other"}, SITE)

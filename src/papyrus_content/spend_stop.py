@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
 from . import run_outcomes
+from .policy_location import policy_owner_of
 from .tenancy import rows_for_tenant
 
 WAITING = "waiting"
@@ -160,7 +161,7 @@ class SpendStop:
             **run_outcomes.run_subject(trigger), **decision.run_fields(), "resultSummary": stop.reason[:MAX_SUMMARY_CHARACTERS],
             "waitingFor": WAITING_FOR, "dueAt": stop.due_at, "wake": json.dumps(wake, sort_keys=True, default=str)})
         timer_wake = {**wake, "trigger": {**wake["trigger"], "waitingFor": WAITING_FOR, "dueAt": stop.due_at}}
-        self.timers(request).wake_again_at(TIMER_RECORD_KIND, timer_record_id(str(request.get("tenantId")), stop.due_at), timer_wake, due_at=stop.due_at)
+        self.timers(request).wake_again_at(TIMER_RECORD_KIND, timer_record_id(str(policy_owner_of(request)), stop.due_at), timer_wake, due_at=stop.due_at)
         flag = raise_cycle_flag(client, stop, site=str(request.get("publicationId") or ""))
         print(json.dumps({"spendStop": "waiting", "tenantId": request.get("tenantId"), "runId": run_id, "wakeKey": request.get("wakeKey"), "dueAt": stop.due_at}))
         return {"runId": run_id, "procedureKey": request["procedureKey"], "wakeKey": request["wakeKey"], "waiting": True, "runStatus": WAITING,
