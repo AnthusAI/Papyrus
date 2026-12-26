@@ -63,6 +63,13 @@ def learned_rules_propose(client: Any, arguments: dict, caller: Caller, store: L
     return Outcome(shown(rules), _publication(client))
 
 
+def connected_account_id(client: Any) -> str:
+    """The id of the X account the site has connected, from the connection's status (``Functions.status``), as ``budget show`` reads it: the settings document names no account."""
+    from .handlers import Functions
+
+    return str(Functions(client).status().get("accountId") or "")
+
+
 def learned_rules_learn(client: Any, arguments: dict, caller: Caller, store: LearnedRulesStore, *, llm: Any = None, deliveries: Any = None, account_id: str | None = None) -> Outcome:
     """Run the learner now for one channel: read the examples people recorded and the posts they approved unchanged, and propose the rules they teach. It only proposes."""
     from . import learned_examples, rule_learner
@@ -74,9 +81,7 @@ def learned_rules_learn(client: Any, arguments: dict, caller: Caller, store: Lea
         raise ImageOperationError("invalid_input", f"The learner reads the account of {channel!r}: only x has Deliveries to learn from today.")
     deliveries = deliveries or Deliveries(client)
     if account_id is None:
-        from .handlers import Functions
-
-        account_id = str(Functions(client).read().get("accountId") or "")
+        account_id = connected_account_id(client)
     if not account_id:
         raise ImageOperationError("constraint_conflict", "The site has no X account connected, so there are no approved posts to test a rule against.")
     if llm is None:
@@ -106,9 +111,7 @@ def learned_list(client: Any, arguments: dict, caller: Caller, store: LearnedRul
         raise ImageOperationError("invalid_input", f"Health reads the account of {channel!r}: only x has Deliveries to read today.")
     deliveries = deliveries or Deliveries(client)
     if account_id is None:
-        from .handlers import Functions
-
-        account_id = str(Functions(client).read().get("accountId") or "")
+        account_id = connected_account_id(client)
     if not account_id:
         raise ImageOperationError("constraint_conflict", "The site has no X account connected, so there are no drafts to read the health of.")
     answer = learned_overview.overview(deliveries, store.read(_tenant(client)).rules, channel=channel, kind=kind, account_id=account_id, reason_of=Examples(deliveries).reason_of)

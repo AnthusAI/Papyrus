@@ -1,9 +1,9 @@
 import { generateClient } from "aws-amplify/data";
 import type { Schema } from "../amplify/data/resource";
-import { setStoryStep } from "../lib/content-actions-client";
+import { copyEditFlags, dismissFinding, setStoryStep } from "../lib/content-actions-client";
 import { isLocalPreviewEnabled } from "../lib/local-preview";
-import { addLocalPreviewStoryStepNote, createLocalPreviewStoryChecklist, setLocalPreviewStoryStep } from "../lib/local-preview-seed";
-import { storyStepsFromItems, type StoryStepRecord, type StoryStepState, type SubTaskItemRecord } from "../lib/story-checklist";
+import { addLocalPreviewStoryStepNote, createLocalPreviewStoryChecklist, dismissLocalPreviewFlag, localPreviewCopyEditFlags, setLocalPreviewStoryStep } from "../lib/local-preview-seed";
+import { storyStepsFromItems, type CopyEditFlagsResult, type StoryStepRecord, type StoryStepState, type SubTaskItemRecord } from "../lib/story-checklist";
 import { configureAmplifyClient } from "./amplify-client-provider";
 
 const STEPS_BY_PARENT_QUERY = `
@@ -44,4 +44,16 @@ export async function saveStoryChecklistStep(lineageId: string, stepKey: string,
 export async function addStoryChecklistNote(lineageId: string, stepKey: string, text: string): Promise<void> {
   if (isLocalPreviewEnabled()) { addLocalPreviewStoryStepNote(lineageId, stepKey, text); return; }
   await setStoryStep({ lineageId, stepKey, note: text.trim() });
+}
+
+/** The flags the copy-edit step waits on, read from the Story's working version: the open ones and the dismissed ones with their reason. */
+export async function loadCopyEditFlags(lineageId: string): Promise<CopyEditFlagsResult> {
+  if (isLocalPreviewEnabled()) return localPreviewCopyEditFlags(lineageId);
+  return copyEditFlags(lineageId);
+}
+
+/** Dismisses one flag with a reason, as the signed-in person: the server runs what `papyrus guidelines findings dismiss` runs, and brings the checklist up to date. */
+export async function dismissCopyEditFlag(versionId: string, lineageId: string, findingId: string, reason: string): Promise<void> {
+  if (isLocalPreviewEnabled()) { dismissLocalPreviewFlag(lineageId, findingId, reason); return; }
+  await dismissFinding({ itemId: versionId, findingId, reason: reason.trim() });
 }

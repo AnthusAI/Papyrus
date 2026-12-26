@@ -17,6 +17,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from .. import model_usage
+
 DEFAULT_MODEL = "gpt-6-luna"
 RESPONSES_URL = "https://api.openai.com/v1/responses"
 MINIMUM_CITATIONS = 2
@@ -208,7 +210,9 @@ def openai_transport(api_key: str) -> Transport:
             request = urllib.request.Request(url, data=body, headers={**headers, "Authorization": f"Bearer {api_key}"}, method="POST")
             try:
                 with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:  # noqa: S310 - fixed https URL
-                    return json.loads(response.read().decode("utf-8"))
+                    answer = json.loads(response.read().decode("utf-8"))
+                model_usage.record_response(answer, agent="responses", model=str(payload.get("model") or "unknown"))
+                return answer
             except urllib.error.HTTPError as error:
                 detail = error.read().decode("utf-8", errors="replace")[:300]
                 last = SynthesisError(f"The model service answered {error.code}: {detail}")

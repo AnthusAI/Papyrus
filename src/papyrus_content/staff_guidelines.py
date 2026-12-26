@@ -156,6 +156,19 @@ class StaffGuidelineCommands(_Operations):
         except ValueError as error:
             raise _errors().InvalidArgument(str(error), field="itemId") from error
 
+    def guideline_dismiss_finding(self, principal, *, itemId: str, findingId: str, reason: str) -> dict:
+        from datetime import datetime, timezone
+
+        from .finding_dismissals import UnknownVersion, dismiss_on_version
+
+        try:
+            return dismiss_on_version(self.client, itemId, finding_id=findingId, reason=reason, by=principal.subject, kind="agent" if principal.is_agent else "person",
+                                      at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
+        except UnknownVersion as error:
+            raise _errors().InvalidArgument(str(error), field="itemId") from error
+        except ValueError as error:
+            raise _errors().InvalidArgument(str(error), field="findingId") from error
+
     def guideline_list_languages(self, principal) -> dict:
         from .editorial_checks import settings_from
         from .editorial_commands import settings_revision

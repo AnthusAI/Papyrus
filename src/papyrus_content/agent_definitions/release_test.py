@@ -17,6 +17,9 @@ class Site:
     def list_tenant_rows(self, model, fields):
         return list(self.rows.values())
 
+    def list_row_owners(self, model, **ignored):
+        return [{"id": row["id"], "tenantId": row.get("tenantId")} for row in self.rows.values()]
+
     def get_record(self, model, record_id):
         return self.rows.get(record_id)
 
@@ -107,8 +110,19 @@ def test_registered_schedules_skip_retired_and_unscheduled():
     assert list(registered_schedules([live, retired, changes_only, {"id": "d"}])) == ["a"]
 
 
+def test_an_automation_that_carries_a_tenant_id_on_a_site_with_no_tenant_stops_the_apply_and_does_not_name_the_backfill(core, tmp_path):
+    site = Site()
+    site.list_tenant_rows = lambda model, fields: []   # the untenanted read lists only rows with no tenantId: this one carries one
+    site.rows["rate"] = {"id": "rate", "tenantId": "anth-us"}
+    code, body = run([], site, core, tmp_path)
+    message = body["error"]["message"]
+    assert code == 2 and "rate" in message and "carries a tenantId" in message and "this site has no tenant" in message
+    assert "clear-tenant-id" in message and "delete the row" in message and "backfill-tenant-id" not in message and site.writes == 0
+
+
 def test_an_automation_that_exists_without_a_tenant_id_stops_the_apply_and_names_the_backfill(core, tmp_path):
     site = Site()
+    site.tenant_id = "alpha"
     site.list_tenant_rows = lambda model, fields: []   # the tenantId index lists nothing: the row carries no tenantId
     site.rows["rate"] = {"id": "rate"}
     code, body = run([], site, core, tmp_path)
@@ -163,7 +177,7 @@ def test_listeners_on_an_untenanted_site_write_no_index_and_do_not_stop_the_buil
     code = cli.listeners_command(["--core", str(core), "--root", str(tmp_path)], out, client_factory=lambda: Site(), site_store_factory=stores.append)
     envelope = json.loads(out.getvalue())
     assert code == 0 and envelope["result"] == {"action": "skipped", "index": None} and stores == []
-    assert "tenanted site" in envelope["warnings"][0]
+    assert "no tenant" in envelope["warnings"][0] and "woken by a schedule (the cleanup agent) are not affected" in envelope["warnings"][0]
 
 
 def test_an_untenanted_site_has_no_periodic_lists_and_reads_no_site_store():

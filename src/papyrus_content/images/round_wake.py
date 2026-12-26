@@ -24,6 +24,8 @@ from .candidate_store import ItemCandidateStore
 from .generation import Generation
 from .handlers import ImageOperationError
 from .providers import OpenAIProvider
+from .round_budget import RoundBudget
+from ..spend_ledger import SpendError
 
 IMAGE_ROUND = "imageRound"
 PROCEDURE_KEY = "image-round"   # names the wake's owner and its queue group; no procedure of this key is registered or run
@@ -127,8 +129,9 @@ def validate(request: dict) -> dict:
 
 
 def make_the_round(round_id: str, provider: str, *, client: Any, api_key: Callable[[], str], seconds_available: float, make_store: Callable[[Any], Any] | None = None,
-                   sleep: Callable[[float], None] = time.sleep, post=None) -> dict:
-    """Find the round (the catalog's indexes lag a moment behind the write) and make its pictures. Returns what became of each picture."""
+                   sleep: Callable[[float], None] = time.sleep, post=None, budget: RoundBudget | None = None) -> dict:
+    """Find the round (the catalog's indexes lag a moment behind the write) and make its pictures, when the site's AI budget has room for them. Returns what became
+    of each picture. ``run_wake`` always gives a ``budget``; a round is counted however its making ended, and by the second delivery when the first one died."""
     store = (make_store or ItemCandidateStore)(client)
     generation = Generation(client, store, {provider: PROVIDERS[provider](api_key, post)})
     for attempt in range(FIND_ATTEMPTS):
@@ -137,7 +140,16 @@ def make_the_round(round_id: str, provider: str, *, client: Any, api_key: Callab
         if attempt + 1 == FIND_ATTEMPTS:
             raise RoundNotMade(f"image round {round_id} was not found on this site")
         sleep(FIND_PAUSE_SECONDS)
-    generation.make_round(round_id, seconds_available=seconds_available)
+    waiting = [row for row in store.candidates_of(round_id) if row["status"] == "running" and not row.get("startedAt")]
+    refusal = budget.refusal(round_id, len(waiting)) if budget is not None and waiting else None
+    if refusal:
+        generation.refuse_round(round_id, "spend_ceiling_exceeded", refusal)
+    try:
+        generation.make_round(round_id, seconds_available=seconds_available)
+    finally:
+        made = store.candidates_of(round_id) if budget is not None else []
+        if budget is not None and (not refusal or any(row.get("startedAt") for row in made)):
+            budget.count(round_id, made)
     return {"roundId": round_id, "candidates": [{"id": row["id"], "status": row["status"], **({"error": row["error"]["code"]} if row.get("error") else {})}
                                                 for row in store.candidates_of(round_id)]}
 
@@ -157,11 +169,13 @@ def run_wake(request: dict, event: Any, context: Any) -> dict:
         os.environ[TENANT_ID_ENVIRONMENT_VARIABLE] = checked["tenantId"]
     remaining = context.get_remaining_time_in_millis() / 1000 if hasattr(context, "get_remaining_time_in_millis") else 840
     try:
-        result = make_the_round(checked["roundId"], checked["provider"], client=PapyrusGraphQLAuthoringClient(), api_key=lambda: key, seconds_available=remaining)
+        client, table_name = PapyrusGraphQLAuthoringClient(), os.environ.get("TRIGGER_TABLE_NAME")
+        budget = RoundBudget.for_request(request, boto3.resource("dynamodb").Table(table_name) if table_name else None, client, boto3.client("s3"))
+        result = make_the_round(checked["roundId"], checked["provider"], client=client, api_key=lambda: key, seconds_available=remaining, budget=budget)
     except ImageOperationError as error:   # the round's own refusals are already written on its pictures; the runner reports the type only
         print(json.dumps({"imageRound": checked["roundId"], "state": "refused", "code": error.code}))
         return {"imageRound": checked["roundId"], "runStatus": "refused", "error": error.code}
-    except RoundNotMade:
+    except (RoundNotMade, SpendError):   # a round that could not be counted is counted by the second delivery, which makes nothing again
         raise
     except Exception as error:   # make_round has already ended every picture as failed; nothing is left running, and the wake is spent
         print(json.dumps({"imageRound": checked["roundId"], "state": "failed", "error": type(error).__name__}))

@@ -1,0 +1,33 @@
+{
+  "id": "PPY-4551d575-a32f-4aef-a4a6-9544cee76e16",
+  "title": "Copy-edit step closes only when every flag is fixed or dismissed with a reason",
+  "description": "A Post was published with six warnings open because the copy-edit step only blocked on error findings. The step now needs every violation and review finding fixed or dismissed with a reason; papyrus guidelines findings dismiss does it from the CLI and the connector. Reported from Machines on Machines.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "7a15eb55-e998-4f24-933e-a4f4e019b7d1",
+      "author": "home",
+      "text": "Pull requests: AnthusAI/Papyrus#3155 (leave newsletter issues out of the shared-text check; close copy-edit only on resolved flags) and AnthusAI/Papyrus#3157 (the copy-edit flags screen with Dismiss and a reason, stacked on 3155). 3155 merges first, then 3157; both go out in the same release.",
+      "created_at": "2026-12-25T21:31:01.320452Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-25T21:10:04.946544Z",
+  "updated_at": "2026-12-25T21:31:01.376193Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "Sonnet 5.5",
+    "name": "Papyrus project thread"
+  }
+}

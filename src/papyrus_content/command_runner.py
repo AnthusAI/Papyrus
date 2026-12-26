@@ -1052,3 +1052,10 @@ class StaffReads(
 #: reviews list --kind: the three that are a review request's mode; publish-approval and handoff are read from who raised it and from the Assignments.
 KIND_MODES = {"flag": "flag", "soft-review": "soft_review", "hard-gate": "hard_gate"}
 
+
+# --- parity modules: the handlers of verbs moved onto the caller's token are put on the adapter, behind the role gate and with an audit record ---
+from .command_registry import PARITY as _PARITY  # noqa: E402
+from .parity import install_handlers as _install_parity_handlers  # noqa: E402
+
+_install_parity_handlers(StaffReads, _PARITY)
+# --- end parity modules ---

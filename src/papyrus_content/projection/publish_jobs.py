@@ -142,12 +142,33 @@ class PublishJobs:
         """Keep a task that found the site busy: a record in the build queue, found again by whoever lets go of the lease (or by the freshness sweep), which asks
         for the task anew. The same task deferred twice is one record. Returns the record's key."""
         item_id = DEFERRED_TASK_PREFIX + hashlib.sha1(json.dumps(_plain(task), sort_keys=True).encode("utf-8")).hexdigest()[:20]
-        self.request(item_id, None)
+        self.request(item_id, None, queue=False)
         self.table.update_item(
             Key={"publication": self.job_key(item_id)}, UpdateExpression="SET deferredTask = :task",
             ExpressionAttributeValues={":task": json.dumps(_plain(task), sort_keys=True)},
         )
+        self.enqueue(item_id)   # always, and only once the task is recorded: a record that was joined, or taken out before its task was written, would otherwise wait for ever
         return item_id
+
+    def requeue_orphaned_deferred_tasks(self) -> list[str]:
+        """Put back in the queue every deferred task that waits (state queued, task recorded) but is not in it, so the next replay finds it. Reads the table
+        by key prefix: the lock table of one site holds a day of records at most."""
+        from boto3.dynamodb.conditions import Attr
+
+        prefix = self.job_key(DEFERRED_TASK_PREFIX)
+        in_queue = self.queued_items()
+        found: list[str] = []
+        scan: dict[str, Any] = {"FilterExpression": Attr("publication").begins_with(prefix) & Attr("state").eq(QUEUED) & Attr("deferredTask").exists()}
+        while True:
+            page = self.table.scan(**scan)
+            for record in page.get("Items", []):
+                item_id = str(record["publication"])[len(self.job_key("")):]
+                if item_id not in in_queue:
+                    self.enqueue(item_id)
+                    found.append(item_id)
+            if not page.get("LastEvaluatedKey"):
+                return found
+            scan["ExclusiveStartKey"] = page["LastEvaluatedKey"]
 
     def take_deferred_tasks(self) -> list[dict]:
         """Every deferred task, taken out of the queue and marked done: the caller asks for each again."""

@@ -11,6 +11,11 @@
       "aboveInputUsdPerMtok": 0.20,
       "aboveOutputUsdPerMtok": 0.75,
       "source": "LiteLLM model price table (standard tier), read 2026-10-11"
+    },
+    "jev": {
+      "inputUsdPerMtok": 0.042,
+      "outputUsdPerMtok": 0.0,
+      "source": "TypeSafe's published price, the same figure relevance_recording.py uses"
     }
   }
 }

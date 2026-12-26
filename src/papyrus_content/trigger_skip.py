@@ -30,6 +30,14 @@ def find_row(table, monitor_id: str, source_id: str) -> dict[str, Any]:
     return rows[0]
 
 
+def refuse_unless_waiting(row: dict[str, Any], source_id: str) -> None:
+    status = row.get("status")
+    if status == STATUS_SKIPPED:
+        raise SkipRefused(f"the row for {source_id} is already skipped ({row.get('reason')}).")
+    if status not in SKIPPABLE:
+        raise SkipRefused(f"the row for {source_id} is {status}, not waiting: only a {', '.join(SKIPPABLE)} row can be skipped. A run that started ends with its own outcome.")
+
+
 def skip_trigger_row(table, monitor_id: str, source_id: str, reason: str, *, actor: str, provenance: dict | None, now: str, apply: bool,
                      procedure: str | None = None) -> dict[str, Any]:
     reason = (reason or "").strip()
@@ -42,11 +50,8 @@ def skip_trigger_row(table, monitor_id: str, source_id: str, reason: str, *, act
         row = rows[0]
     else:
         row = find_row(table, monitor_id, source_id)
-    status = row.get("status")
-    if status == STATUS_SKIPPED:
-        raise SkipRefused(f"the row for {source_id} is already skipped ({row.get('reason')}).")
-    if status not in SKIPPABLE:
-        raise SkipRefused(f"the row for {source_id} is {status}, not waiting: only a {', '.join(SKIPPABLE)} row can be skipped. A run that started ends with its own outcome.")
+    refuse_unless_waiting(row, source_id)
+    status = row["status"]
     result = {"monitor": monitor_id, "sourceId": source_id, "sk": row["sk"], "from": status, "to": STATUS_SKIPPED, "reason": reason, "skippedBy": actor, "applied": apply}
     if not apply:
         return result

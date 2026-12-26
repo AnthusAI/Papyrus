@@ -14,6 +14,10 @@ changed digest writes the next version). A definition with no record gets one, c
 person would set. A definition that is gone from Git is retired on its record: the record is disabled and marked ``definitionRetiredAt``, it names no
 schedule (``registered_schedules``), and its registered copy and version stay as its history. A definition that comes back clears the mark.
 
+A definition that says its work is free is also approved as free on its record (``agent_policy/free_work.py``), because a definition in Git went through review. A
+site whose API does not take the approval (a person who is not an admin ran this, or the backend is older) keeps the rest of the release, and the entry says
+``freeWork: not approved``: the agent's runs count as paid until an admin approves it.
+
 What this module never does: write the agent policy document (it does not import it), so a deploy cannot set a rung, a pause or a budget and a new agent
 arrives at the rung ``off``; adopt an automation onto a responsibility (adoption is an admin's, ``papyrus procedures adopt``); or switch an
 automation on. Where adopting and applying meet, applying registers the definition on the record and adopting names the responsibility the record fills;
@@ -33,6 +37,7 @@ from ..procedure_registry import registered_kinds
 from . import definition as agent_definition
 from .definition import Definition
 from .registered import digest, register
+from ..agent_policy import free_work
 
 SITE_FOLDER = "papyrus-site-agents"
 ACTOR = "release"
@@ -55,6 +60,7 @@ class Entry:
     digest: str | None
     revive: bool = False        # a changed definition whose record was retired also clears the mark
     applied: bool = False
+    free_work: str | None = None       # a definition whose work is free: approved | not approved | unchanged
     automation_id: str | None = None   # the record it lands on: the one named for the definition, or the automation a person adopted onto its responsibility
 
     @property
@@ -63,7 +69,7 @@ class Entry:
 
     def as_dict(self) -> dict[str, Any]:
         return {"definitionId": self.definition_id, "automationId": self.target, "status": self.status, "version": self.version,
-                "digest": self.digest, "applied": self.applied}
+                "digest": self.digest, "applied": self.applied, **({"freeWork": self.free_work} if self.free_work else {})}
 
 
 def load(site_directory: Path | None, core_directory: Path = agent_definition.CORE_DIRECTORY) -> list[Definition]:
@@ -126,8 +132,13 @@ def plan(client, definitions: list[Definition], procedures: set[str]) -> tuple[l
                 row = rows[adopted[0]]
         if row is None:
             if client.get_record("Automation", item.id) is not None:   # a point read: the row exists, so the tenantId index does not list it
-                problems.append(f"{item.id}: the automation {item.id} exists but carries no tenantId, so the site's tenantId index does not list it, and creating it again would fail. "
-                                "Stamp it first: papyrus content backfill-tenant-id --tenant <the site's tenant id> --models Automation (a dry run unless --apply).")
+                if getattr(client, "tenant_id", None):
+                    problems.append(f"{item.id}: the automation {item.id} exists but carries no tenantId, so this site's tenantId index does not list it, and creating it again would fail. "
+                                    f"Stamp it first: papyrus content backfill-tenant-id --tenant {client.tenant_id} --models Automation (a dry run unless --apply).")
+                else:
+                    problems.append(f"{item.id}: the automation {item.id} exists but carries a tenantId, and this site has no tenant: its deploy lists only rows with none, so it does not list it, "
+                                    "and creating it again would fail. Do not stamp anything and do not delete the row: it keeps its settings, schedule and history. Clear only its tenantId: "
+                                    f"papyrus system content clear-tenant-id --model Automation --ids {item.id} (a dry run unless --apply).")
                 continue
             entries.append(Entry(item.id, "new", 1, digest(item.data)))
             continue
@@ -174,11 +185,21 @@ def apply_release(client, definitions: list[Definition], procedures: set[str], *
             register(client, entry.target, item, actor=ACTOR, apply=True, now=now)
         if entry.revive:
             _mark(client, entry.target, retired=False, now=now)
-        results.append(replace(entry, applied=entry.status != "unchanged"))
+        results.append(replace(entry, applied=entry.status != "unchanged", free_work=_approve_free_work(client, entry.target, item)))
     for row in retiring:
         _mark(client, row["id"], retired=True, now=now)
         results.append(Entry(row["id"], "retired", row.get("definitionVersion"), row.get("definitionDigest"), applied=True))
     return [entry.as_dict() for entry in results]
+
+
+def _approve_free_work(client, automation_id: str, item: Definition) -> str | None:
+    """Approve what Git holds, not what the record holds: a record changed since does not match the approval, and its runs count as paid."""
+    if item.data.get("paid") is not False:
+        return None
+    try:
+        return free_work.approve_definition(client, automation_id, procedure=item.data["procedure"], definition=item.data)
+    except Exception:   # the definitions are applied; an approval the site does not take leaves this agent's runs counted as paid, and the entry says so
+        return "not approved"
 
 
 def _mark(client, automation_id: str, *, retired: bool, now: str | None) -> None:

@@ -4,6 +4,11 @@ import os
 import importlib.util
 from pathlib import Path
 
+from papyrus_content.command_registry import PARITY
+from papyrus_content.hosted_commands import moved_reference_writes
+
+MOVED_PARITY_WORDS = tuple(PARITY.declarations)
+
 spec = importlib.util.spec_from_file_location("mcp_tools_handler", Path(__file__).with_name("handler.py"))
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -120,8 +125,8 @@ def test_tenant_backend_that_declares_one_publication_offers_the_reference_and_u
     names = _tenant_tools(monkeypatch, decisions=True, declared=True)
     assert REFERENCE_COMMANDS <= names
     reference_words = {"references show", "references search", "references list", "references approve", "references reject", "references set-rating",
-                       "references create", "references clear-rating", "references set-section", "references concepts link", "references concepts unlink", "references related link", "references text show"}
-    assert not {name for name in names if name.startswith("references ")} - reference_words
+                       "references create", "references clear-rating", "references set-section", "references concepts link", "references concepts unlink", "references related link", "references text show", "references attach-pdf", "references uploads create"}
+    assert not {name for name in names if name.startswith("references ")} - reference_words - set(MOVED_PARITY_WORDS)
     assert {"assignments list", "assignments show", "reviews list", "reviews show", "reviews answer", "knowledge concepts show", "knowledge concepts search", "stories evidence list"} <= names
     undeclared = _tenant_tools(monkeypatch, decisions=True, declared=False)
     assert not undeclared & {"assignments list", "assignments show", "reviews list", "reviews show", "reviews answer", "knowledge concepts show", "knowledge concepts search", "stories evidence list"}
@@ -129,7 +134,8 @@ def test_tenant_backend_that_declares_one_publication_offers_the_reference_and_u
 
 def test_tenant_backend_that_declares_one_publication_without_the_switch_offers_reference_reads_only(monkeypatch):
     names = {name for name in _tenant_tools(monkeypatch, decisions=False, declared=True) if name.startswith("references ")}
-    assert names == {"references show", "references search", "references list", "references text show"}
+    assert names - set(MOVED_PARITY_WORDS) == {"references show", "references search", "references list", "references text show"}
+    assert not names & moved_reference_writes()
 
 
 def test_tenant_backend_without_the_declaration_offers_no_reference_command(monkeypatch):
@@ -419,7 +425,8 @@ def test_the_rating_commands_are_offered(monkeypatch):
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
     stories = unified_call("papyrus", command="stories --help")["structuredContent"]["result"]["text"]
     assert "rating suggest" in stories and "rating confirm" in stories
-    assert "backfill-reference-links" not in stories and "raise-rating-review" not in stories
+    assert "backfill-reference-links" not in stories
+    assert "raise-rating-review" in stories
 
 
 def test_assignment_create_is_not_offered_on_a_tenant_site(monkeypatch):

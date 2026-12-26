@@ -46,26 +46,6 @@ def store_proof(snapshots: Any, location: str, report: Mapping[str, Any]) -> str
     return location
 
 
-class UsageReportingModel:
-    """The decision model with each request's tokens reported to the run (``model_usage``), so the run record counts what the decisions cost."""
-
-    def __init__(self, model: Any, *, tier: str = "bulk"):
-        self.model, self.tier = model, tier
-
-    @property
-    def model_identity(self) -> str:
-        return self.model.model_identity
-
-    async def classify_many(self, configurations, target, training, **kwargs):
-        from . import model_usage
-
-        answers = await self.model.classify_many(configurations, target, training, **kwargs)
-        used = answers.usage or {}
-        model_usage.record({"agent": "rate_items", "tier": self.tier, "model": answers.model or self.model_identity, "provider": "jev", "promptTokens": int(used.get("input_tokens") or 0),
-                            "completionTokens": int(used.get("output_tokens") or 0), "cachedTokens": int(used.get("cached_input_tokens") or 0)})
-        return answers
-
-
 @dataclass
 class QualityServices:
     """Everything the decision reaches outside itself for. A test replaces each one; nothing reaches the network from inside this module otherwise."""
@@ -135,15 +115,16 @@ class QualityDecider:
         return f"{STARS_BY_LABEL[label]} stars from the quality decision for {story_type} Stories{where}{sure}; {record['text']}."
 
     def _open(self, story_type: str) -> TypeState:
-        from .relevance_cyclotron import decision_model_from_environment, decision_model_identity
+        from .relevance_cyclotron import UsageReportingModel, decision_model_from_environment, decision_model_identity
         
         services = self.services
         plan = quality_plan(tenant_id=services.tenant_id, bucket=services.bucket, story_type=story_type, local_path=os.path.join(services.scratch, safe_id(story_type)), optimizer=False)
-        base = services.model if services.model is not None else decision_model_from_environment(plan)
+        tier = core_definition(RESPONSIBILITY)["tier"]
+        base = UsageReportingModel(services.model, tier=tier, agent="rate_items") if services.model is not None else decision_model_from_environment(plan, tier=tier, agent="rate_items")
         identity = getattr(base, "model_identity", None) if services.model is not None else decision_model_identity(plan)
         record = track_record(read_proof(services.snapshots, proof_uri(plan.s3_prefix)), story_type, model_identity=identity,
                               guidance_hash=guidance_context(services.client, story_type, guidelines=services.guidelines)["contextHash"])
-        contextual = decision_model(UsageReportingModel(base, tier=core_definition(RESPONSIBILITY)["tier"]), services.client, story_type, guidelines=services.guidelines)
+        contextual = decision_model(base, services.client, story_type, guidelines=services.guidelines)
         contextual.verify_context()
         from .story_quality_teach import opened_quality_store
 

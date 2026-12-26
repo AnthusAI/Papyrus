@@ -206,7 +206,7 @@ def test_the_runner_materializes_skills_records_the_run_and_its_output(tmp_path)
 
     assert result == {"runId": "run-1", "procedureKey": REQUEST["procedureKey"], "wakeKey": REQUEST["wakeKey"], "versionId": "version-1",
                       "runStatus": "completed", "outcome": "acted", "outcomeReason": None, "seconds": 42, "error": None, "costUsd": None, "costRecorded": False,
-                      "responsibility": None, "spend": None, "output": {"title": "Wemby"}}
+                      "responsibility": None, "spend": None, "usageReported": False, "output": {"title": "Wemby"}}
     assert seen["skill"] == "# Example" and "Procedure {" in seen["source"] and seen["timeout"] == 840
     assert json.loads(client.started[0]["input"])["__papyrusExecutionMode"] == "external_cli"
     assert client.updates[0]["runStatus"] == "completed" and client.stored_body("run-1")["output"] == {"title": "Wemby"}
@@ -499,9 +499,12 @@ def test_the_runner_never_retries_and_stops_inside_its_lambda_timeout():
     assert {statement["Sid"] for statement in statements} == {
         "Logs", "FailedInvocations", "PublicationOpenAiKeys", "AgentModelKeyParameters", "TriggerOutcomes", "StageTriggerRows", "SiteDeployJobsRead",
         "ReadWakeQueues", "PutWakes", "PublicationNewsrooms", "SiteAgentPolicyBody", "SpendLedger", "ContinuationTimers", "PassSchedulerRole", "SiteBroadcastFunctions",
-        "AgentRuntimeLogs", "AgentRuntimeSwitch", "RunWakesOnTheAgentRuntime", "SiteCyclotronStore", "ListSiteCyclotronStore", "SiteListsDocument", "WakeDeadLetterQueuesRead"}
+        "AgentRuntimeLogs", "AgentRuntimeSwitch", "RunWakesOnTheAgentRuntime", "SiteCyclotronStore", "ListSiteCyclotronStore", "SiteListsDocument", "WakeDeadLetterQueuesRead",
+        "SiteRuntimeRecords"}
     assert all("*" != statement["Resource"] for statement in statements)
     by_sid = {statement["Sid"]: statement for statement in statements}
+    site_records = by_sid["SiteRuntimeRecords"]   # where each site is, written by its own deploy: read only
+    assert site_records["Action"] == "ssm:GetParameter" and site_records["Resource"][1].endswith(":parameter/papyrus/sites/*/runtime")
     dead_letters = by_sid["WakeDeadLetterQueuesRead"]   # the hygiene sweep reads how many wakes a site's dead-letter queue holds: no receive, no delete, no send
     assert set(dead_letters["Action"]) == {"sqs:GetQueueUrl", "sqs:GetQueueAttributes"} and dead_letters["Resource"][1].endswith("papyrus-*-agent-wakes-dead-letters.fifo")
     store = by_sid["SiteCyclotronStore"]   # the section agent's site cyclotron: its saved store and approved Section proof, and nothing else in a site's bucket
@@ -514,7 +517,7 @@ def test_the_runner_never_retries_and_stops_inside_its_lambda_timeout():
     assert set(rows["Action"]) == {"dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:Query"}
     assert rows["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["MONITOR#*"]
     ledger = by_sid["SpendLedger"]   # PPY-fa165c: the spend ledger rows of the shared table, and no other key
-    assert set(ledger["Action"]) == {"dynamodb:UpdateItem", "dynamodb:PutItem", "dynamodb:GetItem"}
+    assert set(ledger["Action"]) == {"dynamodb:UpdateItem", "dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:Query"}
     assert ledger["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["SPEND#*"]
     broadcast = by_sid["SiteBroadcastFunctions"]   # each site's X broadcast function, and no other function
     assert broadcast["Action"] == "lambda:InvokeFunction" and broadcast["Resource"][1].endswith(":function:papyrus-notifications-broadcast-*")
@@ -575,7 +578,7 @@ def test_a_run_the_spend_brake_stops_is_recorded_as_nothing_and_never_executed(t
     from papyrus_content.spend_brake import BUDGET_REACHED, Stop
 
     class Brake:
-        def stop_for(self, request, decision):
+        def stop_for(self, request, decision, *, estimate_usd):
             return Stop(BUDGET_REACHED, "The site's budget for this month is reached.")
 
     def never_executed(*arguments, **keywords):
@@ -669,7 +672,7 @@ def test_a_run_above_its_rung_ends_asked_and_the_refusal_is_on_the_run_record(tm
     answers = result["output"]["gate"]["gate"]
     assert [(answer["operation"], answer["answer"], answer["neededRung"]) for answer in answers] == [("stories_save_version", "human_required", "draft")]
     assert result["output"]["gate"]["reviewRequestId"] == "rr-gate-1"
-    assert client.updates[0]["outcomeReason"] == "human_required"
+    assert client.updates[-1]["outcomeReason"] == "human_required"
 
 
 def test_a_run_at_observe_is_the_dry_run_it_is_not_asked_and_its_would_do_is_on_the_run_record(tmp_path, monkeypatch):
@@ -677,7 +680,7 @@ def test_a_run_at_observe_is_the_dry_run_it_is_not_asked_and_its_would_do_is_on_
     assert result["output"]["saved"] is False
     assert result["outcome"] == "acted" and "gate" not in result["output"], "a dry run raises no review request and is not asked"
     assert [(entry["operation"], entry["answer"]) for entry in result["output"]["conduct"]["asked"]] == [("stories_save_version", "would_do")]
-    assert client.updates[0]["outcomeReason"] != "human_required"
+    assert client.updates[-1]["outcomeReason"] != "human_required"
 
 
 def test_a_run_whose_agent_is_off_fails_blocked_and_says_so_on_the_run_record(tmp_path, monkeypatch):

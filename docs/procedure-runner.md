@@ -14,8 +14,6 @@ The runner receives one queue message (below), whose request is:
 ```json
 {
   "publicationId": "distinctive",
-  "appsyncEndpoint": "https://<api>.appsync-api.us-east-1.amazonaws.com/graphql",
-  "openaiKeyParameter": "/amplify/shared/<appId>/OPENAI_API_KEY",
   "procedureKey": "distinctive.ttab.ruling-analysis",
   "input": {"proceeding": "97752244", "opinion_url": "https://.../EXA_26.pdf"},
   "actorLabel": "Papyrus monitor ttab",
@@ -24,6 +22,9 @@ The runner receives one queue message (below), whose request is:
               "automationId": "distinctive.ttab"}
 }
 ```
+
+The site's endpoint, tenant, bucket and key parameter come from [the site's own record](#the-sites-own-record). A message may still carry them, and must
+then agree with the record. Until [release 2](#the-two-releases), a site that has no record yet runs on what its message carries.
 
 `timeoutSeconds` and `trigger.automationId` are present only when an Automation record governs the start
 (`docs/automations.md`); a run started by hand has `trigger.kind` `manual` and a `MANUAL#...` sort key.
@@ -82,8 +83,7 @@ For each request, the runner does these steps:
 7. **Before anything is loaded, the runner reads the site's agent policy** (PPY-c8175e; `agent_policy/run_gate.py`). It reads the
    automation named by the request's trigger and its `responsibility`, then the site's policy document (the live version only: the
    `SiteDocument` row, the live `SiteDocumentVersion` row, and the version's body from S3, all by key), and asks `decide_start`.
-   The request names where the policy is with `tenantId` and `siteBucket`, which the router and Run now copy from the router
-   publication (`tenantId`, `siteBucket`); a request without them is refused and starts nothing. The router's validator refuses a publication that has procedure triggers without them, so a router config file that names a trigger and no policy location fails its tests and its deploy. Run now refuses a publication without them up front, and a wake without them that reaches the runner anyway has its run record made, failed with the reason `no_site_policy` and the automation's id, so the automation's run list shows it (not only the monitoring row).
+   The site's own record says where the policy is (`tenantId`, `siteBucket`), or the message while the site has no record; a request with no tenant is refused and starts nothing. The router's validator refuses a publication that has procedure triggers without them, so a router config file that names a trigger and no policy location fails its tests and its deploy. Run now refuses a publication without them up front, and a wake without them that reaches the runner anyway has its run record made, failed with the reason `no_site_policy` and the automation's id, so the automation's run list shows it (not only the monitoring row).
    * No automation named, or an automation with no `responsibility` (not yet adopted with `papyrus procedures adopt`): the run
      record is finished as `nothing` with the reason `not_adopted`.
    * The responsibility is `off` (including a responsibility the policy does not name, and a site with no policy document) or
@@ -114,7 +114,7 @@ For each request, the runner does these steps:
    outcome (status, outcome, reason, error) is recorded there when it ends.
 
 The runner signs its AppSync calls with its own role. The procedure tools in the child process do the
-same (`PAPYRUS_GRAPHQL_AUTH=iam`). The OpenAI key comes from the publication's Amplify secret in SSM. For a run a change feed starts (the Item change feed, `change-feeds`), the wake names the parameter: the site's `agents.openAiKeyParameter`, put on the feeds as `PAPYRUS_OPENAI_KEY_PARAMETER` ([releasing](releasing.md#the-agents-model-key-the-parameter-a-site-names-ppy-8a374e-ppy-6af46b)). The runner's role may read only the parameters its template names (`AgentModelKeyParameters`); with none named the run has no key and fails closed.
+same (`PAPYRUS_GRAPHQL_AUTH=iam`). The OpenAI key comes from the publication's Amplify secret in SSM. The site's record names the parameter: the site's `agents.openAiKeyParameter` ([releasing](releasing.md#the-agents-model-key-the-parameter-a-site-names-ppy-8a374e-ppy-6af46b)). The runner's role may read only the parameters its template names (`AgentModelKeyParameters`); with none named the run has no key and fails closed.
 The runner keeps no state of its own. A failure never starts a second run: the wake key's run record is created once,
 and a second delivery of the same wake only finds it (`duplicate`).
 
@@ -142,7 +142,7 @@ A write made outside any `writing_for` block is refused (`UngatedWrite`): nothin
 | The Story tools of `tactus_tools` | the tool's own (`STORY_WRITE_OPERATIONS`), and `stories_set_stage` when it is given a stage |
 | Table operations run with a gate run (rating, handoffs, pictures) | the operation itself |
 | The announce agent | `announcements_compose`, `announcements_deliver` (from the rung `prepare`) |
-| The newsletter assembler | `announcements_assemble_issue` (from the rung `prepare`) |
+| The newsletter assembler | `announcements_assemble_issue` (from the rung `draft`) |
 | The section agent | `references_section_assign` |
 | The engine's move of a Story after a stage run (`finish_story_stage_run`) | `stories_save_version` for the bot's label, `stories_set_stage` for the move and its hop; the answers are printed as `doorWrites` and the run's own `gate` answer stays on the result |
 
@@ -172,6 +172,74 @@ leaves out and its second deploy adds. The procedure runner is the queue's consu
 **What the runner does with a message.** It returns (the queue then deletes the message) only when the wake's run record exists: finished, refused
 (`not_runnable`, `policy_unreadable`, `no_site_policy`), skipped by the policy, or the record of an earlier delivery of the same wake. If the message is not a well-formed wake, or no
 record could be made (the site refused the start, or the runner died first), it raises, so the message stays and the queue delivers it again.
+
+**The queue says which site a wake is for.** The runner serves every site in the account, so it does not take the site from the message alone. It reads the
+queue's ARN from the record (`eventSourceARN`, set by SQS), takes `<site>` from the queue name `papyrus-<site>-agent-wakes.fifo`, and compares it with the
+request's `publicationId` in the form queue names use. If they differ, or the record names no wake queue, the runner logs a failed outcome with the reason
+`wake_site_rejected`, makes no run record, runs nothing and raises, so the message goes to the dead-letter queue and its alarm. The trigger row is marked failed
+only when it belongs to the queue's own site. The endpoint, tenant, bucket and key parameter are checked against the site's own record (next section).
+
+## The site's own record
+
+Each site has one SSM parameter, `/papyrus/sites/<site>/runtime` (type `String`; `<site>` as in the queue's name), that says where the site is
+(`src/papyrus_content/site_runtime_record.py`). It holds names and addresses, never a key:
+
+```json
+{"version": 1, "site": "distinctive", "appsyncEndpoint": "https://<api>.appsync-api.us-east-1.amazonaws.com/graphql", "tenantId": "distinctive",
+ "siteBucket": "<media bucket>", "openaiKeyParameter": "/amplify/shared/<appId>/OPENAI_API_KEY", "providerKeyParameters": {"openai": "/amplify/shared/<appId>/OPENAI_API_KEY"}}
+```
+
+* **The deploy writes it.** `papyrus procedures sync-schedules`, which every site's production build runs, writes the record before it reconciles the schedules, and
+  writes nothing when it is unchanged. The endpoint and bucket are the build's own. The key parameters are `agents.openAiKeyParameter` and the image provider's key, which
+  the backend puts in `amplify_outputs.json` (`custom.agentRuntime`). A tenant or model key the build does not name is taken from the site's router publication. The step stops when
+  the backend or the router publication is another site's, and refuses to take a tenant or key out of the record where the backend's output is missing. `--dry-run` and `--check` report a difference.
+* **The runner reads it** for the site the queue's ARN names, and keeps it for a minute in the container. When the record is malformed or cannot be read, the
+  wake is refused with `wake_site_rejected`, as above: nothing runs and the message goes to the dead-letter queue after its second delivery. A site with no record is the subject of
+  [the two releases](#the-two-releases).
+* **A message that still carries** `appsyncEndpoint`, `tenantId`, `siteBucket`, `openaiKeyParameter` or `providerKeyParameter` runs only if each equals the record
+  (compared again with a fresh read first); otherwise it is refused in the same way. So a router publication must name the same key parameter as the record; the deploy step warns when one does not.
+* `siteOrigin`, `siteUrls`, `deployApp` and `deployBranch` still come from the message.
+
+**The two grants (IAM).** Neither has a condition; the resource is the limit.
+
+| Who | Where | Action | Resource |
+| --- | --- | --- | --- |
+| The site's build role (`cms.buildRole: "scoped"`) | `WriteThisSitesRuntimeRecord`, `infra/amplify-app-shell/lib/build-role.ts` | `ssm:PutParameter`, and `ssm:GetParameter` to compare first | `arn:<partition>:ssm:<region>:<account>:parameter/papyrus/sites/<brand>/runtime` |
+| The runner's role (the Lambda and the AgentCore runtime) | `SiteRuntimeRecords`, `infra/procedures/papyrus-procedure-runner.yaml` | `ssm:GetParameter` | `arn:<partition>:ssm:<region>:<account>:parameter/papyrus/sites/*/runtime` |
+
+A build role that is still `administrator` already holds both actions on every parameter, so there the record is only as separate as that role is.
+
+### The two releases
+
+One constant, `SITE_RECORD_REQUIRED` in `src/papyrus_content/site_runtime_record.py`, says what the runner does with a wake of a site that has no record.
+
+| Release | `SITE_RECORD_REQUIRED` | A site with a record | A site with no record |
+| --- | --- | --- | --- |
+| 1 (now) | `False` | The record is used; a message that disagrees is refused | Runs as before, on the endpoint, tenant, bucket and key parameter of its message, and the runner logs a warning |
+| 2 | `True` | The same | Refused with `wake_site_rejected`; nothing runs |
+
+In both, the queue must be the declared site's own, and a record that is malformed or cannot be read refuses the wake. Until a site has its record, its endpoint, tenant, bucket and key
+parameter are as trustworthy as whoever may put a message on its queue, so release 2 is what closes that gap for every site.
+
+The warning is one JSON line in the runner's log (`/aws/lambda/papyrus-procedure-runner`, and the AgentCore runtime's own log for a switched site) with `"level": "WARNING"`,
+`"warning": "site_record_missing"`, the `site` and the missing `parameter`.
+
+**Seeding the records (between the two releases).**
+
+1. Release 1 updates the runner stack, which gives the runner's role its read grant with the code that uses it.
+2. For each site whose build role is `scoped`, update its app-shell stack before the first build on release 1, so the build may write the record. Without the grant the build's
+   `sync-schedules` step fails.
+3. Bump each site to release 1. Its production build writes the record. For a site that is not bumped yet, an operator runs release 1's
+   `papyrus procedures sync-schedules --brand <brand>` as the site's operator from the site's checkout, first with `--dry-run`. This also reconciles the site's schedules, as its build does.
+4. Resolve every warning the step prints. From the moment a site has a record, a router publication that names another key parameter has its wakes refused.
+5. Check that each site has its record: `aws ssm get-parameter --name /papyrus/sites/<site>/runtime`. Then watch the runner's log until no `site_record_missing` line has appeared
+   for as long as the least frequent agent takes to run. A quiet site logs nothing, so the log alone does not prove that every site is seeded.
+
+**Release 2.** Set `SITE_RECORD_REQUIRED = True` and change `test_this_release_does_not_require_a_record` to expect it. Tests cover both values already. To go back, set it to `False`.
+
+**Run now on a site-wide agent** (one that names no monitor) keeps sending the site's model key parameter (`openaiKeyParameter`, from `PAPYRUS_OPENAI_KEY_PARAMETER`) in release 1, so a site that has
+no record yet still has a model key and the runner logs `site_record_missing` and runs as before. A site with a record accepts it only when it equals the record's; one that differs is refused. Release 2 may stop sending it,
+because the record then always has it.
 
 **Settling an interrupted run (slice A3, `run_settle.py`).** On the message's second delivery (`ApproximateReceiveCount` 2) the runner finds its wake's run record already there. A
 record still `started` with no outcome is a run whose first attempt died. If the wake's trigger carries `safeToRepeat: true` (copied from the agent definition by the change feed), the runner runs it once more under the same key,
@@ -358,6 +426,13 @@ papyrus procedures register --file procedures/ttab_ruling_analysis.tac --key dis
 
 Use `--dry-run --json` there to see the schema and skill files without writing anything.
 
+The hosted tools run the same command for the site's admin, with the file sent as `fileText`. They carry no Tactus, so they send the source to
+this Lambda under its `check` alias, where it checks a procedure's source in a separate process, with no credentials and no network, never runs
+the procedure, and answers no wake. The runner decides this from the ARN it was invoked by, never from the message. The tools function's role may
+invoke that alias and nothing else of the runner. Where the alias does not exist yet, the command says the check could not be made and registers
+nothing. A procedure whose agents name skill folders is registered from the
+command line, in the checkout that holds them.
+
 ## Starting a procedure from a monitor
 
 A router publication may list `procedureTriggers` (`CONFIG#router`; see `docs/monitoring-cloud.md`):
@@ -414,8 +489,22 @@ stored on that row.
 Spend is checked before a run, not only counted after it (`src/papyrus_content/spend_brake.py`). After the site's policy says a run may start and before anything is loaded, the runner asks the spend ledger. A run is refused, recorded as `nothing` with a reason code, and never executed when:
 
 * `halted`: a halt row is set for every site or for this site. This is the kill switch. Set it with `spend_ledger.set_halt(table, tenant_id=None | "<site>", reason=..., by=...)` or by putting an item with `pk = SPEND#HALT#ALL` (or `SPEND#HALT#<site>`), `sk = HALT` and a `reason` into the monitoring table; delete the item (`spend_ledger.clear_halt`) to start runs again.
-* `budget_reached`: the ledger's `ai` total for the site's current cycle is at or over `site.budget.amountUsd` in the agent policy. A site with no budget gets $10 a month (owner decision 2026-11-22) (`PROCEDURE_RUNNER_DEFAULT_BUDGET_USD` changes the default), so no site is unlimited. Only paid work reads the budget: a run whose registered definition says `paid: false` starts at the budget (a run with no registered definition counts as paid). A paid wake at the budget is not recorded as `nothing`: it waits (below).
+* `budget_reached`: the ledger's `ai` total for the site's current cycle and what is set aside for work under way are at `site.budget.amountUsd` in the agent policy, or would go over it with this job's estimate ([the spend ledger](spend-ledger.md)). A site with no budget gets $10 a month (owner decision 2026-11-22) (`PROCEDURE_RUNNER_DEFAULT_BUDGET_USD` changes the default), so no site is unlimited. Only paid work reads the budget: a run whose registered definition says `paid: false`, confirmed as below, starts at the budget (any other run counts as paid). `papyrus images generate` queues a round that comes under the same budget: a round with no room is not made, and each of its pictures says why. A paid wake at the budget is not recorded as `nothing`: it waits (below).
 * `spend_unreadable`: the ledger cannot be read or the runner has no table. The brake fails closed.
+
+### Free work is confirmed
+
+`paid: false` counts when the engine ships the definition that way (`hygiene`, `announce`) or when `Automation.freeWorkApproval` matches the row's procedure and definition. Admins and the deploy write that field: `apply-definitions` approves the free definitions a site keeps in Git, and an admin approves another with the command below. A changed procedure or definition needs a new approval. Without one the agent's runs count as paid.
+
+```
+python -m papyrus_content.agent_policy.free_work list                  # agents that say paid: false and count as paid
+python -m papyrus_content.agent_policy.free_work approve <id> [--apply]
+python -m papyrus_content.agent_policy.free_work --site <site> report [--json]
+```
+
+`report` only reads. It names each automation that would change from free to paid and why, its runs in the last 14 days, a normal week at the estimate and as recorded, and whether that week fits in the site's budget. It prints to the terminal.
+
+**Release order:** the site backend (which carries the field) goes out before `apply-definitions` writes approvals. Until both are done a site's own free agents count as paid, and `list` names them.
 
 ### At the budget, paid work waits (PPY-9376f8, slice G2)
 
@@ -427,7 +516,7 @@ Spend is checked before a run, not only counted after it (`src/papyrus_content/s
 * **Release.** When the timer's wake arrives and the budget allows paid work, it runs nothing itself: it reads the site's waiting runs from the run status index (`runStatus = waiting`, oldest request first) and puts each wake back on the queue, marked `trigger.releasedFrom: budget cycle`, in that order, each with its own deduplication id. A released wake finds its record waiting, sets it back to `started` and runs under its own key; a copy delivered again finds the record no longer waiting and is a duplicate. A released wake re-checks the budget, so one that is still reached waits again for the next cycle.
 * **Raising the budget** is an admin's decision, made by a person in the newsroom console or by an agent in an admin's session with `papyrus procedures set-budget --apply`: Administration, Automation (`/newsroom/administration/automations`), the AI budget card. It shows the budget now (or the $10 a month every site without one gets) and the wakes waiting for it, and has a form for the amount, the period and a required reason. **Preview the change** names the budget before and after, the policy version it would be and the waiting wakes, and writes nothing; **Save the budget** keeps it as a new policy version with who, when and why and puts every waiting wake back on the site's queue, oldest first. The console sends `agents_budget` and `agents_set_budget` (`apply` false for the preview) to the site's `agent-policy` function (`agent_policy/console_budget.py`), admins only and only through the console's own app client, and the function releases the wakes with its own role (it reads the run status index and sends to the site's own wake queue, as a resume does); a release that fails after the save says so and the budget stays saved. The command `papyrus --site SITE procedures set-budget --amount USD --period day|week|month --reason TEXT [--apply]` runs the same change, and an admin's CLI or MCP session, a person's or an agent's, applies it the same as the console does (Ryan, 2026-12-14). The per-agent figure (`--agent R --per-run USD`) is not in the console. The console does not show the spend so far this cycle: the ledger is not readable by the function.
 
-The check is before the run, so a run that starts under the budget can end over it by what was in flight. A site's own pause (`site.paused` in the agent policy) remains the per-site stop that needs no table access.
+A run is not stopped part way, so one that costs more than its estimate can end over the budget by the difference. A site's own pause (`site.paused` in the agent policy) remains the per-site stop that needs no table access.
 
 ### Unusual cost is flagged, never stopped (PPY-eef85d, slice G3)
 

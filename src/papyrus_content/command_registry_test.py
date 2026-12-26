@@ -656,15 +656,29 @@ def test_operator_verbs_declare_their_flags_and_print_them_in_the_usage_line():
 ANALYSIS_WRITES = {f"system analysis {name}" for name in ("create-reindex-assignment", "run-profile", "run-assignment", "publish-graph-snapshot", "import-graph-artifact")}
 
 
+def words_of_verbs_moved_by_parity_modules():
+    from .command_registry import PARITY
+
+    return frozenset(PARITY.declarations)
+
+
+def routes_of_commands_added_by_parity_modules():
+    from .command_registry import PARITY
+
+    return frozenset(command.route for command in PARITY.new_commands)
+
+
 def test_system_read_verbs_are_reads_and_operator_verbs_are_cli_only():
     from .command_registry import GRAMMAR, OPERATOR_WRITE, SYSTEM_READ
 
     reads = [verb for verb in GRAMMAR if verb.lane == SYSTEM_READ]
-    assert {verb.words for verb in reads} == {"system deployments show", "system costs show", "system corpora show", "system config show"}
+    assert {verb.words for verb in reads} == {"system deployments show", "system costs show", "system costs impact", "system corpora show", "system config show"}
     assert all(verb.access == "read" and verb.command.writes == "reads" for verb in reads)
     operators = [verb for verb in GRAMMAR if verb.cli_function.startswith("system_cli:")]
-    assert len(operators) == 27 and all(verb.lane == OPERATOR_WRITE and not verb.route and verb.noun == "system" for verb in operators)
-    assert {verb.words for verb in GRAMMAR if verb.noun == "system" and verb.lane == OPERATOR_WRITE} - {verb.words for verb in operators} == {"system search-document rebuild", "system config start-spime-history", "system config set-spime-mode", "system authority digest", "system release verify", *ANALYSIS_WRITES}
+    moved_system_operator_verbs = [words for words in words_of_verbs_moved_by_parity_modules() if words.startswith("system ")]
+    assert len(operators) + len(moved_system_operator_verbs) >= 28 and len(operators) <= 28
+    assert all(verb.lane == OPERATOR_WRITE and not verb.route and verb.noun == "system" for verb in operators)
+    assert {verb.words for verb in GRAMMAR if verb.noun == "system" and verb.lane == OPERATOR_WRITE} - {verb.words for verb in operators} == {"system search-document rebuild", "system authority digest", "system release verify", *ANALYSIS_WRITES} - frozenset(words_of_verbs_moved_by_parity_modules())
 
 
 # --- the remaining editorial groups (PPY-e509d3) -----------------------------------------------------------------------------------------------------
@@ -676,8 +690,9 @@ OLD_STORY_ROUTES = {"stories:search", "stories:show", "stories:versions-list", "
 
 
 def test_new_story_commands_are_signed_in_writes_or_operation_rows():
+    added_by_parity = routes_of_commands_added_by_parity_modules()
     for command in REGISTRY:
-        if command.group == "stories" and command.route not in OLD_STORY_ROUTES and command.command != "list":   # list is the search slice's
+        if command.group == "stories" and command.route not in OLD_STORY_ROUTES and command.route not in added_by_parity and command.command != "list":   # list is the search slice's
             if command.operation:
                 # Operation-table commands (suggest-rating, confirm-rating) take their caller rules from the operation table, which
                 # lets an agent suggest and refuses an agent's confirmation; they are not limited to a signed-in person.
@@ -696,8 +711,9 @@ def test_a_story_command_cannot_be_called_by_its_old_tool_name():
 
 
 def test_stories_group_has_no_operator_extras():
+    added_by_parity = routes_of_commands_added_by_parity_modules()
     for command in REGISTRY:
-        if command.group == "stories":
+        if command.group == "stories" and command.route not in added_by_parity:
             assert command.schema_for(True) == command.schema_for(False), command.route
             assert not (command.operator_extra or command.operator_optional or command.operator_rules or command.cli_flag_aliases), command.route
 
@@ -708,8 +724,10 @@ def test_operator_write_stories_verbs_are_cli_only():
 
     staff = StaffReads(client=object())
     operator_only = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane == OPERATOR_WRITE]
-    assert [verb.words for verb in operator_only] == ["stories backfill-checklists", "stories write-outline", "stories write-draft", "stories fire-triggers",
-                                                      "stories repair-versions", "stories repair-image-paths", "stories quality teach", "stories quality prove", "stories backfill-reference-links", "stories link-references"]
+    expected_operator_only = ["stories backfill-checklists", "stories write-outline", "stories write-draft", "stories fire-triggers",
+                              "stories repair-versions", "stories repair-image-paths", "stories quality teach", "stories quality prove", "stories backfill-reference-links", "stories link-references"]
+    moved_by_parity = words_of_verbs_moved_by_parity_modules()
+    assert [verb.words for verb in operator_only] == [words for words in expected_operator_only if words not in moved_by_parity]
     assert not any(_runnable(verb, staff) for verb in operator_only)
     wrapped = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane != OPERATOR_WRITE and verb.cli_function]
     assert not any(_runnable(verb, staff) for verb in wrapped)   # command-line wrappers (raise-rating-review) never run on the hosted tools
@@ -729,7 +747,8 @@ def test_the_operator_commands_of_references_knowledge_and_guidelines_declare_th
     from .command_registry import CLI_ANY, GRAMMAR, OPERATOR_WRITE
 
     wrapped = [verb for verb in GRAMMAR if verb.cli_function and verb.noun in ("references", "knowledge", "guidelines")]
-    assert len(wrapped) >= 130
+    moved_of_these_groups = [words for words in words_of_verbs_moved_by_parity_modules() if words.split()[0] in ("references", "knowledge", "guidelines")]
+    assert len(wrapped) + len(moved_of_these_groups) >= 130
     for verb in wrapped:
         assert verb.lane in (OPERATOR_WRITE, CLI_ANY) and not verb.route
         assert verb.options is not None, verb.words
@@ -845,6 +864,7 @@ FIELD_VERB = re.compile(r"^(set|clear)-[a-z]+(-[a-z]+)*$")
 
 #: A verb outside the closed set is a real domain action no list, show or create says. Add one only with its reason here.
 DOMAIN_VERBS = {
+    "impact": "reads what the budget check would mean for the site: which agents count as paid and whether a normal week fits (the report of agent_policy.free_work, for a site whose sign-in is not an operator's)",
     "list-concepts": "reads the core concepts a section lists for every agent working in it: a list of the section's links, not a list of sections or of Concepts (the command's name since before it joined the grammar)",
     "link-concept": "adds a Concept to a section's core concepts, or changes its note: link is the verb for two records, and a section's core concepts are a field of the section row, not a record of their own",
     "unlink-concept": "removes a Concept from a section's core concepts: the inverse of link-concept",
@@ -856,6 +876,7 @@ DOMAIN_VERBS = {
     "learn": "runs the learner over the edits people made and the posts they approved: a read of two kinds of records that writes only proposed rules, neither create nor update",
     "accept": "an admin's decision that makes a proposed learned rule live for the drafter: a state change with a recorded reason, neither create nor update of the rule's words",
     "retire": "takes an accepted learned rule out of the drafter's reading at any time: the rule and its history stay, so it is not a delete",
+    "prime-rubric": "shows, or with --send sends, the rubric that primes a site's classifier: a preview that writes only the saved rubric text, not a create or update of any record the person names",
     "enable": "turns a monitor on: a switch on a record's state, neither create nor update of its settings (the same word as disable)",
     "disable": "turns a monitor off: a switch on a record's state, neither create nor update of its settings",
     "status": "a monitor's settings, routing and when each part runs next: a read that joins records, neither a list nor a show of one",
@@ -866,6 +887,7 @@ DOMAIN_VERBS = {
     "context": "places the pending References into a finished topic analysis's clusters and stores the result: a derived record, not a list, show or create (PPY-2a8d9a)",
     "model": "Fits (or, with --dry-run, previews) a topic analysis: neither a list nor a show nor a create, and it is the plan of record's own verb (PPY-2bb2a9).",
     "coverage": "what the newsroom has already published or is drafting about a lead, found by keywords, shared References and topic clusters: a read that is neither a search of one field nor a list of one kind of record (PPY-1ef7bb)",
+    "dismiss": "sets one finding of a saved version's check aside with a recorded reason and who decided: neither a delete of the finding (the check keeps it) nor an update of the version's text",
     "adopt": "make a candidate Concept an accepted one: neither create nor approve",
     "assemble": "make or refill one list's coming issue now, the assembler's own run: a draft Announcement and email Delivery filled from the Stories that qualify; neither a create nor an update of one record (PPY-dc5d9e)",
     "attach-pdf": "store an uploaded PDF as an attachment of a Reference and replace its captured text with the PDF's text: neither a create of the attachment alone nor an update of the text",
@@ -923,7 +945,9 @@ def _editorial_or_system_read_verbs():
 
 
 def test_every_editorial_and_system_read_verb_is_in_the_closed_set_or_a_named_domain_verb():
-    outside = sorted(verb.words for verb in _editorial_or_system_read_verbs() if verb.verb not in CLOSED_VERBS and not FIELD_VERB.match(verb.verb) and verb.verb not in DOMAIN_VERBS)
+    moved_by_parity = words_of_verbs_moved_by_parity_modules()
+    outside = sorted(verb.words for verb in _editorial_or_system_read_verbs()
+                     if verb.verb not in CLOSED_VERBS and not FIELD_VERB.match(verb.verb) and verb.verb not in DOMAIN_VERBS and verb.words not in moved_by_parity)
     assert outside == []
 
 

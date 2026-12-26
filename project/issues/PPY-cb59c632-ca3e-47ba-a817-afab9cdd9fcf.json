@@ -1,0 +1,23 @@
+{
+  "id": "PPY-cb59c632-ca3e-47ba-a817-afab9cdd9fcf",
+  "title": "[GW5] The two server doors: staffOperation (editor, admin) and adminOperation (admin), each a small function with its own narrow rights",
+  "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key GW5, phase 0, kind groundwork, parallel group P0-b.\n\nVerbs (0): \n\nMay touch: amplify/data/schema.ts; amplify/data/resource.ts; amplify/site-backend.ts; amplify/staff-operations/ (new: resource.ts, grants loader, grants/*.json, tests); amplify/functions/staff-operations/handler.py; amplify/functions/admin-operations/handler.py; src/papyrus_content/door_ops/__init__.py; src/papyrus_content/door_ops/door.py; features_backend/platform/parity-doors.feature\nMust not touch: src/papyrus_content/command_registry.py; amplify/functions/content-actions/handler.py; amplify/mcp-tools/resource.ts\n\nAcceptance: Two mutations, staffOperation (groups editor and admin) and adminOperation (group admin), each handled by its own Python function. The function finds its operations in papyrus_content/door_ops/<item>.py (name, input rule, least role, effect, handler) and its IAM statements in amplify/staff-operations/grants/<item>.json, so a later item adds two files and edits none. Every call: checks the token's groups again, takes the tenant from the token's claims and never from the arguments, refuses on a shared stack unless the operation says it is tenant-safe, respects the newsroom hold, writes an audit row (who, person or agent, on whose instruction, operation, arguments digest, tenant, outcome) and answers the envelope the operation table uses. A synth test fails when a grants file names an action or resource no operation of that item declares, or a wildcard resource. The parity handlers reach the door through the site API with the caller's token from both the CLI and the hosted function; the hosted tools function gains no new rights.\n\nRisk: This is where rights move from a person's AWS login to the server. Risks: a door operation that trusts an argument for the tenant; a broad grant; an editor reaching an admin right. Mitigations are in the acceptance test; the admin door is a separate function and role so the dangerous grants (schedules, parameters, builds, bucket writes) are never held by a function editors can call.\nDepends on: GW2",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity",
+    "phase-0"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T16:10:53.754492Z",
+  "updated_at": "2026-12-25T16:10:53.755102Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

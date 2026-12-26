@@ -38,6 +38,8 @@ HINTS = {
     "enable": "Enabling lets the monitor run when the shared schedule wakes it (the schedules are off until Always-on is ready) or when you run it by hand.",
     "run": "The run started in the background. Read `papyrus monitors status <id>` in a minute for its result; an X monitor's calls are counted against the site's X budget first.",
     "disable": "A disabled monitor is skipped, even by a manual run, until it is enabled again.",
+    "prime-rubric": "This is exactly the text that would be sent, and nothing was sent. A site admin sends it with `papyrus monitors prime-rubric <monitorId> --send --reason ...`.",
+    "prime-rubric-send": "Sent. Cyclotron decides what it does (`outcome`: filled, replaced, primed or hint); nothing is retrained and no live decision changes.",
     "pause-site": "The router leaves this site out of the monitor from its next run. Nothing already stored is deleted: deliveries still waiting stay as they are and carry on when the site is resumed with `papyrus monitors resume`.",
     "resume-site": "The router includes this site again from its next run, and carries on with the deliveries it was holding.",
 }
@@ -228,6 +230,32 @@ def change(roster: Roster, caller: Caller, request: Mapping, invoke=None) -> dic
     return {"monitor": _show(roster, monitor_id, caller), "changed": changed, "hint": HINTS[op]}
 
 
+def prime_rubric(roster: Roster, caller: Caller, request: Mapping, invoke_prime_rubric) -> dict:
+    """Preview, or with ``send`` send, the rubric that primes one publication's classifier. The site is the caller's own routing entry on the named monitor, never a name the caller gives;
+    a monitor that does not route to the caller's site is refused. A preview reads only and is for editors and admins; sending is an admin's, checked here on the server."""
+    monitor_id = str(request.get("id") or "")
+    send = request.get("send") is True
+    if send and not caller.admin:
+        raise MonitorSettingsError("forbidden", "Sending a rubric to the classifier is a site admin's. A preview (no --send) is for editors and admins.")
+    if send and not str(request.get("reason") or "").strip():
+        raise MonitorSettingsError("invalid", "Say why (--reason): it is recorded with who sent the rubric.")
+    router = roster.get(monitor_id, "CONFIG#router")
+    if router is None:
+        raise MonitorSettingsError("not_found", f"There is no monitor {monitor_id} routing to a site.")
+    own = own_entry(router, caller)
+    if own is None:
+        raise MonitorSettingsError("forbidden", "This monitor does not route to your site, so there is no classifier of yours to prime from it.")
+    if invoke_prime_rubric is None:
+        raise MonitorSettingsError("invalid", "Priming a classifier is not configured for this site.")
+    answer = invoke_prime_rubric({"monitorId": monitor_id, "publicationId": own["publicationId"], "send": send})
+    if not isinstance(answer, dict) or answer.get("error"):
+        raise MonitorSettingsError("invalid", str((answer or {}).get("error") or "The rubric could not be prepared."))
+    if send:
+        _audit(roster, caller, monitor_id, "prime-rubric", None, {"outcome": answer.get("outcome"), "revision": answer.get("revision")}, request.get("reason"), ["primeRubric"])
+    return {"monitor": monitor_id, "publication": own["publicationId"], "sent": send, **{key: answer.get(key) for key in ("rubric", "characters", "fingerprint", "wouldSend", "outcome", "revision", "labOutcome", "state", "reason") if key in answer},
+            "hint": HINTS["prime-rubric-send" if send else "prime-rubric"]}
+
+
 def _site_delivery_plan(roster: Roster, caller: Caller, publication_id: str, monitor_id: str | None) -> list[dict]:
     plans = []
     for candidate in ([monitor_id] if monitor_id else roster.ids()):
@@ -337,7 +365,7 @@ def types() -> dict:
                       for name in sorted(SOURCE_TYPES)}}
 
 
-def handle(roster: Roster, caller: Caller, op: str, request: Mapping, invoke=None) -> dict:
+def handle(roster: Roster, caller: Caller, op: str, request: Mapping, invoke=None, invoke_prime_rubric=None) -> dict:
     """The resolver's one entry: ``list``, ``show`` or a change. A refusal comes back as ``{"error", "message", "problems"}``."""
     try:
         if op == "types":
@@ -346,6 +374,8 @@ def handle(roster: Roster, caller: Caller, op: str, request: Mapping, invoke=Non
             return list_monitors(roster, caller)
         if op == "show":
             return show(roster, caller, str(request.get("id") or ""))
+        if op == "prime-rubric":
+            return prime_rubric(roster, caller, request, invoke_prime_rubric)
         if op in SITE_DELIVERY_OPS:
             return set_site_deliveries(roster, caller, op, request)
         return change(roster, caller, {**request, "op": op}, invoke)

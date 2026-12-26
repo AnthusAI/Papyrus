@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "1739be8a-9a56-4291-88de-367b2308db1b",
+  "issue_id": "PPY-cbc6aa70-3779-4a2a-af9c-f63dfc3b2781",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T18:07:43.267Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Readers: an editor can override a proposal through move-proposal although override-proposal is admin-only",
+    "description": "Found in the Phase 2 editor audit (2026-12-25). readers override-proposal (decide against the community's vote, with a public reason) is declared admin, but the site already lets an editor run readers move-proposal --to overridden_by_editor, which reaches the same state. No access was added by the parity work. Recommendation: close the step-around on the site side (admit only admins to the overridden_by_editor transition in proposal-actions) and keep override-proposal admin; or, if Ryan wants editors to override, make override-proposal editor-level and say so in its help. Owner decision.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity"
+    ]
+  }
+}

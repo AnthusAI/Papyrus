@@ -101,7 +101,7 @@ Success: `{"ok": true, "op": "...", "publication": "...", "result": {...}, "warn
 | `capability_unsupported` | The configured model cannot do what was asked. | no | alternatives lists fallbacks the caller may opt into |
 | `provider_failed` | The image provider refused or failed. | yes | providerMessage, retryable |
 | `provider_busy` | The image provider is busy. Try again shortly. | yes | retryAfterSeconds |
-| `spend_ceiling_exceeded` | The site's spending ceiling for a round or a day is reached, so this picture was not made. | no | the ceiling |
+| `spend_ceiling_exceeded` | The site's spending ceiling for a round or a day, or its AI budget, is reached or would be exceeded, so this picture was not made. | no | the ceiling |
 | `batch_expired` | The picture was not ready within the batch window (24 hours). Nothing was charged. | yes |  |
 | `stale_version` | The Story or the Delivery has a newer version than the one you named. Read it again. | no | for a Delivery, replacedBy names the version that replaced the one you read (number, by, at) and head the newest version |
 | `locked` | The Delivery is locked for sending, so a late edit is refused until a person unlocks it. | no | lockedAt, lockedVersion |

@@ -382,6 +382,15 @@ Resources:
                   Resource:
                     - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:papyrus-procedure-runner"
                     - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:papyrus-procedure-runner:*"
+                # The alias under which the procedure runner only checks a procedure's source. Aliases of no other function.
+                - Sid: RunnerCheckAlias
+                  Effect: Allow
+                  Action:
+                    - lambda:CreateAlias
+                    - lambda:GetAlias
+                    - lambda:UpdateAlias
+                    - lambda:DeleteAlias
+                  Resource: !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:papyrus-procedure-runner"
                 - Sid: RunnerLogGroup
                   Effect: Allow
                   Action:

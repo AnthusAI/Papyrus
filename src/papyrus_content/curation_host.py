@@ -17,6 +17,7 @@ from strawberry.fastapi import GraphQLRouter
 from strawberry.scalars import JSON
 
 from decision_flywheel.publication_lab import CAPABILITIES, PublicationError
+from .cyclotron_contract_names import answer_matches_scope
 from .publication_bff import PublicationSelection
 
 MAX_BYTES = 4_000_000
@@ -293,7 +294,7 @@ def create_curation_host(resolve_context):
             await current.guard(capability)
             result = await current.publication.command(current.selection, body['operation'], body['payload'], lambda: current.guard(capability))
             await current.guard(capability)
-            if not isinstance(result, dict) or result.get('contractVersion') != 'cyclotron-publication/v1' or any(result.get(key) != value for key, value in public_scope(current.selection).items()):
+            if not isinstance(result, dict) or not answer_matches_scope(result, account_id=current.selection.account_id, binding_id=current.selection.publication_id, binding_revision=current.selection.binding_revision):
                 raise PublicationError('publication response scope mismatch', 502)
             return result
         except PublicationError as error:

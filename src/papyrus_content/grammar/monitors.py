@@ -11,10 +11,10 @@ GROUP = Group("monitors", "Automation", "What monitors collect.", ("Discover", "
 
 VERBS: tuple[Verb, ...] = (
     Verb("monitors:list", "monitors", "list", "Discover", "List the site's monitoring feeds, or one page of a monitoring list.",
-         "With no --section, list the site's monitoring feeds with the router state, usage and the site's automatic-acceptance status (the bar now, the editor votes behind it, the learned wait, what has been accepted, and how many more votes would lower the bar). --section runs, router-runs, items, email-submissions or classifier-status lists that list one page "
+         "With no --section, list the site's monitoring feeds with the router state, usage and the site's automatic-acceptance status (the bar now, the editor votes behind it, the learned wait, what has been accepted, and how many more votes would lower the bar). --section runs, router-runs, items, email-submissions, classifier-status or feedback-waiting lists that list one page "
          "at a time; pass --cursor from the previous page to continue. --held narrows email-submissions to the held ones. --scope all (admins only) reads the whole pipeline instead of this "
-         "site's publication. It reads through your papyrus login session, not through AWS credentials.",
-         ("papyrus monitors list", "papyrus monitors list --section email-submissions --held")),
+         "site's publication. feedback-waiting counts the editor votes that still have no final receipt, per site, as the feedback pass last counted them (read-only; the answer says when it was counted). It reads through your papyrus login session, not through AWS credentials.",
+         ("papyrus monitors list", "papyrus monitors list --section email-submissions --held", "papyrus monitors list --section feedback-waiting --scope all")),
     Verb("monitors:status", "monitors", "status", "Discover", "Read a monitor's settings, routing and when it runs next.",
          "Reads the monitor's definition as data: its type, whether it is enabled, its settings (the X account binding and read allowance only for an admin), the routing to your site, its last "
          "run and, for an X news monitor, each mode's frequency, window, last run and next run. --scope all (admins only) shows the routing to every site.",
@@ -37,6 +37,11 @@ VERBS: tuple[Verb, ...] = (
          ("papyrus monitors enable news-mom",), positionals=(RID,)),
     Verb("monitors:disable", "monitors", "disable", "Operate", "Stop a monitor from running.", "Disables the monitor: it is skipped, even by a manual run, until it is enabled again.",
          ("papyrus monitors disable news-mom",), positionals=(RID,)),
+    Verb("monitors:prime-rubric", "monitors", "prime-rubric", "Operate", "Show, or send, the rubric that primes your site's classifier.",
+         "Without --send it only shows: the exact text that would be sent to the classifier (written by a model from your site's mission, policies and section guidance, in its own words, and saved until those change; writing it costs a cent or two against the site's AI budget), its length in characters and its fingerprint, "
+         "and whether it would be sent (not if the same text was already primed). It makes no Cyclotron call and changes nothing. With --send (a site admin's, with --reason) it sends that text for this one monitor and "
+         "your site's publication, ignoring the hourly priming switch, and answers Cyclotron's outcome (filled, replaced, primed or hint) and revision. It never replaces a rubric a retrain wrote.",
+         ("papyrus monitors prime-rubric web-machines-on-machines", 'papyrus monitors prime-rubric web-machines-on-machines --send --reason "first priming"'), positionals=(RID,)),
     Verb("monitors:pause", "monitors", "pause", "Operate", "Stop one site's deliveries from a monitor, or from every monitor.",
          "Sets only `paused` on that publication's routing entry, on the monitor named by --monitor or on every monitor that routes to it. Every other site's entry is left exactly as it is. "
          "--dry-run lists what would change and writes nothing; otherwise --reason is required and is recorded with who made the change. Nothing already stored is deleted: deliveries still waiting stay "
