@@ -1,0 +1,11 @@
+{
+ "item": "A04",
+ "verbs": {
+  "references merge-duplicate-identifiers": {
+   "category": "move",
+   "reason": "Not moved: its function always loads a steering config kept on a person's own machine (and needs the utility worker runtime), which a signed-in hosted call cannot have. Needs a shim that names the corpus without that file, or a decision to keep it local.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  }
+ }
+}

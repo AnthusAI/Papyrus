@@ -11,10 +11,11 @@ def test_papyrus_knowledge_routes_archive_and_cloud_run(monkeypatch):
 
     from .. import grammar_cli
     from ..knowledge_snapshot import commands
+    from . import runs
 
     seen = []
-    for name in ("knowledge_archive", "knowledge_cloud_run", "knowledge_runs"):
-        monkeypatch.setattr(commands, name, lambda flags, name=name: seen.append((name, flags)))
+    for module, name in ((commands, "knowledge_archive"), (commands, "knowledge_cloud_run"), (runs, "knowledge_runs")):
+        monkeypatch.setattr(module, name, lambda flags, name=name: seen.append((name, flags)))
     monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
     for line in (["knowledge", "snapshot", "archive", "--as-of", "2026-10-26"], ["knowledge", "runs", "run-cloud-stage", "--stage", "snapshot"], ["knowledge", "runs", "list", "--site", "example", "--last", "3"]):
         assert grammar_cli.run(line, out=io.StringIO(), err=io.StringIO()) == 0

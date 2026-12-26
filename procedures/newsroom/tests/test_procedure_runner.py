@@ -499,9 +499,12 @@ def test_the_runner_never_retries_and_stops_inside_its_lambda_timeout():
     assert {statement["Sid"] for statement in statements} == {
         "Logs", "FailedInvocations", "PublicationOpenAiKeys", "AgentModelKeyParameters", "TriggerOutcomes", "StageTriggerRows", "SiteDeployJobsRead",
         "ReadWakeQueues", "PutWakes", "PublicationNewsrooms", "SiteAgentPolicyBody", "SpendLedger", "ContinuationTimers", "PassSchedulerRole", "SiteBroadcastFunctions",
-        "AgentRuntimeLogs", "AgentRuntimeSwitch", "RunWakesOnTheAgentRuntime", "SiteCyclotronStore", "ListSiteCyclotronStore", "SiteListsDocument", "WakeDeadLetterQueuesRead"}
+        "AgentRuntimeLogs", "AgentRuntimeSwitch", "RunWakesOnTheAgentRuntime", "SiteCyclotronStore", "ListSiteCyclotronStore", "SiteListsDocument", "WakeDeadLetterQueuesRead",
+        "SiteRuntimeRecords"}
     assert all("*" != statement["Resource"] for statement in statements)
     by_sid = {statement["Sid"]: statement for statement in statements}
+    site_records = by_sid["SiteRuntimeRecords"]   # where each site is, written by its own deploy: read only
+    assert site_records["Action"] == "ssm:GetParameter" and site_records["Resource"][1].endswith(":parameter/papyrus/sites/*/runtime")
     dead_letters = by_sid["WakeDeadLetterQueuesRead"]   # the hygiene sweep reads how many wakes a site's dead-letter queue holds: no receive, no delete, no send
     assert set(dead_letters["Action"]) == {"sqs:GetQueueUrl", "sqs:GetQueueAttributes"} and dead_letters["Resource"][1].endswith("papyrus-*-agent-wakes-dead-letters.fifo")
     store = by_sid["SiteCyclotronStore"]   # the section agent's site cyclotron: its saved store and approved Section proof, and nothing else in a site's bucket
@@ -669,7 +672,7 @@ def test_a_run_above_its_rung_ends_asked_and_the_refusal_is_on_the_run_record(tm
     answers = result["output"]["gate"]["gate"]
     assert [(answer["operation"], answer["answer"], answer["neededRung"]) for answer in answers] == [("stories_save_version", "human_required", "draft")]
     assert result["output"]["gate"]["reviewRequestId"] == "rr-gate-1"
-    assert client.updates[0]["outcomeReason"] == "human_required"
+    assert client.updates[-1]["outcomeReason"] == "human_required"
 
 
 def test_a_run_at_observe_is_the_dry_run_it_is_not_asked_and_its_would_do_is_on_the_run_record(tmp_path, monkeypatch):
@@ -677,7 +680,7 @@ def test_a_run_at_observe_is_the_dry_run_it_is_not_asked_and_its_would_do_is_on_
     assert result["output"]["saved"] is False
     assert result["outcome"] == "acted" and "gate" not in result["output"], "a dry run raises no review request and is not asked"
     assert [(entry["operation"], entry["answer"]) for entry in result["output"]["conduct"]["asked"]] == [("stories_save_version", "would_do")]
-    assert client.updates[0]["outcomeReason"] != "human_required"
+    assert client.updates[-1]["outcomeReason"] != "human_required"
 
 
 def test_a_run_whose_agent_is_off_fails_blocked_and_says_so_on_the_run_record(tmp_path, monkeypatch):

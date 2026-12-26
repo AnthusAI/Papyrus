@@ -218,3 +218,66 @@ def test_the_site_reconcile_takes_the_deploy_site_and_needs_no_monitoring_table_
     with patched:
         result = schedules.reconcile_site(sqs, scheduler, [{"id": "hygiene"}], "anth-us", reader=None, endpoint=DEPLOY_SITE["appsyncEndpoint"], apply=False, deploy_site=DEPLOY_SITE)
     assert result["created"] == ["agent-hygiene"]
+
+
+UNTENANTED_DEPLOY_SITE = {"publicationId": "anth-us", "appsyncEndpoint": DEPLOY_SITE["appsyncEndpoint"], "siteBucket": "anth-us-bucket", "policyOwner": "anth-us"}
+
+
+def test_a_site_with_no_tenant_ticks_with_the_owner_it_names_and_no_tenant():
+    record, schedule, patched = _site_wide_sweep_row_with_no_router_publication()
+    with patched:
+        [entry] = schedules.desired_entries([{"id": "hygiene"}], schedules.names_for("anth-us"), publication_for=lambda _record: pytest.fail("no router was asked"),
+                                            deploy_site=UNTENANTED_DEPLOY_SITE, endpoint=DEPLOY_SITE["appsyncEndpoint"], **QUEUE_AND_ROLE).values()
+    request = agent_wakes.request_from_event({"Records": [{"eventSource": "aws:sqs", "body": entry["Target"]["Input"].replace(schedules.SCHEDULED_TIME, "2026-12-26T11:00:00Z")}]})
+    assert request.get("tenantId") is None and (request["policyOwner"], request["siteBucket"]) == ("anth-us", "anth-us-bucket")
+
+
+def test_a_site_that_names_neither_a_tenant_nor_an_owner_is_still_refused():
+    record, schedule, patched = _site_wide_sweep_row_with_no_router_publication()
+    with patched, pytest.raises(schedules.ScheduleError, match="policyOwner"):
+        schedules.desired_entries([{"id": "hygiene"}], schedules.names_for("anth-us"), publication_for=lambda _record: pytest.fail("no router was asked"),
+                                  deploy_site={key: value for key, value in UNTENANTED_DEPLOY_SITE.items() if key != "policyOwner"}, **QUEUE_AND_ROLE)
+
+
+def _two_site_wide_agents_one_of_which_lacks_the_bucket():
+    from unittest import mock
+
+    schedule = {"cron": "0 6 * * *", "timeZone": "America/New_York"}
+    records = {name: {"id": name, "procedureKey": f"operations_{name}", "limits": {}, "inputTemplate": {}, "enabled": True, "trigger": {"kind": "schedule", "config": {}}}
+               for name in ("hygiene", "tidy")}
+    return mock.patch.multiple(schedules, read_record=lambda row: records[row["id"]], registered_schedules=lambda rows: {row["id"]: schedule for row in rows})
+
+
+def test_agents_that_cannot_be_scheduled_are_named_with_their_reason_instead_of_stopping_the_step():
+    unschedulable = []
+    with _two_site_wide_agents_one_of_which_lacks_the_bucket():
+        entries = schedules.desired_entries([{"id": "hygiene"}, {"id": "tidy"}], schedules.names_for("anth-us"), publication_for=lambda _record: {},
+                                            deploy_site={key: value for key, value in DEPLOY_SITE.items() if key != "siteBucket"}, unschedulable=unschedulable,
+                                            **QUEUE_AND_ROLE)
+
+    assert entries == {}
+    assert sorted(refused["entry"] for refused in unschedulable) == ["agent-hygiene", "agent-tidy"]
+    assert all("siteBucket" in refused["problem"] for refused in unschedulable)
+
+
+def test_an_agent_that_cannot_be_scheduled_keeps_the_entry_it_already_has_and_the_others_are_still_written():
+    from unittest import mock
+
+    sqs = mock.Mock()
+    sqs.get_queue_url.return_value = {"QueueUrl": "https://sqs.us-east-1.amazonaws.com/123456789012/" + schedules.names_for("anth-us").queue}
+    scheduler = mock.Mock()
+    scheduler.list_schedules.return_value = {"Schedules": [{"Name": "agent-tidy"}]}
+    records = {"hygiene": {"id": "hygiene", "procedureKey": "operations_hygiene", "limits": {}, "inputTemplate": {}, "enabled": True, "trigger": {"kind": "schedule", "config": {}}},
+               "tidy": {"id": "tidy", "procedureKey": "operations_tidy", "limits": {}, "inputTemplate": {}, "enabled": True,
+                        "trigger": {"kind": "schedule", "config": {"monitorId": "other", "publicationId": "another-site"}}}}
+    schedule = {"cron": "0 6 * * *", "timeZone": "America/New_York"}
+    patched = mock.patch.multiple(schedules, read_record=lambda row: records[row["id"]], registered_schedules=lambda rows: {row["id"]: schedule for row in rows})
+
+    with patched:
+        result = schedules.reconcile_site(sqs, scheduler, [{"id": "hygiene"}, {"id": "tidy"}], "anth-us", reader=None, endpoint=DEPLOY_SITE["appsyncEndpoint"], apply=True,
+                                          deploy_site=DEPLOY_SITE)
+
+    assert result["created"] == ["agent-hygiene"]
+    assert result["deleted"] == []
+    assert [refused["entry"] for refused in result["unscheduled"]] == ["agent-tidy"]
+    scheduler.delete_schedule.assert_not_called()

@@ -1287,6 +1287,44 @@ Resources:
           BEDROCK_SEARCH_MODEL: !If [HasBedrockSearchModel, !Ref BedrockSearchModel, !Ref AWS::NoValue]
           BIBLICUS_GROBID_URL: !If [HasEnrichmentGrobid, !Ref EnrichmentGrobidUrl, !Ref AWS::NoValue]
 
+  PrimeRubricLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      Tags:
+        - { Key: "anthus:account", Value: shared }
+        - { Key: "anthus:app", Value: papyrus }
+        - { Key: "anthus:cost-key", Value: shared/papyrus/ }
+      LogGroupName: /aws/lambda/papyrus-monitoring-prime-rubric
+      RetentionInDays: 30
+
+  # The one door the sites' data API may open into the router's code: it can only prepare or send one publication's classifier rubric.
+  # It runs the router's code and role, but its handler takes no task, so a site's grant to invoke it reaches nothing else the router does.
+  PrimeRubricFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: PrimeRubricLogGroup
+    Properties:
+      Tags:
+        - { Key: "anthus:account", Value: shared }
+        - { Key: "anthus:app", Value: papyrus }
+        - { Key: "anthus:cost-key", Value: shared/papyrus/ }
+      FunctionName: papyrus-monitoring-prime-rubric
+      Runtime: python3.13
+      Architectures: [arm64]
+      Handler: papyrus_content.monitoring_router.prime_rubric_handler
+      MemorySize: 512
+      Timeout: 60
+      Role: !GetAtt RouterRole.Arn
+      Code:
+        S3Bucket: !Ref CodeBucket
+        S3Key: !Ref RouterCodeKey
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref MonitoringTable
+          PAPYRUS_ROOT: /var/task
+          PAPYRUS_RUNS_DIR: /tmp/.papyrus-runs
+          PAPYRUS_GRAPHQL_AUTH: iam
+          ENRICHMENT_OPENAI_KEY_PARAMETER: !If [HasEnrichmentKey, !Ref EnrichmentOpenAiKeyParameter, !Ref AWS::NoValue]
+
   RouterEnrichmentStoragePolicy:
     Type: AWS::IAM::ManagedPolicy
     Properties:

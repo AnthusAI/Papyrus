@@ -1,0 +1,9 @@
+{
+  "item": "B01",
+  "grants": [
+    { "line": 9, "door": "staff", "action": "dynamodb:UpdateItem", "resources": ["monitor-rows"], "operations": ["trigger.skip"] },
+    { "line": 10, "door": "staff", "action": "s3:GetObject", "resources": ["listener-index"], "operations": ["catch_up.listeners"] },
+    { "line": 11, "door": "staff", "action": "scheduler:GetSchedule", "resources": ["follow-up-timers"], "operations": ["catch_up.quiet_window"] },
+    { "line": 35, "door": "staff", "action": "ssm:GetParameter", "resources": ["monitoring-table-name"], "operations": ["trigger.skip"] }
+  ]
+}

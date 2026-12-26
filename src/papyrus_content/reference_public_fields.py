@@ -101,6 +101,20 @@ def card_update(client: Any, reference: Mapping[str, Any], preview: Mapping[str,
     return fields
 
 
+def refresh_card(client: Any, reference: Mapping[str, Any]) -> dict[str, Any]:
+    """Bring one Reference's card fields up to date with its stored previews: ``card_update`` with the preview the lineage's attachments give. Returns the
+    fields written.
+
+    The lineage index can lag a preview stored a moment ago, so this version's own preview row is also read by its id, and that reading wins."""
+    from .reference_images import preview_attachment_id
+
+    attachments = {row["id"]: row for row in client.list_reference_attachments_by_lineage(str(reference.get("lineageId") or reference["id"])) if row}
+    own_preview = client.get_record("ReferenceAttachment", preview_attachment_id(dict(reference)))
+    if own_preview:
+        attachments[own_preview["id"]] = own_preview
+    return card_update(client, reference, chosen_preview(attachments.values()))
+
+
 def pending_rows(client: Any, corpus_id: str):
     """The pending rows a public key can exist for, highest stored prediction first, read from the prediction index and stopped at the first row under 0.5.
 

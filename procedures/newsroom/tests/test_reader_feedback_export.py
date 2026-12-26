@@ -110,9 +110,10 @@ class CommandTests(unittest.TestCase):
                 self.run_command(flags, Pages([]))
 
     def test_the_command_is_a_readers_verb(self) -> None:
-        from papyrus_content.command_registry import BY_PATH
+        from papyrus_content.command_registry import BY_PATH, PARITY
 
-        self.assertEqual(BY_PATH[("readers", "export-feedback")].cli_function, "reader_commands:reader_feedback_export")
+        command = BY_PATH[("readers", "export-feedback")].command   # moved onto the caller's token (parity/A12.py): its handler still runs the same function
+        self.assertEqual(PARITY.handlers[command.handler].plan.function, "reader_commands:reader_feedback_export")
 
 
 if __name__ == "__main__":

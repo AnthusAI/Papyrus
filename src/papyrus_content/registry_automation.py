@@ -42,7 +42,7 @@ def _announcements() -> tuple[RegisteredCommand, ...]:
     return (
         op("scheduled-list", "announcements_scheduled"), op("history-list", "announcements_recent"), op("preview", "announcements_dry_run"),
         op("deliveries-preview", "announcements_preview", extra=EMAIL_SETTINGS, operator_extra=OUTPUT_FILES), op("stories-list", "announcements_where"), op("blocked-list", "announcements_blocked"),
-        op("explain", "announcements_explain"), op("hashtags-list", "announcements_hashtags"), op("opportunities-search", "announcements_opportunities_search"), op("versions-list", "announcements_versions"),
+        op("explain", "announcements_explain"), op("missed-list", "announcements_missed"), op("hashtags-list", "announcements_hashtags"), op("opportunities-search", "announcements_opportunities_search"), op("versions-list", "announcements_versions"),
         op("save-revision", "announcements_draft"), op("candidates-select", "announcements_candidate_choose"), op("pins-update", "announcements_pinned_change"),
         op("unlock", "announcements_unlock"), op("examples-create", "announcements_example"), op("set-preferred-version", "announcements_preferred"),
         op("threads-show", "announcements_thread_show"), op("threads-create", "announcements_thread_start", extra=CHANGES), op("threads-save-revision", "announcements_thread_save", extra=CHANGES), op("schedule", "announcements_schedule"),
@@ -97,7 +97,7 @@ AUTOMATION_COMMANDS: tuple[RegisteredCommand, ...] = (
     _cmd("assignments", "apply-research-packet", "assignment_apply_research_packet", {"assignment": STRING, "research": STRING}, {"researchMode": STRING, "dryRun": {"type": "boolean"}}, writes="writes"),
     *_procedures(),
     _cmd("monitors", "list", "monitors_list", {},
-         {"section": {"type": "string", "enum": ["feeds", "runs", "router-runs", "items", "email-submissions", "classifier-status"]}, "cursor": STRING,
+         {"section": {"type": "string", "enum": ["feeds", "runs", "router-runs", "items", "email-submissions", "classifier-status", "feedback-waiting"]}, "cursor": STRING,
           "held": {"type": "boolean"}, "scope": {"type": "string", "enum": ["publication", "all"]}}),
     _cmd("monitors", "show", "monitor_get", {"id": STRING}),
     # The data API of monitors (PPY-596f35): the definition of any monitor type as data. A site changes its own; a shared monitor's source is an admin's (--scope all).
@@ -112,6 +112,7 @@ AUTOMATION_COMMANDS: tuple[RegisteredCommand, ...] = (
     _cmd("monitors", "disable", "monitor_disable", {"id": STRING}, {"reason": STRING, "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
     _cmd("monitors", "pause", "monitor_pause_site", {"publication": STRING}, {"monitor": STRING, "dryRun": {"type": "boolean"}, "reason": STRING,
                                                                                   "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
+    _cmd("monitors", "prime-rubric", "monitor_prime_rubric", {"id": STRING}, {"send": {"type": "boolean"}, "reason": STRING}, writes="writes"),
     _cmd("monitors", "resume", "monitor_resume_site", {"publication": STRING}, {"monitor": STRING, "dryRun": {"type": "boolean"}, "reason": STRING,
                                                                                     "scope": {"type": "string", "enum": ["publication", "all"]}}, writes="writes"),
     *_announcements(),

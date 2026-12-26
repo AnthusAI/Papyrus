@@ -1,0 +1,83 @@
+{
+ "item": "J01",
+ "verbs": {
+  "references backfill-doi-now": {
+   "category": "move",
+   "reason": "Not moved yet: work item J01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references backfill-identifiers-now": {
+   "category": "move",
+   "reason": "Not moved yet: work item J01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references create-accession-assignments": {
+   "category": "move",
+   "reason": "Not moved yet: work item J01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references create-doi-backfill-assignment": {
+   "category": "move",
+   "reason": "Not moved yet: work item J01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references create-identifier-backfill-assignment": {
+   "category": "move",
+   "reason": "Not moved yet: work item J01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references discover-cited-sources": {
+   "category": "move",
+   "reason": "Not moved yet: work item J01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references execute-doi-backfill": {
+   "category": "move",
+   "reason": "Not moved yet: work item J01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references execute-identifier-backfill": {
+   "category": "move",
+   "reason": "Not moved yet: work item J01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references extract-queued-pdf-text": {
+   "category": "move",
+   "reason": "Not moved yet: work item J01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references extract-text": {
+   "category": "move",
+   "reason": "Not moved yet: work item J01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references fetch-queued-pdf-sources": {
+   "category": "move",
+   "reason": "Not moved yet: work item J01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references fetch-source-documents": {
+   "category": "move",
+   "reason": "Not moved yet: work item J01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references run-accession-now": {
+   "category": "move",
+   "reason": "Not moved yet: work item J01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  }
+ }
+}

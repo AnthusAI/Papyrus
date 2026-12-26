@@ -169,6 +169,10 @@ Feature: Scheduled container jobs
     And the stack is named "papyrus-scheduled-job-knowledge-run-shipped"
     And both stacks have termination protection and the job stack outputs RepositoryUri, StateMachineArn, StateBucketName, LedgerTableName, AlarmTopicArn, ClusterName and TaskDefinitionArn
 
+  Scenario: the ledger table's name is published for the site's staff door
+    Then an SSM String parameter "/papyrus/shipped/knowledge-run/ledger-table-name" holds the ledger table's name
+    And the job stack exports nothing another stack could import
+
   Scenario: another pipeline reuses the construct
     Given a pipeline of two stages with different sizes, retries and environment
     When it is synthesized with the same construct

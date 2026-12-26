@@ -35,6 +35,7 @@ from .picture_checks import sniff_type
 CLIENT_NAME = "PapyrusPictureFetch/1 (+https://github.com/AnthusAI/Papyrus)"
 SOCKET_SECONDS = 5.0
 DEADLINE_SECONDS = 10.0
+PICTURE_ACCEPT_HEADER = "image/avif,image/webp,image/png,image/jpeg,image/gif"
 MAX_REDIRECTS = 3
 CHUNK_BYTES = 64 * 1024
 FETCHABLE_TYPES_TEXT = "PNG, JPEG, GIF, WebP or AVIF"
@@ -57,6 +58,14 @@ _REFUSED = tuple((ipaddress.ip_network(text), reason) for text, reason in REFUSE
 
 class FetchRefused(Exception):
     """The picture will not be fetched. The message says why in plain words."""
+
+
+class HostAnsweredWithStatus(FetchRefused):
+    """The host was reached and answered with an HTTP status other than 200, so a caller can tell a missing file from a host that would not say."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
 
 
 @dataclass(frozen=True)
@@ -171,6 +180,11 @@ class SafeFetcher:
                 raise FetchRefused(f"The picture is larger than the size limit of {self.max_bytes // (1024 * 1024)} MB; reading stopped there.")
 
     def fetch(self, address: str) -> Fetched:
+        data, final_address = self.fetch_bytes(address, accept=PICTURE_ACCEPT_HEADER)
+        return self._judged(data, address, final_address)
+
+    def fetch_bytes(self, address: str, *, accept: str) -> tuple[bytes, str]:
+        """The body and the address that answered, through every check but the picture's own: for an answer about a picture, such as a platform's oEmbed document."""
         started = self.clock()
         current, seen = address.strip(), set()
         for hop in range(self.max_redirects + 1):
@@ -183,7 +197,7 @@ class SafeFetcher:
             connection = self._connection(parts.hostname, addresses)
             try:
                 connection.request("GET", (parts.path or "/") + (f"?{parts.query}" if parts.query else ""),
-                                   headers={"User-Agent": CLIENT_NAME, "Accept": "image/avif,image/webp,image/png,image/jpeg,image/gif", "Accept-Encoding": "identity", "Connection": "close"})
+                                   headers={"User-Agent": CLIENT_NAME, "Accept": accept, "Accept-Encoding": "identity", "Connection": "close"})
                 response = connection.getresponse()
                 if response.status in REDIRECT_STATUSES:
                     location = response.getheader("Location")
@@ -193,14 +207,14 @@ class SafeFetcher:
                     continue
                 if response.status != 200:
                     if response.status in HOST_REFUSED_STATUSES:
-                        raise FetchRefused(HOST_REFUSED_TEXT.format(status=response.status, reason=response.reason))
-                    raise FetchRefused(f"The server answered {response.status} {response.reason}, not the picture.")
+                        raise HostAnsweredWithStatus(response.status, HOST_REFUSED_TEXT.format(status=response.status, reason=response.reason))
+                    raise HostAnsweredWithStatus(response.status, f"The server answered {response.status} {response.reason}, not the picture.")
                 data = self._read(response, started)
             except (OSError, ssl.SSLError, http.client.HTTPException) as error:
                 raise FetchRefused(f"The picture could not be fetched ({type(error).__name__}: {str(error)[:120]}).") from None
             finally:
                 connection.close()
-            return self._judged(data, address, current)
+            return data, current
         raise FetchRefused(f"The address redirects more than {self.max_redirects} times, which is more than a picture needs.")
 
     @staticmethod

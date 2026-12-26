@@ -554,6 +554,9 @@ def monitoring_site_overview(stores: dict, *, groups, site_endpoint, scope, now,
             "otherMonitors": others}
 
 
+FEEDBACK_WAITING_LIST = "feedbackWaiting"
+FEEDBACK_WAITING_ROW_PREFIX = "FBWAITING#"   # written by the router's feedback pass (monitoring_router.keep_feedback_waiting)
+FEEDBACK_WAITING_FIELDS = ("publicationId", "asOf", "votes", "waiting", "complete", "examined", "alreadySent", "sent", "invalid", "conflict", "stale", "noDeliveryRow", "noItemRevision")
 CYCLOTRON_STATUS_LIST = "cyclotronStatus"
 CYCLOTRON_STATUS_ROW_PREFIX = "CYCLOTRONSTATUS#"   # written by the router's `cyclotron-status` task (monitoring_router.status_row_sk)
 
@@ -579,6 +582,22 @@ def cyclotron_status_rows(stores: dict, *, groups, site_endpoint) -> dict:
                          "report": report if isinstance(report, dict) else None,
                          "reportCheckedAt": row.get("reportCheckedAt") if isinstance(report, dict) else None})
     return {"list": CYCLOTRON_STATUS_LIST, "rows": _newest(rows, "asOf"), "cursor": None}
+
+
+def feedback_waiting_rows(stores: dict, *, groups, site_endpoint, scope) -> dict:
+    """How many editor votes still have no final receipt, per publication, as the router's feedback pass last counted them with the receipt keys it sends by.
+    This site's publication only, or (an admin asking for the whole pipeline) every publication a monitor routes to. Read-only: one get per publication."""
+    if not set(groups or []) & EDITOR_GROUPS:
+        raise Forbidden("monitoring is for editors and admins")
+    if scope == "all" and "admin" not in set(groups or []):
+        raise Forbidden("the whole pipeline is for admins")
+    rows = []
+    for monitor_id, store in stores.items():
+        for publication in _Routing(store, store, site_endpoint=site_endpoint, scope=scope).selected:
+            row = store.get(FEEDBACK_WAITING_ROW_PREFIX + publication["publicationId"])
+            if row and row.get("publicationId") == publication["publicationId"]:
+                rows.append({"monitorId": monitor_id, **{key: row.get(key) for key in FEEDBACK_WAITING_FIELDS}})
+    return {"list": FEEDBACK_WAITING_LIST, "rows": _newest(rows, "asOf"), "cursor": None}
 
 
 def monitoring_list_page(stores: dict, *, list_name, cursor, groups, site_endpoint, scope, now, held_only=False) -> dict:
@@ -838,6 +857,23 @@ def _collector_invoker(env):
     return invoke
 
 
+PRIME_RUBRIC_FUNCTION_ENV = "PAPYRUS_MONITORING_PRIME_RUBRIC_FUNCTION"
+
+
+def _prime_rubric_invoker(env):
+    """Asks the one narrow function that can prepare or send a classifier rubric, and waits for its answer (a preview reads a site's texts and returns in seconds). None when the function does not name it."""
+    name = env.get(PRIME_RUBRIC_FUNCTION_ENV)
+    if not name:
+        return None
+
+    def invoke(event: dict) -> dict:
+        import boto3  # provided by the Lambda runtime
+        answer = boto3.client("lambda", region_name=env.get("PAPYRUS_MONITORING_REGION") or env.get("AWS_REGION") or "us-east-1").invoke(
+            FunctionName=name, InvocationType="RequestResponse", Payload=json.dumps(event).encode())
+        return json.loads(answer["Payload"].read() or b"{}")
+    return invoke
+
+
 def monitor_settings_field(field_name: str, args: dict, identity: dict, groups: list, env, store_factory) -> dict:
     """The data API of monitors (``monitor_settings.py``): ``monitorsRead(op, id, scope)`` and ``monitorsChange(op, input, scope)``. The site is the function's own (``PAPYRUS_GRAPHQL_ENDPOINT``), never an argument."""
     from . import monitor_settings
@@ -855,7 +891,7 @@ def monitor_settings_field(field_name: str, args: dict, identity: dict, groups: 
         payload = json.loads(payload) if isinstance(payload, str) else payload
         if not isinstance(payload, dict):
             return {"error": "invalid", "message": "input is an object.", "problems": []}
-        return monitor_settings.handle(roster, caller, str(args.get("op")), payload, invoke=_collector_invoker(env))
+        return monitor_settings.handle(roster, caller, str(args.get("op")), payload, invoke=_collector_invoker(env), invoke_prime_rubric=_prime_rubric_invoker(env))
     except monitor_settings.MonitorSettingsError as error:
         return error.as_dict()
     except Exception as error:   # the caller gets a state; the cause goes to the log by type only
@@ -946,6 +982,8 @@ def handle(event: dict, *, env=None, store_factory=None, email_store_factory=Non
                     if scope != "publication":
                         return {"error": "bad_request"}
                     return cyclotron_status_rows(stores, groups=groups, site_endpoint=env.get("PAPYRUS_GRAPHQL_ENDPOINT"))
+                if args.get("list") == FEEDBACK_WAITING_LIST:
+                    return feedback_waiting_rows(stores, groups=groups, site_endpoint=env.get("PAPYRUS_GRAPHQL_ENDPOINT"), scope=scope)
                 return monitoring_list_page(
                     stores, list_name=args.get("list"), cursor=args.get("cursor"), groups=groups,
                     site_endpoint=env.get("PAPYRUS_GRAPHQL_ENDPOINT"), scope=scope, now=time.time() if now is None else now,

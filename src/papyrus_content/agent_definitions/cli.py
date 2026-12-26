@@ -18,9 +18,11 @@ from typing import TextIO
 from papyrus_content.actor_identity import actor_kind
 from papyrus_content.images.cli import ERROR_EXIT_CODE
 from papyrus_content.images.handlers import error_envelope
+from papyrus_content.site_tenancy import policy_owner_of_client
 
 from .. import agent_listeners as listeners
 from .. import site_origin as public_origin
+from .. import site_runtime_record
 from . import definition, release, schedules
 
 GROUP = "agents"
@@ -43,8 +45,8 @@ APPLY_USAGE = ("Usage: papyrus procedures apply-definitions [--dir DIR] [--core 
                "  would change; --check also exits 2 when anything differs from Git. Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam).")
 
 
-UNTENANTED_LISTENERS = ("The site has no tenant, so no change feed reads a listener index and none is written: "
-                        "agents that listen for changes run on a tenanted site (PAPYRUS_TENANT_ID).")
+UNTENANTED_LISTENERS = ("The site has no tenant, so no change feed reads a listener index and none is written. Agents woken by a schedule (the cleanup agent) are not affected; "
+                        "agents that listen for changes need the feed, which a site with no tenant does not have yet (PPY-12e3ce).")
 LISTENERS_USAGE = ("Usage: papyrus procedures write-listeners [--dir DIR] [--core DIR] [--root DIR] [--dry-run | --check]\n"
                    "  Write the site's listener index: one small document, derived from the agent definitions in Git, that says which agents listen for which\n"
                    "  change (slice B2, PPY-8a374e). The Item change feed reads it to put a wake on the queue for each agent that listens, so it never lists the\n"
@@ -66,6 +68,8 @@ SCHEDULES_USAGE = ("Usage: papyrus procedures sync-schedules --brand BRAND [--en
                    "  updated, each field that would change from what to what; --check also exits 2 when anything differs. --entry NAME limits all of it to one entry (an entry's name\n"
                    "  as the group holds it, such as agent-list-daily, or an agent's id): only that entry is created, updated or deleted, and a problem of another entry does not stop it. --as-if-enabled (with --entry and --dry-run or --check) counts that agent as switched on, so the preview says what switching\n"
                    "  it on would create, or what would refuse it. A write that would erase the site's public address or URL settings from a stored wake (this shell lacks the build's environment) is refused.\n"
+                   "  Before the schedules it writes the site's record for the shared procedure runner, the SSM parameter /papyrus/sites/<site>/runtime: the site's endpoint, tenant, bucket and\n"
+                   "  the names of its key parameters, never a key. The runner takes where a site is from this record and refuses a wake that disagrees with it. --dry-run says what would change in it; --entry leaves it alone.\n"
                    "   Run it as the operator (PAPYRUS_GRAPHQL_AUTH=iam); running it again with nothing changed writes nothing.")
 
 
@@ -189,6 +193,12 @@ def _aws_clients():
     return boto3.client("sqs"), boto3.client("scheduler")
 
 
+def _parameter_store():
+    import boto3   # the operator's environment and the build's both provide it
+
+    return boto3.client("ssm")
+
+
 def _story_urls(environ) -> dict | None:
     """The site's URL settings for the wake of each schedule: those the function was handed, or, in the deploy's build, the ``urls`` of the checkout's own projection.json. Without them a
     scheduled run cannot name a Story's page."""
@@ -197,7 +207,7 @@ def _story_urls(environ) -> dict | None:
     return public_origin.urls_from_environment(environ) or site_urls(environ) or None
 
 
-def schedules_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, aws_factory=None, reader_factory=None, site_store_factory=None) -> int:
+def schedules_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, aws_factory=None, reader_factory=None, site_store_factory=None, parameters_factory=None) -> int:
     out = stdout or sys.stdout
     if argv in (["--help"], ["-h"]):
         out.write(SCHEDULES_USAGE + "\n")
@@ -239,21 +249,48 @@ def schedules_command(argv: list[str], stdout: TextIO | None = None, client_fact
         rows = client.list_tenant_rows("Automation", AUTOMATION_FIELDS)
         lists = _lists_for_site(client, site_store_factory)
         sqs, scheduler = (aws_factory or _aws_clients)()
-        result = schedules.reconcile_site(sqs, scheduler, rows, site, reader=(reader_factory or monitoring_reader_from_environment)(),
-                                          endpoint=os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT") or None, apply=not (dry_run or check), lists=lists,
+        reader = (reader_factory or monitoring_reader_from_environment)()
+        site_facts, knows_the_backend, warnings = _site_record(site, client, rows, reader)
+        site_record = None if entry else site_runtime_record.write_record((parameters_factory or _parameter_store)(), site_facts, apply=not (dry_run or check), knows_the_backend=knows_the_backend)
+        result = schedules.reconcile_site(sqs, scheduler, rows, site, reader=reader,
+                                          endpoint=_site_endpoint(os.environ), apply=not (dry_run or check), lists=lists,
                                           site_origin=public_origin.from_environment(os.environ), site_urls=_story_urls(os.environ),
-                                          deploy_site=_deploy_site(site, os.environ),
+                                          deploy_site=_deploy_site(site, os.environ), site_record=site_facts,
                                           only_entry=(entry if entry.startswith(schedules.ENTRY_PREFIX) else schedules.entry_name(entry)) if entry else None, as_if_enabled=as_if_enabled)
     except (schedules.ScheduleError, schedules.CronError, ValueError) as error:
         return refuse(str(error))
     action = "check" if check else "dry-run" if dry_run else "apply"
+    if check and site_record and site_record["action"] != "unchanged":
+        return refuse(f"The site's record for the procedure runner ({site_record['parameter']}) differs from this deploy. The deploy writes it (papyrus procedures sync-schedules).", "constraint_conflict")
     changed = result["created"] or result["updated"] or result["deleted"]
+    if check and result.get("unscheduled"):
+        return refuse("These agents cannot be scheduled: " + "; ".join(f"{refused['entry']} ({refused['problem']})" for refused in result["unscheduled"]), "constraint_conflict")
     if check and changed:
         return refuse("The schedule group differs from the definitions: "
                       + "; ".join(f"{name} {word}" for word, names in (("is missing", result["created"]), ("differs", result["updated"]), ("is not named by any definition", result["deleted"])) for name in names)
                       + ". The deploy reconciles them (papyrus procedures sync-schedules).", "constraint_conflict")
-    warnings = [] if result["groupDeployed"] else [f"The schedule group {result['group']} is not deployed yet, and no agent needs one."]
-    return finish({"ok": True, "op": "agents_schedules", "result": {"action": action, **result}, "warnings": warnings}, 0)
+    if not result["groupDeployed"]:
+        warnings.append(f"The schedule group {result['group']} is not deployed yet, and no agent needs one.")
+    warnings += [f"NOT SCHEDULED, {refused['entry']}: {refused['problem']} Its existing schedule entry, if any, was left as it was." for refused in result.get("unscheduled", [])]
+    return finish({"ok": True, "op": "agents_schedules", "result": {"action": action, **result, **({"siteRecord": site_record} if site_record else {})}, "warnings": warnings}, 0)
+
+
+def _site_record(site: str, client, rows: list[dict], reader) -> tuple[dict, bool, list[str]]:
+    """The site's record for the shared procedure runner (site_runtime_record.py): where the site is as this deploy knows it, whether the backend's own output says so, and the warnings."""
+    from papyrus_content import env
+    from papyrus_content.images.round_wake import key_parameters
+
+    try:
+        endpoint = env.graphql_endpoint()
+    except ValueError:
+        endpoint = None
+    path = env.amplify_outputs_path()
+    outputs = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    backend = site_runtime_record.backend_output(outputs) if env.outputs_belong_to_selection(outputs) else None
+    facts = {**_deploy_site(site, os.environ), "appsyncEndpoint": endpoint, site_runtime_record.PROVIDER_KEYS: key_parameters(os.environ)}
+    facts["tenantId"] = facts.get("tenantId") or getattr(client, "tenant_id", None)
+    record, warnings = site_runtime_record.record_of_deploy(site, facts, output=backend, publications=schedules.router_publications_of_site(reader, rows, site))
+    return record, backend is not None, warnings
 
 
 def _deploy_site(site: str, environment) -> dict[str, str]:
@@ -265,6 +302,34 @@ def _deploy_site(site: str, environment) -> dict[str, str]:
              "siteBucket": storage_bucket_from_amplify_outputs(), "openaiKeyParameter": environment.get("PAPYRUS_OPENAI_KEY_PARAMETER"),
              "deployApp": environment.get("AWS_APP_ID"), "deployBranch": environment.get("AWS_BRANCH")}
     return {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
+
+
+def _site_endpoint(environment) -> str | None:
+    """The site's GraphQL endpoint as the step's own client reaches it: the deploy's PAPYRUS_GRAPHQL_ENDPOINT, else the site's amplify_outputs.json, so a site whose build
+    environment does not set the variable is found the same way as one that does."""
+    from papyrus_content.env import graphql_endpoint
+
+    named = (environment.get("PAPYRUS_GRAPHQL_ENDPOINT") or "").strip()
+    if named:
+        return named
+    try:
+        return graphql_endpoint() or None
+    except ValueError:
+        return None
+
+
+def _deploy_site(site: str, environment) -> dict[str, str]:
+    """What the site's own deploy knows that a site-wide agent's tick needs: the site's publication id, its endpoint, its tenant and its bucket (the same the site's change feeds are
+    given), and the model key parameter when the deploy names one. Nothing here depends on a monitor's router entry."""
+    from papyrus_content.env import storage_bucket_from_amplify_outputs
+
+    facts = {"publicationId": site, "appsyncEndpoint": _site_endpoint(environment), "tenantId": environment.get("PAPYRUS_TENANT_ID"),
+             "siteBucket": storage_bucket_from_amplify_outputs(), "openaiKeyParameter": environment.get("PAPYRUS_OPENAI_KEY_PARAMETER"),
+             "deployApp": environment.get("AWS_APP_ID"), "deployBranch": environment.get("AWS_BRANCH")}
+    named = {name: str(value).strip() for name, value in facts.items() if value and str(value).strip()}
+    if "tenantId" not in named:
+        named["policyOwner"] = site
+    return named
 
 
 def listeners_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, site_store_factory=None) -> int:
@@ -459,12 +524,13 @@ def set_budget_command(argv: list[str], stdout: TextIO | None = None, client_fac
     try:
         client = (client_factory or _client)()
         caller = (caller_factory or identify)(client, Caller(kind=actor_kind()))
-        tenant_id = getattr(client, "tenant_id", None)
+        tenant_id = policy_owner_of_client(client)
         if not tenant_id:
-            return refuse("The site's tenant is not known: pass --site, or sign in to the site, so the budget of one site is changed.", path="--site")
+            return refuse("The site's tenant is not known, and the site's runtime record does not name a policy owner for it either (it is read from the site, never from a flag): "
+                          "pass --site, sign in to the site, or run the site's deploy so it writes its record.", path="--site")
         policy = (policy_factory or _policy_store_for_site)(client)
 
-        result = change_budget(policy, tenant_id, caller, budget, values["--reason"], waiting=lambda: [row.get("wakeKey") for row in spend_stop.waiting_runs(client, tenant_id)],
+        result = change_budget(policy, tenant_id, caller, budget, values["--reason"], waiting=lambda: [row.get("wakeKey") for row in spend_stop.waiting_runs(client, getattr(client, "tenant_id", None))],
                                apply=apply)
         changed = result["changed"]
         if not apply:
@@ -474,7 +540,7 @@ def set_budget_command(argv: list[str], stdout: TextIO | None = None, client_fac
     except ValueError as error:
         return refuse(str(error))
     try:
-        result["release"] = spend_stop.release(client, (sender_factory or _wake_sender)(), tenant_id)
+        result["release"] = spend_stop.release(client, (sender_factory or _wake_sender)(), getattr(client, "tenant_id", None))
     except Exception as error:   # the budget is saved; the waiting wakes still run when the cycle turns, and running this again releases them
         return finish(error_envelope("agents_set_budget", "release_failed",
                                      f"The budget was saved (policy version {result['policyVersion']['after']}), but the waiting wakes could not be put back on the queue "
@@ -503,9 +569,10 @@ def set_run_budget(values: dict[str, str], apply: bool, finish, refuse, *, clien
     try:
         client = (client_factory or _client)()
         caller = (caller_factory or identify)(client, Caller(kind=actor_kind()))
-        tenant_id = getattr(client, "tenant_id", None)
+        tenant_id = policy_owner_of_client(client)
         if not tenant_id:
-            return refuse("The site's tenant is not known: pass --site, or sign in to the site, so the budget of one site is changed.", path="--site")
+            return refuse("The site's tenant is not known, and the site's runtime record does not name a policy owner for it either (it is read from the site, never from a flag): "
+                          "pass --site, sign in to the site, or run the site's deploy so it writes its record.", path="--site")
         policy = (policy_factory or _policy_store_for_site)(client)
 
         def edit(document: dict) -> None:

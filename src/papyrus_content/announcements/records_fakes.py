@@ -19,6 +19,7 @@ _FIELD_MODEL = {
     "listDeliveriesByDueKeyAndDueAt": "Delivery",
     "listDeliveriesByExampleKeyAndExampleAt": "Delivery",
     "listReviewRequestsByReviewStateKeyAndUpdatedAt": "ReviewRequest",
+    "listProcedureRunsByAttentionKeyAndDueAt": "ProcedureRun",
     "listSemanticRelationsByObjectState": "SemanticRelation",
     "listSemanticRelationsBySubjectState": "SemanticRelation",
 }

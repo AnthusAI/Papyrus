@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import {
   BOOTSTRAP_DEFERRED_GROUPS,
   OPTIONAL_MODEL_GROUPS,
+  FIRST_DEPLOY_DOORS_NOTICE,
   assertKnownModelGroups,
+  firstDeployDoorsNotice,
   baseModelNames,
   resolveExcludedModelGroups,
 } from "../amplify/data/schema";
@@ -36,4 +38,8 @@ assert.deepEqual(resolveExcludedModelGroups(undefined, { PAPYRUS_BOOTSTRAP_STAGE
 const staged = resolveExcludedModelGroups(["editions"], { PAPYRUS_BOOTSTRAP_STAGE: "1" });
 assert.deepEqual([...staged].sort(), [...BOOTSTRAP_DEFERRED_GROUPS].sort());
 assert.equal(new Set(staged).size, staged.length);
+assert.equal(firstDeployDoorsNotice(staged), FIRST_DEPLOY_DOORS_NOTICE, "a first deploy says the doors come with the next deploy");
+assert.match(FIRST_DEPLOY_DOORS_NOTICE, /staff and admin doors.*next deploy/);
+assert.equal(firstDeployDoorsNotice(resolveExcludedModelGroups(undefined, {})), undefined, "a normal deploy says nothing");
+assert.equal(firstDeployDoorsNotice(["editions"]), undefined, "excluding other groups says nothing about doors");
 console.log("model group tests passed");

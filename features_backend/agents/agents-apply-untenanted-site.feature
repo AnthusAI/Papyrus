@@ -34,4 +34,4 @@ Feature: An untenanted site's deploy applies its agent definitions as a tenanted
 
   Scenario: The listeners step of an untenanted site writes no index and does not stop
     When the build publishes the site's listener index
-    Then the step succeeds, writes no index and says agents that listen run on a tenanted site
+    Then the step succeeds, writes no index and says agents woken by a schedule are not affected

@@ -2,6 +2,8 @@
 
 An operator signs in with `papyrus login`. The site API holds narrow server-side permissions, checks staff groups and does the work. An AWS login on a person's machine is the exception, because it grants far more than any one task needs.
 
+The rule (Ryan): every feature works from both the CLI and the hosted MCP server, and none needs an AWS login. A command is declared once, in one file in `src/papyrus_content/parity/`, and is on both surfaces. The only lasting exceptions are `local` (works on this machine's files and reaches no AWS), `machine` (run by a job's own role, never by a person) and `break-glass` (the owner's decision); each needs a ledger entry with a written reason and a board item in `src/papyrus_content/data/cli_only/<ITEM>.json`. `move` and `delete` entries are temporary and their count may only go down. Moving a verb is adding one parity file and removing its ledger entry ([the parity brief](agent-briefs.md#parity-brief-moving-a-verb)); `scripts/parity_integrate.py` merges the work-item branches and does the shared bookkeeping.
+
 This page is the inventory behind epic PPY-2069d6. Each operation has one home:
 
 - **Existing CLI:** already works on the signed-in lane.
@@ -55,7 +57,9 @@ What an editor or an editor's agent does should need `papyrus login` and nothing
 |---|---|---|
 | See what is paused | `papyrus procedures pauses list` | Existing CLI and hosted tools, sign-in only |
 | Merge a duplicate Concept, change a Concept's kind | `papyrus knowledge concepts merge`, `change-kind` | Existing CLI and hosted tools, sign-in only |
-| Raise or withdraw a review request, mark steering applied, set who is told, handle reader submissions | `papyrus reviews raise`, `withdraw`, `mark-applied`, `set-recipients`, `list-submissions`, `mark-submission-handled`, AWS credentials | Editorial lane with a server check (PPY-1f0e1e) |
+| Raise or withdraw a review request, mark steering applied, set who is told, list reader submissions | `papyrus reviews raise`, `withdraw`, `mark-applied`, `set-recipients`, `list-submissions`, AWS credentials | Editorial lane with a server check (PPY-1f0e1e) |
+| Mark a reader submission handled | `papyrus reviews mark-submission-handled` | Existing CLI and hosted tools, sign-in only, for editors and admins: the staff door writes it |
+| Apply a finished reporting packet to an Assignment | `papyrus assignments apply-reporting-packet` | Existing CLI and hosted tools, sign-in only, for editors and admins: the staff door writes the packet's Message |
 | Create or change an automation | `papyrus procedures create-automation`, `update-automation`, AWS credentials | Editorial lane with a server check (PPY-1f0e1e) |
 | Label a Reference, save one as a draft article, merge identifiers that name one work | `papyrus references add-label`, `remove-label`, `promote-to-article`, `merge-duplicate-identifiers`, AWS credentials | Editorial lane with a server check (PPY-1f0e1e) |
 | Send steering and corpus files to the site | `aws s3 cp` and `aws s3 sync` | New CLI over the upload slots (PPY-cdd930) |
@@ -70,7 +74,7 @@ Picture work runs on a person's sign-in, for operators too (Ryan, 2026-12-11; PP
 | Save a Story with a folder of pictures | `papyrus stories save-revision-from-files --images DIR` | Existing CLI, sign-in only |
 
 | Save a translated figure and its dark picture | `papyrus figures variants save-revision` writes the bucket with the person's identity-pool credentials; not on the hosted tools | New server API: the upload slots and the server's save (PPY-5ec66a) |
-| Keep our own copy of a Reference's thumbnail | `papyrus references enrich-images`, AWS credentials | New server API: the site's one safe fetch (PPY-d1e3bf) |
+| Store the preview picture, description and site name of a Reference's page | `papyrus references enrich-images` | Existing CLI and hosted tools, sign-in only: the staff door reads the page through the site's safe fetch |
 | Make a picture's missing sizes again | `papyrus system pages create-renditions`, AWS credentials | New server API: the site asks, on `stories page refresh` (PPY-f0befb) |
 | Add an example picture to the visual style from a chat host | `papyrus images pictures create` takes a file on the machine; not on the hosted tools | New server API: an upload or an address (PPY-bcdb0a) |
 | Insert image in the newsroom | The browser writes `media/*` with the editor's identity-pool credentials | The upload slots, then the groups lose that write (PPY-0c2afc) |

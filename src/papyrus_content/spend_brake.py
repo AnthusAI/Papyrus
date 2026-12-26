@@ -27,6 +27,7 @@ from decimal import Decimal
 from typing import Any, Callable
 
 from . import automation_gate, spend_ledger
+from .policy_location import policy_owner_of
 
 HALTED, BUDGET_REACHED, SPEND_UNREADABLE = "halted", "budget_reached", "spend_unreadable"
 DEFAULT_BUDGET_USD = Decimal("10")   # Ryan 2026-11-22: a site with no budget gets $10 a month
@@ -60,7 +61,7 @@ class SpendBrake:
 
     def stop_for(self, request: dict, decision: Any, *, estimate_usd: Decimal = Decimal(0)) -> Stop | None:
         """Why this run may not start, or None. ``reserve`` is what holds the room for it; the only thing written here gives back what no running job holds."""
-        tenant_id = request.get("tenantId") or None
+        tenant_id = policy_owner_of(request)
         if self.table is None:
             return Stop(SPEND_UNREADABLE, "The spend ledger is not configured for this runner, so no run starts: a run is not started without a way to count and limit its cost.")
         try:

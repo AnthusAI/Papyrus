@@ -276,7 +276,7 @@ An answer may end with `hint` lines (with `--json`, a `hints` list beside `resul
 
 `papyrus references capture-transcripts [--site HOST] [--corpus-key KEY[,KEY...]] [--status accepted,pending] [--limit N] [--pace SECONDS] [--dry-run]` reads the transcripts of videos the newsroom holds no content for and saves them. **Run it on a non-cloud connection**: YouTube refuses cloud and data-centre addresses (no cloud function tries, see [the curation pipeline](reference-curation-pipeline.md#4d-video-transcripts-the-worker-2026-11-04)), and on one it stops after two waits with a message saying so. Anyone signed in with `papyrus login` can run it (editors and admins; no AWS credentials, no new permission): it saves each transcript with the same `correctReferenceCapture` action the newsroom's capture panel uses, as you. It finds the videos through the sparse content-needed index ([reference feed indexes](reference-feed-indexes.md#the-content-needed-index)), newest first, never by scanning. **Unlike the backfills it writes unless you pass `--dry-run`**, and `--help` is safe to run. `--status` takes `pending`, `accepted`, `rejected` or `all` (default `accepted,pending`); `--corpus-key` defaults to the site's one canonical publication corpus (read through its role index, the corpus `reporting create` uses; no table is listed); `--pace` is the wait between YouTube requests (default 3 seconds); `--limit` is the only cap and is off by default. Each video prints one flushed line (`captured`, `no_transcript`, `unavailable`, `unsupported_platform`, `failed`, `already_handled`, `too_large`); a failure never stops the run, and a second run continues where the first stopped. `--dry-run` lists what would be read and contacts neither YouTube nor the save action. It needs the optional package: `poetry install --extras transcripts` (or `pip install "papyrus-newsroom[transcripts]"`); without it the command says so before doing anything. Exit status: 0 done, 2 refused or not signed in, 3 YouTube blocked this connection.
 
-`papyrus references capture-thumbnails [--site HOST] [--corpus-key KEY[,KEY...]] [--status accepted,pending] [--limit N] [--pace SECONDS] [--bucket NAME] [--identity-pool-id ID] [--write]` gives each video Reference its own thumbnail ([the curation pipeline](reference-curation-pipeline.md#4e-video-thumbnails-2026-11-04)): it fetches the picture from the platform (YouTube's address is built from the video id; Vimeo, Dailymotion, Loom, Wistia and TED are asked through oEmbed), checks it is a real picture, copies it to `media/assets/reference-thumbnails/` in the site's media bucket and records the path on the Reference with the `correctReferenceCapture` action. **Run it where the platforms answer, not on a cloud machine.** Signed in with `papyrus login` as an editor or admin; no AWS credentials. **It previews by default** (like `backfill-medium`, unlike `capture-transcripts`): it lists the videos that would be fetched and contacts nothing until you pass `--write`. The first `--write` run is the one-time backfill; it finds videos through the medium index and skips every video that already has a thumbnail or a recorded `none`, so a second run does nothing for them. `--pace` is the wait between videos (default 1 second); `--limit` is the only cap. Each video prints one line (`stored`, `none`, `failed`, `already_have`, `would_fetch`, `not_a_video`). Three platform refusals in a row stop the run with exit status 3; a storage fault stops it with 2. It needs a site whose data API has the `thumbnailPath` field.
+`papyrus references capture-thumbnails [--site HOST] [--corpus-key KEY[,KEY...]] [--status accepted,pending] [--limit N] [--pace SECONDS] [--bucket NAME] [--identity-pool-id ID] [--write]` gives each video Reference its own thumbnail ([the curation pipeline](reference-curation-pipeline.md#4e-video-thumbnails-2026-11-04)): it fetches the picture from the platform (YouTube's address is built from the video id; Vimeo, Dailymotion, Loom, Wistia and TED are asked through oEmbed), checks it is a real picture, copies it to `media/assets/reference-thumbnails/` in the site's media bucket and records the path on the Reference with the `correctReferenceCapture` action. **On the command line, run it where the platforms answer, not on a cloud machine.** Through the hosted tools the site's own server fetches and stores, at most 5 videos a call with `--write`, and takes neither `--bucket` nor `--identity-pool-id`; if a platform refuses the server, nothing is recorded and the command line is the way. Signed in with `papyrus login` as an editor or admin; no AWS credentials. **It previews by default** (like `backfill-medium`, unlike `capture-transcripts`): it lists the videos that would be fetched and contacts nothing until you pass `--write`. The first `--write` run is the one-time backfill; it finds videos through the medium index and skips every video that already has a thumbnail or a recorded `none`, so a second run does nothing for them. `--pace` is the wait between videos (default 1 second); `--limit` is the only cap. Each video prints one line (`stored`, `none`, `failed`, `already_have`, `would_fetch`, `not_a_video`). Three platform refusals in a row stop the run with exit status 3; a storage fault stops it with 2. It needs a site whose data API has the `thumbnailPath` field.
 `papyrus references create-from-catalog` prints `created` for each Reference it filed and `already-existed` (with the Reference's current status; the requested status is not applied) for a URL already recorded in the corpus, and queues, for each new Reference, one request that the router's five minute task answers by capturing the text, writing the summary and copying the curation onto the Reference before it predicts ([enrichment of a Reference created by hand](reference-curation-pipeline.md#2b-a-reference-created-by-hand-is-enriched-before-it-is-predicted-ppy-d683da-ppy-47e246)). With AWS credentials it also attaches the link preview. When the catalog holds videos it prints `N videos need a local run: papyrus references capture-thumbnails --write and papyrus references capture-transcripts`: the cloud cannot read a video platform's picture or transcript, so run those two where the platform answers (`capture-transcripts` writes by default, `capture-thumbnails` previews until `--write`).
 
 `papyrus references queue-enrichment (--site KEY | --corpus-key KEY[,KEY...]) [--dry-run]` is the one-time backfill that queues the same enrichment for References created before that change and not captured in full. It writes queue rows in production, so run it with `--dry-run` first and only with the owner's approval; a second run adds nothing.
@@ -333,7 +333,7 @@ Generated from the command registry: every command of the grammar, its usage, it
 <!-- generated:commands:today -->
 <!-- Generated by scripts/generate_command_docs.py from the command registry. Edit the registry, then run the script. -->
 
-What needs a person today, what agents did, and what it cost.
+What needs a person today, and what it cost.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
@@ -362,19 +362,19 @@ Sources the newsroom has collected, to accept or reject.
 | `papyrus references concepts link <id> --concept VALUE [--note VALUE] [--reinstate]` | Tag a Reference with an accepted Concept. | editorial | MCP and CLI |
 | `papyrus references concepts unlink <id> --concept VALUE [--note VALUE]` | Remove a Concept tag from a Reference. | editorial | MCP and CLI |
 | `papyrus references related link <id> --to VALUE [--predicate related_to|cites|supports|contradicts] [--note VALUE] [--reinstate]` | Link a Reference to another Reference. | editorial | MCP and CLI |
-| `papyrus references create-concept <REF> --concept VALUE [--display-name VALUE] [--predicate VALUE] [--note VALUE] [--dry-run]` | Make a Concept and tag a Reference with it. | cli | CLI only |
+| `papyrus references create-concept <REF> --concept VALUE [--display-name VALUE] [--predicate VALUE] [--note VALUE] [--dry-run]` | Make a Concept and tag a Reference with it. | editorial | MCP and CLI |
 | `papyrus references add-to-local-pod --url VALUE --title VALUE [--status VALUE] [--why VALUE] [--story VALUE] [--corpus-key VALUE] [--id VALUE] [--backend VALUE]` | Register a Reference in the local pod; no site is touched. | cli | CLI only |
 | `papyrus references make-catalog --input VALUE --output VALUE` | Turn a text file of URLs into a catalog file. | cli | CLI only |
 | `papyrus references prepare-catalog --catalog VALUE --output VALUE --corpus-key VALUE [--config VALUE]` | Add steering-config defaults to a catalog. | operator | CLI only |
-| `papyrus references create-from-catalog --catalog VALUE [--config VALUE] [--status VALUE] [--reason-code VALUE] [--ingestion-rationale VALUE] [--note VALUE] [--actor VALUE] [--classifier VALUE] [--skip-existing VALUE] [--title-subtitle-enrichment VALUE] [--dry-run] [--corpus-key VALUE]` | File a catalog's sources as pending References. | cli | CLI only |
+| `papyrus references create-from-catalog [--corpus-key VALUE] [--status VALUE] [--ingestion-rationale VALUE] [--dry-run] [--limit N] [--next-token VALUE] [--catalog-text VALUE] [--body TEXT] [--after VALUE]` | File a catalog's sources as pending References. | editorial | MCP and CLI |
 | `papyrus references create-from-catalog-split --catalog VALUE [--config VALUE] [--status VALUE] [--reason-code VALUE] [--ingestion-rationale VALUE] [--note VALUE] [--actor VALUE] [--classifier VALUE] [--skip-existing VALUE] [--title-subtitle-enrichment VALUE] [--dry-run] [--corpus-key VALUE] [--research-corpus-key VALUE] [--news-corpus-key VALUE]` | Split a catalog into research and news corpora and file each. | operator | CLI only |
 | `papyrus references capture-transcripts [--site VALUE] [--corpus-key VALUE] [--status VALUE] [--limit N] [--pace N] [--dry-run] [--operator]` | Capture the transcripts of video References. | cli | CLI only |
-| `papyrus references capture-thumbnails [--site VALUE] [--corpus-key VALUE] [--status VALUE] [--limit N] [--pace N] [--bucket VALUE] [--identity-pool-id VALUE] [--write]` | Capture thumbnails for References that have none. | cli | CLI only |
+| `papyrus references capture-thumbnails [--corpus-key VALUE] [--status VALUE] [--limit N] [--pace N] [--bucket VALUE] [--identity-pool-id VALUE] [--write]` | Capture thumbnails for References that have none. | editorial | MCP and CLI |
 | `papyrus references discover-cited-sources [--config VALUE] [--anchor-corpus-key VALUE] [--corpus-key VALUE] [--query VALUE] [--run-id VALUE] [--from-year N] [--to-year N] [--anchor-limit N] [--feed-limit N] [--output VALUE]` | Find the sources that accepted References cite. | operator | CLI only |
 | `papyrus references fetch-source-documents [--config VALUE] [--corpus-key VALUE] [--reference VALUE] [--external-item-id VALUE] [--status all|pending|accepted|rejected|archived] [--dry-run] [--limit N] [--actor VALUE] [--max-count N] [--force] [--bucket VALUE] [--pdf-only]` | Fetch the documents behind References, ready to extract text. | operator | CLI only |
 | `papyrus references fetch-queued-pdf-sources [--config VALUE] [--corpus-key VALUE] [--reference VALUE] [--external-item-id VALUE] [--status all|pending|accepted|rejected|archived] [--dry-run] [--limit N] [--actor VALUE] [--max-count N] [--force] [--bucket VALUE] [--pdf-only]` | Fetch the queued PDF sources, ready to extract text. | operator | CLI only |
 | `papyrus references resolve-citation-stubs [--config VALUE] [--corpus-key VALUE] [--reference VALUE] [--external-item-id VALUE] [--status all|pending|accepted|rejected|archived] [--dry-run] [--limit N] [--max-count N] [--force] [--promote-external-id]` | Turn citation stubs into full References. | operator | CLI only |
-| `papyrus references retire-citation-stubs --corpus-key VALUE [--dry-run]` | Retire the citation stubs that were resolved or are junk. | operator | CLI only |
+| `papyrus references retire-citation-stubs --corpus-key VALUE [--dry-run] [--on-instruction-of VALUE] [--quote VALUE]` | Retire the citation stubs that were resolved or are junk. | editorial | MCP and CLI |
 | `papyrus references extract-text [--config VALUE] [--corpus-key VALUE] [--reference VALUE] [--external-item-id VALUE] [--status all|pending|accepted|rejected|archived] [--dry-run] [--limit N] [--actor VALUE] [--max-count N] [--force] [--bucket VALUE] [--model VALUE] [--pdf-only] [--grobid-url VALUE]` | Extract the text of References from their fetched documents. | operator | CLI only |
 | `papyrus references extract-queued-pdf-text [--config VALUE] [--corpus-key VALUE] [--reference VALUE] [--external-item-id VALUE] [--status all|pending|accepted|rejected|archived] [--dry-run] [--limit N] [--actor VALUE] [--max-count N] [--force] [--bucket VALUE] [--model VALUE] [--pdf-only] [--grobid-url VALUE]` | Extract the text of the queued PDF sources. | operator | CLI only |
 | `papyrus references extract-text-now --corpus-key VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--claim-ttl-seconds N] [--config VALUE] [--run-id VALUE] [--stage VALUE] [--configuration VALUE] [--force] [--max-workers N] [--biblicus-workdir VALUE]` | Extract the text of one Reference now. | operator | CLI only |
@@ -392,16 +392,16 @@ Sources the newsroom has collected, to accept or reject.
 | `papyrus references execute-doi-backfill --assignment VALUE [--run-id VALUE] [--max-count N] [--scan-limit N] [--llm-model VALUE] [--only-missing-doi VALUE]` | Run a DOI backfill assignment. | operator | CLI only |
 | `papyrus references create-identifier-backfill-assignment --corpus-key VALUE [--config VALUE] [--types VALUE] [--run-id VALUE] [--use-llm] [--only-missing VALUE] [--llm-model VALUE] [--llm-reasoning-effort VALUE] [--persist-sidecars VALUE] [--progress-every N] [--write-chunk-size N] [--max-count N] [--scan-limit N] [--actor VALUE] [--dry-run]` | Create the assignment that looks up identifiers. | operator | CLI only |
 | `papyrus references execute-identifier-backfill --assignment VALUE [--run-id VALUE] [--max-count N] [--scan-limit N] [--llm-model VALUE]` | Run an identifier backfill assignment. | operator | CLI only |
-| `papyrus references repair-titles [--site VALUE] [--corpus-key VALUE] [--status VALUE] [--limit N] [--pace N] [--fetch] [--write]` | Repair References whose title is a placeholder. | cli | CLI only |
+| `papyrus references repair-titles [--corpus-key VALUE] [--status VALUE] [--limit N] [--pace N] [--fetch] [--write]` | Repair References whose title is a placeholder. | editorial | MCP and CLI |
 | `papyrus references resolve-subtitles <resolve|batch|enrich-catalog> [--reference VALUE] [--corpus-key VALUE] [--status VALUE] [--max-count N] [--model VALUE] [--web-search VALUE] [--only-missing VALUE] [--scan-limit N] [--source-text VALUE] [--source-text-file VALUE] [--dry-run] [--refresh] [--summary VALUE] [--summary-max-tokens N] [--refresh-summary] [--persist-local-metadata VALUE] [--vector-sync VALUE] [--catalog VALUE] [--output VALUE]` | Split each Reference's title from its subtitle. | operator | CLI only |
 | `papyrus references show-summary --reference VALUE [--max-tokens N]` | Show the stored summaries of References. | operator | CLI only |
 | `papyrus references refresh-summary --reference VALUE [--max-tokens N] [--summary-text VALUE] [--source-text VALUE] [--source-text-file VALUE] [--model VALUE] [--dry-run] [--refresh]` | Write a new summary for one Reference. | operator | CLI only |
 | `papyrus references summarize-corpus --corpus-key VALUE [--budgets VALUE] [--only-missing VALUE] [--max-count N] [--max-parallel N] [--scan-limit N] [--model VALUE] [--dry-run] [--refresh]` | Write summaries for every Reference that has none. | operator | CLI only |
 | `papyrus references delete-legacy-summaries --reference VALUE [--dry-run]` | Delete summaries written in the old format. | operator | CLI only |
-| `papyrus references enrich-images [--corpus VALUE] [--limit N] [--refresh] [--dry-run]` | Find an image for each Reference that has none. | operator | CLI only |
-| `papyrus references queue-enrichment [--site VALUE] [--corpus-key VALUE] [--dry-run]` | Queue image enrichment for References that need it. | operator | CLI only |
-| `papyrus references accept-linked --corpus-key VALUE [--agent VALUE] [--dry-run] [--json]` | Accept every pending Reference already linked to a Story or Concept. | cli | CLI only |
-| `papyrus references promote-to-article [<reference>] --section VALUE [--actor-label VALUE] [--dry-run]` | Save a draft article from a monitor record's Reference. | operator | CLI only |
+| `papyrus references enrich-images [--corpus VALUE] [--limit N] [--refresh] [--dry-run]` | Find an image for each Reference that has none. | editorial | MCP and CLI |
+| `papyrus references queue-enrichment [--site VALUE] [--corpus-key VALUE] [--dry-run] [--on-instruction-of VALUE] [--quote VALUE]` | Queue image enrichment for References that need it. | editorial | MCP and CLI |
+| `papyrus references accept-linked --corpus-key VALUE [--agent VALUE] [--dry-run] [--json]` | Accept every pending Reference already linked to a Story or Concept. | editorial | MCP and CLI |
+| `papyrus references promote-to-article [<reference>] --section VALUE [--actor-label VALUE] [--dry-run]` | Save a draft article from a monitor record's Reference. | editorial | MCP and CLI |
 | `papyrus references suggest-links --corpus-id VALUE --reference-id VALUE [--dry-run]` | Suggest related References and Concepts from the vector index. | operator | CLI only |
 | `papyrus references accept-automatically --site VALUE [--corpus-key VALUE] [--positive-label VALUE] [--start-bar N] [--floor-bar N] [--half-life-votes N] [--latency-quantile N] [--dry-run]` | Run the router's automatic acceptance against one site. | operator | CLI only |
 | `papyrus references teach-site-sections --corpus-key VALUE [--tenant VALUE] [--bucket VALUE] [--json]` | Teach the site cyclotron from people's Section choices. | operator | CLI only |
@@ -409,14 +409,14 @@ Sources the newsroom has collected, to accept or reject.
 | `papyrus references curate --corpus VALUE [--status pending|accepted|rejected|archived|all] [--limit N] [--force] [--dry-run] [--start-grobid] [--grobid-url VALUE] [--stages VALUE] [--only-uncaptured] [--arrived-on VALUE] [--json]` | Curate a corpus's References with the site's rules. | operator | CLI only |
 | `papyrus references curate-recent --corpus-key VALUE [--reference VALUE] [--since-hours N] [--since VALUE] [--all] [--max-count N] [--scan-limit N] [--max-parallel N] [--model VALUE] [--summary-max-tokens N] [--refresh-summary] [--actor-label VALUE] [--resume VALUE] [--dry-run] [--pick-only] [--stages VALUE] [--only-uncaptured] [--arrived-on VALUE] [--status VALUE] [--json]` | Curate the References that arrived recently. | operator | CLI only |
 | `papyrus references curate-quality <set|assess|assess-batch|get|list> [--reference VALUE] [--rating N] [--min-rating N] [--note VALUE] [--actor-label VALUE] [--dry-run] [--refresh] [--persist-local-metadata VALUE] [--model VALUE] [--source-text VALUE] [--source-text-file VALUE] [--corpus-key VALUE] [--max-count N] [--status VALUE] [--only-missing VALUE] [--scan-limit N] [--limit N]` | Check the quality of curation decisions. | operator | CLI only |
-| `papyrus references review-curation --action VALUE [--reference VALUE] [--reference-id VALUE] [--note VALUE] [--reason-code VALUE] [--reason-code VALUE] [--actor VALUE] [--section VALUE] [--section-id VALUE]` | Review how curation decided a set of References. | operator | CLI only |
-| `papyrus references review-classification --action VALUE [--relation VALUE] [--relation-id VALUE] [--note VALUE]` | Review how References were classified. | operator | CLI only |
+| `papyrus references review-curation --action VALUE [--reference VALUE] [--reference-id VALUE] [--note VALUE] [--reason-code VALUE] [--actor VALUE] [--section VALUE] [--section-id VALUE]` | Review how curation decided a set of References. | editorial | MCP and CLI |
+| `papyrus references review-classification --action VALUE [--relation VALUE] [--relation-id VALUE] [--note VALUE] [--on-instruction-of VALUE] [--quote VALUE]` | Review how References were classified. | editorial | MCP and CLI |
 | `papyrus references decide-relevance [--config VALUE] [--doctrine VALUE] [--max-count N] [--worker VALUE] [--apply] [--json] [--sample N] [--seed VALUE] [--sample-include-housekeeping] [--sample-list VALUE] [--sample-manifest VALUE]` | Decide each pending Reference's relevance. | operator | CLI only |
 | `papyrus references decide-site-sections [--config VALUE] [--doctrine VALUE] [--sections-file VALUE] [--tenant VALUE] [--max-count N] [--worker VALUE] [--apply] [--json]` | Decide each accepted Reference's section. | operator | CLI only |
-| `papyrus references queue-predictions [--site VALUE] [--corpus-key VALUE] [--dry-run]` | Queue a Cyclotron prediction for each pending Reference. | operator | CLI only |
-| `papyrus references list-predictions [--corpus-key VALUE] [--status VALUE] [--limit N] [--category-set VALUE] [--config VALUE]` | List the Cyclotron's predictions for a corpus. | operator | CLI only |
-| `papyrus references audit-relevance [--json]` | Audit the relevance decisions against people's decisions. | cli | CLI only |
-| `papyrus references retire-junk-suggestions [--execute]` | Retire suggested links that are junk. | operator | CLI only |
+| `papyrus references queue-predictions [--site VALUE] [--corpus-key VALUE] [--dry-run] [--on-instruction-of VALUE] [--quote VALUE]` | Queue a Cyclotron prediction for each pending Reference. | editorial | MCP and CLI |
+| `papyrus references list-predictions [--corpus-key VALUE] [--status VALUE] [--limit N] [--category-set VALUE] [--config VALUE]` | List the Cyclotron's predictions for a corpus. | editorial | MCP and CLI |
+| `papyrus references audit-relevance [--json]` | Audit the relevance decisions against people's decisions. | editorial | MCP and CLI |
+| `papyrus references retire-junk-suggestions [--execute] [--on-instruction-of VALUE] [--quote VALUE]` | Retire suggested links that are junk. | editorial | MCP and CLI |
 | `papyrus references export-analysis-manifest --output VALUE --corpus-key VALUE [--config VALUE]` | Export the manifest an analysis run reads. | operator | CLI only |
 | `papyrus references export-scope-training --output VALUE --corpus-key VALUE [--config VALUE]` | Export the training set for the scope classifier. | operator | CLI only |
 | `papyrus references export-relevance-recording --output VALUE [--config VALUE] [--doctrine VALUE] [--store VALUE] [--no-explanations] [--optimizer-price VALUE] [--optimizer-price-source VALUE]` | Export a recording of relevance decisions. | operator | CLI only |
@@ -425,11 +425,11 @@ Sources the newsroom has collected, to accept or reject.
 | `papyrus references prove-priming --held-out VALUE --teach-from reviews|catalog|both --output VALUE [--catalog VALUE] [--list-id VALUE] [--classifiers VALUE] [--schedule VALUE] [--config VALUE] [--doctrine VALUE]` | Prove priming helps on the held-out set. | operator | CLI only |
 | `papyrus references prove-priming-cross-validated --folds-file VALUE --output VALUE [--schedule VALUE] [--config VALUE] [--doctrine VALUE]` | Prove priming helps across the frozen folds. | operator | CLI only |
 | `papyrus references prove-site-sections --proof-id VALUE [--output VALUE] [--folds N] [--apply] [--config VALUE] [--sections-file VALUE] [--tenant VALUE] [--corpus-key VALUE] [--bucket VALUE]` | Prove the section classifier against people's decisions. | operator | CLI only |
-| `papyrus references list-duplicates [--format text|json] [--groups] [--skip-text-hashes]` | List References that duplicate each other. | operator | CLI only |
-| `papyrus references list-link-problems [--reference VALUE] [--corpus-id VALUE] [--legacy-only] [--json]` | List Concept tags that are not the official shape. | cli | CLI only |
-| `papyrus references add-label --reference VALUE --category VALUE --category-set VALUE --note VALUE [--actor VALUE] [--dry-run]` | Give a Reference an authoritative label. | operator | CLI only |
-| `papyrus references remove-label [--relation VALUE] [--relation-id VALUE] [--dry-run]` | Remove an authoritative label from a Reference. | operator | CLI only |
-| `papyrus references list-labels [--reference VALUE] [--category VALUE] [--category-set VALUE] [--limit N]` | List the authoritative labels of References. | operator | CLI only |
+| `papyrus references list-duplicates [--format text|json] [--groups] [--skip-text-hashes]` | List References that duplicate each other. | editorial | MCP and CLI |
+| `papyrus references list-link-problems [--reference VALUE] [--corpus-id VALUE] [--legacy-only] [--json]` | List Concept tags that are not the official shape. | editorial | MCP and CLI |
+| `papyrus references add-label --reference VALUE --category VALUE --category-set VALUE --note VALUE [--actor VALUE] [--dry-run]` | Give a Reference an authoritative label. | editorial | MCP and CLI |
+| `papyrus references remove-label [--relation VALUE] [--relation-id VALUE] [--dry-run] [--on-instruction-of VALUE] [--quote VALUE]` | Remove an authoritative label from a Reference. | editorial | MCP and CLI |
+| `papyrus references list-labels [--reference VALUE] [--category VALUE] [--category-set VALUE] [--limit N]` | List the authoritative labels of References. | editorial | MCP and CLI |
 | `papyrus references backfill-corpus-storage-paths [--reference VALUE] [--config VALUE] [--corpus-key VALUE] [--mirror-s3] [--dry-run]` | Fill in each Reference's storage path in its corpus. | operator | CLI only |
 | `papyrus references backfill-feed-keys [--site VALUE] [--corpus-key VALUE] [--all-corpora] [--positive-label VALUE] [--dry-run]` | Fill in the feed key of each Reference. | operator | CLI only |
 | `papyrus references backfill-medium [--site VALUE] [--corpus-key VALUE] [--all-corpora] [--write] [--dry-run]` | Fill in the medium of each Reference. | operator | CLI only |
@@ -455,16 +455,16 @@ Requests for a person's judgment, and the answers.
 | `papyrus reviews list [--subject-type VALUE] [--subject-id VALUE] [--state VALUE] [--mode VALUE] [--kind flag|soft-review|hard-gate|publish-approval|handoff] [--limit N] [--next-token VALUE]` | List review requests about one record, or of one kind. | editorial | MCP and CLI |
 | `papyrus reviews show <id>` | Read one review request with its revision. | editorial | MCP and CLI |
 | `papyrus reviews answer <id> --revision VALUE --decision VALUE [--feedback VALUE] [--steer VALUE]` | Answer a review request. | editorial | MCP and CLI |
-| `papyrus reviews raise --subject-type VALUE --subject-id VALUE --mode VALUE --reason VALUE [--ask VALUE] [--raised-by VALUE] [--deadline VALUE] [--links VALUE] [--id VALUE] [--wait] [--json] [--deadline-days N] [--poll-seconds N] [--max-wait-seconds N]` | Raise a review request. | operator | CLI only |
-| `papyrus reviews withdraw --id VALUE [--note VALUE] [--json]` | Withdraw an open review request. | operator | CLI only |
-| `papyrus reviews wait --id VALUE [--json] [--poll-seconds N] [--max-wait-seconds N]` | Wait for a review request to be answered. | operator | CLI only |
-| `papyrus reviews list-steering [--raised-by VALUE] [--all] [--json]` | List the steering that answers gave and nothing has applied yet. | operator | CLI only |
-| `papyrus reviews mark-applied --id VALUE --run VALUE [--json]` | Record that a run applied an answer's steering. | operator | CLI only |
-| `papyrus reviews show-recipients [--mode VALUE] [--automation VALUE] [--json]` | Show who is told about a review. | operator | CLI only |
-| `papyrus reviews set-recipients --scope VALUE [--key VALUE] [--roles VALUE] [--emails VALUE] [--json]` | Set who is told about reviews. | operator | CLI only |
+| `papyrus reviews raise --subject-type VALUE --subject-id VALUE --mode VALUE --reason VALUE [--ask VALUE] [--raised-by VALUE] [--deadline VALUE] [--links VALUE] [--id VALUE] [--wait] [--json] [--deadline-days N] [--poll-seconds N] [--max-wait-seconds N]` | Raise a review request. | editorial | MCP and CLI |
+| `papyrus reviews withdraw --id VALUE [--note VALUE] [--json]` | Withdraw an open review request. | editorial | MCP and CLI |
+| `papyrus reviews wait --id VALUE [--json] [--poll-seconds N] [--max-wait-seconds N]` | Wait for a review request to be answered. | editorial | MCP and CLI |
+| `papyrus reviews list-steering [--raised-by VALUE] [--all] [--json]` | List the steering that answers gave and nothing has applied yet. | editorial | MCP and CLI |
+| `papyrus reviews mark-applied --id VALUE --run VALUE [--json]` | Record that a run applied an answer's steering. | editorial | MCP and CLI |
+| `papyrus reviews show-recipients [--mode VALUE] [--automation VALUE] [--json]` | Show who is told about a review. | editorial | MCP and CLI |
+| `papyrus reviews set-recipients --scope VALUE [--key VALUE] [--roles VALUE] [--emails VALUE] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Set who is told about reviews. | editorial | MCP and CLI |
 | `papyrus reviews backfill-state-index [--apply] [--json]` | Write the state key on review requests that predate the state index. | operator | CLI only |
-| `papyrus reviews list-submissions --kind VALUE [--form VALUE] [--json] [--limit N] [--status open|handled|all]` | List the form submissions readers sent. | operator | CLI only |
-| `papyrus reviews mark-submission-handled --message-id VALUE [--note VALUE] [--author-label VALUE] [--dry-run] [--json]` | Mark a form submission handled. | operator | CLI only |
+| `papyrus reviews list-submissions --kind VALUE [--form VALUE] [--json] [--limit N] [--status open|handled|all]` | List the form submissions readers sent. | editorial | MCP and CLI |
+| `papyrus reviews mark-submission-handled --message-id VALUE [--note VALUE] [--author-label VALUE] [--dry-run] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Mark a form submission handled. | editorial | MCP and CLI |
 <!-- /generated:commands:reviews -->
 
 ### stories
@@ -522,18 +522,18 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories times suggest [--story VALUE]` | Suggest the next time to schedule a Story. | editorial | MCP and CLI |
 | `papyrus stories export-files --story VALUE --body-file VALUE --front-matter-file VALUE [--version VALUE] [--json]` | Write a Story's stored text and front matter to two files. | cli | CLI only |
 | `papyrus stories suggest-associations [--story VALUE] [--reference VALUE] [--kinds VALUE] [--json] [--limit N]` | Suggest related content for a Story or a Reference. | cli | CLI only |
-| `papyrus stories list-link-problems [--story VALUE] [--legacy-only] [--json]` | List Story links and concept tags that are not the official shape. | cli | CLI only |
+| `papyrus stories list-link-problems [--story VALUE] [--legacy-only] [--json]` | List Story links and concept tags that are not the official shape. | editorial | MCP and CLI |
 | `papyrus stories backfill-checklists [--dry-run] [--page-size N] [--stage VALUE]` | Add the procedure checklist to Stories that lack one. | operator | CLI only |
-| `papyrus stories measure-text [--story VALUE] [--body TEXT] [--body-file VALUE] [--front-matter VALUE] [--front-matter-file VALUE] [--language VALUE] [--json]` | Measure a Story's text: size, structure and sourcing. | cli | CLI only |
+| `papyrus stories measure-text [--story VALUE] [--front-matter VALUE] [--language VALUE] [--json] [--body-file-text VALUE] [--front-matter-file-text VALUE] [--body TEXT]` | Measure a Story's text: size, structure and sourcing. | editorial | MCP and CLI |
 | `papyrus stories write-outline --story VALUE [--direction VALUE] [--model VALUE] [--dry-run]` | Outline a Story with the writing model. | operator | CLI only |
 | `papyrus stories write-draft --story VALUE [--direction VALUE] [--model VALUE] [--dry-run]` | Draft a Story's body with the writing model. | operator | CLI only |
 | `papyrus stories fire-triggers --story VALUE` | Deliver the stage-entry triggers of a Story's current stage. | operator | CLI only |
-| `papyrus stories repair-versions --story VALUE [--dry-run]` | Repair a Story's version records. | operator | CLI only |
+| `papyrus stories repair-versions --story VALUE [--dry-run] [--on-instruction-of VALUE] [--quote VALUE]` | Repair a Story's version records. | editorial | MCP and CLI |
 | `papyrus stories backfill-head-index [--apply] [--dry-run] [--rate N] [--stage VALUE]` | Fill in and check the head stage key of every Story. | cli | CLI only |
 | `papyrus stories backfill-languages [--dry-run] [--rate N]` | Write the language and language group on older Item rows. | cli | CLI only |
 | `papyrus stories backfill-decks [--dry-run] [--rate N]` | Bring every deck column to the dek its front matter holds. | cli | CLI only |
-| `papyrus stories correct-translation --story VALUE --language VALUE --edits-file VALUE --edited-by VALUE --reason VALUE [--approved-by VALUE] [--dry-run] [--publish] [--verify] [--json] [--author-kind person|agent]` | Save a correction of a translation as a new version. | cli | CLI only |
-| `papyrus stories import-edition --story VALUE --language VALUE --body-file VALUE --front-matter-file VALUE --written-by VALUE --reason VALUE --author-kind person|agent [--dry-run]` | Save separately written copy as a companion edition. | cli | CLI only |
+| `papyrus stories correct-translation --story VALUE --language VALUE --edited-by VALUE --reason VALUE [--approved-by VALUE] [--dry-run] [--publish] [--verify] [--json] [--author-kind person|agent] [--edits-file-text VALUE] [--body TEXT]` | Save a correction of a translation as a new version. | editorial | MCP and CLI |
+| `papyrus stories import-edition --story VALUE --language VALUE --written-by VALUE --author-kind person|agent --reason VALUE [--dry-run] [--body-file-text VALUE] [--front-matter-file-text VALUE] [--body TEXT]` | Save separately written copy as a companion edition. | editorial | MCP and CLI |
 | `papyrus stories backfill-published-dates [--apply] [--dry-run] [--rate N]` | Give published Stories their first publication time. | cli | CLI only |
 | `papyrus stories repair-image-paths --story VALUE [--bucket VALUE] [--identity-pool-id VALUE] [--write]` | Repair image paths in a Story's versions. | operator | CLI only |
 | `papyrus stories localize-all [--language VALUE] [--procedure VALUE] [--automation VALUE] [--openai-key-parameter VALUE] [--updated-since VALUE] [--updated-before VALUE] [--all-languages] [--publish-clean] [--dry-run] [--json] [--concurrency N] [--ceiling-usd N]` | Translate every published Story that lacks an up-to-date translation. | cli | CLI only |
@@ -546,9 +546,9 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories quality set-rubric --reason VALUE --version-id VALUE [--text VALUE] [--type VALUE] [--clear] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Write the quality rubric for a Story type, or for the whole site. | editorial | MCP and CLI |
 | `papyrus stories quality teach [--type VALUE] [--tenant VALUE] [--bucket VALUE] [--json]` | Teach the star suggestion from the ratings people gave. | operator | CLI only |
 | `papyrus stories quality prove --proof-id VALUE [--type VALUE] [--tenant VALUE] [--bucket VALUE] [--apply] [--json] [--folds N]` | Measure the star suggestion against held-out person ratings. | operator | CLI only |
-| `papyrus stories raise-rating-review --day VALUE [--input-file VALUE] [--dry-run]` | Raise the day's one review of suggested ratings. | cli | CLI only |
+| `papyrus stories raise-rating-review --day VALUE [--dry-run] [--input-file-text VALUE] [--body TEXT]` | Raise the day's one review of suggested ratings. | editorial | MCP and CLI |
 | `papyrus stories backfill-reference-links --site VALUE [--json] [--dry-run] [--role consulted|cited|based_on]` | Link each Story to the References it used (operator backfill). | operator | CLI only |
-| `papyrus stories link-references --file VALUE [--json] [--dry-run]` | Link Stories to References in bulk, from the operator lane. | operator | CLI only |
+| `papyrus stories link-references [--json] [--dry-run] [--file-text VALUE] [--body TEXT] [--on-instruction-of VALUE] [--quote VALUE]` | Link Stories to References in bulk. | editorial | MCP and CLI |
 <!-- /generated:commands:stories -->
 
 ### assignments
@@ -568,33 +568,33 @@ Work handed to people and agents.
 | `papyrus assignments run-tavily-deep-research --assignment VALUE [--research-mode VALUE] [--corpus-key VALUE] [--actor-label VALUE] [--intake-proposals 1|true|yes|on|0|false|no|off] [--config VALUE] [--status VALUE] [--url-text 1|true|yes|on|0|false|no|off] [--metadata-from-text 1|true|yes|on|0|false|no|off] [--wait] [--input VALUE] [--research-questions VALUE] [--tavily-model VALUE] [--tavily-output-length VALUE] [--tavily-include-domains VALUE] [--tavily-exclude-domains VALUE] [--dry-run] [--json]` | Start Tavily deep research for an Assignment. | operator | CLI only |
 | `papyrus assignments poll-tavily-deep-research --assignment VALUE [--request-id VALUE] [--task-message-id VALUE] [--max-wait-seconds N] [--actor-label VALUE] [--dry-run] [--json]` | Poll a Tavily deep research request and collect its packet. | operator | CLI only |
 | `papyrus assignments apply-research-packet <assignment> --research VALUE [--research-mode VALUE] [--dry-run]` | Apply a finished research packet to its Story. | editorial | MCP and CLI |
-| `papyrus assignments apply-reporting-packet --assignment VALUE --reporting-json VALUE [--id VALUE] [--actor-label VALUE] [--dry-run] [--json]` | Apply a finished reporting packet to its Story. | operator | CLI only |
+| `papyrus assignments apply-reporting-packet --assignment VALUE [--id VALUE] [--actor-label VALUE] [--dry-run] [--json] [--reporting-json-text VALUE] [--body TEXT] [--on-instruction-of VALUE] [--quote VALUE]` | Apply a finished reporting packet to its Story. | editorial | MCP and CLI |
 | `papyrus assignments review-reporting-packet --assignment VALUE --message VALUE [--target-item VALUE] [--actor-label VALUE] [--decision VALUE] [--note VALUE] [--dry-run]` | Review a reporting packet with a model before it is applied. | operator | CLI only |
 | `papyrus assignments run-copywriting --assignment VALUE [--message VALUE] [--actor-label VALUE] [--dry-run]` | Run the copywriting step of an Assignment. | operator | CLI only |
-| `papyrus assignments copywriting-output [--assignment VALUE] [--json]` | Show what a copywriting run produced. | operator | CLI only |
+| `papyrus assignments copywriting-output [--assignment VALUE] [--json]` | Show what a copywriting run produced. | editorial | MCP and CLI |
 | `papyrus assignments fact-check --message VALUE [--judge 1|true|yes|on|0|false|no|off] [--format text|json]` | Check the claims of a research packet against its sources (read only). | operator | CLI only |
-| `papyrus assignments context-pack [--story VALUE] [--section VALUE] [--assignment VALUE] [--direction VALUE] [--profile VALUE] [--format text|json] [--max-characters N]` | Build the context pack an agent reads for a Story (read only). | operator | CLI only |
+| `papyrus assignments context-pack [--story VALUE] [--section VALUE] [--assignment VALUE] [--direction VALUE] [--profile VALUE] [--format text|json] [--max-characters N] [--context-profile VALUE]` | Build the context pack an agent reads for a Story (read only). | editorial | MCP and CLI |
 | `papyrus assignments process-proposals --assignment VALUE [--corpus-key VALUE] [--cited-only] [--message VALUE] [--run-id VALUE] [--config VALUE] [--status VALUE] [--reason-code VALUE] [--note VALUE] [--actor VALUE] [--actor-label VALUE] [--url-text 1|true|yes|on|0|false|no|off] [--url-text-max-count N] [--url-text-force] [--metadata-from-text 1|true|yes|on|0|false|no|off] [--metadata-max-count N] [--metadata-model VALUE] [--bucket VALUE] [--dry-run] [--json]` | Turn accepted proposals into research Assignments. | operator | CLI only |
 | `papyrus assignments process-research-now --assignment VALUE --corpus-key VALUE --config VALUE [--cited-only] [--message VALUE] [--run-id VALUE] [--status VALUE] [--reason-code VALUE] [--note VALUE] [--actor VALUE] [--actor-label VALUE] [--url-text 1|true|yes|on|0|false|no|off] [--url-text-max-count N] [--url-text-force] [--metadata-from-text 1|true|yes|on|0|false|no|off] [--metadata-max-count N] [--metadata-model VALUE] [--bucket VALUE] [--dry-run] [--json] [--research-mode VALUE]` | Process the research intake queue now. | operator | CLI only |
 | `papyrus assignments run-story-cycle --date VALUE --topic VALUE [--category VALUE] [--category-key VALUE] [--corpus-key VALUE] [--coverage-key VALUE] [--sections VALUE] [--section-budgets VALUE] [--run-id VALUE] [--through plan|rotating-desk|research|reporting] [--research-mode VALUE] [--max-parallel-research N] [--max-parallel-reporting N] [--allow-fallback] [--require-agent-success] [--refresh-packets] [--dry-run] [--refresh-forum-kickoff] [--refresh-forum] [--skip-rotating-desk] [--select-rotating-desk] [--selected-optional-desk VALUE] [--include-optional-desks] [--rotating-desk-steering-notes VALUE] [--json]` | Run one Story through the assignment cycle. | operator | CLI only |
 | `papyrus assignments story-cycle-output [--run-id VALUE] [--edition VALUE] [--edition-id VALUE] [--coverage-key VALUE] [--section VALUE] [--input VALUE] [--json]` | Show what a Story cycle produced. | operator | CLI only |
 | `papyrus assignments build-assignment-agent-context --assignment-id VALUE [--context-profile VALUE] [--max-tokens N] [--recent-days N]` | Build the context an agent reads for an Assignment. | operator | CLI only |
-| `papyrus assignments orphan-research-packets [--json]` | List research packets whose Assignment is gone. | operator | CLI only |
+| `papyrus assignments orphan-research-packets [--json]` | List research packets whose Assignment is gone. | editorial | MCP and CLI |
 | `papyrus assignments backfill-section-indexes [--section VALUE] [--dry-run]` | Write the section index keys on older Assignments. | operator | CLI only |
 | `papyrus assignments backfill-content-items [--actor VALUE] [--dry-run]` | Create the Story each older Assignment should have had. | operator | CLI only |
 | `papyrus assignments demote-undrafted-content-items [--dry-run]` | Move Stories that were never drafted back to the idea stage. | operator | CLI only |
 | `papyrus assignments cleanup-automatic [--dry-run]` | Delete automatic Assignments that nobody used. | operator | CLI only |
 | `papyrus assignments migrate-content-item-stages [--dry-run]` | Move Stories to the current stage names. | operator | CLI only |
-| `papyrus assignments for-object --kind VALUE --lineage VALUE` | List the Assignments that name one record. | operator | CLI only |
+| `papyrus assignments for-object --kind VALUE --lineage VALUE` | List the Assignments that name one record. | editorial | MCP and CLI |
 | `papyrus assignments build-context --assignment VALUE [--output VALUE] [--context-profile VALUE] [--max-tokens N] [--recent-days N]` | Build the context a research or reporting run reads. | operator | CLI only |
-| `papyrus assignments research-packets --assignment VALUE [--json]` | List the research packets of an Assignment. | operator | CLI only |
-| `papyrus assignments events --assignment VALUE` | List an Assignment's events, oldest first. | operator | CLI only |
+| `papyrus assignments research-packets --assignment VALUE [--json]` | List the research packets of an Assignment. | editorial | MCP and CLI |
+| `papyrus assignments events --assignment VALUE` | List an Assignment's events, oldest first. | editorial | MCP and CLI |
 | `papyrus assignments process-queue [--profile VALUE] [--config VALUE] [--corpus-key VALUE] [--mode VALUE] [--category-set VALUE] [--category-key VALUE] [--full-corpus] [--override VALUE] [--run-id VALUE] [--biblicus-workdir VALUE] [--profiles VALUE] [--actor VALUE] [--assignee-key VALUE] [--max-runtime-seconds N] [--sync-from-cloud] [--skip-sync-from-cloud] [--dry-run] [--force] [--include-analysis] [--delete] [--sync-s3] [--sync-s3-apply] [--stage VALUE] [--configuration VALUE] [--max-workers VALUE] [--types VALUE] [--use-llm] [--only-missing] [--persist-sidecars 1|true|yes|on|0|false|no|off] [--llm-model VALUE] [--llm-reasoning-effort VALUE] [--progress-every VALUE] [--write-chunk-size N] [--max-count N] [--scan-limit N] [--model VALUE] [--summary-max-tokens N] [--type VALUE] [--queue VALUE] [--section VALUE] [--status VALUE] [--assignee VALUE] [--stop-on-error 1|true|yes|on|0|false|no|off]` | Process the open Assignments of a queue. | operator | CLI only |
-| `papyrus assignments claim --assignment VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--note VALUE] [--claim-ttl-seconds N] [--json]` | Claim an Assignment for yourself. | cli | CLI only |
-| `papyrus assignments release --assignment VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--note VALUE] [--claim-ttl-seconds N] [--json]` | Give a claimed Assignment back to its queue. | cli | CLI only |
-| `papyrus assignments complete --assignment VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--note VALUE] [--claim-ttl-seconds N] [--json]` | Mark an Assignment complete. | cli | CLI only |
-| `papyrus assignments cancel --assignment VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--note VALUE] [--claim-ttl-seconds N] [--json]` | Cancel an Assignment. | cli | CLI only |
-| `papyrus assignments reopen --assignment VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--note VALUE] [--claim-ttl-seconds N] [--json]` | Reopen a completed or cancelled Assignment. | cli | CLI only |
+| `papyrus assignments claim --assignment VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--note VALUE] [--claim-ttl-seconds N] [--json]` | Claim an Assignment for yourself. | editorial | MCP and CLI |
+| `papyrus assignments release --assignment VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--note VALUE] [--claim-ttl-seconds N] [--json]` | Give a claimed Assignment back to its queue. | editorial | MCP and CLI |
+| `papyrus assignments complete --assignment VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--note VALUE] [--claim-ttl-seconds N] [--json]` | Mark an Assignment complete. | editorial | MCP and CLI |
+| `papyrus assignments cancel --assignment VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--note VALUE] [--claim-ttl-seconds N] [--json]` | Cancel an Assignment. | editorial | MCP and CLI |
+| `papyrus assignments reopen --assignment VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--note VALUE] [--claim-ttl-seconds N] [--json]` | Reopen a completed or cancelled Assignment. | editorial | MCP and CLI |
 <!-- /generated:commands:assignments -->
 
 ### procedures
@@ -626,20 +626,20 @@ Procedures, their runs and agents.
 | `papyrus procedures apply-definitions [--dir VALUE] [--core VALUE] [--root VALUE] [--site-registry VALUE] [--dry-run] [--check]` | Apply the agent definitions to the site, as its deploy does. | operator | CLI only |
 | `papyrus procedures sync-schedules --brand VALUE [--entry VALUE] [--dry-run] [--check] [--as-if-enabled]` | Make the site's schedule group agree with the applied definitions. | operator | CLI only |
 | `papyrus procedures write-listeners [--dir VALUE] [--core VALUE] [--root VALUE] [--dry-run] [--check]` | Write the site's listener index from the agent definitions. | operator | CLI only |
-| `papyrus procedures set-budget --reason VALUE [--period VALUE] [--agent VALUE] [--apply] [--amount N] [--per-run N]` | Set the site's AI budget, or one agent's budget for a run. | cli | CLI only |
-| `papyrus procedures catch-up --agent VALUE --subject VALUE --monitor VALUE --publication VALUE [--send]` | Send an agent the wakes it missed for one Story. | operator | CLI only |
-| `papyrus procedures seed-required [--site-registry VALUE] [--root VALUE] [--dry-run] [--check] [--json]` | Register the procedures every site needs. | operator | CLI only |
-| `papyrus procedures register --file VALUE --key VALUE [--root VALUE] [--title VALUE] [--description VALUE] [--dry-run] [--json]` | Register a Tactus procedure file on the site. | operator | CLI only |
-| `papyrus procedures check-wake-guard --procedure-key VALUE [--request-id VALUE] [--dry-run] [--json]` | Check that every procedure that wakes an agent has its wake guard. | operator | CLI only |
+| `papyrus procedures set-budget --reason VALUE [--period VALUE] [--agent VALUE] [--apply] [--amount N] [--per-run N] [--on-instruction-of VALUE] [--quote VALUE]` | Set the site's AI budget, or one agent's budget for a run. | editorial | MCP and CLI |
+| `papyrus procedures catch-up --agent VALUE --subject VALUE --monitor VALUE --publication VALUE [--send]` | Send an agent the wakes it missed for one Story. | editorial | MCP and CLI |
+| `papyrus procedures seed-required [--site-registry VALUE] [--root VALUE] [--dry-run] [--check] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Register the procedures every site needs. | editorial | MCP and CLI |
+| `papyrus procedures register --key VALUE [--root VALUE] [--title VALUE] [--description VALUE] [--dry-run] [--json] [--file-text VALUE] [--body TEXT] [--on-instruction-of VALUE] [--quote VALUE]` | Register a Tactus procedure file on the site. | editorial | MCP and CLI |
+| `papyrus procedures check-wake-guard --procedure-key VALUE [--request-id VALUE] [--dry-run] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Check that every procedure that wakes an agent has its wake guard. | editorial | MCP and CLI |
 | `papyrus procedures convert-run-bodies [--json]` | Move old run bodies to the stored form. | operator | CLI only |
 | `papyrus procedures execute-tactus [<tactus>] [--file VALUE] [--harness VALUE] [--assignment-id VALUE] [--assignment-item-json VALUE] [--corpus-key VALUE] [--research-mode VALUE] [--max-evidence-items N]` | Run a Tactus procedure here. | operator | CLI only |
 | `papyrus procedures check-backend-node-scripts` | Check the backend's Node scripts against the policy. | operator | CLI only |
-| `papyrus procedures check-reference-action-contract` | Check the Reference action contract. | operator | CLI only |
+| `papyrus procedures check-reference-action-contract` | Check the Reference action contract. | editorial | MCP and CLI |
 | `papyrus procedures create-automation [--id VALUE] [--title VALUE] [--description VALUE] [--procedure VALUE] [--enabled VALUE] [--input VALUE] [--kind VALUE] [--monitor VALUE] [--publication VALUE] [--config VALUE] [--on-stage VALUE] [--next-stage VALUE] [--timeout-seconds VALUE] [--max-concurrent VALUE] [--max-hops VALUE] [--dry-run] [--json]` | Create an automation record. | operator | CLI only |
 | `papyrus procedures update-automation --id VALUE [--title VALUE] [--description VALUE] [--procedure VALUE] [--enabled VALUE] [--input VALUE] [--kind VALUE] [--monitor VALUE] [--publication VALUE] [--config VALUE] [--on-stage VALUE] [--next-stage VALUE] [--timeout-seconds VALUE] [--max-concurrent VALUE] [--max-hops VALUE] [--dry-run] [--json]` | Change an automation record. | operator | CLI only |
 | `papyrus procedures list-attention [--json]` | List the runs that need a person. | cli | CLI only |
 | `papyrus procedures acknowledge-run --run VALUE [--dry-run] [--json]` | Take one run off the attention list. | cli | CLI only |
-| `papyrus procedures skip-trigger --monitor VALUE --source VALUE --reason VALUE [--procedure VALUE] [--dry-run] [--json]` | Close a monitor's waiting item so it is never started. | cli | CLI only |
+| `papyrus procedures skip-trigger --monitor VALUE --source VALUE --reason VALUE [--procedure VALUE] [--dry-run] [--json]` | Close a monitor's waiting item so it is never started. | editorial | MCP and CLI |
 <!-- /generated:commands:procedures -->
 
 ### monitors
@@ -651,13 +651,14 @@ What monitors collect.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus monitors list [--section feeds|runs|router-runs|items|email-submissions|classifier-status] [--cursor VALUE] [--held] [--scope publication|all]` | List the site's monitoring feeds, or one page of a monitoring list. | editorial | MCP and CLI |
+| `papyrus monitors list [--section feeds|runs|router-runs|items|email-submissions|classifier-status|feedback-waiting] [--cursor VALUE] [--held] [--scope publication|all]` | List the site's monitoring feeds, or one page of a monitoring list. | editorial | MCP and CLI |
 | `papyrus monitors status <id> [--scope publication|all]` | Read a monitor's settings, routing and when it runs next. | editorial | MCP and CLI |
 | `papyrus monitors create <id> --type VALUE [--settings JSON] [--routing JSON] [--reason VALUE] [--scope publication|all]` | Create a monitor of any type, as data. | editorial | MCP and CLI |
 | `papyrus monitors update <id> [--settings JSON] [--routing JSON] [--reason VALUE] [--scope publication|all]` | Change a monitor's settings or your site's routing to it. | editorial | MCP and CLI |
 | `papyrus monitors run <id> [--mode VALUE] [--reason VALUE] [--scope publication|all]` | Run a monitor now, in the background. | editorial | MCP and CLI |
 | `papyrus monitors enable <id> [--reason VALUE] [--scope publication|all]` | Let a monitor run. | editorial | MCP and CLI |
 | `papyrus monitors disable <id> [--reason VALUE] [--scope publication|all]` | Stop a monitor from running. | editorial | MCP and CLI |
+| `papyrus monitors prime-rubric <id> [--send] [--reason VALUE]` | Show, or send, the rubric that primes your site's classifier. | editorial | MCP and CLI |
 | `papyrus monitors pause <publication> [--monitor VALUE] [--dry-run] [--reason VALUE] [--scope publication|all]` | Stop one site's deliveries from a monitor, or from every monitor. | editorial | MCP and CLI |
 | `papyrus monitors resume <publication> [--monitor VALUE] [--dry-run] [--reason VALUE] [--scope publication|all]` | Let a site receive deliveries from a monitor again. | editorial | MCP and CLI |
 | `papyrus monitors show <id>` | Read one monitoring feed. | editorial | MCP and CLI |
@@ -698,18 +699,18 @@ Concepts, sections, doctrine and relations.
 | `papyrus knowledge sections show <section>` | Read one section. | editorial | MCP and CLI |
 | `papyrus knowledge sections create <slug> --title VALUE --editorial-mission VALUE --editorial-policy VALUE [--short-title VALUE] [--type canonical|floating] [--sort-order N] [--enabled]` | Create a section. | editorial | MCP and CLI |
 | `papyrus knowledge relations list [--state proposed|accepted|rejected|all] [--concept VALUE] [--limit N] [--next-token VALUE]` | List relations between Concepts. | editorial | MCP and CLI |
-| `papyrus knowledge sections import-from-file [--config VALUE] [--tenant VALUE]` | Create the sections a seed file lists that the site lacks. | cli | CLI only |
+| `papyrus knowledge sections import-from-file [--tenant VALUE] [--config-text VALUE] [--body TEXT] [--on-instruction-of VALUE] [--quote VALUE]` | Create the sections a seed file lists that the site lacks. | editorial | MCP and CLI |
 | `papyrus knowledge sections update --id VALUE [--editorial-mission VALUE] [--editorial-policy VALUE] [--assignment-guidance VALUE] [--kill-criteria VALUE] [--enabled] [--dry-run]` | Change a section's mission, policy, guidance or whether it shows. | editorial | MCP and CLI |
 | `papyrus knowledge sections list-concepts --section VALUE` | List a section's core concepts. | editorial | MCP and CLI |
 | `papyrus knowledge sections link-concept --section VALUE --concept VALUE [--note VALUE] [--create] [--display-name VALUE] [--dry-run]` | Add a core concept to a section. | editorial | MCP and CLI |
 | `papyrus knowledge sections unlink-concept --section VALUE --concept VALUE [--dry-run]` | Remove a core concept from a section. | editorial | MCP and CLI |
 | `papyrus knowledge sections translate-labels [--approved-file VALUE] [--reviewed-by VALUE] [--descriptions-file VALUE] [--dry-run] [--json] [--language VALUE] [--section VALUE]` | Translate section names and descriptions into other languages. | operator | CLI only |
-| `papyrus knowledge doctrine import-from-file --config VALUE` | Create the doctrine records a seed file lists that the site lacks. | cli | CLI only |
-| `papyrus knowledge doctrine update --file VALUE --kind mission|policy [--tenant VALUE] [--dry-run]` | Set the publication's mission or policy from a Markdown file. | cli | CLI only |
+| `papyrus knowledge doctrine import-from-file [--config-text VALUE] [--body TEXT] [--on-instruction-of VALUE] [--quote VALUE]` | Create the doctrine records a seed file lists that the site lacks. | editorial | MCP and CLI |
+| `papyrus knowledge doctrine update --kind mission|policy [--tenant VALUE] [--dry-run] [--file-text VALUE] [--body TEXT] [--on-instruction-of VALUE] [--quote VALUE]` | Set the publication's mission or policy from a Markdown file. | editorial | MCP and CLI |
 | `papyrus knowledge runs run-cloud-stage --stage VALUE` | Run one stage of the scheduled cloud knowledge run. | operator | CLI only |
-| `papyrus knowledge runs list --site VALUE [--region VALUE] [--table VALUE] [--json] [--last N]` | List the knowledge runs and their results. | operator | CLI only |
-| `papyrus knowledge runs undo --run-id VALUE [--live-out VALUE] [--amplify-outputs VALUE] [--apply] [--json]` | Undo one knowledge run (a dry run unless --apply). | operator | CLI only |
-| `papyrus knowledge runs restore --run-id VALUE [--amplify-outputs VALUE] [--apply] [--json]` | Restore what an undone knowledge run changed (a dry run unless --apply). | operator | CLI only |
+| `papyrus knowledge runs list --site VALUE [--region VALUE] [--table VALUE] [--json] [--last N]` | List the latest knowledge runs with what each stage took and cost. | editorial | MCP and CLI |
+| `papyrus knowledge runs undo --run-id VALUE [--apply] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Undo one knowledge run (a dry run unless --apply). | editorial | MCP and CLI |
+| `papyrus knowledge runs restore --run-id VALUE [--apply] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Restore what an undone knowledge run changed (a dry run unless --apply). | editorial | MCP and CLI |
 | `papyrus knowledge runs publish [--identity VALUE] [--trends VALUE] [--entities VALUE] [--corpus-id VALUE] [--corpus-key VALUE] [--actor-name VALUE] [--monitor-records VALUE] [--monitor-ledger VALUE] [--reference-documents VALUE] [--category-set VALUE] [--stop-words VALUE] [--vocabulary VALUE] [--amplify-outputs VALUE] [--apply] [--skip-front-matter] [--monitor-full] [--confirm-resolved] [--json] [--parallel N]` | Import a workstation run's clusters and Concepts. | operator | CLI only |
 | `papyrus knowledge runs extract-concepts --corpus VALUE --extraction-snapshot VALUE --vocabulary VALUE --out VALUE [--registry VALUE] [--cache VALUE] [--usage-out VALUE]` | Find the Concepts named in a corpus's extracted texts. | operator | CLI only |
 | `papyrus knowledge snapshot write [--records VALUE] [--out VALUE] [--site-bucket VALUE] [--bucket VALUE] [--static-dir VALUE] [--amplify-outputs VALUE] [--from-dir VALUE] [--reference-documents VALUE] [--monitor-records VALUE] [--beats-config VALUE] [--beats-category-set VALUE] [--beat-href VALUE] [--as-of VALUE] [--entity-href VALUE] [--cluster-href VALUE] [--maker-kind VALUE] [--concept-kinds VALUE] [--public-kinds VALUE] [--vocabulary VALUE] [--allow-deletions] [--reproject] [--json] [--parallel N] [--unaccepted-clusters hide|unnamed]` | Write the public knowledge files for a site. | operator | CLI only |
@@ -721,17 +722,17 @@ Concepts, sections, doctrine and relations.
 | `papyrus knowledge signals report-trends --corpus-key VALUE [--date VALUE] [--category VALUE] [--category-key VALUE] [--topic VALUE] [--coverage-key VALUE] [--sections VALUE] [--run-id VALUE] [--input VALUE] [--json] [--since-days N] [--limit N]` | Report the trends in the reference signals. | operator | CLI only |
 | `papyrus knowledge wiki sync [--public-kinds VALUE] [--vocabulary VALUE] [--section VALUE] [--topics-section VALUE] [--beats-config VALUE] [--beats-category-set VALUE] [--topics-url VALUE] [--topic-sections VALUE] [--run-id VALUE] [--tenant VALUE] [--amplify-outputs VALUE] [--reference-documents VALUE] [--monitor-records VALUE] [--beat-href VALUE] [--apply] [--no-topics] [--json] [--subtopic-min-items N] [--items-per-topic N] [--parallel N]` | Write wiki drafts for accepted Concepts and topics. | operator | CLI only |
 | `papyrus knowledge wiki publish [<page>] --actor ai|human [--actor-name VALUE] [--on VALUE] [--section VALUE] [--tenant VALUE] [--amplify-outputs VALUE] [--rebuild-app-id VALUE] [--rebuild-branch VALUE] [--all-drafts] [--apply] [--no-trigger] [--json] [--keep-stamps]` | Publish reviewed wiki drafts with a review stamp. | operator | CLI only |
-| `papyrus knowledge proposals name-cluster --uid VALUE --name VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Name a topic cluster (--actor ai or human). | operator | CLI only |
-| `papyrus knowledge concepts rename --key VALUE --name VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Rename a Concept. | cli | CLI only |
-| `papyrus knowledge concepts edit-aliases --key VALUE --actor VALUE [--add VALUE] [--remove VALUE] [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Add an alias to a Concept, or take one off. | cli | CLI only |
-| `papyrus knowledge concepts link --key VALUE --to VALUE --note VALUE [--amplify-outputs VALUE] [--dry-run]` | Link two Concepts with the words that say how they relate. | cli | CLI only |
-| `papyrus knowledge concepts list-duplicates [--kind VALUE] [--amplify-outputs VALUE] [--json]` | List pairs of accepted Concepts where one duplicates the other. | operator | CLI only |
-| `papyrus knowledge concepts write-registry --out VALUE [--vocabulary VALUE] [--amplify-outputs VALUE]` | Write the Concept registry file the extraction reads. | operator | CLI only |
-| `papyrus knowledge concepts import-relation-types [--config VALUE]` | Import the relation-type vocabulary. | operator | CLI only |
+| `papyrus knowledge proposals name-cluster --uid VALUE --name VALUE --actor VALUE [--actor-name VALUE] [--dry-run]` | Name a topic cluster (--actor ai or human). | editorial | MCP and CLI |
+| `papyrus knowledge concepts rename --key VALUE --name VALUE --actor VALUE [--actor-name VALUE] [--dry-run]` | Rename a Concept. | editorial | MCP and CLI |
+| `papyrus knowledge concepts edit-aliases --key VALUE --actor VALUE [--add VALUE] [--remove VALUE] [--actor-name VALUE] [--dry-run]` | Add an alias to a Concept, or take one off. | editorial | MCP and CLI |
+| `papyrus knowledge concepts link --key VALUE --to VALUE --note VALUE [--dry-run]` | Link two Concepts with the words that say how they relate. | editorial | MCP and CLI |
+| `papyrus knowledge concepts list-duplicates [--kind VALUE] [--json]` | List pairs of accepted Concepts where one duplicates the other. | editorial | MCP and CLI |
+| `papyrus knowledge concepts write-registry [--vocabulary-text VALUE] [--body TEXT]` | Write the Concept registry file the extraction reads. | editorial | MCP and CLI |
+| `papyrus knowledge concepts import-relation-types [--config-text VALUE] [--body TEXT] [--on-instruction-of VALUE] [--quote VALUE]` | Import the relation-type vocabulary. | editorial | MCP and CLI |
 | `papyrus knowledge concepts backfill-relations [--config VALUE] [--dry-run]` | Backfill the relations between Concepts. | operator | CLI only |
 | `papyrus knowledge concepts migrate-tags [--site VALUE] [--corpus-key VALUE] [--apply] [--dry-run] [--json] [--limit N]` | Move old Concept tags to the current kind of tag. | operator | CLI only |
 | `papyrus knowledge concepts backfill-labels [--apply] [--json] [--limit N]` | Give every Concept its language and name rows. | operator | CLI only |
-| `papyrus knowledge concepts list-labels --concept VALUE [--json]` | Show every name of a Concept in every language. | cli | CLI only |
+| `papyrus knowledge concepts list-labels --concept VALUE [--json]` | Show every name of a Concept in every language. | editorial | MCP and CLI |
 | `papyrus knowledge concepts localize-labels [--concept VALUE] [--needed] [--sweep] [--dry-run] [--json] [--ceiling-usd N] [--language VALUE]` | Name a Concept in other languages. | operator | CLI only |
 | `papyrus knowledge ontology check-ready [--json]` | Check that the ontology is ready to enrich. | operator | CLI only |
 | `papyrus knowledge ontology show-status [--relation-id VALUE] [--relation VALUE] [--concept-id VALUE] [--concept VALUE] [--json] [--ranked] [--include-operational] [--deep-context] [--limit N]` | Show the state of the ontology enrichment. | operator | CLI only |
@@ -745,20 +746,20 @@ Concepts, sections, doctrine and relations.
 | `papyrus knowledge topics import-steering [--config VALUE] [--lexical-config VALUE] [--bundle VALUE] [--topic-governance-snapshot VALUE] [--corpus-key VALUE] [--corpus VALUE] [--classifier VALUE]` | Import a steering file for the topic classifier. | operator | CLI only |
 | `papyrus knowledge topics import-config [--config VALUE] [--lexical-config VALUE]` | Import a topic configuration. | operator | CLI only |
 | `papyrus knowledge topics write-sandbox-steering-config --output VALUE [--config VALUE] [--bucket VALUE] [--amplify-outputs VALUE]` | Write a sandbox steering configuration. | operator | CLI only |
-| `papyrus knowledge topics export-category-set --category-set VALUE --output VALUE` | Export a category set. | operator | CLI only |
-| `papyrus knowledge topics export-category-tree --category-set VALUE --output VALUE` | Export a category tree. | operator | CLI only |
-| `papyrus knowledge topics export-steering-feedback --category-set VALUE --output VALUE` | Export the feedback that steers the topics. | operator | CLI only |
-| `papyrus knowledge topics export-lexical-steering --output VALUE [--lexical-config VALUE]` | Export the lexical steering of the topics. | operator | CLI only |
+| `papyrus knowledge topics export-category-set --category-set VALUE` | Export a category set. | editorial | MCP and CLI |
+| `papyrus knowledge topics export-category-tree --category-set VALUE` | Export a category tree. | editorial | MCP and CLI |
+| `papyrus knowledge topics export-steering-feedback --category-set VALUE` | Export the feedback that steers the topics. | editorial | MCP and CLI |
+| `papyrus knowledge topics export-lexical-steering [--lexical-config-text VALUE] [--body TEXT]` | Export the lexical steering of the topics. | editorial | MCP and CLI |
 | `papyrus knowledge topics export-classifier-seed-manifest --category-set VALUE --corpus-key VALUE --output VALUE [--config VALUE]` | Export the classifier's seed manifest. | operator | CLI only |
 | `papyrus knowledge topics import-projection --bundle VALUE [--config VALUE] [--category-set VALUE] [--target-corpus-key VALUE] [--authority-corpus-key VALUE] [--target-corpus-id VALUE] [--authority-corpus-id VALUE] [--classifier VALUE]` | Import a topic projection. | operator | CLI only |
-| `papyrus knowledge topics create-draft --from-category-set VALUE --title VALUE [--actor VALUE] [--id VALUE] [--description VALUE] [--reason VALUE] [--dry-run]` | Create a draft topic set. | operator | CLI only |
-| `papyrus knowledge topics add-draft-topic --category-set VALUE --display-name VALUE [--actor VALUE] [--category-key VALUE] [--parent-key VALUE] [--lineage VALUE] [--short-title VALUE] [--subtitle VALUE] [--description VALUE] [--aliases VALUE] [--reason VALUE] [--pinned] [--dry-run] [--rank N]` | Add a topic to a draft topic set. | operator | CLI only |
-| `papyrus knowledge topics update-draft-topic --category VALUE [--display-name VALUE] [--short-title VALUE] [--subtitle VALUE] [--description VALUE] [--aliases VALUE] [--reason VALUE] [--dry-run] [--rank N]` | Change a topic in a draft topic set. | operator | CLI only |
-| `papyrus knowledge topics archive-draft-topic --category VALUE [--reason VALUE] [--dry-run]` | Archive a topic in a draft topic set. | operator | CLI only |
-| `papyrus knowledge topics promote-draft --category-set VALUE [--reason VALUE] [--dry-run]` | Make a draft topic set the current one. | operator | CLI only |
+| `papyrus knowledge topics create-draft --from-category-set VALUE --title VALUE [--actor VALUE] [--id VALUE] [--description VALUE] [--reason VALUE] [--dry-run]` | Create a draft topic set. | editorial | MCP and CLI |
+| `papyrus knowledge topics add-draft-topic --category-set VALUE --display-name VALUE [--actor VALUE] [--category-key VALUE] [--parent-key VALUE] [--lineage VALUE] [--short-title VALUE] [--subtitle VALUE] [--description VALUE] [--aliases VALUE] [--reason VALUE] [--pinned] [--dry-run] [--rank N]` | Add a topic to a draft topic set. | editorial | MCP and CLI |
+| `papyrus knowledge topics update-draft-topic --category VALUE [--display-name VALUE] [--short-title VALUE] [--subtitle VALUE] [--description VALUE] [--aliases VALUE] [--reason VALUE] [--dry-run] [--rank N]` | Change a topic in a draft topic set. | editorial | MCP and CLI |
+| `papyrus knowledge topics archive-draft-topic --category VALUE [--reason VALUE] [--dry-run]` | Archive a topic in a draft topic set. | editorial | MCP and CLI |
+| `papyrus knowledge topics promote-draft --category-set VALUE [--reason VALUE] [--dry-run] [--on-instruction-of VALUE] [--quote VALUE]` | Make a draft topic set the current one. | editorial | MCP and CLI |
 | `papyrus knowledge topics rebuild-roots --yes [--config VALUE] [--lexical-config VALUE] [--corpus-key VALUE] [--classifier VALUE] [--root-range VALUE] [--run-id VALUE] [--output-dir VALUE] [--biblicus-workdir VALUE] [--category-set VALUE] [--extraction-snapshot VALUE] [--actor VALUE] [--reason VALUE] [--draft-id VALUE] [--dry-run]` | Rebuild the root topics as a draft. | operator | CLI only |
 | `papyrus knowledge topics promote-rebuilt-roots --category-set VALUE --yes [--config VALUE] [--lexical-config VALUE] [--reason VALUE] [--run-id VALUE] [--output-dir VALUE] [--biblicus-workdir VALUE] [--extraction-snapshot VALUE] [--dry-run]` | Make the rebuilt root topics the current ones. | operator | CLI only |
-| `papyrus knowledge topics review-proposal [--proposal VALUE] [--proposal-id VALUE] [--action VALUE] [--actor VALUE] [--target-category-set VALUE] [--note VALUE] [--display-name VALUE] [--short-title VALUE] [--subtitle VALUE] [--description VALUE] [--dry-run]` | Review a proposed topic change. | operator | CLI only |
+| `papyrus knowledge topics review-proposal [--proposal VALUE] [--proposal-id VALUE] [--action VALUE] [--actor VALUE] [--target-category-set VALUE] [--note VALUE] [--display-name VALUE] [--short-title VALUE] [--subtitle VALUE] [--description VALUE] [--dry-run] [--on-instruction-of VALUE] [--quote VALUE]` | Review a proposed topic change. | editorial | MCP and CLI |
 | `papyrus knowledge topics reset --yes [--config VALUE] [--lexical-config VALUE] [--category-set VALUE] [--corpus-key VALUE] [--classifier VALUE] [--output-dir VALUE] [--dry-run]` | Reset the topic set to its starting point. | operator | CLI only |
 | `papyrus knowledge topics run-curation-cycle [--config VALUE] [--lexical-config VALUE] [--output-dir VALUE] [--biblicus-workdir VALUE]` | Run one curation cycle over the topics. | operator | CLI only |
 | `papyrus knowledge topics write-config --out VALUE [--stop-words VALUE]` | Write the topic model configuration with its stop words. | operator | CLI only |
@@ -781,6 +782,7 @@ Social announcements.
 | `papyrus announcements opportunities search --query VALUE [--reference VALUE] [--request-id VALUE]` | Run one X search; list the posts and their links. | editorial | MCP and CLI |
 | `papyrus announcements blocked list` | List the Stories that qualified and are waiting. | editorial | MCP and CLI |
 | `papyrus announcements explain [--story VALUE] [--delivery VALUE]` | Why a Story was or was not announced. | editorial | MCP and CLI |
+| `papyrus announcements missed list [--days N] [--quiet-hours N]` | List the Stories that met a rule and were never announced. | editorial | MCP and CLI |
 | `papyrus announcements hashtags list <story>` | List the hashtags a Story's announcement may use. | editorial | MCP and CLI |
 | `papyrus announcements versions list <delivery> [--version N] [--candidate VALUE]` | List a Delivery's versions and candidates. | editorial | MCP and CLI |
 | `papyrus announcements save-revision <delivery> [--replaces N] [--text VALUE] [--image-key VALUE] [--candidate]` | Save a Delivery's words as the next version. | editorial | MCP and CLI |
@@ -922,6 +924,7 @@ Writing, image and video guidelines.
 | `papyrus guidelines checks run --body TEXT [--story VALUE] [--section VALUE] [--language VALUE]` | Check draft text against the editorial policies. | editorial | CLI only |
 | `papyrus guidelines rewrites suggest --body TEXT [--finding-id VALUE] [--select VALUE] [--note VALUE] [--story VALUE] [--section VALUE] [--language VALUE]` | Suggest rewrites for one finding or passage. | editorial | CLI only |
 | `papyrus guidelines versions check <item-id>` | Run the editorial checks on a saved Story version. | editorial | MCP and CLI |
+| `papyrus guidelines findings dismiss <item-id> --finding-id VALUE --reason VALUE` | Dismiss one finding of a saved version's check, with a reason. | editorial | MCP and CLI |
 | `papyrus guidelines languages list` | Show how the site serves its languages. | editorial | MCP and CLI |
 | `papyrus guidelines set-languages --revision VALUE [--enable VALUE] [--disable VALUE] [--set-public VALUE] [--set-prefix VALUE] [--set-slug VALUE] [--set-segment VALUE] [--auto on|off] [--auto-automation VALUE] [--auto-publish on|off] [--dry-run]` | Change which languages the site writes in and serves. | editorial | MCP and CLI |
 | `papyrus guidelines files check <dir> <files...> [--scopes VALUE] [--language VALUE]` | Check files on this machine against guideline files in a folder. | editorial | CLI only |
@@ -929,13 +932,13 @@ Writing, image and video guidelines.
 | `papyrus guidelines files save-revision <dir> --kind VALUE --reason VALUE --version-id VALUE [--section VALUE] [--language VALUE] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Save a folder of guideline files as the next version. | editorial | CLI only |
 | `papyrus guidelines files export <dir> --kind VALUE [--section VALUE] [--language VALUE] [--version N]` | Write a kind's guideline files to a folder. | editorial | CLI only |
 | `papyrus guidelines context show [--section VALUE] [--story VALUE] [--assignment VALUE] [--max-characters N] [--with-design-system]` | Read the editorial context pack for a section, Story or assignment. | editorial | MCP and CLI |
-| `papyrus guidelines show-policy-pack [--section VALUE] [--language VALUE] [--output VALUE]` | Print the site's effective policy pack for a desk. | cli | CLI only |
-| `papyrus guidelines import-style-profile --profile VALUE [--replace]` | Add a style profile's controls as editorial policies. | cli | CLI only |
-| `papyrus guidelines list-policies [--json]` | List the site's editorial policies. | cli | CLI only |
-| `papyrus guidelines import-starter-policies <pack>` | Add a starter pack's policies the site does not have. | cli | CLI only |
-| `papyrus guidelines ensure-default-policies` | Import the starter packs of every enabled language once. | cli | CLI only |
-| `papyrus guidelines add-policies --file VALUE [--publication VALUE] [--actor VALUE] [--dry-run]` | Create or version policies from a policy pack file. | cli | CLI only |
-| `papyrus guidelines export-policies --file VALUE [--language VALUE] [--pack-id VALUE] [--pack-version VALUE] [--publication VALUE]` | Write the site's policies as a policy pack file. | cli | CLI only |
+| `papyrus guidelines show-policy-pack [--section VALUE] [--language VALUE] [--output VALUE]` | Print the site's effective policy pack for a desk. | editorial | MCP and CLI |
+| `papyrus guidelines import-style-profile [--replace] [--profile-text VALUE] [--body TEXT] [--on-instruction-of VALUE] [--quote VALUE]` | Add a style profile's controls as editorial policies. | editorial | MCP and CLI |
+| `papyrus guidelines list-policies [--json]` | List the site's editorial policies. | editorial | MCP and CLI |
+| `papyrus guidelines import-starter-policies <pack> [--on-instruction-of VALUE] [--quote VALUE]` | Add a starter pack's policies the site does not have. | editorial | MCP and CLI |
+| `papyrus guidelines ensure-default-policies [--on-instruction-of VALUE] [--quote VALUE]` | Import the starter packs of every enabled language once. | editorial | MCP and CLI |
+| `papyrus guidelines add-policies [--publication VALUE] [--actor VALUE] [--dry-run] [--file-text VALUE] [--body TEXT] [--on-instruction-of VALUE] [--quote VALUE]` | Create or version policies from a policy pack file. | editorial | MCP and CLI |
+| `papyrus guidelines export-policies [--language VALUE] [--pack-id VALUE] [--pack-version VALUE] [--publication VALUE]` | Write the site's policies as a policy pack file. | editorial | MCP and CLI |
 | `papyrus guidelines apply-copy-edits --story VALUE [--version VALUE] [--no-suggest] [--dry-run] [--json]` | Apply a policy's mechanical fixes to a Story version. | cli | CLI only |
 | `papyrus guidelines check-unchecked-drafts [--dry-run] [--limit N]` | Check every unpublished draft that has no stored check. | operator | CLI only |
 <!-- /generated:commands:guidelines -->
@@ -1010,11 +1013,11 @@ Sign out of a site and remove its local session.
 <!-- generated:commands:whoami -->
 <!-- Generated by scripts/generate_command_docs.py from the command registry. Edit the registry, then run the script. -->
 
-Show who you are signed in as on each site.
+Who you are signed in as.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus whoami [<site-host...>] [--all] [--config VALUE] [--publication VALUE] [--no-renew]` | Show who you are signed in as on each site. | cli | CLI only |
+| `papyrus whoami [<site-host...>] [--all] [--config VALUE] [--publication VALUE] [--no-renew]` | Show who you are signed in as on each site. | editorial | MCP and CLI |
 <!-- /generated:commands:whoami -->
 
 ### doctor
@@ -1034,11 +1037,11 @@ Check the install, the sign-in and the site connection.
 <!-- generated:commands:links -->
 <!-- Generated by scripts/generate_command_docs.py from the command registry. Edit the registry, then run the script. -->
 
-Console addresses of a Story, Reference, Concept, Assignment or review.
+Console addresses of records.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus links [--story VALUE] [--version VALUE] [--reference VALUE] [--concept VALUE] [--assignment VALUE] [--review VALUE] [--console-url VALUE] [--json]` | Console addresses of a Story, Reference, Concept, Assignment or review. | cli | CLI only |
+| `papyrus links [--story VALUE] [--version VALUE] [--reference VALUE] [--concept VALUE] [--assignment VALUE] [--review VALUE] [--console-url VALUE] [--json]` | Console addresses of a Story, Reference, Concept, Assignment or review. | editorial | MCP and CLI |
 <!-- /generated:commands:links -->
 
 ### system
@@ -1054,15 +1057,15 @@ Deployments, costs and site settings.
 | `papyrus system analysis validate-profiles [--profiles VALUE]` | Check that the analysis profiles file is valid. | cli | CLI only |
 | `papyrus system analysis preview-reindex --profile VALUE [--config VALUE] [--corpus-key VALUE] [--mode VALUE] [--category-set VALUE] [--category-key VALUE] [--full-corpus] [--override VALUE] [--run-id VALUE] [--biblicus-workdir VALUE] [--profiles VALUE] [--output VALUE]` | Show what a reindex of a corpus would run, and write nothing. | cli | CLI only |
 | `papyrus system analysis check-entity-graph-run [--profile VALUE] [--config VALUE] [--corpus-key VALUE] [--mode VALUE] [--category-set VALUE] [--category-key VALUE] [--full-corpus] [--override VALUE] [--run-id VALUE] [--biblicus-workdir VALUE] [--profiles VALUE] [--json]` | Check that an entity graph run has everything it needs. | cli | CLI only |
-| `papyrus system analysis list-graph-artifacts [--corpus-key VALUE] [--config VALUE] [--json]` | List the imported graph artifacts, newest first. | cli | CLI only |
-| `papyrus system analysis check-entity-graph [--corpus-key VALUE] [--config VALUE] [--json]` | Check the entity graph against the accepted References. | cli | CLI only |
+| `papyrus system analysis list-graph-artifacts [--corpus-key VALUE] [--config VALUE] [--json] [--corpus-id VALUE]` | List the imported graph artifacts, newest first. | editorial | MCP and CLI |
+| `papyrus system analysis check-entity-graph [--corpus-key VALUE] [--config VALUE] [--json] [--corpus-id VALUE]` | Check the entity graph against the accepted References. | editorial | MCP and CLI |
 | `papyrus system analysis create-reindex-assignment --profile VALUE [--config VALUE] [--corpus-key VALUE] [--mode VALUE] [--category-set VALUE] [--category-key VALUE] [--full-corpus] [--override VALUE] [--run-id VALUE] [--biblicus-workdir VALUE] [--profiles VALUE] [--section VALUE] [--actor VALUE] [--output VALUE] [--dry-run]` | Create the Assignment that runs a reindex. | operator | CLI only |
 | `papyrus system analysis run-profile --profile VALUE [--config VALUE] [--corpus-key VALUE] [--mode VALUE] [--category-set VALUE] [--category-key VALUE] [--full-corpus] [--override VALUE] [--run-id VALUE] [--biblicus-workdir VALUE] [--profiles VALUE] [--actor VALUE] [--assignee-key VALUE] [--max-runtime-seconds N] [--sync-from-cloud] [--skip-sync-from-cloud] [--dry-run] [--force] [--include-analysis] [--delete] [--sync-s3] [--sync-s3-apply] [--stage VALUE] [--configuration VALUE] [--max-workers VALUE] [--types VALUE] [--use-llm] [--only-missing] [--persist-sidecars 1|true|yes|on|0|false|no|off] [--llm-model VALUE] [--llm-reasoning-effort VALUE] [--progress-every VALUE] [--write-chunk-size N] [--max-count N] [--scan-limit N] [--model VALUE] [--summary-max-tokens N] [--section VALUE]` | Run one analysis profile now. | operator | CLI only |
 | `papyrus system analysis run-assignment --assignment VALUE [--run-id VALUE] [--actor VALUE] [--assignee-key VALUE] [--config VALUE] [--biblicus-workdir VALUE] [--max-runtime-seconds N] [--sync-from-cloud] [--skip-sync-from-cloud] [--dry-run] [--force] [--include-analysis] [--delete] [--sync-s3] [--sync-s3-apply] [--stage VALUE] [--configuration VALUE] [--max-workers VALUE] [--corpus-key VALUE] [--types VALUE] [--use-llm] [--only-missing] [--persist-sidecars 1|true|yes|on|0|false|no|off] [--llm-model VALUE] [--llm-reasoning-effort VALUE] [--progress-every VALUE] [--write-chunk-size N] [--max-count N] [--scan-limit N] [--model VALUE] [--summary-max-tokens N]` | Run an analysis Assignment. | operator | CLI only |
 | `papyrus system analysis publish-graph-snapshot --corpus-key VALUE --snapshot VALUE [--item-id VALUE] [--max-items N] [--config VALUE] [--biblicus-workdir VALUE] [--json] [--dry-run]` | Publish an extraction snapshot as a graph artifact. | operator | CLI only |
 | `papyrus system analysis import-graph-artifact --import-run VALUE [--include-changes] [--chunk-size N] [--max-parallel N] [--fast-apply] [--resume 1|true|yes|on|0|false|no|off] [--checkpoint VALUE] [--json] [--dry-run]` | Import a graph artifact into the site's Concepts and relations. | operator | CLI only |
 | `papyrus system cyclotron export-priming --publication VALUE --corpus-key VALUE [--include-unlabeled] [--out VALUE]` | Export a publication's editor labels as priming JSON Lines. | cli | CLI only |
-| `papyrus system cyclotron export-examples --classifier reference-link-fit|idea-pack-fit --corpus-id VALUE [--split train|held-out|all] [--held-out-share N] [--out VALUE]` | Export the decisions people made as labeled examples for a classifier. | cli | CLI only |
+| `papyrus system cyclotron export-examples --classifier reference-link-fit|idea-pack-fit --corpus-id VALUE [--split train|held-out|all] [--held-out-share N]` | Export the decisions people made as labeled examples for a classifier. | editorial | MCP and CLI |
 | `papyrus system cyclotron evaluate-promotion --classifier reference-link-fit|idea-pack-fit --corpus-id VALUE --predictions VALUE --store VALUE [--held-out-share N]` | Check whether a trained classifier version may be promoted. | cli | CLI only |
 | `papyrus system account plan [--definition VALUE] [--check]` | Read the live AWS account against its definition; report drift. | cli | CLI only |
 | `papyrus system account apply [--definition VALUE] [--check]` | Plan the account; this version reports changes and applies none. | cli | CLI only |
@@ -1077,19 +1080,19 @@ Deployments, costs and site settings.
 | `papyrus system costs impact` | Show which agents count as paid and whether a week fits the budget. | system read (site admins) | CLI only |
 | `papyrus system corpora show [--corpus-key VALUE]` | Show each corpus, its catalog file and whether it matches the records. | system read (site admins) | MCP and CLI |
 | `papyrus system config show` | Show the site's deployed configuration and settings. | system read (site admins) | MCP and CLI |
-| `papyrus system pages rerender [--dry-run] [--run] [--force-paths N] [--json] [--story VALUE] [--indexes] [--all] [--under VALUE] [--no-invalidate] [--status]` | Rebuild pages from the deployed hooks, then purge what was written. | operator | CLI only |
+| `papyrus system pages rerender [--dry-run] [--run] [--force-paths N] [--json] [--story VALUE] [--indexes] [--all] [--under VALUE] [--no-invalidate] [--status] [--on-instruction-of VALUE] [--quote VALUE]` | Rebuild pages from the deployed hooks, then purge what was written. | editorial | MCP and CLI |
 | `papyrus system pages project [--all] [--listings] [--item-pages] [--reconcile] [--item VALUE] [--unpublished] [--unpublished-items VALUE] [--dry-run] [--only VALUE] [--amplify-outputs VALUE] [--from-dir VALUE] [--out VALUE] [--static-dir VALUE] [--knowledge-dir VALUE] [--allow-deletions] [--bucket VALUE] [--json]` | Project the site's pages from the content store. | operator | CLI only |
-| `papyrus system pages inspect [--dry-run] [--run] [--force-paths N] [--json] [--story VALUE] [--path VALUE] [--paths VALUE] [--fix]` | Compare a page's record, its stored page and what the edge serves. | operator | CLI only |
-| `papyrus system pages update-live --story VALUE [--dry-run] [--run] [--force-paths N] [--json] [--verify-seconds N]` | Re-project one Story, purge its pages and check the live page. | operator | CLI only |
+| `papyrus system pages inspect [--json] [--story VALUE] [--path VALUE] [--paths VALUE]` | Compare a page's record, its stored page and what the edge serves. | editorial | MCP and CLI |
+| `papyrus system pages update-live --story VALUE [--dry-run] [--run] [--force-paths N] [--json] [--verify-seconds N]` | Re-project one Story, purge its pages and check the live page. | editorial | MCP and CLI |
 | `papyrus system pages create-renditions [--backfill] [--source VALUE] [--dry-run] [--media-bucket VALUE] [--function-name VALUE] [--identity-pool-id VALUE] [--workers N] [--originals] [--json]` | Create image renditions (sizes) for stored pictures. | operator | CLI only |
 | `papyrus system deployments start-rebuild [--reader] [--staging] [--app-id VALUE] [--branch VALUE]` | Start an Amplify rebuild of the reader or staging site. | operator | CLI only |
 | `papyrus system deployments upload-preview --dir VALUE [--bucket VALUE] [--prefix VALUE] [--json]` | Upload a built preview folder to the preview bucket. | operator | CLI only |
-| `papyrus system config start-spime-history` | Record when this site starts showing detailed story history. | operator | CLI only |
-| `papyrus system config set-spime-mode <mode>` | Set site-wide story history to off, published or full. | operator | CLI only |
-| `papyrus system config set-publish-approval --approval required|not_required [--dry-run] [--json]` | Set whether publishing needs a person's approval. | operator | CLI only |
-| `papyrus system config check-access` | Check that the site's GraphQL API and the AWS identity can be reached. | operator | CLI only |
-| `papyrus system config check-schema [--type VALUE] [--fields VALUE] [--field VALUE]` | Check that a GraphQL type has the named fields. | operator | CLI only |
-| `papyrus system content list-published` | List the published articles. | operator | CLI only |
+| `papyrus system config start-spime-history [--on-instruction-of VALUE] [--quote VALUE]` | Record when this site starts showing detailed story history. | editorial | MCP and CLI |
+| `papyrus system config set-spime-mode <mode> [--on-instruction-of VALUE] [--quote VALUE]` | Set site-wide story history to off, published or full. | editorial | MCP and CLI |
+| `papyrus system config set-publish-approval --approval required|not_required [--dry-run] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Set whether publishing needs a person's approval. | editorial | MCP and CLI |
+| `papyrus system config check-access` | Check that the site's GraphQL API and the AWS identity can be reached. | editorial | MCP and CLI |
+| `papyrus system config check-schema [--type VALUE] [--fields VALUE] [--field VALUE]` | Check that a GraphQL type has the named fields. | editorial | MCP and CLI |
+| `papyrus system content list-published` | List the published articles. | editorial | MCP and CLI |
 | `papyrus system content seed-edition [--seed VALUE] [--profile VALUE] [--upload-media 1|true|yes|on|0|false|no|off] [--bucket VALUE] [--dry-run] [--json]` | Seed an edition's content. | operator | CLI only |
 | `papyrus system content backfill-body-attachments [--dry-run] [--items 1|true|yes|on|0|false|no|off] [--published-items 1|true|yes|on|0|false|no|off] [--max-scan N] [--json]` | Backfill the body attachments of item versions. | operator | CLI only |
 | `papyrus system content scrub-inline-bodies [--dry-run] [--items 1|true|yes|on|0|false|no|off] [--published-items 1|true|yes|on|0|false|no|off] [--max-scan N] [--json]` | Remove inline bodies that are stored as attachments. | operator | CLI only |
@@ -1114,7 +1117,7 @@ Deployments, costs and site settings.
 | `papyrus system content migrate-board-stages [--apply] [--json]` | Move Stories off the removed board stages (one time per site). | cli | CLI only |
 | `papyrus system content migrate-reference-links [--apply] [--json]` | Fold story-to-Reference see-also links into the Reference link. | cli | CLI only |
 | `papyrus system content record-pre-switch-addresses [--dry-run] [--json]` | Record, once, the old address of each Story at the switch to ids. | cli | CLI only |
-| `papyrus system pages verify-addresses --site-url VALUE [--pre-switch-file VALUE] [--json]` | Check that every Story is served at its id address. | cli | CLI only |
+| `papyrus system pages verify-addresses --site-url VALUE [--json] [--pre-switch-file-text VALUE] [--body TEXT]` | Check that every Story is served at its id address. | editorial | MCP and CLI |
 | `papyrus system content backfill-operational-indexes [--dry-run] [--json]` | Write the operational index keys on Assignments and import runs. | cli | CLI only |
 | `papyrus system content prune-attachments [--bucket VALUE] [--prefix VALUE] [--dry-run] [--json]` | Remove stored payloads whose owner record is gone. | cli | CLI only |
 | `papyrus system messages repair-status [--status VALUE] [--max-scan N] [--dry-run] [--json]` | Give Messages that have no status the active status. | cli | CLI only |
@@ -1135,7 +1138,7 @@ Deployments, costs and site settings.
 <!-- generated:commands:ideas -->
 <!-- Generated by scripts/generate_command_docs.py from the command registry. Edit the registry, then run the script. -->
 
-Generate story ideas and export what editors decided.
+Story ideas and what editors decided.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
@@ -1146,7 +1149,7 @@ Generate story ideas and export what editors decided.
 | `papyrus ideas generate-from-trends --site VALUE --snapshot VALUE [--store items|json] [--dry-run] [--max N] [--trend-config VALUE] [--exclude-host VALUE] [--model VALUE] [--dedupe-threshold N] [--max-cost-usd N] [--story-days N] [--out VALUE] [--report VALUE] [--json]` | File ideas from a weekly knowledge snapshot's trends. | cli | CLI only |
 | `papyrus ideas generate-from-monitors --site VALUE [--corpus-key VALUE] [--limit N] [--since VALUE] [--status VALUE] [--store items|json] [--dry-run] [--exclude-host VALUE] [--packs-only] [--single-only] [--model VALUE] [--dedupe-threshold N] [--max-cost-usd N] [--story-days N] [--out VALUE] [--report VALUE] [--json]` | File a cited idea for monitored References that have none. | cli | CLI only |
 | `papyrus ideas convert-old-proposals [--write] [--json]` | Move open story-draft Proposals to Stories at the idea stage. | cli | CLI only |
-| `papyrus ideas export-decisions [--out VALUE]` | Export editors' accept and decline decisions as JSON Lines. | cli | CLI only |
+| `papyrus ideas export-decisions` | Export editors' accept and decline decisions as JSON Lines. | editorial | MCP and CLI |
 | `papyrus ideas choose-for-sections [--section VALUE] [--all-sections] [--recent-section VALUE] [--recent-site VALUE] [--max-new-stories N] [--per-days N] [--again] [--model VALUE] [--dry-run] [--json]` | Select Stories for a feed or page by the site's signals. | cli | CLI only |
 <!-- /generated:commands:ideas -->
 
@@ -1155,7 +1158,7 @@ Generate story ideas and export what editors decided.
 <!-- generated:commands:topics -->
 <!-- Generated by scripts/generate_command_docs.py from the command registry. Edit the registry, then run the script. -->
 
-Topic analyses of the References, by Section and period.
+Topic analyses by Section and period.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
@@ -1176,10 +1179,10 @@ Plan an edition, dispatch its work and purge old ones.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus editions plan --date VALUE [--slug VALUE] [--section-budgets VALUE] [--section-targets VALUE] [--top-desks VALUE] [--slots N] [--ratio VALUE] [--max-assignments N] [--rotating-sections VALUE] [--focus-categories VALUE] [--track-lenses VALUE] [--context-profile VALUE] [--target-system-type VALUE] [--category-key VALUE] [--corpus-key VALUE] [--output VALUE] [--signal-report VALUE] [--dry-run] [--json]` | Plan an edition from the section budgets and the signals. | cli | CLI only |
-| `papyrus editions dispatch-research --date VALUE [--slug VALUE] [--section-budgets VALUE] [--section-targets VALUE] [--top-desks VALUE] [--slots N] [--ratio VALUE] [--max-assignments N] [--rotating-sections VALUE] [--focus-categories VALUE] [--track-lenses VALUE] [--context-profile VALUE] [--target-system-type VALUE] [--category-key VALUE] [--corpus-key VALUE] [--output VALUE] [--signal-report VALUE] [--dry-run] [--json]` | Create research Assignments for an edition. | cli | CLI only |
-| `papyrus editions dispatch-reporting --date VALUE [--slug VALUE] [--section-budgets VALUE] [--section-targets VALUE] [--top-desks VALUE] [--slots N] [--ratio VALUE] [--max-assignments N] [--rotating-sections VALUE] [--focus-categories VALUE] [--track-lenses VALUE] [--context-profile VALUE] [--target-system-type VALUE] [--category-key VALUE] [--corpus-key VALUE] [--output VALUE] [--signal-report VALUE] [--dry-run] [--json]` | Create reporting Assignments for an edition. | cli | CLI only |
-| `papyrus editions purge --mode edition-only|edition-and-items [--edition VALUE] [--all] [--dry-run] [--json]` | Delete one edition or all of them, with or without their items. | cli | CLI only |
+| `papyrus editions plan --date VALUE [--slug VALUE] [--section-budgets VALUE] [--section-targets VALUE] [--top-desks VALUE] [--slots N] [--ratio VALUE] [--max-assignments N] [--rotating-sections VALUE] [--focus-categories VALUE] [--track-lenses VALUE] [--context-profile VALUE] [--target-system-type VALUE] [--category-key VALUE] [--corpus-key VALUE] [--output VALUE] [--signal-report VALUE] [--dry-run] [--json]` | Plan an edition from the section budgets and the signals. | editorial | MCP and CLI |
+| `papyrus editions dispatch-research --date VALUE [--slug VALUE] [--section-budgets VALUE] [--section-targets VALUE] [--top-desks VALUE] [--slots N] [--ratio VALUE] [--max-assignments N] [--rotating-sections VALUE] [--focus-categories VALUE] [--track-lenses VALUE] [--context-profile VALUE] [--target-system-type VALUE] [--category-key VALUE] [--corpus-key VALUE] [--output VALUE] [--signal-report VALUE] [--dry-run] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Create research Assignments for an edition. | editorial | MCP and CLI |
+| `papyrus editions dispatch-reporting --date VALUE [--slug VALUE] [--section-budgets VALUE] [--section-targets VALUE] [--top-desks VALUE] [--slots N] [--ratio VALUE] [--max-assignments N] [--rotating-sections VALUE] [--focus-categories VALUE] [--track-lenses VALUE] [--context-profile VALUE] [--target-system-type VALUE] [--category-key VALUE] [--corpus-key VALUE] [--output VALUE] [--signal-report VALUE] [--dry-run] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Create reporting Assignments for an edition. | editorial | MCP and CLI |
+| `papyrus editions purge --mode edition-only|edition-and-items [--edition VALUE] [--all] [--dry-run] [--json] [--confirm] [--on-instruction-of VALUE] [--quote VALUE]` | Delete one edition or all of them, with or without their items. | editorial | MCP and CLI |
 <!-- /generated:commands:editions -->
 
 ### videos
@@ -1205,21 +1208,21 @@ Reader proposals, the votes on them and reader feedback.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus readers file-proposal --kind VALUE --title VALUE [--body TEXT] [--body-file VALUE] [--summary VALUE] [--source VALUE] [--json] [--signals N] [--target VALUE]` | File a proposal readers can vote on. | cli | CLI only |
-| `papyrus readers list-proposals [--state VALUE] [--json]` | List proposals, newest first. | cli | CLI only |
-| `papyrus readers show-proposal <proposal-id> [--json]` | Read one proposal with its history and flags. | cli | CLI only |
-| `papyrus readers move-proposal <proposal-id> --to VALUE [--reason VALUE] [--result VALUE] [--json]` | Move a proposal to another state. | cli | CLI only |
-| `papyrus readers approve-proposal <proposal-id> [--reason VALUE] [--json]` | Approve a proposal that is in editor review. | cli | CLI only |
-| `papyrus readers decline-proposal <proposal-id> [--reason VALUE] [--json]` | Decline a draft or a proposal in editor review. | cli | CLI only |
-| `papyrus readers override-proposal <proposal-id> --reason VALUE --result approved|declined [--json]` | Decide against the community's vote, with a public reason. | cli | CLI only |
-| `papyrus readers pin-proposal <proposal-id> [--json]` | Pin a proposal so it is shown first. | cli | CLI only |
-| `papyrus readers unpin-proposal <proposal-id> [--json]` | Unpin a proposal. | cli | CLI only |
-| `papyrus readers hold-proposal <proposal-id> [--json]` | Hold a proposal so it cannot move. | cli | CLI only |
-| `papyrus readers release-proposal <proposal-id> [--json]` | Release a held proposal. | cli | CLI only |
-| `papyrus readers exclude-votes <proposal-id> --rule VALUE [--json]` | Leave a group of votes out of a proposal's count. | cli | CLI only |
-| `papyrus readers restore-votes <proposal-id> --exclusion VALUE [--json]` | Count the votes an exclusion left out again. | cli | CLI only |
-| `papyrus readers list-vote-alerts [--json]` | List proposals whose votes need an editor's look. | cli | CLI only |
+| `papyrus readers file-proposal --kind VALUE --title VALUE [--summary VALUE] [--source VALUE] [--json] [--signals N] [--target VALUE] [--body-file-text VALUE] [--body TEXT]` | File a proposal readers can vote on. | editorial | MCP and CLI |
+| `papyrus readers list-proposals [--state VALUE] [--json]` | List proposals, newest first. | editorial | MCP and CLI |
+| `papyrus readers show-proposal <proposal-id> [--json]` | Read one proposal with its history and flags. | editorial | MCP and CLI |
+| `papyrus readers move-proposal <proposal-id> --to VALUE [--reason VALUE] [--result VALUE] [--json]` | Move a proposal to another state. | editorial | MCP and CLI |
+| `papyrus readers approve-proposal <proposal-id> [--reason VALUE] [--json]` | Approve a proposal that is in editor review. | editorial | MCP and CLI |
+| `papyrus readers decline-proposal <proposal-id> [--reason VALUE] [--json]` | Decline a draft or a proposal in editor review. | editorial | MCP and CLI |
+| `papyrus readers override-proposal <proposal-id> --result approved|declined --reason VALUE [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Decide against the community's vote, with a public reason. | editorial | MCP and CLI |
+| `papyrus readers pin-proposal <proposal-id> [--json]` | Pin a proposal so it is shown first. | editorial | MCP and CLI |
+| `papyrus readers unpin-proposal <proposal-id> [--json]` | Unpin a proposal. | editorial | MCP and CLI |
+| `papyrus readers hold-proposal <proposal-id> [--json]` | Hold a proposal so it cannot move. | editorial | MCP and CLI |
+| `papyrus readers release-proposal <proposal-id> [--json]` | Release a held proposal. | editorial | MCP and CLI |
+| `papyrus readers exclude-votes <proposal-id> --rule VALUE [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Leave a group of votes out of a proposal's count. | editorial | MCP and CLI |
+| `papyrus readers restore-votes <proposal-id> --exclusion VALUE [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Count the votes an exclusion left out again. | editorial | MCP and CLI |
+| `papyrus readers list-vote-alerts [--json]` | List proposals whose votes need an editor's look. | editorial | MCP and CLI |
 | `papyrus readers publish-proposals [--json]` | Run the reader snapshot that publishes the proposals. | cli | CLI only |
-| `papyrus readers export-feedback [--since VALUE] [--out VALUE]` | Export reader comments and their ratings as JSON Lines. | cli | CLI only |
+| `papyrus readers export-feedback [--since VALUE]` | Export reader comments and their ratings as JSON Lines. | editorial | MCP and CLI |
 <!-- /generated:commands:readers -->
 

@@ -267,3 +267,54 @@ def test_a_publication_with_no_stored_entry_gets_only_what_the_whole_pipeline_re
     added = next(p for p in stored_router(roster, "m1")["publications"] if p["publicationId"] == "old")
     assert all(added[key] == value for key, value in whole.items()) and "mode" not in added and "weight" not in added and "extra" not in added
     assert stored_router(roster, "m1")["publications"][0] == before["publications"][0]
+
+
+def prime_rubric_fake(calls, answer=None):
+    def invoke(event):
+        calls.append(event)
+        return answer if answer is not None else {"rubric": "Synthetic rubric for tests.", "characters": 27, "fingerprint": "abc", "wouldSend": True, "state": "ready"}
+    return invoke
+
+
+def monitor_routed_to_the_callers_site(roster):
+    roster.put("feed-mine", "CONFIG", {"sourceType": "feed", "sourceUrl": "https://example.test/feed.xml", "enabled": False})
+    roster.put("feed-mine", "CONFIG#router", {"enabled": False, "mode": "dry-run", "decisions": "cyclotron", "publications": [{**ROUTE, "appsyncEndpoint": ENDPOINT}]})
+
+
+def test_an_editor_previews_the_rubric_of_their_own_site_and_nothing_is_sent(roster):
+    monitor_routed_to_the_callers_site(roster)
+    calls = []
+    answer = handle(roster, who(("editor",)), "prime-rubric", {"id": "feed-mine"}, invoke_prime_rubric=prime_rubric_fake(calls))
+    assert answer["sent"] is False and answer["rubric"] == "Synthetic rubric for tests." and answer["characters"] == 27 and "nothing was sent" in answer["hint"]
+    assert calls == [{"monitorId": "feed-mine", "publicationId": "mine", "send": False}]
+    assert not [i for i in roster.table.scan()["Items"] if i["sk"].startswith("AUDIT#") and i["op"] == "prime-rubric"]
+
+
+def test_sending_a_rubric_is_an_admins_needs_a_reason_and_is_audited(roster):
+    monitor_routed_to_the_callers_site(roster)
+    calls = []
+    refused = handle(roster, who(("editor",)), "prime-rubric", {"id": "feed-mine", "send": True, "reason": "go"}, invoke_prime_rubric=prime_rubric_fake(calls))
+    assert refused["error"] == "forbidden" and calls == []
+    no_reason = handle(roster, who(("admin",)), "prime-rubric", {"id": "feed-mine", "send": True}, invoke_prime_rubric=prime_rubric_fake(calls))
+    assert no_reason["error"] == "invalid" and calls == []
+    sent = handle(roster, who(("admin",)), "prime-rubric", {"id": "feed-mine", "send": True, "reason": "first priming"},
+                  invoke_prime_rubric=prime_rubric_fake(calls, {"rubric": "r", "state": "sent", "outcome": "filled", "revision": 4}))
+    assert sent["sent"] is True and sent["outcome"] == "filled" and sent["revision"] == 4 and calls[-1]["send"] is True
+    audit = [i for i in roster.table.scan()["Items"] if i["sk"].startswith("AUDIT#") and i["op"] == "prime-rubric"]
+    assert len(audit) == 1 and audit[0]["reason"] == "first priming" and audit[0]["after"]["outcome"] == "filled"
+
+
+def test_a_monitor_that_does_not_route_to_the_callers_site_is_refused_even_for_an_admin(roster):
+    monitor_routed_to_the_callers_site(roster)
+    calls = []
+    other_site = who(("admin",), endpoint=OTHER)
+    refused = handle(roster, other_site, "prime-rubric", {"id": "feed-mine"}, invoke_prime_rubric=prime_rubric_fake(calls))
+    assert refused["error"] == "forbidden" and calls == []
+    assert handle(roster, who(("admin",)), "prime-rubric", {"id": "missing"}, invoke_prime_rubric=prime_rubric_fake(calls))["error"] == "not_found"
+
+
+def test_a_publication_named_by_the_caller_is_ignored_because_the_site_comes_from_the_routing_entry(roster):
+    monitor_routed_to_the_callers_site(roster)
+    calls = []
+    handle(roster, who(("editor",)), "prime-rubric", {"id": "feed-mine", "publicationId": "another-site", "publication": "another-site"}, invoke_prime_rubric=prime_rubric_fake(calls))
+    assert calls[0]["publicationId"] == "mine"

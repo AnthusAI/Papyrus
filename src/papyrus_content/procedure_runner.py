@@ -1,7 +1,8 @@
 """The cloud procedure runner: executes a newsroom's published Tactus procedure for one request.
 
-A request names the publication (its AppSync endpoint and the SSM parameter holding its OpenAI key), the
-procedure key and the input. The runner loads the published version with its code and skill attachments,
+A request names the publication, the procedure key and the input. The queue that delivered it says which site it is for, and the site's
+own record (site_runtime_record.py) says where that site is: its AppSync endpoint, tenant, bucket and the SSM parameter holding its OpenAI key. While
+records are not required yet, a site without one runs on what the request carries. The runner loads the published version with its code and skill attachments,
 records a ProcedureRun through the newsroom's external-execution path, runs the procedure in a child process
 with a deadline inside the Lambda's own, and records the outcome. See docs/procedure-runner.md.
 """
@@ -20,8 +21,8 @@ from decimal import Decimal
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
-from . import (agent_context, agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, run_sweep, spend_estimates, spend_ledger, unusual_cost,
-               wake_keys)
+from . import (agent_context, agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, run_sweep, site_runtime_record, spend_estimates, spend_ledger,
+               unusual_cost, wake_keys)
 from .agent_gate import review_answers, run_context, run_end, story_write_gate
 from .cloud_procedures import (
     START_PROCEDURE_RUN_MUTATION, current_cloud_procedure_version, get_cloud_procedure_definition_by_key,
@@ -30,7 +31,7 @@ from .agent_policy import Gate, PolicyGate, PolicyNotLocated, PolicyUnreadable, 
 from .agent_policy.run_gate import RunDecision
 from .spend_brake import SpendBrake
 from .spend_stop import SpendStop, runner_timers
-from .policy_location import S3_BUCKET
+from .policy_location import S3_BUCKET, policy_owner_of
 from .model_cost import estimate_cost
 from .site_procedures import SKILL_SORT_KEY_PREFIX
 from .tenancy import TENANT_ID_ENVIRONMENT_VARIABLE, TenantError, validate_tenant_id
@@ -79,6 +80,14 @@ def validate_request(request: dict) -> dict:
             tenant_id = validate_tenant_id(tenant_id)
         except (TenantError, ValueError) as invalid:
             raise ProcedureNotRunnable("tenantId must be a valid publication tenant id") from invalid
+    policy_owner = request.get("policyOwner")
+    if policy_owner is not None:
+        try:
+            if not isinstance(policy_owner, str) or tenant_id:
+                raise ValueError("a policy owner is a string, and only an untenanted site names one")
+            policy_owner = validate_tenant_id(policy_owner)
+        except (TenantError, ValueError) as invalid:
+            raise ProcedureNotRunnable("policyOwner must be a valid site id, and only a wake with no tenantId names one") from invalid
     if site_bucket and not S3_BUCKET.match(site_bucket):
         raise ProcedureNotRunnable("siteBucket must be an S3 bucket name")
     deploy_app, deploy_branch = str(request.get("deployApp") or ""), str(request.get("deployBranch") or "")
@@ -96,7 +105,7 @@ def validate_request(request: dict) -> dict:
     return {"appsyncEndpoint": endpoint, "procedureKey": key, "wakeKey": wake_key, "openaiKeyParameter": parameter or None,
             "timeoutSeconds": None if timeout is None else min(timeout, MAX_TIMEOUT_SECONDS),
             "input": dict(request.get("input") or {}), "publicationId": str(request.get("publicationId") or ""),
-            "tenantId": tenant_id or None, "siteBucket": site_bucket or None, "deployApp": deploy_app or None, "deployBranch": deploy_branch or None, "siteOrigin": site_origin or None, "siteUrls": site_urls or None,
+            "tenantId": tenant_id or None, "policyOwner": policy_owner or None, "siteBucket": site_bucket or None, "deployApp": deploy_app or None, "deployBranch": deploy_branch or None, "siteOrigin": site_origin or None, "siteUrls": site_urls or None,
             "actorLabel": str(request.get("actorLabel") or "Papyrus procedure runner"),
             "trigger": request.get("trigger") if isinstance(request.get("trigger"), dict) else None,
             **({"settle": run_settle.EXPIRED} if settle_of(request) else {})}
@@ -211,6 +220,16 @@ def start_run_record(client, request: dict) -> dict[str, Any]:
     return {"runId": started["runId"], "duplicate": bool(started.get("duplicate")), "versionId": started.get("procedureVersionId")}
 
 
+def record_decision_on_started_run(client, run_id: str, request: dict, decision, *, started_at: str) -> None:
+    """The run's record names the responsibility, policy version and rung it was decided under before the procedure runs, not only when it finishes.
+    The site's gated write door checks each write an agent's run makes against this record, so a run whose record is still blank would have
+    its first write refused as a responsibility mismatch."""
+    trigger = request.get("trigger") or {}
+    update_cloud_procedure_run_record(client, {
+        "id": run_id, "runStatus": "started", "outcome": None, "automationId": trigger.get("automationId"),
+        **run_outcomes.run_subject(trigger), **decision.run_fields(), "startedAt": started_at})
+
+
 def refuse_run(client, run_id: str, error: Exception, request: dict, *, now: Callable[[], str], reason: str = run_outcomes.NOT_RUNNABLE) -> None:
     """The run record exists but the run cannot begin (the procedure cannot be loaded, the policy cannot be read, or the request names no policy):
     the record says so, so it never stays `started` for a run that never began, and it names the automation and the subject the wake was for, so
@@ -262,9 +281,9 @@ def usage_record(outcome: dict) -> tuple[dict | None, float | None]:
 
 def spend_of(request: dict, decision, usage: dict | None, cost_usd: float | None) -> dict | None:
     """What the ledger needs to count this run (``unusual_cost.spend_for_run``). None when the run made no model call or names no site."""
-    if not usage or not request.get("tenantId"):
+    if not usage or not policy_owner_of(request):
         return None
-    return unusual_cost.spend_for_run(tenant_id=request["tenantId"], responsibility=decision.responsibility,
+    return unusual_cost.spend_for_run(tenant_id=policy_owner_of(request), responsibility=decision.responsibility,
                                       document=decision.state.document if decision.state is not None else {}, cost_usd=cost_usd,
                                       calls=usage.get("calls") or 0, unpriced_calls=usage.get("unpricedCalls", 0),
                                       estimated_usd=usage.get("estimatedUsd", 0))
@@ -378,9 +397,9 @@ def stop_for_answer(client, run_id: str, request: dict, decision, answer: review
 def policy_for(request: dict, client, s3: Callable[[], Any]) -> Gate:
     """The gate that reads this request's site policy. A request that does not say where the policy is gets the gate that refuses it: the run
     record is made first, and the refusal is recorded on it (`no_site_policy`), so the automation's run list shows it."""
-    if not (request.get("tenantId") and request.get("siteBucket")):
+    if not (policy_owner_of(request) and request.get("siteBucket")):
         return UnlocatedPolicy()   # the run is refused and recorded as a failed run, not raised before it has a record
-    return PolicyGate.for_site(client, s3=s3(), bucket=request["siteBucket"], tenant_id=request["tenantId"])
+    return PolicyGate.for_site(client, s3=s3(), bucket=request["siteBucket"], tenant_id=policy_owner_of(request))
 
 
 def handoff_of(request: dict) -> dict[str, str] | None:
@@ -474,6 +493,8 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
         from . import agent_assignments
 
         agent_assignments.begin(client, handoff["assignment"], handoff["agent"], now=started_at)   # the run record is the claim; this makes it visible on the Assignment
+    if decision.state is not None and decision.responsibility:
+        record_decision_on_started_run(client, run_id, request, decision, started_at=started_at)
     if run_started is not None:
         try:
             run_started(run_id)   # lets the trigger row name its run while it is still running
@@ -608,7 +629,7 @@ def child_environment(request: dict, openai_api_key: str | None) -> dict:
         environment["OPENAI_API_KEY"] = openai_api_key
     # Where the site's own store is, for a procedure that reads a site document (the announce agent reads the lists' settings). Never inherited from the runner's own process.
     environment.pop("PAPYRUS_SITE_BUCKET", None)   # the tenant id above is the request's own or absent; the bucket only goes with a tenant
-    if request.get("tenantId") and request.get("siteBucket"):
+    if policy_owner_of(request) and request.get("siteBucket"):
         environment["PAPYRUS_SITE_BUCKET"] = request["siteBucket"]
     # The site's public address, for a procedure that links to a Story (the announce agent's X post). Only a plain https origin is passed on.
     # The site's broadcast function, for a procedure that posts to X (the announce agent): named after the publication, which is the notifications plugin's site id.
@@ -665,6 +686,18 @@ def record_trigger_outcome(table, trigger: dict | None, result: dict) -> None:
                       ExpressionAttributeValues={":s": result.get("runStatus") or "failed", ":r": result.get("runId"),
                                                  ":f": utc_now(), ":e": result.get("error"),
                                                  ":o": result["outcome"], ":w": result.get("outcomeReason")})
+
+
+def record_rejected_site(open_table: Callable[[], Any], request: dict, rejected: agent_wakes.WakeSiteRejected) -> None:
+    """The failed outcome of a wake refused for its site: always in the runner's log, and on the trigger row when that row is the queue's own site's.
+    Nothing is written to the site the message declares, and no other row the message names is touched, because the message is not trusted."""
+    result = {"runStatus": "notRunnable", "runId": None, "outcome": "failed", "outcomeReason": run_outcomes.WAKE_SITE_REJECTED, "error": str(rejected)}
+    print(json.dumps({**result, "wakeKey": request.get("wakeKey"), "queueSite": rejected.queue_site}))
+    trigger = request.get("trigger") if isinstance(request.get("trigger"), dict) else {}
+    row_kind, _, rest = str(trigger.get("sk") or "").partition("#")
+    row_publication = rest.partition("#")[0]
+    if rejected.queue_site and row_kind == "TRIGGER" and re.search("[A-Za-z0-9]", row_publication) and agent_wakes.site_id(row_publication) == rejected.queue_site:
+        record_trigger_outcome(open_table(), trigger, result)
 
 
 def frees_a_slot(result: dict) -> bool:
@@ -736,9 +769,12 @@ def start_next_deferred(table, client, trigger: dict | None, *, send: Callable[[
 @request_meter.metered_handler("procedure-runner")
 def handler(event, context):
     """Lambda entry point: the consumer of the site's wake queue. A site switched to AgentCore has its wake run there (agentcore_host.py) while this
-    function holds the message; every other site's wake runs here. Either way the answer to the queue is `run_wake`'s."""
-    from . import agentcore_host
+    function holds the message; every other site's wake runs here. Either way the answer to the queue is `run_wake`'s. Invoked under its `check` alias it
+    runs no wake: it only checks a procedure's source (procedure_source_check.py)."""
+    from . import agentcore_host, procedure_source_check
 
+    if procedure_source_check.is_check_invocation(context):
+        return procedure_source_check.answer_check_request(event)
     runtime_arn = agentcore_host.runtime_for(event, os.environ)
     if runtime_arn:
         return agentcore_host.forward(event, context, runtime_arn=runtime_arn)
@@ -754,12 +790,22 @@ def run_wake(event, context):
     from .graphql_authoring import PapyrusGraphQLAuthoringClient
 
     request = agent_wakes.request_from_event(event)   # a message that is not a well-formed wake raises, and nothing is recorded
+    table_name = os.environ.get("TRIGGER_TABLE_NAME")
+
+    def open_table():
+        return boto3.resource("dynamodb").Table(table_name) if table_name else None
+
+    try:
+        queue_site = agent_wakes.require_the_queues_site(event, request)   # before anything of the request is used: the runner serves every site in the account
+        request = site_runtime_record.RECORDS.request_at_its_site(request, queue_site)   # where the site is comes from its own record when it has one
+    except agent_wakes.WakeSiteRejected as rejected:
+        record_rejected_site(open_table, request, rejected)
+        raise
     if isinstance(request.get("imageRound"), dict):   # a recorded round of pictures to make (images/round_wake.py): no procedure, no run record, the round is the record
         from .images import round_wake
 
         return round_wake.run_wake(request, event, context)
-    table_name = os.environ.get("TRIGGER_TABLE_NAME")
-    table = boto3.resource("dynamodb").Table(table_name) if table_name else None
+    table = open_table()
     trigger = request.get("trigger") if isinstance(request.get("trigger"), dict) else None
     client = None   # a run that spent anything had a client; a wake refused before one existed has no spend to record
     try:

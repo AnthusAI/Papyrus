@@ -36,7 +36,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping
 
 from . import site_origin as public_origin
-from . import wake_keys
+from . import agent_wakes, wake_keys
 from . import agent_listeners as listener_index
 from .item_stars import item_stars
 
@@ -236,7 +236,7 @@ def wake_request(change: Change, listener: Mapping[str, Any], site: Site) -> dic
                     "actorLabel": change.actor_label, "at": change.at,
                     **({"foldedBy": listener["foldedBy"]} if listener.get("foldedBy") else {})},
     }
-    for name, value in (("tenantId", site.tenant_id), ("siteBucket", site.site_bucket), ("openaiKeyParameter", site.openai_key_parameter),
+    for name, value in (("tenantId", site.tenant_id), ("policyOwner", None if site.tenant_id else (agent_wakes.site_id(site.publication_id) if site.publication_id else None)), ("siteBucket", site.site_bucket), ("openaiKeyParameter", site.openai_key_parameter),
                         ("siteOrigin", site.site_origin)):
         if value:
             request[name] = value
