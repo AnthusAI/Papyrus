@@ -99,8 +99,8 @@ def validated_agreement_override(publication_id: str, raw: Any) -> dict[str, str
     """An admin's choice to let a site accept automatically although editors' agreement is below the minimum or not yet known: who chose it and why are required."""
     if raw is None:
         return None
-    if not isinstance(raw, dict) or set(raw) - {"by", "reason", "at"} or not str(raw.get("by") or "").strip() or not str(raw.get("reason") or "").strip():
-        raise ValueError(f"router publication {publication_id} autoAccept.agreementOverride needs the text keys by and reason (and may have at)")
+    if not isinstance(raw, dict) or set(raw) - {"by", "reason", "at", "account", "agent"} or not str(raw.get("by") or "").strip() or not str(raw.get("reason") or "").strip():
+        raise ValueError(f"router publication {publication_id} autoAccept.agreementOverride needs the text keys by and reason (and may have at, account and agent, which the monitor settings function fills in)")
     return {key: str(value).strip() for key, value in raw.items() if str(value or "").strip()}
 
 

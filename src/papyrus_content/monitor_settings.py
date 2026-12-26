@@ -205,10 +205,13 @@ def change(roster: Roster, caller: Caller, request: Mapping, invoke=None) -> dic
                 raise MonitorSettingsError("forbidden", "This monitor does not route to your site, and a shared monitor's routing to a new site is added by an admin asking for the whole pipeline (--scope all).")
             if {"paused", "mode"} & set(routing) and not caller.admin:
                 raise MonitorSettingsError("forbidden", "A site's routing mode (dry-run or live) is set by a site admin. Pausing the monitor for your site is `monitors disable`.")
+            routing = _routing_with_auto_accept_merged(routing, own, caller, request)
             entry = _routing_entry({**(own or {}), **routing}, caller)
             publications = [p for p in (router or {}).get("publications") or [] if p.get("publicationId") != entry["publicationId"]] + [entry]
             roster.put(monitor_id, "CONFIG#router", {**{k: v for k, v in (router or {"enabled": False, "mode": "dry-run", "decisions": "cyclotron"}).items() if k not in ("pk", "sk")}, "publications": publications})
             changed.append("routing")
+            if "agreementOverride" in (routing.get("autoAccept") or {}):
+                changed += _follow_agreement_override_on_the_site(roster, caller, monitor_id, entry["autoAccept"]["agreementOverride"], reason)
         if not changed:
             return {"monitor": _show(roster, monitor_id, caller), "changed": [], "hint": "Nothing changed."}
     if "enabled" in changed or settings:
@@ -217,6 +220,44 @@ def change(roster: Roster, caller: Caller, request: Mapping, invoke=None) -> dic
         roster.register(monitor_id, updated["sourceType"], config.get("ownerPublication"))   # the roster row follows the record (one that was registered with no type is mended)
     _audit(roster, caller, monitor_id, op, before, updated, reason, changed)
     return {"monitor": _show(roster, monitor_id, caller), "changed": changed, "hint": HINTS[op]}
+
+
+def _routing_with_auto_accept_merged(routing: Mapping, own: Mapping | None, caller: Caller, request: Mapping) -> dict:
+    """A routing change that names ``autoAccept`` changes only the keys it names there: the rest of the block (and the rest of the routing entry) stays. Naming
+    ``agreementOverride`` is an admin's choice for the whole site, and the settings function writes who chose it: the signed-in account, the time and, if an agent
+    entered it, the agent."""
+    if not isinstance(routing.get("autoAccept"), dict):
+        return dict(routing)
+    merged = {**((own or {}).get("autoAccept") or {}), **routing["autoAccept"]}
+    override = routing["autoAccept"].get("agreementOverride")
+    if "agreementOverride" in routing["autoAccept"] and override is not None:
+        if not caller.admin:
+            raise MonitorSettingsError("forbidden", "Lifting the hold for low editor agreement is a site admin's choice: it lets a site accept automatically although editors have not agreed enough.")
+        if not isinstance(override, dict):
+            raise MonitorSettingsError("invalid", "autoAccept.agreementOverride is an object with by and reason.")
+        stamped = {key: value for key, value in override.items() if key in ("by", "reason", "agent")}
+        merged["agreementOverride"] = {**stamped, "account": caller.actor, "at": caller.now()}
+    return {**routing, "autoAccept": merged}
+
+
+def _follow_agreement_override_on_the_site(roster: Roster, caller: Caller, changed_monitor: str, override: Mapping | None, reason: str | None) -> list[str]:
+    """The override is the site's, not one monitor's: every other monitor that routes to this site gets the same choice (or the same removal), each with its own audit row."""
+    followed = []
+    for monitor_id in roster.ids():
+        router = roster.get(monitor_id, "CONFIG#router")
+        entry = own_entry(router, caller)
+        if monitor_id == changed_monitor or entry is None:
+            continue
+        auto_accept = {key: value for key, value in (entry.get("autoAccept") or {}).items() if key != "agreementOverride"}
+        if override is not None:
+            auto_accept["agreementOverride"] = dict(override)
+        if auto_accept == (entry.get("autoAccept") or {}):
+            continue
+        publications = [p for p in router.get("publications") or [] if p.get("publicationId") != entry["publicationId"]] + [{**entry, "autoAccept": auto_accept}]
+        roster.put(monitor_id, "CONFIG#router", {**{k: v for k, v in router.items() if k not in ("pk", "sk")}, "publications": publications})
+        _audit(roster, caller, monitor_id, "update", None, {"routing": {"autoAccept": {"agreementOverride": override}}}, reason, ["routing.autoAccept.agreementOverride"])
+        followed.append(f"routing.autoAccept.agreementOverride:{monitor_id}")
+    return followed
 
 
 def _run(roster: Roster, caller: Caller, monitor_id: str, config: Mapping, own: dict | None, request: Mapping, invoke) -> dict:
