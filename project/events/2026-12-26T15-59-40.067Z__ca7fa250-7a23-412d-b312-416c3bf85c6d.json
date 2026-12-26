@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "event_id": "ca7fa250-7a23-412d-b312-416c3bf85c6d",
+  "issue_id": "PPY-3a67bf32-5b61-44fc-a632-76fed87bfe8e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T15:59:40.067Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "One place for model names and model prices",
+    "description": "The default model name is written out in about 30 product files across Python, TypeScript, Rust, CloudFormation and ten procedure files, although src/papyrus_content/model_defaults.py exists. The embedding model is named in eight places, with its price hard-coded in monitoring_vectors.py. Acceptance: one definition per language that the rest import, and a guard that fails on a model name written anywhere else.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+    "labels": [
+      "cleanup"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2"
+    }
+  }
+}

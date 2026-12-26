@@ -33,8 +33,9 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from typing import Any
+from .model_defaults import DEFAULT_EMBEDDING_USD_PER_MILLION_TOKENS
 
-EMBEDDING_USD_PER_MILLION_TOKENS = 0.02   # text-embedding-3-small
+EMBEDDING_USD_PER_MILLION_TOKENS = DEFAULT_EMBEDDING_USD_PER_MILLION_TOKENS
 CHARACTERS_PER_TOKEN = 4   # the usual English estimate; the exact count is only known to the embedding service
 WATERMARK_SORT_KEY_PREFIX = "STATE#vectorSync#"
 PAGE_SIZE = 1000

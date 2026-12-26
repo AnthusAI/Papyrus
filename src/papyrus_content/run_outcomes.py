@@ -59,28 +59,6 @@ def door_refusal_reason(error_text: str) -> str | None:
     return f"{DOOR_REFUSAL_REASON_PREFIX}{found.group(1)}" if found else None
 
 
-DOOR_REFUSAL_PATTERN = re.compile(r"gated write door refused the \w+ of an? \w+ \(([a-z][a-z0-9_]{1,50})\)")
-DOOR_REFUSAL_REASON_PREFIX = "door_"
-
-
-def door_refusal_reason(error_text: str) -> str | None:
-    """The reason code for a run that failed because the site's gated write door refused one of its writes (``door_responsibility_mismatch``, ``door_unknown_run``, ...),
-    so the failure names the door and its code in the run list and does not read as a generic procedure error."""
-    found = DOOR_REFUSAL_PATTERN.search(error_text)
-    return f"{DOOR_REFUSAL_REASON_PREFIX}{found.group(1)}" if found else None
-
-
-DOOR_REFUSAL_PATTERN = re.compile(r"gated write door refused the \w+ of an? \w+ \(([a-z][a-z0-9_]{1,50})\)")
-DOOR_REFUSAL_REASON_PREFIX = "door_"
-
-
-def door_refusal_reason(error_text: str) -> str | None:
-    """The reason code for a run that failed because the site's gated write door refused one of its writes (``door_responsibility_mismatch``, ``door_unknown_run``, ...),
-    so the failure names the door and its code in the run list and does not read as a generic procedure error."""
-    found = DOOR_REFUSAL_PATTERN.search(error_text)
-    return f"{DOOR_REFUSAL_REASON_PREFIX}{found.group(1)}" if found else None
-
-
 class InvalidOutcome(ValueError):
     """A procedure declared an outcome the vocabulary does not allow."""
 

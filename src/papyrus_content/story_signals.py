@@ -166,7 +166,3 @@ mutation SetItemStars($itemId: ID!, $stars: Int, $agentLabel: String, $provenanc
 }
 """
 
-
-def optional_stars(options: dict, name: str) -> int | None:
-    value = normalize_string(options.get(name))
-    return None if value is None else validated_stars(value, f"--{name}")

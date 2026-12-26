@@ -10,9 +10,10 @@ import hashlib
 import json
 import re
 from typing import Any, Callable, Mapping, Sequence
+from .model_defaults import HOUSE_LLM_MODEL
 
 RESPONSIBILITY = "cyclotron_rubric"
-MODEL = "gpt-6-luna"
+MODEL = HOUSE_LLM_MODEL
 RESPONSES_URL = "https://api.openai.com/v1/responses"
 MAXIMUM_OUTPUT_TOKENS = 3000
 MAXIMUM_SOURCE_CHARACTERS = 60_000

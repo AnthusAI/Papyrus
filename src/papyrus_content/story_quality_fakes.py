@@ -124,10 +124,6 @@ def guidelines_of(site: QualitySite):
     return GuidelineStore(site, site.files)
 
 
-def json_size(value: Any) -> int:
-    return len(json.dumps(value))
-
-
 WRITING_RULE = """---
 id: https://example.org/id/plain
 type: papyrus:Guideline

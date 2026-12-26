@@ -14,8 +14,9 @@ import secrets
 import sqlite3
 import time
 from urllib.parse import urlsplit
+from .model_defaults import HOUSE_LLM_MODEL
 
-MODEL='gpt-6-luna'   # the house model; Biblicus 1.17 accepts only gpt-6-luna for article text and summaries
+MODEL=HOUSE_LLM_MODEL   # the house model; Biblicus 1.17 accepts only gpt-6-luna for article text and summaries
 TOKENIZER_ENCODING='o200k_base'
 MAX_REQUESTS=7
 MAX_INPUT_TOKENS=12000

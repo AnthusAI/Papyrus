@@ -57,23 +57,3 @@ def print_tabular(rows: Sequence[OperatorRow], *, columns: Sequence[str]) -> Non
         values.append(row.extra.get(column, ""))
     print("\t".join(values))
 
-
-def print_reference_detail(row: OperatorRow) -> None:
-  print("reference")
-  print(f"kind: {row.kind}")
-  print(f"id: {row.identifier}")
-  if row.extra.get("lineageId"):
-    print(f"lineage: {row.extra['lineageId']}")
-  print(f"status: {row.status}")
-  print(f"title: {row.title}")
-  if row.extra.get("corpus"):
-    print(f"corpus: {row.extra['corpus']}")
-  if row.extra.get("url"):
-    print(f"url: {row.extra['url']}")
-  if row.extra.get("why"):
-    print(f"why: {row.extra['why']}")
-
-
-def rows_match_status(rows: Iterable[OperatorRow], status: str) -> bool:
-  normalized = status.strip().lower()
-  return all(row.status.strip().lower() == normalized for row in rows)

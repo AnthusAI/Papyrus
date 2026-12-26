@@ -11,12 +11,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
+from .model_defaults import HOUSE_LLM_MODEL
 
 DEFAULT_QUESTION = "Should this candidate source become a reference for this publication?"
 DEFAULT_DECISION_MODELS = {"jev": "jev-1.13.0"}
 BATCHED_DECISION_PROVIDERS = frozenset({"jev"})
 OPTIMIZER_PROVIDERS = frozenset({"openai"})
-DEFAULT_OPTIMIZER = {"provider": "openai", "model": "gpt-6-luna", "maxCalls": 10}
+DEFAULT_OPTIMIZER = {"provider": "openai", "model": HOUSE_LLM_MODEL, "maxCalls": 10}
 REVIEW_PROGRAM_FIELDS = {
     "rates": "rates",
     "auditShare": "audit_share",

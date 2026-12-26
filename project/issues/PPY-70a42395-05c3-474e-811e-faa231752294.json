@@ -1,0 +1,26 @@
+{
+  "id": "PPY-70a42395-05c3-474e-811e-faa231752294",
+  "title": "One in-memory backend for tests, kept out of the wheel",
+  "description": "Test code holds 647 hand-written fake and stub classes (12,700 lines); 136 of them each re-implement the GraphQL client's graphql method. 21 *_fakes.py and *_testing.py files live in src/ and ship in the wheel. Build one shared in-memory backend, move the fakes out of the package, and adopt it area by area.",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "labels": [
+    "cleanup"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T15:59:41.720950Z",
+  "updated_at": "2026-12-26T15:59:41.721725Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}

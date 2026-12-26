@@ -149,11 +149,6 @@ def console_row_lines(group: str, command: str, build, *, override: str | None =
         return ["\t".join([group, command, "console", "unavailable", str(error)])]
 
 
-def print_console_rows(group: str, command: str, build, *, override: str | None = None) -> None:
-    for row in console_row_lines(group, command, build, override=override):
-        print(row)
-
-
 def render_json(base: str, links: list[ConsoleLink]) -> str:
     return json.dumps({"ok": True, "console": base, "links": [{"kind": link.kind, "url": link.url, "note": link.note} for link in links]}, indent=2)
 

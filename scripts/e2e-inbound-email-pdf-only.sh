@@ -5,12 +5,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-PROFILE="${AWS_PROFILE:-Ryan}"
+PROFILE="${AWS_PROFILE:?set AWS_PROFILE to the profile of the account of the site}"
 REGION="${AWS_REGION:-us-east-1}"
-RECEIVE_FN="${PAPYRUS_INBOUND_RECEIVE_FUNCTION:-amplify-dbsyytcm9drqa-mai-papyrussesinboundreceive-vneS3Lzu34l2}"
-PROCESSOR_FN="${PAPYRUS_EMAIL_PROCESSOR_FUNCTION:-amplify-dbsyytcm9drqa-mai-papyrusemailsubmissionpr-TP0Pll3fvbHs}"
-SENDER="${PAPYRUS_INBOUND_TEST_SENDER:-ryan@anth.us}"
-RECIPIENT="${PAPYRUS_INBOUND_TEST_RECIPIENT:-submissions@p.apyr.us}"
+RECEIVE_FN="${PAPYRUS_INBOUND_RECEIVE_FUNCTION:?set PAPYRUS_INBOUND_RECEIVE_FUNCTION to the name of the inbound receive function of the site}"
+PROCESSOR_FN="${PAPYRUS_EMAIL_PROCESSOR_FUNCTION:?set PAPYRUS_EMAIL_PROCESSOR_FUNCTION to the name of the email processor function of the site}"
+SENDER="${PAPYRUS_INBOUND_TEST_SENDER:?set PAPYRUS_INBOUND_TEST_SENDER to a sender address the site accepts}"
+RECIPIENT="${PAPYRUS_INBOUND_TEST_RECIPIENT:?set PAPYRUS_INBOUND_TEST_RECIPIENT to the submissions address of the site}"
 WAIT_SECONDS="${PAPYRUS_INBOUND_E2E_WAIT_SECONDS:-240}"
 
 aws_cli() { aws --profile "$PROFILE" --region "$REGION" "$@"; }

@@ -36,6 +36,7 @@ from .editorial_languages import (
     starter_packs_for,
     story_language,
 )
+from .model_defaults import DEFAULT_EDITORIAL_REWRITE_MODEL
 
 LOGGER = logging.getLogger(__name__)
 
@@ -45,7 +46,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "enabled": True,
     "lanes": {"rules": True, "classifier": True},
     "classifierModel": "jev-latest",
-    "rewriteModel": "gpt-6-luna",
+    "rewriteModel": DEFAULT_EDITORIAL_REWRITE_MODEL,
     "deadlineSeconds": 20,
     "maxInputTokens": 500_000,
     "maxExamplesPerQuestion": 4,

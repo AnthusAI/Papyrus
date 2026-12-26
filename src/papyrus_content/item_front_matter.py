@@ -23,15 +23,6 @@ def dek_from_front_matter(front_matter: Mapping[str, Any]) -> str | None:
     return None
 
 
-def item_path(section: str | None, slug: str, url_style: str) -> str:
-    base = f"/{section}" if section else ""
-    if url_style == "directory":
-        return f"{base}/{slug}/"
-    if url_style == "clean":
-        return f"{base}/{slug}"
-    return f"{base}/{slug}.html"
-
-
 class UnreadableMetadata(ValueError):
     """A row holds metadata that is not a JSON object, so changing one key of it would erase the rest."""
 

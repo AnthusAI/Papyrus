@@ -232,6 +232,3 @@ def apply_restore(client: Any, plan: RestorePlan, *, by: str = UNDO_ACTOR, now: 
         )
     return len(plan.items)
 
-
-def render_summary(summary: Mapping[str, Any]) -> str:
-    return json.dumps(summary, indent=2, sort_keys=True)

@@ -4,7 +4,7 @@ import json
 import os
 import time
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from papyrus_content import request_meter
 from papyrus_content.edge_invalidation import distribution_ids_from_environment, invalidate_revalidated_paths
@@ -1916,6 +1916,10 @@ def story_command_caller(identity: dict, client=None) -> StoryCommandCaller:
         label = ((profile_display_name(client, sub) if client is not None else None) or named) + " via cli"
         return StoryCommandCaller(caller.lane, label, None, label)
     return StoryCommandCaller(caller.lane, named, sub or None if caller.lane == "newsroom-session" else None, "AI")
+
+
+if TYPE_CHECKING:
+    from papyrus_content.story_operations import Services
 
 
 def story_command_services(client) -> "Services":

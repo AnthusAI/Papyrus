@@ -335,11 +335,6 @@ def brief(entry: StandardEntry, *, heading_level: int = 2, date_format: str = ""
     )
 
 
-def card_list(entries, render_card=None) -> str:
-    render = render_card or card
-    return '<div class="markus-card-grid">' + "\n".join(render(entry) for entry in entries) + "</div>"
-
-
 def footer(columns: tuple[FooterColumn, ...], text: str = "") -> str:
     blocks = []
     for column in columns:

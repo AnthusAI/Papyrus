@@ -560,13 +560,6 @@ def stories_lens_check(flags: list[str]) -> None:
     print(f"notrun\t{len(skipped)} checks were not run (they need a model, the rest of the site or a person): " + ", ".join(row["check"] for row in skipped))
 
 
-def _moved_forward(result: dict) -> bool:
-    from .content_item_lifecycle import CONTENT_ITEM_STAGES
-
-    ordered = [name for name in CONTENT_ITEM_STAGES if name not in ("held", "spiked")]
-    return result["from"] in ordered and result["stage"] in ordered and ordered.index(result["stage"]) > ordered.index(result["from"])
-
-
 def research_assignment_options(story: dict, lineage_id: str, direction: str, section: dict | None, *, actor: str, title: Any = None, kind: Any = None) -> dict:
     return {
         "title": normalize_string(title) or story.get("headline") or story.get("title"),

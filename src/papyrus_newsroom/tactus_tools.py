@@ -419,7 +419,6 @@ def papyrus_set_story_slug(story: str, slug: str, author_label: str) -> dict:
     _ask_the_gate("papyrus_set_story_slug")
 
     import contextlib
-    import io
 
     from papyrus_content.story_commands import stories_set_slug
 

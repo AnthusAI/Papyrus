@@ -51,6 +51,7 @@ from .record_helpers import to_aws_json
 SUB_TASK_TYPE = "sub-task"
 INDEX = "itemsByParent"
 SUMMARY_KEY = "checklist"
+MANUAL_FLAG = "manual"
 CLAIMS_KEY = "factCheckClaims"   # the status of each cited passage (story_citation_check.claim_statuses), kept on the version so the console reads it with the Story
 
 OPEN = "open"
@@ -219,7 +220,7 @@ def _flat(group: list[dict[str, Any]]) -> dict[str, Any]:
         "onBehalfOf": entry.get("onBehalfOf"), "instruction": entry.get("instruction"),
         "changedAt": entry.get("at") or current.get("versionCreatedAt"), "reason": entry.get("reason"), "note": entry.get("note"),
         "evidence": entry.get("evidence"), "storyVersion": entry.get("storyVersion"), "changeKind": entry.get("changeKind"), "history": _history_of(ordered), "versionNumber": int(current.get("versionNumber") or len(ordered)),
-        "notes": [note for note in (meta.get("notes") or []) if isinstance(note, dict)],
+        "notes": [note for note in (meta.get("notes") or []) if isinstance(note, dict)], "manual": meta.get(MANUAL_FLAG),
     }
 
 
@@ -301,8 +302,34 @@ def _new_row(lineage: str, key: str, procedure: Procedure = DEFAULT_PROCEDURE) -
     return {
         "id": step_id(lineage, key), "storyLineageId": lineage, "stepKey": key, "stepOrder": step_order(key, procedure),
         "templateVersion": TEMPLATE_VERSION, "title": step.title, "command": step.command.replace("{story}", lineage), "history": [], "notes": [],
-        "versionNumber": 0,
+        "versionNumber": 0, MANUAL_FLAG: step.manual,
     }
+
+
+def record_manual_flag_on_steps_that_lack_it(client, lineage: str, rows: dict[str, dict[str, Any]], procedure: Procedure, *, apply: bool = True) -> list[str]:
+    """Whether marking a step done needs a findings note is the procedure's ``manual``, and the console reads it from the step's own record. A step written before
+    the record carried it gets it here, once, on its newest version in place (no new version: nothing about the step changed). Returns the keys it was recorded on."""
+    lacking = {key: row for key, row in rows.items() if row.get(MANUAL_FLAG) is None and key in procedure.by_key}
+    if not lacking:
+        return []
+    if apply:
+        newest_version_of_each_step: dict[str, dict[str, Any]] = {}
+        for stored in client.list_by_index(INDEX, lineage):
+            if stored.get("type") != SUB_TASK_TYPE or not isinstance(stored.get("lineageId"), str):
+                continue
+            newest = newest_version_of_each_step.get(stored["lineageId"])
+            if newest is None or int(stored.get("versionNumber") or 0) > int(newest.get("versionNumber") or 0):
+                newest_version_of_each_step[stored["lineageId"]] = stored
+    for key, row in lacking.items():
+        row[MANUAL_FLAG] = procedure.by_key[key].manual
+        if apply:
+            stored = newest_version_of_each_step.get(row["id"])
+            if stored is None:
+                continue
+            metadata = _metadata_of(stored)
+            metadata[SUMMARY_KEY] = {**_checklist_meta(stored), MANUAL_FLAG: row[MANUAL_FLAG]}
+            client.update_record("Item", {"id": stored["id"], "metadata": to_aws_json(metadata)})
+    return sorted(lacking)
 
 
 def _apply(row: dict[str, Any], state: str, actor: dict[str, Any], now: str, *, reason=None, note=None, evidence=None, story_version=None, instruction=None,
@@ -333,6 +360,7 @@ def _write(client, row: dict[str, Any], *, supersede: bool = True, provenance: d
         "metadata": to_aws_json({SUMMARY_KEY: {
             "stepKey": row["stepKey"], "stepOrder": row["stepOrder"], "templateVersion": row["templateVersion"], "command": row.get("command"), "entry": entry,
             "notes": row.get("notes") or [], "change": "note" if note_added else "state",
+            **({MANUAL_FLAG: row[MANUAL_FLAG]} if row.get(MANUAL_FLAG) is not None else {}),
         }}),
     }
     if provenance:
@@ -405,7 +433,9 @@ def sync_checklist(client, lineage: str, *, facts: dict[str, Any] | None = None,
     if facts.get("localizationOf"):
         # A translation's rows are written by the run, the import or the correction that saved its version (``record_translation_steps``), or by a person; the
         # Story template (research, draft, review lenses, cover, rating) does not describe it, and the records it reads are the original's.
-        return {"created": [], "completed": [], "summary": summary_of(read_steps(client, lineage), translation_procedure(procedure_of(client)))}
+        translation_steps, procedure_of_the_translation = read_steps(client, lineage), translation_procedure(procedure_of(client))
+        record_manual_flag_on_steps_that_lack_it(client, lineage, {row["stepKey"]: row for row in translation_steps}, procedure_of_the_translation, apply=write_summary)
+        return {"created": [], "completed": [], "summary": summary_of(translation_steps, procedure_of_the_translation)}
     procedure = Procedure.from_spec(facts.get("procedureSpec"))
     related = facts.get("related") or {}
     if related.get("needsRefresh") and write_summary:
@@ -426,6 +456,7 @@ def sync_checklist(client, lineage: str, *, facts: dict[str, Any] | None = None,
     rows = {row["stepKey"]: row for row in read_steps(client, lineage)}
     kept_as_record = (facts["stage"] == "published" and bool(rows)) if as_record is None else as_record   # a published Story that has a checklist gets no new template steps
     created, completed = [], []
+    record_manual_flag_on_steps_that_lack_it(client, lineage, rows, procedure, apply=write_summary)
     reopened = reopen_after_text_edit(client, lineage, rows, procedure, version, now=now, story=story, supersede=write_summary)
     for step in template_steps(procedure):
         existing = rows.get(step.key)
@@ -1158,6 +1189,7 @@ def record_translation_steps(client, record: dict[str, Any], checklist: dict[str
     version = int(record["versionNumber"])
     procedure = translation_procedure(procedure_of(client))
     rows = {row["stepKey"]: row for row in read_steps(client, lineage)}
+    record_manual_flag_on_steps_that_lack_it(client, lineage, rows, procedure)
     reopen_after_text_edit(client, lineage, rows, procedure, version, now=now, story=record, done_too=False)   # the gate holds a translation's review to its version
     for step in procedure.steps:
         existing = rows.get(step.key)
@@ -1264,7 +1296,7 @@ def backfill(client, *, apply: bool, stages: tuple[str, ...] | None = None, page
     checklist is counted and not touched. With ``apply`` False nothing is written and the counts say what would be."""
     from .content_item_lifecycle import CONTENT_ITEM_STAGES, is_story_item_type
 
-    counts = {"stories": 0, "already_complete": 0, "created_items": 0, "done_by_evidence": 0, "failed": 0}
+    counts = {"stories": 0, "already_complete": 0, "created_items": 0, "done_by_evidence": 0, "failed": 0, "note_rule_recorded_on_items": 0}
     seen: set[str] = set()
     for stage in stages or CONTENT_ITEM_STAGES:
         for row in client.iterate_newest_first("itemsByStage", stage, page_size=page_size):
@@ -1279,11 +1311,12 @@ def backfill(client, *, apply: bool, stages: tuple[str, ...] | None = None, page
                 counts["failed"] += 1
                 print(f"stories\tchecklist-backfill\tfailed\t{lineage}\t{type(error).__name__}: {str(error)[:160]}", file=sys.stderr)
                 continue
-            if outcome is None:
+            if outcome is None or not (outcome["created"] or outcome["completed"]):
                 counts["already_complete"] += 1
-            else:
+            if outcome is not None:
                 counts["created_items"] += len(outcome["created"])
                 counts["done_by_evidence"] += len(outcome["completed"])
+                counts["note_rule_recorded_on_items"] += len(outcome.get("manualFlagRecorded") or [])
             if report:
                 report(lineage, outcome)
     return counts
@@ -1301,11 +1334,13 @@ def _backfill_one(client, lineage: str, *, apply: bool) -> dict[str, Any] | None
         and not (facts["stage"] == "published" and step.key in ADDED_AFTER_PUBLISH_KEYS and states.get(step.key) != DONE)
     ]
     completable = [key for key, row in rows.items() if row["state"] == OPEN and states.get(key) == DONE and not _reopened_by_person(row)]
+    procedure_of_these_steps = translation_procedure(procedure_of(client)) if facts.get("localizationOf") else procedure
+    manual_flag_recorded = record_manual_flag_on_steps_that_lack_it(client, lineage, rows, procedure_of_these_steps, apply=apply)
     if not missing and not completable:
-        return None
+        return {"created": [], "completed": [], "manualFlagRecorded": manual_flag_recorded} if manual_flag_recorded else None
     if apply:
-        return sync_checklist(client, lineage, facts=facts, assessment=assessment)
-    return {"created": missing, "completed": [key for key in [*missing, *completable] if states.get(key) == DONE]}
+        return {**sync_checklist(client, lineage, facts=facts, assessment=assessment), "manualFlagRecorded": manual_flag_recorded}
+    return {"created": missing, "completed": [key for key in [*missing, *completable] if states.get(key) == DONE], "manualFlagRecorded": manual_flag_recorded}
 
 
 def checklist_lines(shown: list[dict[str, Any]], stale: int = 0) -> list[str]:
