@@ -244,6 +244,10 @@ jobs:
         if: matrix.shard == 0
         run: |
           poetry run pytest -q --import-mode=importlib amplify/functions/mcp-oauth/test_handler.py amplify/functions/mcp-oauth/test_store.py amplify/functions/mcp-oauth/test_concurrency.py amplify/functions/mcp-oauth/test_store_transactions.py amplify/functions/mcp-oauth/test_connections.py amplify/functions/mcp-tools/test_handler.py src/papyrus_content/mcp_story_atomic_test.py src/papyrus_content/mcp_story_transaction_test.py src/papyrus_content/mcp_publish_request_test.py
+      - name: Function and script tests outside the test paths
+        if: matrix.shard == 0
+        run: |
+          poetry run pytest -q amplify/functions/content-actions/rules_migration_deploy_test.py amplify/functions/content-actions/story_command_test.py scripts/parity_integrate_test.py scripts/curation-review/flow_test.py
       # Explicit exclusions, each with a reason; nothing is skipped silently.
       #   test_content_cli_live          live: needs AWS credentials for the papyrus-authoring role, PAPYRUS_GRAPHQL_ENDPOINT and network
       # pytest-xdist: one worker per vCPU.
