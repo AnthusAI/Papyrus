@@ -62,10 +62,11 @@ Feature: Editors skip a waiting item and catch an agent up on their own sign-in
     And the B01 skip site's runner takes the job
     Then the B01 skip job "job-catch-up-000001" ended as "budget_reached" and nothing was started
 
-  Scenario: An editor may see the plan and may not send it yet
+  Scenario: An editor sends the plan like an admin does
     Given a B01 skip site signed in as an editor
     When the B01 skip caller sends the agent what it missed
-    Then the B01 skip answer refuses, saying "admin", and nothing was started
+    And the B01 skip site's runner takes the job
+    Then the agent of the B01 skip site is started once
 
   Scenario: Sending is refused in plain words on a site with no agents
     Given a B01 skip site signed in as an admin
