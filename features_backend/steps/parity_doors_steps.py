@@ -129,7 +129,9 @@ def step_refused(context, code):
 def step_listed(context):
     operations = context.door_answer["result"]["operations"]
     assert {entry["name"]: entry["leastRole"] for entry in operations} == {
-        "catch_up.listeners": "editor", "catch_up.quiet_window": "editor", "catch_up.start": "editor", "door.describe": "admin", "knowledge.runs": "editor",
+        "catch_up.listeners": "editor", "catch_up.quiet_window": "editor", "corpora.catalog": "admin", "corpora.compare": "admin", "corpora.download": "admin",
+        "corpora.list": "admin", "corpora.put_inline": "admin", "corpora.upload_links": "admin", "door.describe": "admin", "job.start": "editor", "job.get": "editor",
+        "job.list": "editor", "job.cancel": "editor", "knowledge.runs": "editor",
         "packet.apply": "editor", "reference.capture_thumbnail": "editor", "reference.preview": "editor", "submission.mark_handled": "editor", "trigger.skip": "editor"}
     assert {entry["name"] for entry in operations} == set(discovered_operations())
 

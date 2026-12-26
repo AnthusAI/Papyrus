@@ -19,6 +19,7 @@ from papyrus_content.projection.story_stars import MemoryStarStore  # noqa: E402
 from papyrus_content.projection.story_stars_task import run_story_stars_task  # noqa: E402
 from procedures.newsroom.tests import test_story_star_ranking as ranking  # noqa: E402
 from procedures.newsroom.tests.standard_frontend_content_support import cards, cms_site, featured, item  # noqa: E402
+from procedures.newsroom.tests.standard_frontend_support import edit_item  # noqa: E402
 
 PRIVATE_WORDS = ("starRating", "starRatedAt", "starRatedBy", "data-stars", "story-stars", "an editor")
 
@@ -359,3 +360,19 @@ def twins_list_plainly(context, first: str, second: str) -> None:
         other = next(line for line in twin.splitlines() if "/eight" in line)
         assert re.sub(r"[A-Za-z0-9:./_-]+", "x", line) == re.sub(r"[A-Za-z0-9:./_-]+", "x", other), (line, other)
         assert f"/{slug}" in context.site.text("llms.txt")
+
+
+@given('an editor rates "{slug}" {count:d} stars and the story-stars task is lost')
+def rated_with_a_lost_task(context, slug: str, count: int) -> None:
+    ranking.rate(context.site, slug, count)
+
+
+@when('the Story "{slug}" is updated and published')
+def updated_and_published(context, slug: str) -> None:
+    report = edit_item(context.site, f"item-posts-{slug}", body="A corrected sentence.\n")
+    assert report.ok, report.errors
+
+
+@then('the store holds {count:d} stars for "{slug}"')
+def store_holds(context, count: int, slug: str) -> None:
+    assert context.site.context.source.star_store.stars[f"item-posts-{slug}"] == count

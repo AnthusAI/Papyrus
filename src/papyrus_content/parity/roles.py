@@ -25,6 +25,10 @@ class ParityDeclaration:
 
     Every default is the cautious one: admin only, offered on a dedicated stack's hosted tools, never on a shared stack, never on a tenant backend that cannot show
     that its unkeyed rows are its own, and open to agents (a person-only verb says so).
+
+    ``no_instruction_flags`` names the arguments (by argument name, for example ``dryRun`` and ``check``) that turn the call into one that writes nothing. A call that carries
+    one of them as true is exempt from the agent's quote of an instruction, and from nothing else: the verb stays admin only. Declare it only for a verb whose handler
+    really has a no-write path for that flag.
     """
 
     least_role: str = ADMIN
@@ -34,6 +38,7 @@ class ParityDeclaration:
     offered_on_shared_stack: bool = False
     offered_on_tenant_backend_without_owned_rows: bool = False
     person_only: bool = False
+    no_instruction_flags: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.least_role not in ROLES:
@@ -82,6 +87,10 @@ def _quoted(arguments: Mapping[str, Any], name: str) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def _call_writes_nothing(declaration: ParityDeclaration, arguments: Mapping[str, Any]) -> bool:
+    return any(arguments.get(name) is True for name in declaration.no_instruction_flags)
+
+
 def enforce_role_gate(principal: Any, staff: Any, declaration: ParityDeclaration, arguments: Mapping[str, Any], *, words: str, writes: bool) -> str:
     """Refuse a call the declaration does not allow, before the handler runs; return the caller's role for the audit record.
     With no site settled there is no token to read a role from and no site to change, so an admin verb goes on to its own argument checks and its own sign-in refusal."""
@@ -93,7 +102,7 @@ def enforce_role_gate(principal: Any, staff: Any, declaration: ParityDeclaration
         raise ToolForbidden(f"papyrus {words} can be run only by a person, not by an agent. Ask the person to run it.")
     if declaration.least_role == ADMIN and role != ADMIN and not site_is_unsettled(staff):
         raise ToolForbidden(f"papyrus {words} is for the site's admin group (admin). Ask an admin to run it.")
-    if declaration.least_role == ADMIN and writes and is_agent:
+    if declaration.least_role == ADMIN and writes and is_agent and not _call_writes_nothing(declaration, arguments):
         missing = [name for name in INSTRUCTION_ARGUMENTS if not _quoted(arguments, name)]
         if missing:
             raise InvalidArgument(f"papyrus {words} is an admin write, so an agent quotes whose instruction it followed and their words: give --on-instruction-of and --quote.",

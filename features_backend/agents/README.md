@@ -163,4 +163,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [A reporting packet is applied on an editor's or an admin's own sign-in](parity-a02-packet.feature)
 - [Editors skip a waiting item and catch an agent up on their own sign-in](parity-b01-skip-catch-up.feature)
 - [The site's AI budget is set on an admin's own sign-in](parity-b01-set-budget.feature)
+- [A person starts a job on their own sign-in and the site's runner does it](parity-jobs.feature)
 <!-- /generated:chapter-features -->
