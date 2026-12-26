@@ -538,6 +538,37 @@ The monitoring router's monitor-stories job does not run through the procedure r
 
 A signed-in admin changes the agent policy (the console's rung board, pause and resume, announcement review and AI budget controls; `papyrus procedures set-rung --apply`, pause, resume, loop limit, overrides) only through the site's `agent-policy` function (`agentPolicyChange`). The function checks that the caller is an admin, whoever holds the token (a person on the console, or an agent in an admin's CLI or MCP session; Ryan, 2026-12-14). No client id or person declaration is read. Operators with AWS credentials write directly, as the deploy does, on the operator lane (`--auth iam`). Note `set-rung --id` names an agent definition the command can load, so a site's own agent (`papyrus-site-agents/`) is found by running it from the site's checkout or with `--dir`.
 
+## Jobs: work a person starts through the staff door
+
+A job is work an editor or an admin starts on their own sign-in and the runner does. It needs no AWS login. `procedures catch-up --send` is the first one.
+
+**The registry.** Each kind of job is declared once in `src/papyrus_content/job_kinds/`: its command, its input fields with the pattern each must match, the least role that may
+start it, whether it is paid, what is set aside for it, its cost limit and its time limit. The staff door and the runner read the same registry. A caller never gives any of these.
+
+**The door** (`src/papyrus_content/door_ops/jobs.py`) has four operations: `job.start`, `job.get`, `job.list` and `job.cancel`. They read and change only `job:` runs of the site.
+A start checks the role and the input, creates the run record, and puts one wake on the site's own queue. It builds every field of the wake itself. A kind has one active run at a
+time, so a second start is refused and names the first.
+
+**The run record** is a `ProcedureRun` like any other. Its `procedureKey` is `job:<kind>` and its id is `job-<kind>-<number>`. `requestedBy` names the person, and the agent when one
+acted for them. The run's stored body and the door's audit record name them too. Read it with `papyrus procedures runs show <run id>`, or list a kind with
+`papyrus procedures runs list job:<kind>`.
+
+| Status | Meaning |
+|---|---|
+| `queued` | The door recorded it and no runner has taken it. After 30 minutes the next start closes it as `never_started` |
+| `started` | A runner took it |
+| `running` | Its work was handed to the knowledge pipeline. The sweep of expired runs does not close it, and its money stays set aside until the kind's own time limit |
+| `completed`, `failed` | It ended. `outcomeReason` says why when it did nothing: `canceled`, `budget_reached`, `newsroom_on_hold`, `paused` |
+
+**The runner** (`job_kinds/runner.py`) takes the site from the queue and needs the site's own record, even while other wakes may still run without one. It compares the wake with the
+run record and refuses a difference. It then checks the kind, the role, the input, the hold, the site's pause and the budget again before the command runs. A job never waits for the
+next budget cycle: at the budget it ends as `budget_reached` and does not start by itself later. The command runs in a child process and checks between units of work whether a cancel
+was asked for and whether its cost limit is reached.
+
+**The prefix `job:` is reserved.** A procedure cannot be registered or started under it, and the runner refuses a wake that uses it without the job's own block.
+
+**Order of release.** Release the runner first, then each site's backend, then the CLI. A runner that does not know a kind or its version closes the run as `unknown_kind`.
+
 ## Deploying
 
 The release deploys the runner, like every shared stack: a merge to `main` builds the image and updates the stack (`.github/workflows/stack-deploy.yml`, `infra/pipeline/stacks.json`). Nothing is built, pushed or applied by hand.

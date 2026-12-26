@@ -201,7 +201,7 @@ def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff
         if verb.lane == OPERATOR_WRITE:
             raise CommandLineError("forbidden", "CLI-only command.", usage_line(verb))
         if verb.lane == SYSTEM_READ and not getattr(staff, "site_admin", False):
-            raise CommandLineError("forbidden", f"papyrus {verb.words} is for the site's admin group (admin). Ask an admin, or run it on the command line with operator credentials.", usage_line(verb))
+            raise CommandLineError("forbidden", f"papyrus {verb.words} is for the site's admin group (admin). Ask an admin.", usage_line(verb))
     except CommandLineError as error:
         return error.envelope()
     try:

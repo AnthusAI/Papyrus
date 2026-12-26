@@ -871,6 +871,7 @@ DOMAIN_VERBS = {
     "describe": "sets a Concept's description: the words its page uses, with who wrote them recorded; neither create nor update of the Concept's identity",
     "accept-description": "accepts the description a Concept already has so its page uses it; a decision, neither create nor update",
     "publish-page": "writes and publishes a Concept's wiki page from its current words: a publish of a derived page, not an update of the Concept",
+    "recheck": "runs the facts check on the newest words of an X Delivery and records its result for that version: a check of words, neither a read nor an update of the Delivery's words",
     "stop": "turns an example off so the next draft does not read it: the example and its history stay, so it is not a delete, and it is not an update of the example's words",
     "propose": "adds a learned rule in the proposed state, with the Deliveries that show it: it has no effect until an admin accepts it, so it is neither a create of a live rule nor an update",
     "learn": "runs the learner over the edits people made and the posts they approved: a read of two kinds of records that writes only proposed rules, neither create nor update",

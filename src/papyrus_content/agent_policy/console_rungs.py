@@ -103,3 +103,13 @@ def handle_request(store: AgentPolicyStore, site_tenant_id: str, caller: Caller,
         raise PolicyError("invalid_input", "A rung change needs a reason.")
     change = set_rung.apply(store, tenant_id, caller, known, agent.strip(), rung.strip(), reason=reason)
     return {"ok": True, "result": {**change.as_dict(), "board": rung_board(store, tenant_id, known)}}
+
+
+def index_of_registered_definitions(client: Any) -> dict[str, Any]:
+    """The site's listener index (``agent_listeners``) built from the definitions registered on its agents, for a reader that may read those and not the stored document. It lists the
+    site's Automation rows, so no change feed uses it."""
+    from ..agent_listeners import build
+    from ..graphql_authoring import AUTOMATION_FIELDS
+
+    rows = client.list_tenant_rows("Automation", AUTOMATION_FIELDS)
+    return build(registered_definitions(rows), {row["definitionId"]: row["id"] for row in rows if row.get("definitionId")})

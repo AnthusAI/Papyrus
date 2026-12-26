@@ -4336,3 +4336,60 @@ def test_the_waiting_count_leaves_out_a_refused_vote_that_has_not_been_sent_unde
     assert result["pending"] == 1
     snapshot = table.items[("MONITOR#hn", "FBWAITING#anth-us")]
     assert snapshot["waiting"] == 1 and snapshot["alreadySent"] == 0
+
+
+class SiteLikeClient:
+    """A site whose records are stamped with a tenant: list_by_index answers its mission and policy records and its sections, as the live site does."""
+
+    def __init__(self, tenant_id):
+        self.tenant_id = tenant_id
+
+    def list_by_index(self, index, value):
+        stamped = {"tenantId": "site-tenant", "versionState": "current", "type": "doctrine", "status": "private"}
+        if index == "knowledgeCorporaByRoleAndName":
+            return [{"id": "site-tenant.knowledge-corpus-example-site", "role": "canonical", "name": "Example site"}]
+        if index == "itemBySlug":
+            return [{**stamped, "id": f"{value}-v1", "bodyMarkus": "Synthetic purpose text." if value.endswith("mission") else "Synthetic rule text."}]
+        if index == "newsroomSectionsByEnabledStatus":
+            return [{"id": "b", "title": "Second", "sortOrder": "1.5", "editorialMission": "m", "editorialPolicy": "p"},
+                    {"id": "a", "title": "First", "sortOrder": None, "editorialMission": "m", "editorialPolicy": "p"},
+                    {"id": "c", "title": "Off", "enabled": False, "editorialMission": "m", "editorialPolicy": "p"}]
+        return []
+
+    def get_record(self, model, record_id):
+        return None
+
+
+def test_the_sources_of_a_tenant_stamped_site_are_read_with_the_publications_tenant_and_odd_sort_orders_do_not_break_it(monkeypatch):
+    seen = []
+    monkeypatch.setattr(mr, "make_appsync_client", lambda endpoint, tenant_id=None: seen.append(tenant_id) or SiteLikeClient(tenant_id))
+    monkeypatch.setenv("PAPYRUS_SHARED_STACK", "0")
+    publication = {"publicationId": "example-site", "appsyncEndpoint": "https://x", "corpusKey": "example-site", "tenantId": "site-tenant"}
+    bundle = mr.read_rubric_sources_from_site(publication)
+    assert seen == ["site-tenant"] and bundle["purpose"] == ["Synthetic purpose text."] and bundle["rules"] == ["Synthetic rule text."]
+    assert [category["name"] for category in bundle["categories"]] == ["First", "Second"]
+
+
+def test_a_failure_reading_the_sites_texts_is_shown_with_its_type_and_message_in_the_preview_and_the_hourly_pass(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+
+    def unreadable(publication):
+        raise ValueError("Requested publication example does not match the hosted canonical corpus other")
+    monkeypatch.setattr(mr, "make_appsync_client", lambda endpoint, tenant_id=None: object())
+    writer = mr.stored_model_rubric_writer(store, "hn", now=6000, read_sources=unreadable, transport_factory=lambda: None, spend_factory=lambda: FakeRubricSpend())
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    shown = mr.prepare_rubric_for_publication(store, config, client, monitor_id="hn", publication_id="anth-us", send=False, now=6000, write_rubric=writer)
+    assert "ValueError: Requested publication example does not match" in shown["error"] and "could not be read" in shown["error"]
+    hourly = mr.run_rubric_priming(store, config, client, monitor_id="hn", now=6000, write_rubric=writer, switched_on=lambda: True)
+    assert "ValueError: Requested publication" in hourly["publications"]["anth-us"]["reason"]
+
+
+def test_an_unexpected_failure_anywhere_in_the_narrow_handler_is_an_error_answer_with_its_message(table, monkeypatch):
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    monkeypatch.setenv("TABLE_NAME", "unused")
+    store, cyclotron = setup_router(table)
+    monkeypatch.setattr(mr, "RouterStore", lambda _table: store)
+    monkeypatch.setattr(mr, "validate_router_config", lambda raw: (_ for _ in ()).throw(ValueError("router publication example is invalid")))
+    answer = mr.prime_rubric_handler({"monitorId": "hn", "publicationId": "anth-us"}, None)
+    assert "ValueError: router publication example is invalid" in answer["error"]

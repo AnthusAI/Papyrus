@@ -41,7 +41,6 @@
    "references capture-transcripts",
    "references make-catalog",
    "references prove-priming",
-   "references undo-automatic-acceptance",
    "stories export-files",
    "stories localize-all",
    "stories suggest-associations",
@@ -59,15 +58,11 @@
    "system content backfill-tenant-id",
    "system content clear-tenant-id",
    "system content copy-backend",
-   "system content export-published",
-   "system content import-markus",
    "system content migrate-board-stages",
    "system content migrate-reference-links",
    "system content prune-attachments",
    "system corpora enrich-references-in-batches",
    "system corpora register-catalog-in-batches",
-   "system corpora sync-from-cloud",
-   "system corpora sync-to-cloud",
    "system cyclotron evaluate-promotion",
    "system cyclotron export-priming",
    "system deployments upload-preview",
@@ -85,22 +80,22 @@
   ]
  },
  "summary": {
-  "could_not_run_offline": 210,
+  "could_not_run_offline": 201,
   "could_not_run_offline_by_cause": {
    "ended_with_a_failure_exit_code": 1,
    "needs_a_file_the_example_does_not_supply": 3,
-   "raised_an_error": 30,
-   "refused_before_running_operator_lane_needs_aws_credentials": 132,
-   "stopped_with_exit_code_2_on_arguments_or_sign_in": 41,
+   "raised_an_error": 29,
+   "refused_before_running_operator_lane_needs_aws_credentials": 128,
+   "stopped_with_exit_code_2_on_arguments_or_sign_in": 37,
    "tried_a_network_connection": 2,
    "tried_to_start_a_program": 1
   },
   "no_external_calls": 4,
   "operator_lane_run_of_the_refused": {
-   "could_not_run_offline": 82,
+   "could_not_run_offline": 79,
    "no_external_calls": 1,
    "reached_aws": 6,
-   "site_api_only": 43
+   "site_api_only": 42
   },
   "reached_aws": 1,
   "site_api_only": 17
@@ -791,20 +786,6 @@
    "first_stderr_line": "Missing --corpus.",
    "ledger_category": "machine",
    "ledger_lane": "operator-write",
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
-  "knowledge runs publish": {
-   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
-   "example": "papyrus knowledge runs publish",
-   "expected_on_the_callers_token": false,
-   "ledger_category": "move",
-   "ledger_lane": "operator-write",
-   "operator_lane_run": {
-    "example": "papyrus knowledge runs publish",
-    "outcome": "site_api_only",
-    "site_requests": 2
-   },
    "outcome": "could_not_run_offline",
    "site_requests": 0
   },
@@ -2283,17 +2264,6 @@
    "outcome": "could_not_run_offline",
    "site_requests": 0
   },
-  "references undo-automatic-acceptance": {
-   "cause": "raised_an_error",
-   "error": "ValueError",
-   "example": "papyrus references undo-automatic-acceptance --site probe-value --since probe-value --reason probe-value",
-   "exit_code": null,
-   "expected_on_the_callers_token": true,
-   "ledger_category": "move",
-   "ledger_lane": "cli",
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
   "reviews backfill-state-index": {
    "cause": "refused_before_running_operator_lane_needs_aws_credentials",
    "example": "papyrus reviews backfill-state-index",
@@ -2775,28 +2745,6 @@
    "outcome": "could_not_run_offline",
    "site_requests": 0
   },
-  "system content export-published": {
-   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
-   "example": "papyrus system content export-published",
-   "exit_code": 2,
-   "expected_on_the_callers_token": false,
-   "first_stderr_line": "Missing --out.",
-   "ledger_category": "move",
-   "ledger_lane": "operator-write",
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
-  "system content import-markus": {
-   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
-   "example": "papyrus system content import-markus",
-   "exit_code": 2,
-   "expected_on_the_callers_token": false,
-   "first_stderr_line": "Missing --content-dir.",
-   "ledger_category": "move",
-   "ledger_lane": "operator-write",
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
   "system content migrate-board-stages": {
    "cause": "raised_an_error",
    "error": "OperatorError",
@@ -2877,40 +2825,6 @@
    "outcome": "could_not_run_offline",
    "site_requests": 0
   },
-  "system corpora bootstrap-worker": {
-   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
-   "example": "papyrus system corpora bootstrap-worker",
-   "expected_on_the_callers_token": false,
-   "ledger_category": "move",
-   "ledger_lane": "operator-write",
-   "operator_lane_run": {
-    "cause": "raised_an_error",
-    "error": "ValueError",
-    "example": "papyrus system corpora bootstrap-worker",
-    "exit_code": null,
-    "outcome": "could_not_run_offline",
-    "site_requests": 4
-   },
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
-  "system corpora check-local": {
-   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
-   "example": "papyrus system corpora check-local",
-   "expected_on_the_callers_token": false,
-   "ledger_category": "move",
-   "ledger_lane": "operator-write",
-   "operator_lane_run": {
-    "cause": "raised_an_error",
-    "error": "ValueError",
-    "example": "papyrus system corpora check-local",
-    "exit_code": null,
-    "outcome": "could_not_run_offline",
-    "site_requests": 4
-   },
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
   "system corpora enrich-references-in-batches": {
    "cause": "tried_to_start_a_program",
    "error": "ProgramRefused",
@@ -2933,28 +2847,6 @@
    "outcome": "could_not_run_offline",
    "site_requests": 0
   },
-  "system corpora sync-from-cloud": {
-   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
-   "example": "papyrus system corpora sync-from-cloud",
-   "exit_code": 2,
-   "expected_on_the_callers_token": false,
-   "first_stderr_line": "Missing --corpus-key.",
-   "ledger_category": "move",
-   "ledger_lane": "operator-write",
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
-  "system corpora sync-to-cloud": {
-   "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
-   "example": "papyrus system corpora sync-to-cloud",
-   "exit_code": 2,
-   "expected_on_the_callers_token": false,
-   "first_stderr_line": "Missing --corpus-key.",
-   "ledger_category": "move",
-   "ledger_lane": "operator-write",
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
   "system cyclotron evaluate-promotion": {
    "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
    "example": "papyrus system cyclotron evaluate-promotion",
@@ -2974,23 +2866,6 @@
    "first_stderr_line": "Missing --publication.",
    "ledger_category": "move",
    "ledger_lane": "cli",
-   "outcome": "could_not_run_offline",
-   "site_requests": 0
-  },
-  "system deployments start-rebuild": {
-   "cause": "refused_before_running_operator_lane_needs_aws_credentials",
-   "example": "papyrus system deployments start-rebuild",
-   "expected_on_the_callers_token": false,
-   "ledger_category": "move",
-   "ledger_lane": "operator-write",
-   "operator_lane_run": {
-    "cause": "raised_an_error",
-    "error": "ValueError",
-    "example": "papyrus system deployments start-rebuild",
-    "exit_code": null,
-    "outcome": "could_not_run_offline",
-    "site_requests": 0
-   },
    "outcome": "could_not_run_offline",
    "site_requests": 0
   },

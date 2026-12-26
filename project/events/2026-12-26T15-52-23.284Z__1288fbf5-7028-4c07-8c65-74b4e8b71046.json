@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "1288fbf5-7028-4c07-8c65-74b4e8b71046",
+  "issue_id": "PPY-e10e89d4-41f2-4432-a325-6a62c4c0a4b8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T15:52:23.284Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Correct a Story's stored star rating when the Story is published",
+    "description": "The listing pages order Stories by a private stored copy of each star rating. A story-stars task that is lost leaves that copy behind the Item's rating until the Story is rated again, so an updated Story can rank below its rating. Read the rating from the Item on every publish and re-render the listing pages whose order changes.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-6",
+      "name": "claude"
+    }
+  }
+}

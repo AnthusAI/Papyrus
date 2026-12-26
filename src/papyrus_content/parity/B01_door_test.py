@@ -1,5 +1,4 @@
 import json
-from types import SimpleNamespace
 
 import boto3
 import pytest
@@ -7,7 +6,6 @@ import pytest
 from ..command_registry import BY_PATH, BY_ROUTE, PARITY
 from ..command_runner import InvalidArgument, Principal, ToolForbidden
 from ..door_ops import b01, discovered_operations
-from ..spend_ledger_test import FakeLedgerTable
 from .B01_door import CATCH_UP_WORDS, SKIP_TRIGGER_WORDS
 from .fixtures_for_tests._skip_and_catch_up_site import SkipAndCatchUpSite
 from ..tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
@@ -29,11 +27,6 @@ def signed_in_with_no_aws(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("PAPYRUS_DOOR_SITE_ID", "example-site")
     monkeypatch.setenv("PAPYRUS_TENANT_ID", "alpha")
-
-
-def starter_with(site, budget):
-    decision = SimpleNamespace(paid=True, responsibility="finish", state=SimpleNamespace(document={"site": {"budget": {"amountUsd": budget, "period": "month"}}}))
-    return b01.CatchUpStarter(lambda agent, story: [{"wakeKey": WAKE_KEY, "tenantId": "alpha"}], lambda wake: decision, FakeLedgerTable(), site.sent.append)
 
 
 def caught_up(answer):
@@ -126,31 +119,49 @@ def test_a_publication_of_another_site_is_refused():
 
 
 def test_a_pending_quiet_window_is_reported_and_nothing_is_started():
-    site = SkipAndCatchUpSite("editor")
-    site.pending, site.starter = "2026-12-25T15:36:00Z", starter_with(site, "5")
-    wake = caught_up(site.run(CATCH_UP_WORDS, PERSON, send=True))["result"]["wakes"][0]
-    assert (wake["waitingForQuietWindowUntil"], wake["sent"], site.sent) == ("2026-12-25T15:36:00Z", False, [])
+    site = SkipAndCatchUpSite("admin")
+    site.pending = "2026-12-25T15:36:00Z"
+    answer = caught_up(site.run(CATCH_UP_WORDS, PERSON, send=True))["result"]
+    assert (answer["wakes"][0]["waitingForQuietWindowUntil"], answer["wakes"][0]["sent"]) == ("2026-12-25T15:36:00Z", False)
+    assert "job" not in answer and site.world.runs == {} and site.jobs.messages == []
 
 
-@pytest.mark.parametrize("group", ["editor", "admin"])
 @pytest.mark.parametrize("through", ["cli", None])
-def test_a_send_on_a_sign_in_says_it_is_not_available_yet_and_exits_with_1(group, through):
-    site = SkipAndCatchUpSite(group)
+def test_an_admins_send_starts_the_job_and_prints_the_plan_and_the_run_id(through):
+    site = SkipAndCatchUpSite("admin")
     answer = site.run(CATCH_UP_WORDS, PERSON, through=through, send=True)
-    assert answer["exitCode"] == 1 and site.sent == []
-    assert caught_up(answer)["error"]["message"] == (
-        "Sending is not available on your sign-in yet; use the dry run to see the plan, then ask an operator or an admin with AWS access to send it with "
-        "`papyrus --auth iam procedures catch-up ... --send`. Nothing was started.")
+    result = caught_up(answer)["result"]
+    assert answer["exitCode"] == 0 and result["action"] == "send" and [wake["wakeKey"] for wake in result["wakes"]] == [WAKE_KEY]
+    assert (result["job"]["runId"], result["job"]["status"], result["job"]["startedBy"]) == ("job-catch-up-000001", "queued", "person: edie@example.test")
+    assert site.sent == [] and site.jobs.wake()["request"]["job"]["input"] == {"agent": "finish", "storyId": "story-1"}
+    site.deliver_the_job()
+    assert [wake["wakeKey"] for wake in site.sent] == [WAKE_KEY]
 
 
-def test_a_paid_send_is_refused_when_the_budget_is_spent_and_sent_when_it_is_not():
-    spent = SkipAndCatchUpSite("editor")
-    spent.starter = starter_with(spent, "0")
-    answer = spent.run(CATCH_UP_WORDS, PERSON, send=True)
-    assert answer["exitCode"] == 2 and "budget" in caught_up(answer)["error"]["message"] and spent.sent == []
+def test_a_second_send_names_the_job_that_is_under_way():
+    site = SkipAndCatchUpSite("admin")
+    site.run(CATCH_UP_WORDS, PERSON, send=True)
+    answer = site.run(CATCH_UP_WORDS, PERSON, send=True)
+    assert answer["exitCode"] == 2 and "job-catch-up-000001" in caught_up(answer)["error"]["message"] and len(site.jobs.messages) == 1
+
+
+def test_an_editors_send_starts_the_job_like_an_admins():
     site = SkipAndCatchUpSite("editor")
-    site.starter = starter_with(site, "5")
-    assert caught_up(site.run(CATCH_UP_WORDS, PERSON, send=True))["result"]["wakes"][0]["sent"] is True and len(site.sent) == 1
+    answer = site.run(CATCH_UP_WORDS, PERSON, send=True)
+    assert answer["exitCode"] == 0 and caught_up(answer)["result"]["job"]["runId"] == "job-catch-up-000001" and len(site.jobs.messages) == 1
+
+
+def test_an_agent_of_an_editor_sends_without_quoting_an_instruction():
+    site = SkipAndCatchUpSite("editor")
+    answer = site.run(CATCH_UP_WORDS, AGENT, send=True)
+    assert answer["exitCode"] == 0 and "agent: agent-1" in caught_up(answer)["result"]["job"]["startedBy"]
+
+
+def test_a_site_whose_door_cannot_start_jobs_says_so_and_exits_with_1():
+    site = SkipAndCatchUpSite("admin")
+    site.jobs.has_a_queue = False
+    answer = site.run(CATCH_UP_WORDS, PERSON, send=True)
+    assert answer["exitCode"] == 1 and "Nothing was started" in caught_up(answer)["error"]["message"] and site.world.runs == {}
 
 
 @pytest.mark.parametrize("words, old", [(SKIP_TRIGGER_WORDS, "automations.skip_trigger_command"), (CATCH_UP_WORDS, "agent_catch_up.catch_up_command")])

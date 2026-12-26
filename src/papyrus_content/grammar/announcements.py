@@ -113,6 +113,10 @@ VERBS: tuple[Verb, ...] = (
     _v("retry", "Send & Correct", "Try a failed Delivery again.",
        "Try a failed Delivery again: it goes back to ready and the next try is the next attempt; the attempts so far stay in its log. A Delivery whose draft was blocked by a failed check is not retried.",
        ("papyrus announcements retry delivery-9",), positionals=(D,)),
+    _v("recheck", "Edit Deliveries", "Run the facts check on a Delivery's newest words.",
+       "Run the facts check on the newest words of an X Delivery, against the Story it is about. A pass takes a Delivery that a failed check blocked back to ready under the review it has; a failure says which "
+       "sentence of this version the Story does not support. Saving new words (save-revision) runs the same check on the saved version; this is for words saved earlier. It makes one model call and sends nothing.",
+       ("papyrus announcements recheck delivery-9",), positionals=(D,)),
     _v("withdraw", "Send & Correct", "Withdraw a Delivery.", "Withdraw a Delivery: stop one that has not gone, or take back one that went where the channel can (a post on X is deleted).",
        ("papyrus announcements withdraw delivery-9",), positionals=(D,)),
     _v("correct", "Send & Correct", "Correct a Delivery that went, with a new public text.",

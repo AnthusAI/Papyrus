@@ -188,10 +188,10 @@ _SPECS = {
                            help="Suggest related References and Concepts from the vector index, written as suggested links. Needs PAPYRUS_S3_VECTOR_INDEX_ARN; it fails signed in. "
                                 "Editors use stories links suggest and knowledge related list."),
     "accept-automatically": _Spec({"site": _TEXT, "corpus-key": _TEXT, "positive-label": _TEXT, "start-bar": _NUMBER, "floor-bar": _NUMBER, "half-life-votes": _NUMBER, "latency-quantile": _NUMBER, "since": _TEXT, "monitor": _TEXT, "dry-run": _SWITCH}, ("site",)),
-    "undo-automatic-acceptance": _Spec({"site": _TEXT, "corpus-key": _TEXT, "since": _TEXT, "reason": _TEXT, "apply": _SWITCH, "agent": _TEXT, "json": _SWITCH}, ("site", "since", "reason"),
+    "undo-automatic-acceptance": _Spec({"corpus-key": _TEXT, "since": _TEXT, "reason": _TEXT, "apply": _SWITCH, "agent": _TEXT, "json": _SWITCH}, ("corpus-key", "since", "reason"),
                                        help="Return to pending every Reference the automatic acceptance accepted at or after --since and that nobody has touched since: one whose latest decision is still "
                                             "the Cyclotron's own. It only lists them until you add --apply. Each return is recorded as yours, with --reason, and a Reference an editor accepted, rejected "
-                                            "or rated since is left alone. The automatic acceptance does not record which monitor accepted, so the scope is the site."),
+                                            "or rated since is left alone. The automatic acceptance does not record which monitor accepted, so the scope is the site's corpus."),
     "teach-site-sections": _Spec({"corpus-key": _TEXT, "tenant": _TEXT, "bucket": _TEXT, "json": _SWITCH}, ("corpus-key",),
                                  help="Teach the site's cyclotron from every Section choice a person made and save its store to the site's bucket, where the section agent reads it. "
                                       "Run it when a site is set up and when its Sections change."),

@@ -113,7 +113,9 @@ def _timers_of_site(publication_id: str):
 
 
 def catch_up_command(argv: list[str], stdout: TextIO | None = None, client_factory=None, reader_factory=None, site_store_factory=None, sender_factory=None,
-                     timers_factory=None) -> int:
+                     timers_factory=None, start_job: Callable[[str, str], dict[str, Any]] | None = None) -> int:
+    """``start_job`` is how a caller with no AWS credentials sends: given the agent and the Story's lineage id it starts the job that works the wakes out again and sends them
+    within the site's budget (``job_kinds/catch_up.py``). The answer then holds the plan as it stands now and the job's run."""
     from .images.handlers import error_envelope
 
     out = stdout or sys.stdout
@@ -171,8 +173,10 @@ def catch_up_command(argv: list[str], stdout: TextIO | None = None, client_facto
         index = ListenerIndex((site_store_factory or _site_store_for)(client), tenant_id).document()
         steps = read_steps(client, story.get("lineageId") or story["id"])
         result = catch_up(client=client, story=story, steps=steps, agent=values["--agent"], index=index, site=site,
-                          send=(sender_factory or wake_sender)() if send_requested else None, tenant_id=tenant_id,
+                          send=(sender_factory or wake_sender)() if send_requested and start_job is None else None, tenant_id=tenant_id,
                           pending_timer=(timers_factory or _timers_of_site)(publication["publicationId"]).pending_due_at)
+        if send_requested and start_job is not None and any(not (wake["alreadyRan"] or wake.get("waitingForQuietWindowUntil")) for wake in result["wakes"]):
+            result = {**result, "job": start_job(values["--agent"], story.get("lineageId") or story["id"])}
     except CatchUpError as error:
         return refuse(error.message, error.code, error.exit_code)
     except ValueError as error:
