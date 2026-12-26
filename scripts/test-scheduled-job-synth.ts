@@ -631,11 +631,12 @@ const siteExpectations: Record<string, { hour: number; key: string; corpusKey?: 
   dataparade: { hour: 11, key: "/amplify/shared/d35q7zv4zad2we/OPENAI_API_KEY", corpusKey: "data-parade" },
   "machines-on-machines": { hour: 12, key: SHIPPED_KEY, corpusKey: "ai-ml-research", distribution: "E1PTZ8B9ZF9GCU", referenceDocuments: "corpora/ai-ml-research/extracted/markitdown/raw/" },
 };
-const pinnedStateMachineNames: { brandId: string; stateMachineName: string }[] = JSON.parse(
+const pinnedStateMachineNames: { brandId: string; siteId: string; stateMachineName: string; stackName: string }[] = JSON.parse(
   fs.readFileSync(path.resolve(here, "../infra/scheduled-jobs/test/state-machine-names.json"), "utf8"),
 );
-for (const { brandId, stateMachineName } of pinnedStateMachineNames) {
+for (const { brandId, siteId, stateMachineName, stackName } of pinnedStateMachineNames) {
   assert.equal(knowledgeRunStateMachineName(brandId), stateMachineName);
+  assert.equal(knowledgeRunStackName(siteId), stackName, `${brandId}: the stack is named after the siteId, which the runs command looks up`);
   assert.match(stateMachineName, /^[A-Za-z0-9_-]{1,80}$/, `${stateMachineName} is a name Step Functions takes`);
   const siteOfTheWakeQueue = wakeQueueNames(brandId).queue.replace(/^papyrus-/, "").replace(/-agent-wakes\.fifo$/, "");
   assert.equal(stateMachineName, `papyrus-${siteOfTheWakeQueue}-knowledge-run`, `${brandId}: the state machine and the wake queue name the same site`);
