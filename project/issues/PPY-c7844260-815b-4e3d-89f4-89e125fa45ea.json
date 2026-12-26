@@ -12,9 +12,17 @@
     "cleanup"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c03715f2-1b22-40aa-af40-77d3bb22ae5e",
+      "author": "unknown",
+      "text": "PR 3191 removes thirteen one-time and pilot scripts and two helpers only they used; the two inbound email end-to-end scripts stay and take profile, function names and addresses from the caller. Kept on purpose: parity_integrate and its test, sync-main-checkouts, verify-markus-roundtrip, the curation review test, src/papyrus/git_hooks.py and spikes/. Remaining: decide spikes/.",
+      "created_at": "2026-12-26T16:34:08.712060Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-26T15:59:37.431050Z",
-  "updated_at": "2026-12-26T15:59:37.431987Z",
+  "updated_at": "2026-12-26T16:34:08.726863Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

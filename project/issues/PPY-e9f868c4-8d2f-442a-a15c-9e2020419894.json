@@ -12,9 +12,17 @@
     "cleanup"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "0b8a5a6e-8424-4b53-8867-1198e53323ca",
+      "author": "unknown",
+      "text": "Backend part is in PR 3191: each step's record now carries metadata.checklist.manual, older steps get it at their next sync, and stories backfill-checklists does a whole site (count: note_rule_recorded_on_items). Spec: features_backend/stories/checklist-step-note-rule.feature. Remaining: run the backfill once per site after release, then the console reads the stored flag and drops MANUAL_STEP_KEYS (done on the Mac).",
+      "created_at": "2026-12-26T16:34:07.838806Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-26T15:59:39.112028Z",
-  "updated_at": "2026-12-26T15:59:39.113072Z",
+  "updated_at": "2026-12-26T16:34:07.854361Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
