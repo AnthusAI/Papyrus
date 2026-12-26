@@ -111,7 +111,29 @@ def step_import_twice(context, first, second):
 
 @when("a B08 admin imports a folder from the hosted tools")
 def step_hosted_import(context):
-    _run(context, ADMIN_PERSON, B08.IMPORT_MARKUS_WORDS, contentDir=_folder(context, "First"))
+    _run(context, ADMIN_PERSON, B08.IMPORT_MARKUS_WORDS, contentDir=_folder(context, "First"), bundleText=json.dumps({"files": {"a.md": "x"}}))
+
+
+@when('a B08 admin imports the files of a folder titled "{title}" as bundle text from the hosted tools')
+def step_hosted_bundle_import(context, title):
+    files = {"articles/hello.md": f"---\ntitle: {title}\n---\nBody of the hello article.\n"}
+    _run(context, ADMIN_PERSON, B08.IMPORT_MARKUS_WORDS, bundleText=json.dumps({"files": files}))
+
+
+@when('a B08 admin imports a folder titled "{title}" from the command line')
+def step_cli_import(context, title):
+    _run(context, ADMIN_PERSON, B08.IMPORT_MARKUS_WORDS, through="cli", contentDir=_folder(context, title))
+
+
+@when("a B08 admin exports the items from the hosted tools")
+def step_hosted_export(context):
+    context.b08_export = _run(context, ADMIN_PERSON, B08.EXPORT_PUBLISHED_WORDS, drafts=True)
+
+
+@then('the B08 export answer carries "{path}" with the text "{text}"')
+def step_export_carries(context, path, text):
+    files = json.loads(context.b08_export["bundle"])["files"]
+    assert text in files[path], files
 
 
 @then('both B08 answers are the same and name the job "{job}"')

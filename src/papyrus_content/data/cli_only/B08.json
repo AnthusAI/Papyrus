@@ -7,15 +7,5 @@
    "lane": "operator-write",
    "tracked": "PPY-e63596"
   }
- },
- "hosted_withheld": {
-  "system content export-published": {
-   "reason": "The hosted tools function does not offer it on any site because it works on a folder of the caller's own computer, which a hosted function does not have; it runs from the command line on the caller's sign-in (work item B08).",
-   "tracked": "PPY-e63596"
-  },
-  "system content import-markus": {
-   "reason": "The hosted tools function does not offer it on any site because it works on a folder of the caller's own computer, which a hosted function does not have; it runs from the command line on the caller's sign-in (work item B08).",
-   "tracked": "PPY-e63596"
-  }
  }
 }

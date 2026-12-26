@@ -83,15 +83,20 @@ def items_of(backend, tenant):
     return {key: row for key, row in backend.tables.get("Item", {}).items() if row.get("tenantId") == tenant}
 
 
-def test_the_verbs_move_with_their_least_roles_and_the_folder_verbs_are_not_offered_on_the_hosted_tools():
+def bundle_of(tmp_path, title="Hello"):
+    return json.dumps({"files": {"articles/hello.md": f"---\ntitle: {title}\n---\nBody of the hello article.\n"}})
+
+
+def test_the_verbs_move_with_their_least_roles_and_all_three_are_offered_on_the_hosted_tools():
     assert {words: B08.MOVED[words].least_role for words in ALL_WORDS} == {B08.START_REBUILD_WORDS: ADMIN, B08.IMPORT_MARKUS_WORDS: ADMIN, B08.EXPORT_PUBLISHED_WORDS: EDITOR}
     assert BY_ROUTE[BY_PATH[tuple(B08.EXPORT_PUBLISHED_WORDS.split())].route].writes == "reads"
     withheld = PARITY.withheld_words(shared_stack=False, tenant=None, single_publication=True)
-    assert B08.START_REBUILD_WORDS not in withheld and {B08.IMPORT_MARKUS_WORDS, B08.EXPORT_PUBLISHED_WORDS} <= withheld
+    assert not ALL_WORDS & withheld
 
 
-def test_only_derive_markus_stays_in_the_command_line_only_ledger():
-    assert set(parity_ledger.load_ledger_files()["B08"]["verbs"]) == {"system content derive-markus"}
+def test_only_derive_markus_stays_in_the_command_line_only_ledger_and_nothing_is_withheld_from_the_hosted_tools():
+    ledger = parity_ledger.load_ledger_files()["B08"]
+    assert set(ledger["verbs"]) == {"system content derive-markus"} and not ledger.get("hosted_withheld")
 
 
 @pytest.mark.parametrize("through", ["cli", None])
@@ -178,12 +183,78 @@ def test_import_flags_that_choose_a_tenant_or_a_bucket_or_an_app_need_aws_creden
     assert backend.queries == []
 
 
-@pytest.mark.parametrize("words, arguments", [(B08.IMPORT_MARKUS_WORDS, {"contentDir": "x"}), (B08.EXPORT_PUBLISHED_WORDS, {"out": "x"})])
-def test_a_folder_verb_is_refused_on_the_hosted_tools_and_reads_and_writes_nothing(words, arguments, tmp_path):
+def test_the_hosted_import_takes_the_files_as_bundle_text_dry_run_writes_nothing_and_apply_creates_the_item(tmp_path):
     backend = ImportBackend()
-    with pytest.raises(InvalidArgument, match="runs from the command line"):
-        run(words, ADMIN_PERSON, SiteThatEnforcesTheGroupRules(backend, groups=["admin"]), admin=True, **arguments)
+    site = SiteThatEnforcesTheGroupRules(backend, groups=["admin"])
+    before = json.dumps(backend.tables, sort_keys=True, default=str)
+    dry = run(B08.IMPORT_MARKUS_WORDS, ADMIN_PERSON, site, admin=True, bundleText=bundle_of(tmp_path), dryRun=True)
+    assert dry["exitCode"] == 0 and json.dumps(backend.tables, sort_keys=True, default=str) == before and not list((tmp_path / "bucket").rglob("*"))
+    answer = run(B08.IMPORT_MARKUS_WORDS, ADMIN_PERSON, site, admin=True, bundleText=bundle_of(tmp_path))
+    assert answer["exitCode"] == 0 and "created: 1" in answer["text"]
+    assert "Hello" in [row["title"] for row in items_of(backend, "alpha").values()]
+
+
+def test_the_hosted_import_gives_the_same_result_as_the_command_lines_folder(tmp_path):
+    from_folder, from_bundle = ImportBackend(), ImportBackend()
+    folder = tmp_path / "folder"
+    (folder / "articles").mkdir(parents=True)
+    (folder / "articles" / "hello.md").write_text("---\ntitle: Hello\n---\nBody of the hello article.\n", encoding="utf-8")
+    run(B08.IMPORT_MARKUS_WORDS, ADMIN_PERSON, SiteThatEnforcesTheGroupRules(from_folder, groups=["admin"]), through="cli", admin=True, contentDir=str(folder))
+    run(B08.IMPORT_MARKUS_WORDS, ADMIN_PERSON, SiteThatEnforcesTheGroupRules(from_bundle, groups=["admin"]), admin=True, bundleText=bundle_of(tmp_path))
+    assert items_of(from_folder, "alpha") == items_of(from_bundle, "alpha")
+
+
+def test_the_hosted_import_refuses_a_folder_path_a_missing_bundle_an_unsafe_path_and_a_bundle_over_the_limit(tmp_path, monkeypatch):
+    backend = ImportBackend()
+    site = SiteThatEnforcesTheGroupRules(backend, groups=["admin"])
+    with pytest.raises(InvalidArgument, match="folder on your own computer"):
+        run(B08.IMPORT_MARKUS_WORDS, ADMIN_PERSON, site, admin=True, contentDir="x", bundleText=bundle_of(tmp_path))
+    with pytest.raises(InvalidArgument, match="bundleText"):
+        run(B08.IMPORT_MARKUS_WORDS, ADMIN_PERSON, site, admin=True)
+    with pytest.raises(InvalidArgument, match="not a path inside the folder"):
+        run(B08.IMPORT_MARKUS_WORDS, ADMIN_PERSON, site, admin=True, bundleText=json.dumps({"files": {"../escape.md": "x"}}))
+    monkeypatch.setattr(B08, "BUNDLE_LIMIT_BYTES", 20)
+    with pytest.raises(InvalidArgument, match="Import them from the command line"):
+        run(B08.IMPORT_MARKUS_WORDS, ADMIN_PERSON, site, admin=True, bundleText=bundle_of(tmp_path))
     assert backend.queries == []
+
+
+@pytest.mark.parametrize("person, groups", [(EDITOR_PERSON, ["editor"]), (NO_GROUP_PERSON, [])])
+def test_the_hosted_import_is_refused_to_an_editor_and_an_account_in_no_group(tmp_path, person, groups):
+    backend = ImportBackend()
+    with pytest.raises(ToolForbidden, match="admin group"):
+        run(B08.IMPORT_MARKUS_WORDS, person, SiteThatEnforcesTheGroupRules(backend, groups=groups), bundleText=bundle_of(tmp_path))
+    assert items_of(backend, "alpha") == {}
+
+
+def test_the_hosted_export_answers_with_the_files_as_content_and_names_the_pictures_it_leaves_out(tmp_path):
+    backend = ImportBackend()
+    run(B08.IMPORT_MARKUS_WORDS, ADMIN_PERSON, SiteThatEnforcesTheGroupRules(backend, groups=["admin"]), through="cli", admin=True, contentDir=content(tmp_path))
+    site = SiteThatEnforcesTheGroupRules(backend, groups=["editor"])
+    tables_before = json.dumps(backend.tables, sort_keys=True, default=str)
+    answer = run(B08.EXPORT_PUBLISHED_WORDS, EDITOR_PERSON, site, drafts=True)
+    bundle = json.loads(answer["bundle"])
+    assert answer["exitCode"] == 0 and "Hello" in bundle["files"]["articles/hello.md"] and bundle["mediaNotIncluded"] == ["assets/cover.png"]
+    assert json.dumps(backend.tables, sort_keys=True, default=str) == tables_before
+
+
+def test_the_hosted_export_refuses_a_folder_and_an_answer_over_the_limit_and_an_account_in_no_group(tmp_path, monkeypatch):
+    backend = ImportBackend()
+    run(B08.IMPORT_MARKUS_WORDS, ADMIN_PERSON, SiteThatEnforcesTheGroupRules(backend, groups=["admin"]), through="cli", admin=True, contentDir=content(tmp_path))
+    editor = SiteThatEnforcesTheGroupRules(backend, groups=["editor"])
+    with pytest.raises(InvalidArgument, match="folder on your own computer"):
+        run(B08.EXPORT_PUBLISHED_WORDS, EDITOR_PERSON, editor, drafts=True, out="x")
+    monkeypatch.setattr(B08, "BUNDLE_LIMIT_BYTES", 20)
+    with pytest.raises(InvalidArgument, match="Export them from the command line"):
+        run(B08.EXPORT_PUBLISHED_WORDS, EDITOR_PERSON, editor, drafts=True)
+    with pytest.raises(ToolForbidden, match="editors and admins"):
+        run(B08.EXPORT_PUBLISHED_WORDS, NO_GROUP_PERSON, SiteThatEnforcesTheGroupRules(backend, groups=[]), drafts=True)
+
+
+def test_the_site_build_keeps_running_the_old_wrapped_export():
+    from papyrus import site_build
+
+    assert site_build.TASKS["export-published"].function == "system_cli:content_export_published"
 
 
 def test_export_is_for_editors_reads_only_the_signed_in_tenant_and_changes_nothing_on_the_site(tmp_path):
