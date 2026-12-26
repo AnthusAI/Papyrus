@@ -5,7 +5,7 @@ from ._wrapped import wrapped
 from ..figures.design_system_bundle import HELP as WITH_DESIGN_SYSTEM
 from .knowledge import _options
 
-GROUP = Group("guidelines", "Editorial & Visuals", "Writing, image and video guidelines.", ("Read", "Check", "Change", "Languages", "Policies"), cli_migrated=True, sub_nouns={"versions": "Saved versions of a guideline.", "drafts": "Drafts of a guideline.", "checks": "Editorial checks.", "rewrites": "Suggested rewrites.", "languages": "The site's languages.", "files": "Guidelines kept as files.", "context": "The editorial context an agent reads."})
+GROUP = Group("guidelines", "Editorial & Visuals", "Writing, image and video guidelines.", ("Read", "Check", "Change", "Languages", "Policies"), cli_migrated=True, sub_nouns={"versions": "Saved versions of a guideline.", "drafts": "Drafts of a guideline.", "checks": "Editorial checks.", "findings": "The findings of a saved version's check.", "rewrites": "Suggested rewrites.", "languages": "The site's languages.", "files": "Guidelines kept as files.", "context": "The editorial context an agent reads."})
 
 GUARD = {"expectedCurrentVersionId": "version-id"}
 SCOPE = "--section narrows it to one section and --language to one language's overlay."
@@ -46,6 +46,12 @@ VERBS: tuple[Verb, ...] = (
     Verb("guidelines:versions-check", "guidelines", "check", "Check", "Run the editorial checks on a saved Story version.",
          "Check one saved version of a Story (its item id, such as story-1-v2), store the result with it and return every finding. A finished check updates the Story's checklist.",
          ("papyrus guidelines versions check story-1-v2",), positionals=(Positional("itemId", "item-id"),), sub_noun="versions"),
+    Verb("guidelines:findings-dismiss", "guidelines", "dismiss", "Check", "Dismiss one finding of a saved version's check, with a reason.",
+         "Dismiss a finding of the stored check of one saved Story version (its item id, such as story-1-v2; the finding id is in versions check's output) because the text is right as it stands. "
+         "The reason is required and is recorded with who dismissed it. The copy-edit step closes only when every violation and review finding is fixed in a newer checked version or dismissed here. "
+         "A dismissal belongs to that version's text.",
+         ('papyrus guidelines findings dismiss story-1-v2 --finding-id f-3 --reason "The closing is quoted from the agency feed on purpose."',),
+         positionals=(Positional("itemId", "item-id"),), sub_noun="findings"),
     Verb("guidelines:languages-list", "guidelines", "list", "Languages", "Show how the site serves its languages.",
          "Show the languages the site writes in: for each, whether it is public, its URL prefix and slug policy, and whether translation on publish is on. revision is what set-languages must quote.",
          ("papyrus guidelines languages list",), sub_noun="languages"),

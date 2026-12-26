@@ -3,7 +3,9 @@ by whoever holds the lease, and asked about later. The lock table is moto's Dyna
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import time
@@ -687,6 +689,14 @@ class AsynchronousPublishTest(LockTableCase):
         asked_before = len(self.scheduled)
         handler.run_freshness_check()
         self.assertIn({"task": "page-refresh-rerender", "scope": "story", "jobKey": "rerender#story#a#purge#", "jobId": "job-1"}, [{k: v for k, v in asked.items() if k != "tenantId"} for asked in self.scheduled[asked_before:]])
+
+    def test_a_sweep_that_cannot_look_for_lost_deferred_tasks_still_measures_and_says_so(self) -> None:
+        with mock.patch.object(type(self.jobs), "requeue_orphaned_deferred_tasks", side_effect=PermissionError("AccessDeniedException: not authorized to perform dynamodb:Scan")), \
+                contextlib.redirect_stdout(io.StringIO()) as printed:
+            answer = handler.run_freshness_check()
+        self.assertTrue(answer["ok"])
+        self.assertIn("papyrus_deferred_task_requeue_failed", printed.getvalue())
+        self.assertIn("AccessDeniedException", printed.getvalue())
 
     def test_deferring_the_same_task_again_puts_its_record_back_in_the_queue(self) -> None:
         task = {"task": "home-page-snapshot"}

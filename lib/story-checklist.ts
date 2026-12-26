@@ -242,3 +242,40 @@ export function stepActorText(step: Pick<StoryStepRecord, "actorKind" | "actorLa
   if (step.actorKind !== "agent") return step.actorLabel;
   return step.onBehalfOf ? `${step.actorLabel} (agent, on the instruction of ${step.onBehalfOf})` : `${step.actorLabel} (agent)`;
 }
+
+/** One flag of a version's stored check that asks for a decision, and for a dismissed one the reason, who dismissed it and when. */
+export interface CopyEditFlag {
+  id: string;
+  policyId?: string;
+  severity?: string;
+  status?: string;
+  message?: string;
+  excerpt?: string;
+  reason?: string;
+  by?: string;
+  actorKind?: string;
+  at?: string;
+}
+
+export interface CopyEditFlagsResult {
+  ok: true;
+  lineageId: string;
+  versionId: string;
+  versionNumber: number;
+  /** False while the version has no stored check yet. */
+  checked: boolean;
+  open: CopyEditFlag[];
+  dismissed: CopyEditFlag[];
+}
+
+/** Why the copy-edit step cannot close yet, naming the flags still open (the same words `stories procedure show` gives), or null when none is open. */
+export function openFlagsSentence(open: readonly CopyEditFlag[]): string | null {
+  if (!open.length) return null;
+  const names = open.map(flag => flag.policyId || flag.id).join(", ");
+  return `${open.length} open ${open.length === 1 ? "flag" : "flags"}: ${names}. The step closes when each is fixed in a new checked version or dismissed with a reason.`;
+}
+
+/** A dismissal needs a reason (the server refuses an empty one): said before the request is made. */
+export function dismissReasonProblem(reason: string): string | null {
+  return reason.trim() ? null : "A dismissal needs a reason.";
+}

@@ -379,14 +379,20 @@ def preview_says(context, agent):
     assert context.result["created"] == [schedules.entry_name(agent)], context.result
 
 
-@then('the deploy step stops with a message that says "{agent}" needs a router publication')
-def stops_unlinked(context, agent):
-    assert isinstance(context.error, schedules.ScheduleError) and f"{agent} is switched on with a schedule but names no router publication" in str(context.error), context.error
+def _named_as_not_scheduled(context, agent, words):
+    assert context.error is None, context.error
+    [refused] = [entry for entry in context.result["unscheduled"] if entry["entry"] == schedules.entry_name(agent)]
+    assert words in refused["problem"], refused
 
 
-@then('the deploy step stops with a message that says "{agent}" belongs to another site')
-def stops_other_site(context, agent):
-    assert isinstance(context.error, schedules.ScheduleError) and f"{agent} belongs to another site" in str(context.error), context.error
+@then('the deploy goes on and names "{agent}" as not scheduled because it needs a router publication')
+def names_unlinked(context, agent):
+    _named_as_not_scheduled(context, agent, f"{agent} is switched on with a schedule but names no router publication")
+
+
+@then('the deploy goes on and names "{agent}" as not scheduled because it belongs to another site')
+def names_other_site(context, agent):
+    _named_as_not_scheduled(context, agent, f"{agent} belongs to another site")
 
 
 @then("the deploy step says there is no schedule group yet and no agent needs one")

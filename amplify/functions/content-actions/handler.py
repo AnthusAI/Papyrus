@@ -788,8 +788,11 @@ def run_freshness_check(*, may_schedule: bool = True) -> dict:
     jobs = publish_jobs_from_environment()
     if jobs is None:
         return {"ok": True, "skipped": "no projection lock table"}
-    for item_id in jobs.requeue_orphaned_deferred_tasks():
-        print(json.dumps({"event": "papyrus_deferred_task_requeued", "itemId": item_id}))
+    try:
+        for item_id in jobs.requeue_orphaned_deferred_tasks():
+            print(json.dumps({"event": "papyrus_deferred_task_requeued", "itemId": item_id}))
+    except Exception as error:  # noqa: BLE001 - looking for lost deferred tasks must never stop the measurement and the sweep below
+        print(json.dumps({"event": "papyrus_deferred_task_requeue_failed", "error": f"{type(error).__name__}: {error}"[:500]}))
     result = freshness_check(jobs)
     print(freshness_metric_line(result))
     if result["oldestMinutes"] >= SWEEP_AFTER_MINUTES or pass_paused_too_long(jobs, result):
@@ -1280,6 +1283,41 @@ def set_story_step_action(arguments: dict, event: dict) -> dict:
     except ChecklistError as error:
         return {"ok": False, "errors": [{"code": error.code or "checklist-rejected", "message": str(error), "line": None}]}
     return {"ok": True, "step": {"stepKey": row["stepKey"], "state": row["state"], "changedAt": row.get("changedAt")}}
+
+
+def copy_edit_flags_action(arguments: dict, event: dict) -> dict:
+    """The flags the copy-edit step of one Story waits on, as ``stories procedure show`` lists them: open (they ask for a decision) and dismissed (with the reason, who, when)."""
+    from papyrus_content.finding_dismissals import UnknownVersion, copy_edit_flags
+
+    if not person_from_event(event):
+        return {"ok": False, "errors": [{"code": "not-signed-in", "message": "Sign in as an editor to see the copy-edit flags.", "line": None}]}
+    try:
+        return {"ok": True, **copy_edit_flags(authoring_client(), arguments["lineageId"])}
+    except UnknownVersion as error:
+        return {"ok": False, "errors": [{"code": "not-found", "message": str(error), "line": None}]}
+
+
+def dismiss_finding_action(arguments: dict, event: dict) -> dict:
+    """Dismisses one flag of a version's stored check with a reason, as the signed-in person: the same ``dismiss_on_version`` that ``papyrus guidelines findings dismiss``
+    runs. The person's name comes from their own profile, never from the request (as in ``set_story_step_action``)."""
+    from datetime import datetime, timezone
+
+    from papyrus_content.finding_dismissals import UnknownVersion, dismiss_on_version
+    from papyrus_content.signed_in_person import profile_display_name
+
+    person = person_from_event(event)
+    if not person:
+        return {"ok": False, "errors": [{"code": "not-signed-in", "message": "Sign in as an editor to dismiss a flag.", "line": None}]}
+    client = authoring_client()
+    label = profile_display_name(client, person) or (event.get("identity") or {}).get("username") or "editor"
+    try:
+        outcome = dismiss_on_version(client, arguments["itemId"], finding_id=arguments["findingId"], reason=arguments.get("reason") or "", by=label, kind="person",
+                                     at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
+    except UnknownVersion as error:
+        return {"ok": False, "errors": [{"code": "not-found", "message": str(error), "line": None}]}
+    except ValueError as error:
+        return {"ok": False, "errors": [{"code": "flag-rejected", "message": str(error), "line": None}]}
+    return {"ok": True, **outcome}
 
 
 def save_item_draft_action(arguments: dict, actor: str, approved_by: str | None = None) -> dict:
@@ -2098,6 +2136,10 @@ def _handle_field(event):
                 return unpublish_item_action(arguments, actor)
         if field == "setStoryStep":
             return set_story_step_action(arguments, event)
+        if field == "copyEditFlags":
+            return copy_edit_flags_action(arguments, event)
+        if field == "dismissFinding":
+            return dismiss_finding_action(arguments, event)
         if field == "addStoryAgentNote":
             return add_story_agent_note_action(arguments, person_from_event(event))
         if field == "scheduleItem":

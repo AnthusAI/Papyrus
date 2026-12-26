@@ -29,7 +29,7 @@ assert.deepEqual(normalized, [
   },
   {
     effect: "Allow",
-    actions: ["dynamodb:DeleteItem", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"],
+    actions: ["dynamodb:DeleteItem", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Scan", "dynamodb:UpdateItem"],
     resources: ["arn:aws:dynamodb:us-east-1:123456789012:table/papyrus-projection-locks*"],
   },
 ]);
