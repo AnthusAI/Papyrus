@@ -7,7 +7,7 @@ import { App, Stack } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import * as iam from "aws-cdk-lib/aws-iam";
 import { parseSiteConfig } from "../infra/amplify-app-shell/lib/site-config";
-import { KnowledgeRunStack, knowledgeRunStackName } from "../infra/scheduled-jobs/lib/knowledge-pipeline";
+import { KnowledgeRunStack, knowledgeRunLedgerTableNameParameter, knowledgeRunStackName } from "../infra/scheduled-jobs/lib/knowledge-pipeline";
 import { KNOWLEDGE_STAGE_NAMES, resolveKnowledgeRunConfig } from "../infra/scheduled-jobs/lib/knowledge-run-config";
 import { PROJECTION_LOCK_PARAMETER_NAME, PROJECTION_LOCK_TABLE_NAME, ProjectionLockStack } from "../infra/scheduled-jobs/lib/projection-lock-stack";
 import { ScheduledContainerJob } from "../infra/scheduled-jobs/lib/scheduled-container-job";
@@ -397,6 +397,14 @@ assert.deepEqual(
 assert.equal(stack.terminationProtection, true);
 assert.equal(stack.stackName, "papyrus-scheduled-job-knowledge-run-shipped");
 assert.equal(knowledgeRunStackName("shipped"), "papyrus-scheduled-job-knowledge-run-shipped");
+
+const [ledgerLogicalId] = Object.keys(template.findResources("AWS::DynamoDB::Table"));
+assert.match(ledgerLogicalId, /^JobLedgerTable[0-9A-F]{8}$/, "the staff door's right and its check are on names made from this logical id");
+template.resourceCountIs("AWS::SSM::Parameter", 1);
+template.hasResourceProperties("AWS::SSM::Parameter", { Name: "/papyrus/shipped/knowledge-run/ledger-table-name", Type: "String", Value: { Ref: ledgerLogicalId } });
+assert.equal(knowledgeRunLedgerTableNameParameter("shipped"), "/papyrus/shipped/knowledge-run/ledger-table-name");
+assert.ok(Object.values<any>(template.toJSON().Outputs).every((output) => output.Export === undefined), "no export, so no other stack can hold this one back");
+
 for (const type of ["AWS::S3::Bucket", "AWS::DynamoDB::Table", "AWS::StepFunctions::StateMachine", "AWS::ECS::Cluster", "AWS::ECR::Repository", "AWS::SNS::Topic", "AWS::CloudWatch::Alarm", "AWS::EC2::VPC"]) {
   for (const [id, resource] of Object.entries<any>(template.findResources(type))) {
     const tags = Object.fromEntries((resource.Properties.Tags ?? []).map((tag: any) => [tag.Key, tag.Value]));
@@ -642,9 +650,9 @@ for (const [siteId, expected] of Object.entries(siteExpectations)) {
   if (expected.distribution) assert.equal(resolved.edgeDistributionId, expected.distribution);
   const built = new KnowledgeRunStack(new App(), `KnowledgeRun-${siteId}`, resolved, { env, imageTag: "test" });
   assert.equal(built.stackName, knowledgeRunStackName(siteId));
-  // A stack that reuses the account's one ECR repository has 40 resources, one fewer than Shipped's 41 (42 with the CDK metadata a synth adds).
+  // A stack that reuses the account's one ECR repository has 41 resources, one fewer than Shipped's 42 (43 with the CDK metadata a synth adds).
   const builtTemplate = Template.fromStack(built);
-  assert.equal(Object.keys(builtTemplate.toJSON().Resources).length, resolved.reuseImageRepository ? 40 : 41, `${siteId}: the same resources as Shipped, less the shared repository when reused`);
+  assert.equal(Object.keys(builtTemplate.toJSON().Resources).length, resolved.reuseImageRepository ? 41 : 42, `${siteId}: the same resources as Shipped, less the shared repository when reused`);
   assert.equal(Object.keys(builtTemplate.findResources("AWS::ECR::Repository")).length, resolved.reuseImageRepository ? 0 : 1);
 }
 

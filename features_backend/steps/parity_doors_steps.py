@@ -95,17 +95,22 @@ def step_named_tenant(context):
     _send(context, STAFF_DOOR, "submission.mark_handled", {"messageId": "form-1", "tenantId": "beta"}, IDENTITIES["an admin"], actorKind="person")
 
 
-@when("an agent of an admin marks the submission handled without an instruction")
+@given("a test operation on the staff door that only admins may run")
+def step_admin_test_operation(context):
+    context.test_operations = {"test.change": DoorOperation(name="test.change", door=STAFF_DOOR, summary="A test.", handler=lambda call: {})}
+
+
+@when("an agent of an admin runs the admin test operation without an instruction")
 def step_agent(context):
-    _send(context, STAFF_DOOR, "submission.mark_handled", {"messageId": "form-1"}, IDENTITIES["an admin"], actorKind="agent")
+    _send(context, STAFF_DOOR, "test.change", None, IDENTITIES["an admin"], actorKind="agent")
 
 
-@then("the submission is handled and names the admin from the token")
-def step_handled(context):
+@then("the submission is handled and names the {role} from the token")
+def step_handled(context, role):
     assert context.door_answer["ok"] is True, context.door_answer
     stored = context.door_world.messages["form-1"]
     assert stored["status"] == "handled"
-    assert json.loads(stored["metadata"])["handledBy"] == "ada@example.test"
+    assert json.loads(stored["metadata"])["handledBy"] == {"admin": "ada@example.test", "editor": "edie@example.test"}[role]
 
 
 @then("the audit records say it started and was done, and hold none of the note")
@@ -120,11 +125,13 @@ def step_refused(context, code):
     assert context.door_world.updates == [] and context.door_world.records == {}
 
 
-@then("every operation is listed for admins only")
+@then("every operation is listed, with the staff door open to editors and the admin door to admins only")
 def step_listed(context):
     operations = context.door_answer["result"]["operations"]
+    assert {entry["name"]: entry["leastRole"] for entry in operations} == {
+        "catch_up.listeners": "editor", "catch_up.quiet_window": "editor", "catch_up.start": "editor", "door.describe": "admin", "knowledge.runs": "editor",
+        "packet.apply": "editor", "reference.capture_thumbnail": "editor", "reference.preview": "editor", "submission.mark_handled": "editor", "trigger.skip": "editor"}
     assert {entry["name"] for entry in operations} == set(discovered_operations())
-    assert {entry["leastRole"] for entry in operations} == {"admin"}
 
 
 @then("the door says the request was already received")

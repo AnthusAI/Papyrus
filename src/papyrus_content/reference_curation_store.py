@@ -387,13 +387,28 @@ def correct_reference_capture(client: Any, arguments: dict[str, Any], identity: 
     ``arguments`` holds ``referenceId`` and any of ``text``, ``grobid`` (object), ``assessment``, ``note``, ``origin`` (machine-captured text, with no assessment), or ``pdfAttachmentId`` (the
     id of a PDF the editor uploaded to this Reference; its text replaces the capture's, instead of ``text``) or ``captureReason``
     (``no_transcript``, ``unavailable`` or ``unsupported_platform``: the transcript worker found nothing to capture on this video). The editor recorded is the
-    signed-in caller (never a field of the request).
+    signed-in caller (never a field of the request). ``pageTitle``, ``thumbnail`` and ``refreshCard`` are separate requests, each sent alone with ``referenceId``.
     """
-    if set(arguments) - {"referenceId", "text", "grobid", "assessment", "note", "pdfAttachmentId", "captureReason", "thumbnail", "pageTitle", "origin"}:
+    if set(arguments) - {"referenceId", "text", "grobid", "assessment", "note", "pdfAttachmentId", "captureReason", "thumbnail", "pageTitle", "origin", "refreshCard"}:
         raise CurationError("Unsupported correction fields; the editor is taken from the signed-in session.")
     reference_id = arguments.get("referenceId")
     if not isinstance(reference_id, str) or not _REFERENCE_ID.match(reference_id):
         raise CurationError("referenceId must be a Reference id.")
+    if "refreshCard" in arguments:
+        # `papyrus references enrich-images` asks for this after it stores a preview. The caller sends no card text or address: the four card fields are
+        # worked out here from the stored preview, and nothing else on the Reference is written.
+        if set(arguments) != {"referenceId", "refreshCard"} or arguments["refreshCard"] is not True:
+            raise CurationError("A card refresh is sent alone, as true.")
+        from .staff_groups import has_editor_rights
+
+        if not has_editor_rights(((identity or {}).get("claims") or {}).get("cognito:groups")):
+            raise CurationError("Refreshing a card is for editors and admins.")
+        from .reference_public_fields import refresh_card
+
+        reference = find_reference(client, reference_id)
+        if reference.get("versionState") not in (None, "current"):
+            raise CurationError("Only the current version of a Reference has a card.")
+        return {"ok": True, "referenceId": reference_id, "changed": sorted(refresh_card(client, reference))}
     if arguments.get("pageTitle") is not None:
         # `papyrus references repair-titles` gives a Reference titled with its own address the title its page declares. Only that: a title that is
         # not an address (an editor's, or the source's own) is kept, and the answer says so.

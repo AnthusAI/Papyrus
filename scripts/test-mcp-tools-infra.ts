@@ -115,3 +115,23 @@ const withSettings = new Stack(new App(), 'WithSettings', { env: { account: '123
 addMcpTools(withSettings, { origin: 'https://cms.example', invokerRoleArn: 'arn:aws:iam::123456789012:role/site-compute' }, { endpoint: 'https://graphql.example/graphql', tenant: '', publication: '', siteFiles: settingsFiles }, Code.fromInline('def handler(event, context): pass'));
 const settingsVariables = (Object.values(Template.fromStack(withSettings).findResources('AWS::Lambda::Function')) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>)[0].Properties.Environment.Variables;
 assert.equal(Object.keys(settingsVariables).some(name => /PROJECTION|SITE_URLS|SETTINGS_JSON/.test(name)), false, 'the settings are in the bundle, not the 4 KB environment');
+
+// Checking a procedure file over the connector: the tools function's role may invoke the runner's `check` alias, and nothing else of the runner in any spelling.
+import { allowProcedureChecking } from '../amplify/mcp-tools/procedure-check';
+type PolicyLine = { Sid?: string; Effect: string; Action: string | string[]; Resource: unknown };
+const toolsStack = (checksProcedures: boolean) => {
+  const stack = new Stack(new App(), 'Checking', { env: { account: '123456789012', region: 'us-east-1' } });
+  const tools = addMcpTools(stack, { origin: 'https://cms.example', invokerRoleArn: 'arn:aws:iam::123456789012:role/site-compute' }, { endpoint: 'https://graphql.example/graphql', tenant: '', publication: '' });
+  if (checksProcedures) allowProcedureChecking(tools.fn);
+  return Template.fromStack(stack);
+};
+const linesOfEveryPolicy = (template: Template) => Object.values(template.findResources('AWS::IAM::Policy')).flatMap((policy: any) => policy.Properties.PolicyDocument.Statement as PolicyLine[]);
+const linesWithoutChecking = linesOfEveryPolicy(toolsStack(false)).map((line) => JSON.stringify(line));
+const checkingTemplate = toolsStack(true);
+assert.deepEqual(linesOfEveryPolicy(checkingTemplate).filter((line) => !linesWithoutChecking.includes(JSON.stringify(line))), [{
+  Sid: 'CheckProcedureSource', Effect: 'Allow', Action: 'lambda:InvokeFunction',
+  Resource: { 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':lambda:us-east-1:123456789012:function:papyrus-procedure-runner:check']] },
+}], 'the only right added is to invoke the check alias');
+assert.equal(linesWithoutChecking.some((line) => line.includes('papyrus-procedure-runner')), false);
+checkingTemplate.hasResourceProperties('AWS::Lambda::Function', { Environment: { Variables: { PAPYRUS_PROCEDURE_CHECKER_FUNCTION: 'papyrus-procedure-runner:check' } } });
+assert.match(readFileSync('amplify/site-backend.ts', 'utf8'), /if \(mcpTools && agentsEnabled && tenancyMode !== "shared"\) allowProcedureChecking\(mcpTools\.fn\);/);

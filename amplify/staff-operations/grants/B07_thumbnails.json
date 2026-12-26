@@ -1,0 +1,12 @@
+{
+  "item": "B07_thumbnails",
+  "grants": [
+    {
+      "line": 34,
+      "door": "staff",
+      "action": "s3:PutObject",
+      "resources": ["reference-thumbnails"],
+      "operations": ["reference.capture_thumbnail"]
+    }
+  ]
+}

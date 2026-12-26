@@ -716,9 +716,12 @@ def start_next_deferred(table, client, trigger: dict | None, *, send: Callable[[
 @request_meter.metered_handler("procedure-runner")
 def handler(event, context):
     """Lambda entry point: the consumer of the site's wake queue. A site switched to AgentCore has its wake run there (agentcore_host.py) while this
-    function holds the message; every other site's wake runs here. Either way the answer to the queue is `run_wake`'s."""
-    from . import agentcore_host
+    function holds the message; every other site's wake runs here. Either way the answer to the queue is `run_wake`'s. Invoked under its `check` alias it
+    runs no wake: it only checks a procedure's source (procedure_source_check.py)."""
+    from . import agentcore_host, procedure_source_check
 
+    if procedure_source_check.is_check_invocation(context):
+        return procedure_source_check.answer_check_request(event)
     runtime_arn = agentcore_host.runtime_for(event, os.environ)
     if runtime_arn:
         return agentcore_host.forward(event, context, runtime_arn=runtime_arn)

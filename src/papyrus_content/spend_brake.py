@@ -10,7 +10,7 @@ A run is refused, and recorded as ``nothing`` with a reason code, when
 * ``spend_unreadable``: the ledger could not be read, because a brake that opens when it cannot see is no brake.
 
 The check is made before the run, so a run that starts under the budget may end over it: the budget is a ceiling on starting, and the overshoot is at most the
-runs that were already in flight.
+runs that were already in flight. A caller that can say what the run is expected to cost gives ``expected_usd``, and a run that would pass the budget is then refused too.
 """
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ class SpendBrake:
         self.table, self.clock = table, clock
         self.default_budget = default_budget_usd() if default_budget is None else default_budget
 
-    def stop_for(self, request: dict, decision: Any) -> Stop | None:
+    def stop_for(self, request: dict, decision: Any, *, expected_usd: Decimal = Decimal("0")) -> Stop | None:
         tenant_id = policy_owner_of(request)
         if self.table is None:
             return Stop(SPEND_UNREADABLE, "The spend ledger is not configured for this runner, so no run starts: a run is not started without a way to count and limit its cost.")
@@ -70,10 +70,12 @@ class SpendBrake:
             held = spend_ledger.spent_in(self.table, tenant_id=tenant_id, scope="ai", start=start)
         except Exception as error:
             return Stop(SPEND_UNREADABLE, f"The spend ledger could not be read ({type(error).__name__}), so no run starts.")
-        if held.usd >= budget["amountUsd"]:
+        reached = held.usd >= budget["amountUsd"]
+        if reached or held.usd + expected_usd > budget["amountUsd"]:
             partial = " (and some model calls had no price, so the total is at least this)" if held.partial else ""
+            standing = "is reached" if reached else f"would be passed by this start, which is expected to cost ${expected_usd:.2f}"
             due_at = f"{spend_ledger.next_cycle_start(period, moment).isoformat()}T00:00:00Z"
-            return Stop(BUDGET_REACHED, f"The site's budget for this {period} is reached: ${held.usd:.2f} spent of ${budget['amountUsd']:.2f}{partial}. "
+            return Stop(BUDGET_REACHED, f"The site's budget for this {period} {standing}: ${held.usd:.2f} spent of ${budget['amountUsd']:.2f}{partial}. "
                                          f"Paid work waits until the next {period} starts ({due_at}); raising the budget in the newsroom (Administration, Automation, AI budget) runs it now.",
                         period=period, cycle_start=start, due_at=due_at)
         return None

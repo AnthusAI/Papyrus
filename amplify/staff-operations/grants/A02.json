@@ -1,0 +1,17 @@
+{
+  "item": "A02",
+  "grants": [
+    {
+      "line": 4,
+      "door": "staff",
+      "action": "appsync:GraphQL",
+      "resources": [
+        "site-api:Query/getAssignment",
+        "site-api:Query/getMessage",
+        "site-api:Mutation/createMessage",
+        "site-api:Mutation/updateMessage"
+      ],
+      "operations": ["packet.apply"]
+    }
+  ]
+}

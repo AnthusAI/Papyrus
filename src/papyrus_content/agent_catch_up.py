@@ -27,9 +27,9 @@ USAGE = ("Usage: papyrus procedures catch-up --agent AGENT --subject STORY --mon
 
 
 class CatchUpError(Exception):
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, exit_code: int = ERROR_EXIT_CODE):
         super().__init__(message)
-        self.code, self.message = code, message
+        self.code, self.message, self.exit_code = code, message, exit_code
 
 
 def standing_changes(story: Mapping[str, Any], steps: list[Mapping[str, Any]]) -> list[feed.Change]:
@@ -125,8 +125,8 @@ def catch_up_command(argv: list[str], stdout: TextIO | None = None, client_facto
         out.write(json.dumps(envelope, indent=2) + "\n")
         return code
 
-    def refuse(message: str, code: str = "invalid_input", **details) -> int:
-        return finish(error_envelope("agents_catch_up", code, message, details=details), ERROR_EXIT_CODE)
+    def refuse(message: str, code: str = "invalid_input", exit_code: int = ERROR_EXIT_CODE, **details) -> int:
+        return finish(error_envelope("agents_catch_up", code, message, details=details), exit_code)
 
     values: dict[str, str] = {}
     send_requested = False
@@ -174,7 +174,7 @@ def catch_up_command(argv: list[str], stdout: TextIO | None = None, client_facto
                           send=(sender_factory or wake_sender)() if send_requested else None, tenant_id=tenant_id,
                           pending_timer=(timers_factory or _timers_of_site)(publication["publicationId"]).pending_due_at)
     except CatchUpError as error:
-        return refuse(error.message, error.code)
+        return refuse(error.message, error.code, error.exit_code)
     except ValueError as error:
         return refuse(str(error))
     action = "send" if send_requested else "dry-run"

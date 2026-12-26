@@ -12,7 +12,9 @@ import { Template } from "aws-cdk-lib/assertions";
 import { Code, Function as LambdaFunction, Runtime } from "aws-cdk-lib/aws-lambda";
 import { schema } from "../amplify/data/schema";
 import { lambdaEnvironmentBudgetErrors } from "../amplify/lambda-environment-budget";
+import { knowledgeRunLedgerTableNameParameter, knowledgeRunStackName } from "../infra/scheduled-jobs/lib/knowledge-pipeline";
 import { DOOR_TIMEOUT_SECONDS } from "../amplify/staff-operations/resource";
+import { knowledgeRunLedgerParameterName, knowledgeRunLedgerTableNamePattern, resolveKnowledgeRunLedger, type KnowledgeRunLedger } from "../amplify/staff-operations/knowledge-run-ledger";
 import { readDoorGrants, wireStaffOperations, type DoorGrant } from "../amplify/staff-operations/wire";
 
 const text = schema.transform().schema;
@@ -35,7 +37,7 @@ assert.ok(!/staffOperations|adminOperations/.test(functionGrants), "no door is o
 const TABLE_ARN = "arn:aws:dynamodb:us-east-1:123456789012:table/Item-api123-NONE";
 const BUCKET_ARN = "arn:aws:s3:::example-media-bucket";
 
-function wired(options: { tenantId?: string; withItemTable?: boolean; grants?: DoorGrant[] } = {}) {
+function wired(options: { tenantId?: string; withItemTable?: boolean; monitoringTableName?: string; grants?: DoorGrant[]; knowledgeRunLedger?: KnowledgeRunLedger } = {}) {
   const stack = new Stack(new App(), "data", { env: { account: "123456789012", region: "us-east-1" } });
   const door = (id: string) => new LambdaFunction(stack, id, { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("def handler(e, c): pass") });
   const backend = {
@@ -49,7 +51,10 @@ function wired(options: { tenantId?: string; withItemTable?: boolean; grants?: D
       },
     },
   };
-  const site = { brandId: "example-site", tenantId: options.tenantId ?? "", bucketName: "example-media-bucket", bucketArn: BUCKET_ARN };
+  const site = {
+    brandId: "example-site", tenantId: options.tenantId ?? "", bucketName: "example-media-bucket", bucketArn: BUCKET_ARN,
+    monitoringTableName: options.monitoringTableName, knowledgeRunLedger: options.knowledgeRunLedger,
+  };
   if (options.grants) wireStaffOperations(backend, site, options.grants);
   else wireStaffOperations(backend, site);
   const template = Template.fromStack(stack);
@@ -66,21 +71,97 @@ const siteFields = {
   Effect: "Allow",
   Resource: ["Query/fields/getMessage", "Mutation/fields/updateMessage"].map((field) => `arn:aws:appsync:us-east-1:123456789012:apis/api123/types/${field}`),
 };
+const packetFields = {
+  Action: "appsync:GraphQL",
+  Effect: "Allow",
+  Resource: ["Query/fields/getAssignment", "Query/fields/getMessage", "Mutation/fields/createMessage", "Mutation/fields/updateMessage"]
+    .map((field) => `arn:aws:appsync:us-east-1:123456789012:apis/api123/types/${field}`),
+};
+const previewFields = {
+  Action: "appsync:GraphQL",
+  Effect: "Allow",
+  Resource: ["Query/fields/getReference", "Query/fields/getReferenceAttachment", "Mutation/fields/createReferenceAttachment", "Mutation/fields/updateReferenceAttachment"]
+    .map((field) => `arn:aws:appsync:us-east-1:123456789012:apis/api123/types/${field}`),
+};
+const thumbnailPut = { Action: "s3:PutObject", Effect: "Allow", Resource: `${BUCKET_ARN}/media/assets/reference-thumbnails/*` };
+const monitorRowUpdate = {
+  Action: "dynamodb:UpdateItem",
+  Condition: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["MONITOR#*"] } },
+  Effect: "Allow",
+  Resource: "arn:aws:dynamodb:us-east-1:123456789012:table/papyrus-monitoring-MonitoringTable-*",
+};
+const monitoringTableNameRead = { Action: "ssm:GetParameter", Effect: "Allow", Resource: "arn:aws:ssm:us-east-1:123456789012:parameter/papyrus/monitoring/table-name" };
+const listenerIndexRead = { Action: "s3:GetObject", Effect: "Allow", Resource: `${BUCKET_ARN}/tenants/alpha/site/listeners/*` };
 const byAction = (statements: Record<string, unknown>[]) => [...statements].sort((left, right) => String(left.Action).localeCompare(String(right.Action)));
 
+const timerReadOf = (stack: Stack) => ({
+  Action: "scheduler:GetSchedule",
+  Effect: "Allow",
+  Resource: stack.resolve(`arn:${stack.partition}:scheduler:us-east-1:123456789012:schedule/papyrus-example-site-agent-schedules/follow-up-*`),
+});
+
 const site = wired();
-assert.deepEqual(byAction(site.statementsOf("StaffDoor")), [siteFields, holdRead, auditPut("example-site")], "the staff door holds lines 1, 2 and 3 and nothing else");
+assert.deepEqual(byAction(site.statementsOf("StaffDoor")), [packetFields, siteFields, previewFields, holdRead, monitorRowUpdate, thumbnailPut, auditPut("example-site"), timerReadOf(site.stack), monitoringTableNameRead],
+  "with no tenant and no known site ID, the staff door holds lines 1, 2, 3, 4, 5, 9, 11, 34 and 35 and nothing else");
 assert.deepEqual(byAction(site.statementsOf("AdminDoor")), [holdRead, auditPut("example-site")], "the admin door holds lines 12 and 13 and nothing else");
 assert.equal(site.environmentOf("StaffDoor").PAPYRUS_GRAPHQL_ENDPOINT, "https://example.test/graphql");
 assert.equal(site.environmentOf("AdminDoor").PAPYRUS_GRAPHQL_ENDPOINT, undefined, "the admin door is not told of an API it may not call");
 assert.equal(site.environmentOf("StaffDoor").PAPYRUS_TENANT_ID, undefined);
 assert.deepEqual(lambdaEnvironmentBudgetErrors(site.stack), []);
 
+const ledgerQuery = { Action: "dynamodb:Query", Effect: "Allow", Resource: `arn:aws:dynamodb:us-east-1:123456789012:table/papyrus-scheduled-job-knowledge-run-example-JobLedgerTable*` };
+const LEDGER_PARAMETER = "/papyrus/example/knowledge-run/ledger-table-name";
+const ledgerNameRead = { Action: "ssm:GetParameter", Effect: "Allow", Resource: `arn:aws:ssm:us-east-1:123456789012:parameter${LEDGER_PARAMETER}` };
+const siteWithLedger = wired({ knowledgeRunLedger: { publication: "example" } });
+assert.deepEqual(byAction(siteWithLedger.statementsOf("StaffDoor")),
+  [packetFields, siteFields, previewFields, holdRead, ledgerQuery, monitorRowUpdate, thumbnailPut, auditPut("example-site"), timerReadOf(siteWithLedger.stack), monitoringTableNameRead, ledgerNameRead], "a known site ID adds lines 8 and 36, the ledger and the parameter with its name");
+assert.deepEqual(byAction(siteWithLedger.statementsOf("AdminDoor")), [holdRead, auditPut("example-site")], "the admin door has no right on the ledger");
+assert.equal(siteWithLedger.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_LEDGER_PARAMETER, LEDGER_PARAMETER);
+assert.equal(siteWithLedger.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_PUBLICATION, "example");
+assert.equal(siteWithLedger.environmentOf("AdminDoor").PAPYRUS_KNOWLEDGE_RUN_LEDGER_PARAMETER, undefined);
+assert.equal(site.environmentOf("StaffDoor").PAPYRUS_KNOWLEDGE_RUN_LEDGER_PARAMETER, undefined);
+assert.deepEqual(lambdaEnvironmentBudgetErrors(siteWithLedger.stack), []);
+
+assert.doesNotMatch(JSON.stringify(Template.fromStack(siteWithLedger.stack).toJSON().Resources), /Fn::ImportValue|\{\{resolve:/, "the backend looks nothing of the ledger's stack up while it deploys");
+
+assert.equal(knowledgeRunLedgerParameterName("example"), knowledgeRunLedgerTableNameParameter("example"), "the door reads the parameter the ledger's stack publishes");
+assert.equal(knowledgeRunLedgerTableNamePattern("example"), `${knowledgeRunStackName("example")}-JobLedgerTable*`, "the right is on tables of the stack that makes the ledger");
+const ownLedgers = new RegExp(`^${knowledgeRunLedgerTableNamePattern("example").replace("*", ".*")}$`);
+for (const other of ["another", "exam", "example-two", "my-example"]) assert.doesNotMatch(`${knowledgeRunStackName(other)}-JobLedgerTable0A1B2C3D-1ABCDEF2GHIJ`, ownLedgers, `the right does not reach the ledger of ${other}`);
+
+/** IAM's resource wildcard: `*` stands for any run of characters, `?` for one, and everything else stands for itself. */
+function iamGlobMatches(pattern: string, value: string): boolean {
+  const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".");
+  return new RegExp(`^${escaped}$`).test(value);
+}
+const ledgerTableNameOf = (site: string) => `${knowledgeRunStackName(site)}-JobLedgerTable0A1B2C3D-1ABCDEF2GHIJ`;
+for (const [shorterSite, longerSite] of [["shipped", "shipped-news"], ["a", "a-b"], ["example", "example-two"]]) {
+  assert.ok(iamGlobMatches(knowledgeRunLedgerTableNamePattern(shorterSite), ledgerTableNameOf(shorterSite)), `the right of ${shorterSite} reaches its own ledger`);
+  assert.ok(iamGlobMatches(knowledgeRunLedgerTableNamePattern(longerSite), ledgerTableNameOf(longerSite)), `the right of ${longerSite} reaches its own ledger`);
+  assert.ok(!iamGlobMatches(knowledgeRunLedgerTableNamePattern(shorterSite), ledgerTableNameOf(longerSite)), `the right of ${shorterSite} does not reach the ledger of ${longerSite}, whose name starts with it`);
+  assert.ok(!iamGlobMatches(knowledgeRunLedgerTableNamePattern(longerSite), ledgerTableNameOf(shorterSite)), `the right of ${longerSite} does not reach the ledger of ${shorterSite}`);
+}
+
+const noSiteFile = os.tmpdir();
+assert.deepEqual(resolveKnowledgeRunLedger({ PAPYRUS_SITE_ID: "example" }, noSiteFile), { publication: "example" });
+for (const siteId of [undefined, " ", "exam*", "a/b", "Example"]) assert.equal(resolveKnowledgeRunLedger({ PAPYRUS_SITE_ID: siteId }, noSiteFile), undefined, `${siteId} gives no right and stops no deploy`);
+
 const tenantSite = wired({ tenantId: "alpha" });
 for (const id of ["StaffDoor", "AdminDoor"]) {
   assert.ok(byAction(tenantSite.statementsOf(id)).some((statement) => JSON.stringify(statement) === JSON.stringify(auditPut("alpha"))), "a tenant site's records are in its tenant's folder");
   assert.equal(tenantSite.environmentOf(id).PAPYRUS_TENANT_ID, "alpha");
 }
+
+assert.deepEqual(byAction(tenantSite.statementsOf("StaffDoor")), [packetFields, siteFields, previewFields, holdRead, monitorRowUpdate, listenerIndexRead, thumbnailPut, auditPut("alpha"), timerReadOf(tenantSite.stack), monitoringTableNameRead],
+  "with a tenant the staff door also holds line 10, on its own tenant's listener index");
+const tenantSiteWithLedger = wired({ tenantId: "alpha", knowledgeRunLedger: { publication: "example" } });
+assert.deepEqual(byAction(tenantSiteWithLedger.statementsOf("StaffDoor")),
+  [packetFields, siteFields, previewFields, holdRead, ledgerQuery, monitorRowUpdate, listenerIndexRead, thumbnailPut, auditPut("alpha"), timerReadOf(tenantSiteWithLedger.stack), monitoringTableNameRead, ledgerNameRead],
+  "with a tenant and a known site ID the staff door holds every staff line, 1, 2, 3, 4, 5, 8, 9, 10, 11, 34, 35 and 36, and nothing else");
+assert.equal(site.environmentOf("StaffDoor").PAPYRUS_MONITORING_TABLE_NAME, undefined);
+const siteWithAMonitoringTable = wired({ monitoringTableName: "papyrus-monitoring-MonitoringTable-EXAMPLE" });
+assert.equal(siteWithAMonitoringTable.environmentOf("StaffDoor").PAPYRUS_MONITORING_TABLE_NAME, "papyrus-monitoring-MonitoringTable-EXAMPLE");
+assert.equal(siteWithAMonitoringTable.environmentOf("AdminDoor").PAPYRUS_MONITORING_TABLE_NAME, undefined);
 
 const firstDeploy = wired({ withItemTable: false });
 assert.deepEqual([...firstDeploy.statementsOf("StaffDoor"), ...firstDeploy.statementsOf("AdminDoor")], [], "with no Item table there is nothing to wire");
@@ -89,7 +170,7 @@ assert.throws(() => wired({ tenantId: "al*ha" }), /audit folder/);
 const backendSource = fs.readFileSync(new URL("../amplify/site-backend.ts", import.meta.url), "utf8");
 assert.match(backendSource, /if \(serverDoorsIncluded && tenancyMode !== "shared"\) \{\n\s+wireStaffOperations\(/, "a shared stack's doors are given no right");
 
-assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 12, 13], "the approved lines and no other");
+assert.deepEqual(readDoorGrants().map((grant) => grant.line).sort((left, right) => left - right), [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 34, 35, 36], "the approved lines and no other");
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "papyrus-door-grants-"));
 try {
   const file = path.join(directory, "X01.json");
@@ -102,6 +183,22 @@ try {
     { ...line, resources: ["arn:aws:s3:::example-media-bucket/*"], action: "s3:PutObject" },
     { ...line, resources: ["audit-records"], action: "s3:DeleteObject" },
     { ...line, resources: ["item-table"], action: "dynamodb:*" },
+    { ...line, resources: ["reference-thumbnails"], action: "s3:DeleteObject" },
+    { ...line, resources: ["reference-thumbnails"], action: "s3:GetObject" },
+    { ...line, resources: ["monitor-rows"], action: "dynamodb:PutItem" },
+    { ...line, resources: ["monitor-rows"], action: "dynamodb:DeleteItem" },
+    { ...line, resources: ["monitoring-table-name"], action: "ssm:PutParameter" },
+    { ...line, resources: ["monitoring-table-name"], action: "ssm:GetParametersByPath" },
+    { ...line, resources: ["/papyrus/monitoring/table-name"], action: "ssm:GetParameter" },
+    { ...line, resources: ["listener-index"], action: "s3:PutObject" },
+    { ...line, resources: ["follow-up-timers"], action: "scheduler:DeleteSchedule" },
+    { ...line, resources: ["media/*"], action: "s3:PutObject" },
+    { ...line, resources: ["knowledge-run-ledger"], action: "dynamodb:GetItem" },
+    { ...line, resources: ["knowledge-run-ledger"], action: "dynamodb:PutItem" },
+    { ...line, resources: ["item-table"], action: "dynamodb:Query" },
+    { ...line, resources: ["knowledge-run-ledger-name"], action: "ssm:PutParameter" },
+    { ...line, resources: ["knowledge-run-ledger-name"], action: "ssm:GetParametersByPath" },
+    { ...line, resources: ["knowledge-run-ledger"], action: "ssm:GetParameter" },
     { ...line, resources: [] },
     { ...line, operations: [] },
     { ...line, door: "side" },

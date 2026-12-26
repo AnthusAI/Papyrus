@@ -125,4 +125,8 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [Reference duplicates, predictions and reviews of curation run on the caller's own sign-in](parity-a04.feature)
 - [Retiring citation stubs runs on the caller's own sign-in](parity-a05.feature)
 - [A catalog's sources are filed as pending References on the caller's own sign-in from both surfaces](parity-a19.feature)
+- [A form submission is marked handled on an editor's or an admin's own sign-in](parity-b07-door.feature)
+- [Reference previews are stored through the staff door on the caller's own sign-in](parity-b07-previews.feature)
+- [Video thumbnails are captured from the command line and from the hosted tools](parity-b07-thumbnails.feature)
+- [Reference titles that are web addresses are repaired on the caller's own sign-in](parity-b07.feature)
 <!-- /generated:chapter-features -->

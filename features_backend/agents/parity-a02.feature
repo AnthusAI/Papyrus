@@ -1,7 +1,7 @@
 Feature: Assignment verbs a person works run on the caller's own sign-in from the command line and the hosted tools
   The verbs that claim, release, complete, cancel and reopen an Assignment, and the reads of its events, its packets and the Assignments that name a record, run the same
-  function on the same sign-in from both surfaces, with no AWS call. An editor may run them, except applying a
-  reporting packet, which writes a Message directly and is for the admin group. The record of the call names the person and the agent, and no site that
+  function on the same sign-in from both surfaces, with no AWS call. An editor may run them. Applying a reporting packet
+  writes a Message and goes through the staff door (parity-a02-packet.feature). The record of the call names the person and the agent, and no site that
   keeps Assignments without a tenant key offers them on a shared stack.
 
   Scenario Outline: A status verb moves the Assignment through the data API on the caller's client

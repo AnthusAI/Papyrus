@@ -47,6 +47,7 @@ import { addCliRemoteLogin, planCliEnrollment, planCliRemoteLogin } from "./cli-
 import { addMcpOAuth, planMcpOAuth } from "./mcp-oauth/resource";
 import { addMcpStaffClient, assertDistinctMcpClients, planMcpStaffClient } from "./auth/mcp-staff-client";
 import { wireImageRounds } from "./mcp-tools/image-rounds";
+import { allowProcedureChecking } from "./mcp-tools/procedure-check";
 import { addMcpTools, mcpSiteSettingsFiles, mcpToolsOutput, readerPublication, storageUploadOrigin } from "./mcp-tools/resource";
 import { papyrusVersion } from "./functions/shared/python-bundle";
 import { storyPublicationRequestsAvailable, wireMcpStoryTables } from "./mcp-tools/story-availability";
@@ -59,7 +60,7 @@ import { allowChangeFeedRelay, enableFeedStreams, STORY_SOURCE_TABLES } from "./
 import { FEED_STREAM_VIEW, planFeeds, tableStream, type FeedTable, type StreamReaderId } from "./agents/stream-readers";
 import { addAgentsStack } from "./agents/stack";
 import { AGENT_RUNTIME_OUTPUT, agentRuntimeOutput } from "./agents/runtime-output";
-import { isBootstrapStage, resolveExcludedModelGroups } from "./data/schema";
+import { firstDeployDoorsNotice, isBootstrapStage, resolveExcludedModelGroups } from "./data/schema";
 import { editorialChecks } from "./functions/editorial-checks/resource";
 import { automationView } from "./functions/automation-view/resource";
 import { imageService, setSiteFilesForImageServiceBundle } from "./functions/image-service/resource";
@@ -74,6 +75,7 @@ import { ADMIN_AGENT_POLICY_GRANT_STACK_NAME, ADMIN_AGENT_POLICY_GROUP, addAdmin
 import { agentPolicy } from "./functions/agent-policy/resource";
 import { wireAgentPolicy } from "./functions/agent-policy/wire";
 import { adminOperations, staffOperations } from "./staff-operations/resource";
+import { resolveKnowledgeRunLedger } from "./staff-operations/knowledge-run-ledger";
 import { wireStaffOperations } from "./staff-operations/wire";
 import { proposalActions } from "./functions/proposal-actions/resource";
 import { wireProposalActions } from "./functions/proposal-actions/wire";
@@ -211,6 +213,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   }
   const cliFederationCallbackUrls = cliFederationClientCallbackUrls(featureFlags.cliOnFederationClient, process.env);
   const excludedModelGroups = resolveExcludedModelGroups(site.excludeModelGroups, process.env);
+  const firstDeployDoorsNoticeLine = firstDeployDoorsNotice(excludedModelGroups);
+  if (firstDeployDoorsNoticeLine) console.log(firstDeployDoorsNoticeLine);
   const serverDoorsIncluded = !excludedModelGroups.includes("serverDoors");
   const backend = defineBackend({
     ...pluginFunctions,
@@ -1175,7 +1179,11 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   wireProposalActions(backend);
   // The two server doors, with the rights amplify/staff-operations/grants lists and nothing else. A shared stack's doors are left without any and answer that they are not available.
   if (serverDoorsIncluded && tenancyMode !== "shared") {
-    wireStaffOperations(backend, { brandId: siteBackendIdentity.brandId, tenantId: backendTenantId, bucketName: storageBucket.bucketName, bucketArn: storageBucket.bucketArn });
+    wireStaffOperations(backend, {
+      brandId: siteBackendIdentity.brandId, tenantId: backendTenantId, bucketName: storageBucket.bucketName, bucketArn: storageBucket.bucketArn,
+      monitoringTableName: (process.env.PAPYRUS_MONITORING_TABLE_NAME ?? "").trim(),
+      knowledgeRunLedger: resolveKnowledgeRunLedger(),
+    });
   }
   // Announcements are off until the owner turns them on; the parameters and the lease are per site (the brand id names the site).
   wireAnnouncements(backend, siteBackendIdentity.brandId, tenancyMode !== "shared" && Boolean(backendTenantId));
@@ -1190,6 +1198,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // `papyrus images generate` over the connector (PPY-8ea845): the tools function records the round and puts one wake on the site's wake queue; the runner makes the pictures with the key it reads itself.
   // The function gets permission to send to its own site's queue and the NAME of each provider's key parameter, never a key. A site with agents off or on a shared stack has no queue, so it is not offered.
   if (mcpTools && agentsEnabled && tenancyMode !== "shared") wireImageRounds(mcpTools.fn, siteBackendIdentity.brandId, { openai: imageKeyParameter });
+  if (mcpTools && agentsEnabled && tenancyMode !== "shared") allowProcedureChecking(mcpTools.fn);
   const { feedsRun, itemStream: itemStreamWanted } = itemStreamPlan({ agentsEnabled, tenancyMode, tenantId: backendTenantId, bootstrapStage });
   const itemStreamArn = itemStreamWanted ? enableItemStream(backend) : undefined;
   // The change feeds of the other tables (slice B3) follow the same rule, and no table gets a third stream reader: the readers that exist on each stream are counted

@@ -158,4 +158,9 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [Editors and their agents raise, withdraw and follow review requests on their own sign-in](parity-a01.feature)
 - [Assignment verbs a person works run on the caller's own sign-in from the command line and the hosted tools](parity-a02.feature)
 - [The assignment reads an agent makes run on the caller's own sign-in from both surfaces](parity-a18.feature)
+- [A procedure file is registered from the hosted tools](parity-b02-hosted.feature)
+- [Procedures are registered on an admin's own sign-in](parity-b02.feature)
+- [A reporting packet is applied on an editor's or an admin's own sign-in](parity-a02-packet.feature)
+- [Editors skip a waiting item and catch an agent up on their own sign-in](parity-b01-skip-catch-up.feature)
+- [The site's AI budget is set on an admin's own sign-in](parity-b01-set-budget.feature)
 <!-- /generated:chapter-features -->

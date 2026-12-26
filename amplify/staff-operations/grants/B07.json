@@ -7,6 +7,18 @@
       "action": "appsync:GraphQL",
       "resources": ["site-api:Query/getMessage", "site-api:Mutation/updateMessage"],
       "operations": ["submission.mark_handled"]
+    },
+    {
+      "line": 5,
+      "door": "staff",
+      "action": "appsync:GraphQL",
+      "resources": [
+        "site-api:Query/getReference",
+        "site-api:Query/getReferenceAttachment",
+        "site-api:Mutation/createReferenceAttachment",
+        "site-api:Mutation/updateReferenceAttachment"
+      ],
+      "operations": ["reference.preview"]
     }
   ]
 }

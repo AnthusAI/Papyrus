@@ -261,6 +261,16 @@ Resources:
           PAPYRUS_AWS_ACCOUNT_ID: !Ref AWS::AccountId
           PAPYRUS_AWS_PARTITION: !Ref AWS::Partition
 
+  # The hosted tools ask for a procedure file to be checked under this alias, and may invoke nothing else of this function. The runner reads the alias from the ARN
+  # it was invoked by, and there it only checks (procedure_source_check.py). It follows $LATEST, so a release changes the checker and the runner together.
+  RunnerCheckAlias:
+    Type: AWS::Lambda::Alias
+    Properties:
+      Name: check
+      Description: Checks a procedure's source for the hosted tools and runs nothing.
+      FunctionName: !Ref RunnerFunction
+      FunctionVersion: $LATEST
+
   RunnerInvokeConfig:
     Type: AWS::Lambda::EventInvokeConfig
     Properties:
