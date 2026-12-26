@@ -31,7 +31,7 @@ from .agent_policy import Gate, PolicyGate, PolicyNotLocated, PolicyUnreadable, 
 from .agent_policy.run_gate import RunDecision
 from .spend_brake import SpendBrake
 from .spend_stop import SpendStop, runner_timers
-from .policy_location import S3_BUCKET, policy_owner_of
+from .policy_location import S3_BUCKET, ledger_site_of, policy_owner_of
 from .model_cost import estimate_cost
 from .site_procedures import SKILL_SORT_KEY_PREFIX
 from .tenancy import TENANT_ID_ENVIRONMENT_VARIABLE, TenantError, validate_tenant_id
@@ -289,9 +289,9 @@ def usage_record(outcome: dict) -> tuple[dict | None, float | None]:
 
 def spend_of(request: dict, decision, usage: dict | None, cost_usd: float | None) -> dict | None:
     """What the ledger needs to count this run (``unusual_cost.spend_for_run``). None when the run made no model call or names no site."""
-    if not usage or not policy_owner_of(request):
+    if not usage or not ledger_site_of(request):
         return None
-    return unusual_cost.spend_for_run(tenant_id=policy_owner_of(request), responsibility=decision.responsibility,
+    return unusual_cost.spend_for_run(tenant_id=ledger_site_of(request), responsibility=decision.responsibility,
                                       document=decision.state.document if decision.state is not None else {}, cost_usd=cost_usd,
                                       calls=usage.get("calls") or 0, unpriced_calls=usage.get("unpricedCalls", 0),
                                       estimated_usd=usage.get("estimatedUsd", 0))
@@ -308,7 +308,7 @@ def settle_reservation(table, request: dict, result: dict, *, receive_count: int
     that ended with nothing to count gets it back here, whether it succeeded, failed, was stopped at its time limit or was refused. One whose end an earlier
     delivery recorded is counted at the cost on its run record. One that says nothing about its cost is charged what was set aside, because what it spent is not
     known. A ledger that cannot be written leaves the money set aside, which can only stop work, until the brake gives it back as stale."""
-    tenant_id, run_id = policy_owner_of(request), result.get("runId")
+    tenant_id, run_id = ledger_site_of(request), result.get("runId")
     if table is None or not tenant_id or not run_id or result.get("waiting") or result.get("released"):
         return
     if result.get("duplicate") and receive_count < run_settle.SETTLING_RECEIPT:

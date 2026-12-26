@@ -54,10 +54,10 @@ def test_the_policy_is_read_from_the_publications_site_bucket_and_a_site_with_no
     assert api.fields == {("Query", "getSiteDocument")}
 
 
-def test_a_site_with_no_tenant_that_names_a_policy_owner_is_counted_under_that_owner_like_every_other_paid_step():
+def test_a_site_with_no_tenant_that_names_a_policy_owner_is_counted_under_the_same_ledger_name_as_every_other_paid_step():
     api = RecordingSiteApi()
     site = site_policy_from_bucket(s3=object())({"publicationId": PUBLICATION, "policyOwner": "example-owner", "siteBucket": "site-bucket"}, api)
-    assert site.tenant_id == "example-owner" and api.fields == {("Query", "getSiteDocument")}
+    assert site.tenant_id == "publication:example-owner" and api.fields == {("Query", "getSiteDocument")}
 
 
 def test_a_tenant_wins_over_an_owner_and_a_site_with_a_bucket_but_neither_is_still_refused():

@@ -24,8 +24,11 @@ def brake_over(table):
     return SpendBrake(table, default_budget=Decimal("100"), clock=lambda: MOMENT)
 
 
-def held(table, moment=MOMENT):
-    return spend_ledger.spent(table, tenant_id="alpha", scope="ai", period="month", moment=moment)
+UNTENANTED_LEDGER_SITE = "publication:alpha"
+
+
+def held(table, moment=MOMENT, site="alpha"):
+    return spend_ledger.spent(table, tenant_id=site, scope="ai", period="month", moment=moment)
 
 
 def reserve(table, run_id, estimate=TEN_CENTS):
@@ -329,7 +332,7 @@ UNTENANTED = {"policyOwner": "alpha"}
 
 def test_two_paid_runs_on_a_site_with_no_tenant_cannot_both_take_the_last_of_a_budget():
     table = HaltableTable()
-    spend(table, "4.85")
+    spend(table, "4.85", tenant=UNTENANTED_LEDGER_SITE)
     brake, other = brake_over(table), []
 
     def another_runner_reserves_first():
@@ -339,7 +342,7 @@ def test_two_paid_runs_on_a_site_with_no_tenant_cannot_both_take_the_last_of_a_b
     assert brake.stop_for(UNTENANTED, decision_with(FIVE_A_MONTH), estimate_usd=TEN_CENTS) is None
     table.before_write = another_runner_reserves_first
     first = brake.reserve(UNTENANTED, decision_with(FIVE_A_MONTH), "run-a", estimate_usd=TEN_CENTS)
-    assert other == [None] and first.reason_code == BUDGET_REACHED and held(table).reservedMicroUsd == 100_000
+    assert other == [None] and first.reason_code == BUDGET_REACHED and held(table, site=UNTENANTED_LEDGER_SITE).reservedMicroUsd == 100_000
 
 
 @pytest.mark.parametrize("result, spent_micro", [({"runStatus": "completed", "usageReported": True}, 0), ({"settled": True, "outcome": "unknown"}, 100_000)])
@@ -348,7 +351,7 @@ def test_what_a_site_with_no_tenant_set_aside_is_settled_like_any_other(result, 
     brake = brake_over(table)
     assert brake.reserve(UNTENANTED, decision_with(FIVE_A_MONTH), "run-1", estimate_usd=TEN_CENTS) is None and brake.holds(UNTENANTED, "run-1")
     procedure_runner.settle_reservation(table, UNTENANTED, {**result, "runId": "run-1"}, receive_count=2, moment=MOMENT)
-    assert (held(table).microUsd, held(table).reservedMicroUsd) == (spent_micro, 0) and not brake.holds(UNTENANTED, "run-1")
+    assert (held(table, site=UNTENANTED_LEDGER_SITE).microUsd, held(table, site=UNTENANTED_LEDGER_SITE).reservedMicroUsd) == (spent_micro, 0) and not brake.holds(UNTENANTED, "run-1")
 
 
 def test_a_run_that_died_on_a_site_with_no_tenant_is_charged_before_it_is_repeated():
@@ -356,7 +359,7 @@ def test_a_run_that_died_on_a_site_with_no_tenant_is_charged_before_it_is_repeat
     brake = brake_over(table)
     brake.reserve(UNTENANTED, decision_with(FIVE_A_MONTH), "run-1", estimate_usd=TEN_CENTS)
     brake.charge_unfinished(UNTENANTED, "run-1")
-    assert (held(table).microUsd, held(table).reservedMicroUsd) == (100_000, 0)
+    assert (held(table, site=UNTENANTED_LEDGER_SITE).microUsd, held(table, site=UNTENANTED_LEDGER_SITE).reservedMicroUsd) == (100_000, 0)
 
 
 def test_the_money_of_a_job_that_outlasts_a_run_is_held_until_its_own_time():
