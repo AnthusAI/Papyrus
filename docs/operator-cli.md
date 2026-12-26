@@ -923,6 +923,7 @@ Writing, image and video guidelines.
 | `papyrus guidelines checks run --body TEXT [--story VALUE] [--section VALUE] [--language VALUE]` | Check draft text against the editorial policies. | editorial | CLI only |
 | `papyrus guidelines rewrites suggest --body TEXT [--finding-id VALUE] [--select VALUE] [--note VALUE] [--story VALUE] [--section VALUE] [--language VALUE]` | Suggest rewrites for one finding or passage. | editorial | CLI only |
 | `papyrus guidelines versions check <item-id>` | Run the editorial checks on a saved Story version. | editorial | MCP and CLI |
+| `papyrus guidelines findings dismiss <item-id> --finding-id VALUE --reason VALUE` | Dismiss one finding of a saved version's check, with a reason. | editorial | MCP and CLI |
 | `papyrus guidelines languages list` | Show how the site serves its languages. | editorial | MCP and CLI |
 | `papyrus guidelines set-languages --revision VALUE [--enable VALUE] [--disable VALUE] [--set-public VALUE] [--set-prefix VALUE] [--set-slug VALUE] [--set-segment VALUE] [--auto on|off] [--auto-automation VALUE] [--auto-publish on|off] [--dry-run]` | Change which languages the site writes in and serves. | editorial | MCP and CLI |
 | `papyrus guidelines files check <dir> <files...> [--scopes VALUE] [--language VALUE]` | Check files on this machine against guideline files in a folder. | editorial | CLI only |

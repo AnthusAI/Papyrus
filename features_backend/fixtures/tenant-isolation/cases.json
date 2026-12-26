@@ -6,7 +6,7 @@
     "modelCases": 519,
     "indexCases": 237,
     "subscriptionCases": 9,
-    "operationCases": 165,
+    "operationCases": 167,
     "functionCases": 86,
     "surfaceCases": 9
   },
@@ -6452,6 +6452,14 @@
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
+      "id": "operation:copyEditFlags",
+      "kind": "operation",
+      "subject": "copyEditFlags",
+      "operation": "call-scope",
+      "probe": "alpha calls copyEditFlags with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
       "id": "operation:correctReferenceCapture",
       "kind": "operation",
       "subject": "correctReferenceCapture",
@@ -6585,6 +6593,14 @@
       "subject": "discardCategorySetDraft",
       "operation": "call-with-foreign-ids",
       "probe": "alpha calls discardCategorySetDraft with \"beta\"'s ids for categorySetId",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:dismissFinding",
+      "kind": "operation",
+      "subject": "dismissFinding",
+      "operation": "call-scope",
+      "probe": "alpha calls dismissFinding with input chosen to reach \"beta\"",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {

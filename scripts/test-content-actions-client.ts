@@ -22,12 +22,14 @@ async function main() {
         }
         return { data: JSON.stringify({ ok: true, bodyIrBytes: 12, errors: [] }) };
       },
+      copyEditFlags: respond("copyEditFlags", JSON.stringify({ ok: true, lineageId: "l", versionId: "v3", versionNumber: 3, checked: true, open: [{ id: "a" }], dismissed: [] })),
     },
     mutations: {
       saveItemDraft: respond("saveItemDraft", { ok: true, item: { id: "i", contentHash: "sha256:x", status: "draft", slug: "s", versionNumber: 1 } }),
       publishItem: respond("publishItem", JSON.stringify({ ok: true, changed: true, publishedId: "published-i", versionNumber: 2 })),
       moveStoryStage: respond("moveStoryStage", JSON.stringify({ ok: true, changed: true, stage: "spiked" })),
       unpublishItem: respond("unpublishItem", JSON.stringify({ ok: true, changed: true })),
+      dismissFinding: respond("dismissFinding", JSON.stringify({ ok: true, itemId: "v3", findingId: "a", dismissed: true, reason: "why", openFlags: 0, open: [] })),
     },
   } as unknown as ContentActionsTransport;
   const client = createContentActionsClient(transport);
@@ -57,6 +59,12 @@ async function main() {
   const moved = await client.moveStoryStage({ lineageId: "l", stage: "spiked", reason: "why" });
   assert.equal(moved.stage, "spiked");
   assert.deepEqual(JSON.parse(seen.find((call) => call.name === "moveStoryStage")!.input), { lineageId: "l", stage: "spiked", reason: "why" });
+  const flags = await client.copyEditFlags("l");
+  assert.deepEqual([flags.versionId, flags.open.map((flag) => flag.id)], ["v3", ["a"]]);
+  assert.deepEqual(JSON.parse(seen.find((call) => call.name === "copyEditFlags")!.input), { lineageId: "l" });
+  const dismissed = await client.dismissFinding({ itemId: "v3", findingId: "a", reason: "why" });
+  assert.equal(dismissed.openFlags, 0);
+  assert.deepEqual(JSON.parse(seen.find((call) => call.name === "dismissFinding")!.input), { itemId: "v3", findingId: "a", reason: "why" });
   console.log("content-actions-client: ok");
 }
 

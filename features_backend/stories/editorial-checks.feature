@@ -366,6 +366,11 @@ Feature: Editors check a Story against the publication's editorial policies
     When the saved version of the story "this-article" ends with the standard closing and is checked
     Then the story "this-article" has a stored "cross-story-boilerplate" finding naming "other-article"
 
+  Scenario: A newsletter issue that copies the story's closing is not boilerplate
+    Given the site has a current newsletter issue "daily-issue" that ends with the standard closing
+    When the saved version of the story "this-article" ends with the standard closing and is checked
+    Then the story "this-article" has no stored "cross-story-boilerplate" finding
+
   Scenario: A story's own earlier version does not count
     Given the site has a superseded version of the story "other-article" that ends with the standard closing
     When version 2 of the story "this-article" is saved with its own earlier closing and checked
