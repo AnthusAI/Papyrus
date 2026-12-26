@@ -16,6 +16,7 @@ from ..monitor_stories_spend import SitePolicy
 from ..spend_brake import SpendBrake
 
 TENANT_ENVIRONMENT = "PAPYRUS_TENANT_ID"
+POLICY_OWNER_ENVIRONMENT = "PAPYRUS_POLICY_OWNER"
 SITE_BUCKET_ENVIRONMENT = "PAPYRUS_SITE_BUCKET"
 TABLE_NAME_ENVIRONMENT = "TRIGGER_TABLE_NAME"
 TABLE_PARAMETER_ENVIRONMENT = "PAPYRUS_MONITORING_TABLE_PARAMETER"
@@ -86,9 +87,11 @@ def budget_from_environment(client: Any, environment: Mapping[str, str], *, tabl
         return boto3.resource("dynamodb").Table(name)
 
     def site() -> SitePolicy:
-        tenant_id, bucket = (environment.get(TENANT_ENVIRONMENT) or "").strip(), (environment.get(SITE_BUCKET_ENVIRONMENT) or "").strip()
+        tenant_id = (environment.get(TENANT_ENVIRONMENT) or environment.get(POLICY_OWNER_ENVIRONMENT) or "").strip()
+        bucket = (environment.get(SITE_BUCKET_ENVIRONMENT) or "").strip()
         if not tenant_id or not bucket:
-            raise PolicyUnreadable("This function names no tenant or no site bucket, so the site's AI budget cannot be read.")
+            raise PolicyUnreadable("This site's announcements function has not been given what it needs to count a model call against the site's AI budget (its tenant or policy owner, "
+                                   "and its site bucket), so the call is not made. A person who deploys the site can add them.")
         import boto3
 
         try:
@@ -98,3 +101,20 @@ def budget_from_environment(client: Any, environment: Mapping[str, str], *, tabl
         return SitePolicy(tenant_id, state)
 
     return CheckBudget(resolved_table(), client, site=site)
+
+
+class CountedJudge:
+    """The judge of one check, made on first use: the call is set aside in the budget just before the judge is made and counted once the check is over, so a check that makes no
+    model call (words with no claim to judge, another channel's text) costs nothing."""
+
+    def __init__(self, budget: Any, run_id: str, make: Callable[[], Any]):
+        self.budget, self.run_id, self.make, self.made = budget, run_id, make, False
+
+    def __call__(self) -> Any:
+        self.budget.set_aside(self.run_id)
+        self.made = True
+        return self.make()
+
+    def settle(self) -> None:
+        if self.made:
+            self.budget.count(self.run_id, model_call_made=True)
