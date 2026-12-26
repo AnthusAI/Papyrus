@@ -188,7 +188,7 @@ def test_work_handed_to_the_pipeline_leaves_the_run_running_with_its_money_set_a
         assert spend_ledger.release_stale_reservations(site.ledger, tenant_id="alpha", set_aside_before=now + later - timedelta(minutes=32), moment=now + later) == given_back
     assert site.start("pipeline-example")["error"] == "already_running"
     assert site.cancel(run["id"])["result"] == {"runId": run["id"], "status": "running", "cancelRequested": True}
-    assert site.deliver(receive_count=2)["duplicate"] is True
+    assert site.deliver(receive_count=2)["runStatus"] == "running" and len(site.worked) == 1
 
 
 def test_a_kind_that_runs_here_cannot_leave_its_run_open_by_saying_it_handed_over():

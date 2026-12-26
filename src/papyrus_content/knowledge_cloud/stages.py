@@ -24,6 +24,7 @@ from . import cost as costs
 from . import preview_gate
 from .config import PROJECTION_STAGE, STAGES, CloudRunConfig
 from .defaults import VOCABULARY_FILE, default_outputs
+from .job_run import JobRunRecord
 from .ledger import SUCCEEDED, RunLedger
 from .settings import load_settings
 from .state import StateStore
@@ -860,6 +861,9 @@ def run_stage(stage: str, run: Run, functions: Mapping[str, Callable[[Run], dict
     if run.ledger.status(stage) == SUCCEEDED:
         print(f"stage {stage} already succeeded in execution {run.config.execution_name}; nothing to do")
         return 0
+    job = JobRunRecord.of(run)
+    if job is not None and job.stops_before(stage):
+        return 0
     earlier = _safely(lambda: run.ledger.cost(stage))  # what failed attempts of this stage in this execution already cost
     attempt = run.ledger.begin(stage)
     began = run.clock()
@@ -871,6 +875,8 @@ def run_stage(stage: str, run: Run, functions: Mapping[str, Callable[[Run], dict
     except Exception as error:  # noqa: BLE001 - the ledger records it and the task fails so Step Functions retries or stops
         cost = _stage_cost(run, began, earlier)
         run.ledger.fail(stage, f"{type(error).__name__}: {error}", cost)
+        if job is not None:
+            job.write_running_total(stage, cost)
         print(f"stage {stage} failed: {type(error).__name__}: {error}", file=sys.stderr, flush=True)
         return 1
     details = _plain(details)
@@ -878,6 +884,8 @@ def run_stage(stage: str, run: Run, functions: Mapping[str, Callable[[Run], dict
     if cost is not None:
         details["cost"] = cost
     run.ledger.finish(stage, details)
+    if job is not None:
+        job.write_running_total(stage, cost)
     print(f"stage {stage} succeeded" + (f" (cost ${cost['totalUsd']:.4f})" if cost else ""), flush=True)
     if stage == PROJECTION_STAGE:
         _record_run_total(run)

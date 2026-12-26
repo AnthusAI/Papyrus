@@ -7,6 +7,7 @@ import json
 import os
 import tempfile
 from contextlib import ExitStack
+from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,6 +30,7 @@ from ..tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
 ENDPOINT = "https://abc123.appsync-api.us-east-1.amazonaws.com/graphql"
 QUEUE_ARN = f"arn:aws:sqs:us-east-1:123456789012:papyrus-{SITE}-agent-wakes.fifo"
+KNOWLEDGE_RUN_ARN = f"arn:aws:states:us-east-1:123456789012:stateMachine:papyrus-{SITE}-knowledge-run"
 QUEUE_URL = f"https://sqs.us-east-1.amazonaws.com/123456789012/papyrus-{SITE}-agent-wakes.fifo"
 SITE_BUCKET = "example-site-bucket"
 MODEL_KEY_PARAMETER = "/example/openai-key"
@@ -137,6 +139,66 @@ class JobWorld(DoorWorld):
         return {}
 
 
+class ServiceRefusal(Exception):
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.response = {"Error": {"Code": code}}
+
+
+class FakeStepFunctions:
+    """The account's state machines and their executions, by the rules of a standard workflow: a name is used once, and the same start while it runs answers as the first did."""
+
+    def __init__(self, *state_machine_arns: str) -> None:
+        self.state_machines = set(state_machine_arns)
+        self.executions: dict[str, dict[str, Any]] = {}
+        self.start_calls: list[dict[str, Any]] = []
+        self.failure: Exception | None = None
+
+    def start_execution(self, **call: Any) -> dict[str, Any]:
+        self.start_calls.append(call)
+        if self.failure is not None:
+            raise self.failure
+        if call["stateMachineArn"] not in self.state_machines:
+            raise ServiceRefusal("StateMachineDoesNotExist")
+        arn = f"{call['stateMachineArn'].replace(':stateMachine:', ':execution:')}:{call['name']}"
+        earlier = self.executions.get(arn)
+        if earlier and (earlier["status"] != "RUNNING" or earlier["input"] != call["input"]):
+            raise ServiceRefusal("ExecutionAlreadyExists")
+        self.executions.setdefault(arn, {"status": "RUNNING", "input": call["input"]})
+        return {"executionArn": arn}
+
+    def describe_execution(self, *, executionArn: str) -> dict[str, Any]:  # noqa: N803
+        if self.failure is not None:
+            raise self.failure
+        if executionArn not in self.executions:
+            raise ServiceRefusal("ExecutionDoesNotExist")
+        return {"executionArn": executionArn, **self.executions[executionArn]}
+
+    def end_all(self, status: str) -> None:
+        for execution in self.executions.values():
+            execution["status"] = status
+
+
+class FakeScheduler:
+    """The one-shot timers that are set, by group and name."""
+
+    exceptions = SimpleNamespace(ConflictException=KeyError, ResourceNotFoundException=LookupError)
+
+    def __init__(self) -> None:
+        self.entries: list[dict[str, Any]] = []
+        self.failure: Exception | None = None
+
+    def create_schedule(self, **entry: Any) -> None:
+        if self.failure is not None:
+            raise self.failure
+        if any((entry["GroupName"], entry["Name"]) == (other["GroupName"], other["Name"]) for other in self.entries):
+            raise self.exceptions.ConflictException(entry["Name"])
+        self.entries.append(entry)
+
+    def update_schedule(self, **entry: Any) -> None:
+        self.entries = [entry if other["Name"] == entry["Name"] else other for other in self.entries]
+
+
 class JobSite:
     """One site. ``start``, ``read``, ``runs`` and ``cancel`` go through the door; ``deliver`` gives one of the queue's messages to the runner. ``work`` is what a kind does in place of its own command; None runs the
     command itself."""
@@ -157,6 +219,8 @@ class JobSite:
         self.agent_wakes_sent: list[dict[str, Any]] = []
         self.record = site_record(SITE, appsyncEndpoint=ENDPOINT, siteBucket=SITE_BUCKET, tenantId=tenant, policyOwner=None if tenant else SITE, openaiKeyParameter=MODEL_KEY_PARAMETER)
         self.has_a_queue = True
+        self.step_functions, self.scheduler = FakeStepFunctions(KNOWLEDGE_RUN_ARN), FakeScheduler()
+        self.runner_time: datetime | None = None
 
     @property
     def owner(self) -> str:
@@ -192,8 +256,15 @@ class JobSite:
             return SimpleNamespace(send_message=self._send_message)
         if service == "ssm":
             return SimpleNamespace(get_parameter=self._get_parameter)
+        if service == "stepfunctions":
+            return self.step_functions
+        if service == "scheduler":
+            return self.scheduler
         assert service == "s3", service
         return SimpleNamespace()
+
+    def _runner_now(self) -> str:
+        return (self.runner_time or datetime.now(timezone.utc)).isoformat().replace("+00:00", "Z")
 
     def _send_message(self, **message: Any) -> None:
         if self.queue_failure is not None:
@@ -235,6 +306,7 @@ class JobSite:
             mock.patch.object(catch_up, "queue_sender", lambda: self.agent_wakes_sent.append),
             mock.patch.object(runner, "execute_in_child", self._execute),
             mock.patch.object(runner, "FIND_PAUSE_SECONDS", 0),
+            mock.patch.object(procedure_runner, "utc_now", self._runner_now),
         ):
             stack.enter_context(patch)
         return stack
@@ -264,6 +336,18 @@ class JobSite:
         body = self.wake(position)
         if change is not None:
             change(body)
+        return self.give_the_runner(body, receive_count, queue_arn)
+
+    def fire_timer(self, position: int = -1, *, receive_count: int = 1, change: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
+        """The scheduler puts the timer's message on the queue it names, at the moment the timer is due, and the runner is given it."""
+        entry = self.scheduler.entries[position]
+        self.runner_time = datetime.fromisoformat(f"{entry['ScheduleExpression'][3:-1]}+00:00")
+        body = json.loads(entry["Target"]["Input"])
+        if change is not None:
+            change(body)
+        return self.give_the_runner(body, receive_count, entry["Target"]["Arn"])
+
+    def give_the_runner(self, body: dict[str, Any], receive_count: int, queue_arn: str) -> dict[str, Any]:
         event = {"Records": [{"eventSource": "aws:sqs", "messageId": "m-1", "body": json.dumps(body), "eventSourceARN": queue_arn, "attributes": {"ApproximateReceiveCount": str(receive_count)}}]}
         with self.connected():
             return procedure_runner.run_wake(event, None)

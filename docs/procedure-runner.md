@@ -558,12 +558,19 @@ acted for them. The run's stored body and the door's audit record name them too.
 | `queued` | The door recorded it and no runner has taken it. After 30 minutes the next start closes it as `never_started` |
 | `started` | A runner took it |
 | `running` | Its work was handed to the knowledge pipeline. The sweep of expired runs does not close it, and its money stays set aside until the kind's own time limit |
-| `completed`, `failed` | It ended. `outcomeReason` says why when it did nothing: `canceled`, `budget_reached`, `newsroom_on_hold`, `paused` |
+| `completed`, `failed` | It ended. `outcomeReason` says why when it did nothing: `canceled`, `budget_reached`, `newsroom_on_hold`, `paused`. A knowledge run can also end as `not_available`, `cost_cap`, `pipeline_failed` or `expired` |
 
 **The runner** (`job_kinds/runner.py`) takes the site from the queue and needs the site's own record, even while other wakes may still run without one. It compares the wake with the
 run record and refuses a difference. It then checks the kind, the role, the input, the hold, the site's pause and the budget again before the command runs. A job never waits for the
 next budget cycle: at the budget it ends as `budget_reached` and does not start by itself later. The command runs in a child process and checks between units of work whether a cancel
 was asked for and whether its cost limit is reached.
+
+**The knowledge run** (`knowledge runs start`, kind `knowledge-run`) is an admin's and is done by the site's knowledge pipeline, not in the runner. The runner takes the pipeline's
+name from the ARN of the queue that delivered the wake (`papyrus-<site>-knowledge-run`), and sends it no input, so the machine runs for its own publication (the one its weekly run uses), under the run's id as the execution's name. So a
+caller cannot name another pipeline or a stage, and one run is started once. The runner then sets a follow-up timer and looks every half hour whether the pipeline has ended. When it
+has, the runner closes the run and replaces the money set aside with the cost the pipeline recorded, or charges what was set aside when it recorded none. A run that has not ended
+after 61 hours is closed as `unknown` with the reason `expired`, and charged. A site with no pipeline of that name gets `not_available` and pays nothing. The runner's role has two
+rights for this, `StartKnowledgeRuns` and `ReadKnowledgeRunsOfJobs`; no door has either.
 
 **The prefix `job:` is reserved.** A procedure cannot be registered or started under it, and the runner refuses a wake that uses it without the job's own block.
 

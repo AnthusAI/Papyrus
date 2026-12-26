@@ -212,6 +212,14 @@ Resources:
                 Condition:
                   StringEquals:
                     iam:PassedToService: scheduler.amazonaws.com
+              - Sid: StartKnowledgeRuns
+                Effect: Allow
+                Action: states:StartExecution
+                Resource: !Sub "arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:stateMachine:papyrus-*-knowledge-run"
+              - Sid: ReadKnowledgeRunsOfJobs
+                Effect: Allow
+                Action: states:DescribeExecution
+                Resource: !Sub "arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:execution:papyrus-*-knowledge-run:job-*"
               - Sid: SiteBroadcastFunctions
                 Effect: Allow
                 Action: lambda:InvokeFunction
