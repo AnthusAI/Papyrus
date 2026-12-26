@@ -322,7 +322,7 @@ def test_a_publication_with_no_stored_entry_gets_only_what_the_whole_pipeline_re
 
 
 def prime_rubric_fake(calls, answer=None):
-    def invoke(event):
+    def invoke(event, wait=True):
         calls.append(event)
         return answer if answer is not None else {"rubric": "Synthetic rubric for tests.", "characters": 27, "fingerprint": "abc", "wouldSend": True, "state": "ready"}
     return invoke
@@ -370,3 +370,26 @@ def test_a_publication_named_by_the_caller_is_ignored_because_the_site_comes_fro
     calls = []
     handle(roster, who(("editor",)), "prime-rubric", {"id": "feed-mine", "publicationId": "another-site", "publication": "another-site"}, invoke_prime_rubric=prime_rubric_fake(calls))
     assert calls[0]["publicationId"] == "mine"
+
+
+def test_a_preview_that_needs_a_write_starts_it_in_the_background_once_and_answers_writing(roster):
+    monitor_routed_to_the_callers_site(roster)
+    calls = []
+
+    def invoke(event, wait=True):
+        calls.append((event, wait))
+        return {"state": "needs_writing"} if wait else {}
+    answer = handle(roster, who(("editor",)), "prime-rubric", {"id": "feed-mine"}, invoke_prime_rubric=invoke)
+    assert answer["state"] == "writing" and "again in a minute" in answer["hint"] and "rubric" not in answer
+    assert [wait for _, wait in calls] == [True, False] and calls[1][0]["write"] is True and calls[1][0]["send"] is False
+
+
+def test_a_preview_while_a_write_is_running_starts_no_second_one(roster):
+    monitor_routed_to_the_callers_site(roster)
+    calls = []
+
+    def invoke(event, wait=True):
+        calls.append(wait)
+        return {"state": "working"}
+    answer = handle(roster, who(("editor",)), "prime-rubric", {"id": "feed-mine"}, invoke_prime_rubric=invoke)
+    assert answer["state"] == "writing" and calls == [True]

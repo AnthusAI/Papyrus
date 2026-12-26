@@ -36,6 +36,14 @@ class RubricNotWritten(Exception):
         self.refused, self.usage = refused, usage
 
 
+class RubricNeedsWriting(RubricNotWritten):
+    """No saved rubric matches the site's current texts, and this caller may not start a model call."""
+
+
+class RubricBeingWritten(RubricNotWritten):
+    """Another request is already writing this rubric, so no second paid write starts."""
+
+
 def sources_bundle(doctrine: Sequence[Mapping[str, Any]], sections: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """The site's texts as the writer sees them, empty when the site has no mission or policy."""
     def lines_of(kind: str) -> list[str]:
