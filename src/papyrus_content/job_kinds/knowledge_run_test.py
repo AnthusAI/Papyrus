@@ -20,7 +20,7 @@ RUN_ID = "job-knowledge-run-000001"
 RUN_EXECUTION_ARN = f"arn:aws:states:us-east-1:123456789012:execution:papyrus-{SITE}-knowledge-run:{RUN_ID}"
 OTHER_SITES_QUEUE_ARN = "arn:aws:sqs:us-east-1:123456789012:papyrus-another-site-agent-wakes.fifo"
 SCHEDULED_EXECUTION = "3f1c9a52-7f0e-4c1b-9d57-2a6f0c8e4b11"
-GOLDEN_CALL = {"stateMachineArn": KNOWLEDGE_RUN_ARN, "name": RUN_ID, "input": json.dumps({"publication": SITE})}
+GOLDEN_CALL = {"stateMachineArn": KNOWLEDGE_RUN_ARN, "name": RUN_ID, "input": "{}"}
 
 
 def knowledge_site(**options):

@@ -2,12 +2,11 @@
 (docs/procedure-runner.md, "Jobs").
 
 Which pipeline is decided by the queue that delivered the wake and by nothing else. Its ARN gives the site, the account and the region, a sender cannot set it, and the pipeline's
-name is made from the site. The run is told its publication, which is that same site, and is named after the job's run record, so starting it twice starts it once. Only an execution named after
+name is made from the site. The run is sent no input, so the machine runs for its own publication, the same one its weekly run uses, and is named after the job's run record, so starting it twice starts it once. Only an execution named after
 a job's run record can be stopped. The scheduled runs are never named so.
 """
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
@@ -74,7 +73,7 @@ class KnowledgePipeline:
 
     def start_execution(self, run_id: str) -> None:
         try:
-            self._client().start_execution(stateMachineArn=self.state_machine_arn, name=run_id, input=json.dumps({"publication": self.site}))
+            self._client().start_execution(stateMachineArn=self.state_machine_arn, name=run_id, input="{}")
         except Exception as error:
             code = error_code(error)
             if code in NO_SUCH_PIPELINE:

@@ -6,7 +6,7 @@ Feature: An admin starts the site's knowledge run on their own sign-in
     Given a knowledge run start site
     When a knowledge run start admin starts the run
     And the knowledge run start runner takes the wake
-    Then the knowledge run start pipeline of the site was started once with only its publication
+    Then the knowledge run start pipeline of the site was started once with no input
     And the knowledge run start run is "running" and $0.50 counts against the budget
     When the knowledge run start pipeline ends as "SUCCEEDED" having cost $0.12
     And the knowledge run start timer comes
