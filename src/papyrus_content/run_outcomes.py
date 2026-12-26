@@ -94,6 +94,9 @@ def run_subject(trigger: dict | None) -> dict[str, str | None]:
     """What a run was started for, from the trigger that started it: a story at a version (a story entering a stage), a Reference
     (a monitor's new item), or nothing (Run now)."""
     trigger = trigger or {}
+    localization = trigger.get("localization")
+    if isinstance(localization, dict) and localization.get("lineage"):
+        return {"subjectKind": "Story", "subjectId": str(localization["lineage"]), "subjectVersion": str(localization["version"]) if localization.get("version") else None}
     if trigger.get("story"):
         return {"subjectKind": "Story", "subjectId": str(trigger["story"]), "subjectVersion": str(trigger["version"]) if trigger.get("version") else None}
     if trigger.get("referenceId"):

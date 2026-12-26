@@ -67,12 +67,19 @@ def localize_story(client, *, story: str, language: str, ceiling_usd: float | No
         return {"story": request.localization_lineage, "language": request.language, "version": "", "reason": stale,
                 "outcome": "stopped", "published": False, "rounds": 0, "costUsd": 0.0, "sourceCharacters": 0, "findings": {},
                 "runKey": request.run_key, "imagesWithText": 0}
-    stages = stage_store_for(client, request)
     try:
-        outcome = Localizer(request, models=model, spend=spend, stages=stages, deadline=deadline, clock=clock).run()
+        return _translate_and_record(client, request, wanted, spend, model, automation_id=automation_id, deadline=deadline, clock=clock)
     except Exception as error:
         desired_state.record_outcome(client, wanted, state="failed", run_key=request.run_key, reason=f"{type(error).__name__}: {error}")
         raise
+
+
+def _translate_and_record(client, request, wanted: dict[str, Any], spend: Spend, model: LocalizeModels, *, automation_id: str | None,
+                          deadline: float | None, clock: Callable[[], float] | None) -> dict[str, Any]:
+    """The stages, the save and the report back. Any failure in any of them, the save and the report included, is the caller's to record on the request, so a
+    request never stays ``started`` for a run that has ended."""
+    stages = stage_store_for(client, request)
+    outcome = Localizer(request, models=model, spend=spend, stages=stages, deadline=deadline, clock=clock).run()
     newer = desired_state.stale_reason(desired_state.current(client, request.source.lineage_id, request.language),
                                        {"versionNumber": request.source.version_number})
     if newer and not outcome.get("repeated"):   # the Story was republished while this run worked: the newer request has its own run, and this one saves nothing
