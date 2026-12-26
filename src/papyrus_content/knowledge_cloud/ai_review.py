@@ -34,9 +34,10 @@ from ..knowledge_snapshot.relation_review import (
     reject_relation_patches,
     review_state,
 )
+from ..model_defaults import HOUSE_LLM_MODEL
 
 RESPONSES_URL = "https://api.openai.com/v1/responses"
-DEFAULT_MODEL = "gpt-6-luna"
+DEFAULT_MODEL = HOUSE_LLM_MODEL
 BATCH_SIZE = 20
 SNIPPETS_PER_CANDIDATE = 3
 SNIPPET_MARGIN = 140

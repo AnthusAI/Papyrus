@@ -12,9 +12,17 @@
     "cleanup"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d86abe47-93f0-4d9c-829a-d48d5ce5ee37",
+      "author": "unknown",
+      "text": "Python side done on 2026-12-26: every module takes the language, speech and embedding model names and the embedding price from papyrus_content/model_defaults.py, and model_defaults_test.py fails when another module assigns a model name to a constant. The knowledge query package keeps one name of its own in services.py because its function ships without papyrus_content; the same test holds the two equal. Still open: the TypeScript, Rust, CloudFormation and procedure files; the two price tables beside data/model_prices.json (ideas/synthesis.py PRICES and relevance_recording.py KNOWN_PRICES); and the suggestion classifier id, which is built from the default name and does not follow PAPYRUS_EMBEDDING_MODEL.",
+      "created_at": "2026-12-26T18:30:15.846402Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-26T15:59:40.066793Z",
-  "updated_at": "2026-12-26T15:59:40.067861Z",
+  "updated_at": "2026-12-26T18:30:15.856821Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -21,10 +21,11 @@ import urllib.request
 from typing import Any, Callable, NamedTuple
 
 from .monitoring_vectors import EMBEDDING_USD_PER_MILLION_TOKENS
+from .model_defaults import DEFAULT_EMBEDDING_MODEL
 
 MAX_CHARACTERS = 2400
 KEY_PARAMETER_ENV = "PAPYRUS_OPENAI_KEY_PARAMETER"
-DEFAULT_MODEL = "text-embedding-3-small"
+DEFAULT_MODEL = DEFAULT_EMBEDDING_MODEL
 TIMEOUT_SECONDS = 20
 
 

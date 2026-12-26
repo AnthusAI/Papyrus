@@ -20,7 +20,7 @@ from papyrus_content.tenant_knowledge_keys import REFERENCE_LINK_FEED_KEY, globa
 
 from .concept_kinds import is_concept
 from .engine import _chunk_text, _clean_text, object_title
-from .services import GraphQLKnowledgeGraphProvider, KnowledgeQueryServices
+from .services import DEFAULT_EMBEDDING_MODEL, GraphQLKnowledgeGraphProvider, KnowledgeQueryServices
 
 SUMMARY_RELATION_RE = re.compile(r"^reference_summary_(\d+)_tokens$")
 
@@ -2051,7 +2051,7 @@ def _embed_request(texts: list[str]) -> list[list[float]]:
     if not api_key:
         raise RuntimeError("OPENAI_API_KEY is required to embed vectors")
     body = json.dumps({
-        "model": os.environ.get("PAPYRUS_EMBEDDING_MODEL", "text-embedding-3-small"),
+        "model": os.environ.get("PAPYRUS_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL),
         "input": texts,
     }).encode("utf-8")
     request = urllib.request.Request(
