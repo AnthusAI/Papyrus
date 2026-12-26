@@ -31,15 +31,14 @@ what limits.
 
 ### When the router cannot find or read the record
 
-The router starts exactly as it did before slice 2. This is a deliberate rule, so that a missing, unreadable or
-mismatched record can never stop Distinctive's TTAB analysis:
+A start the router cannot attribute to a record starts nothing, so a missing, unreadable or mismatched record is seen and never silently runs ungoverned:
 
 * There is no record for the trigger (no monitor automation with this monitor, publication and procedure), or the
-  record's trigger or fields cannot be read: the router starts. The request carries no timeout and no automation id,
-  and the trigger row is the same as before.
+  record's trigger or fields cannot be read: the item is recorded as deferred ("no automation record governs the trigger"), one flag per
+  monitor and publication names it (`papyrus procedures create-automation` adds the record), and the item starts by itself, once, as soon as a record governs.
 * The call to read the records fails (the router's role may not read them yet, a timeout, a network error): the
-  router starts, as above.
-* Counting the runs in flight fails: the router starts.
+  items wait the same way, with the flag about reading.
+* Counting the runs in flight fails: the router starts nothing.
 
 Two records for the same trigger: the one with the lowest id governs.
 
@@ -94,7 +93,7 @@ How a deferred item is retried:
   reads them (a permission, a timeout, a failure while counting the runs in flight), the item is recorded `deferred` with the reason "the site's automations
   could not be read", keeps its request, and the router raises one flag per site and monitor (`rr-router-automations-unreadable-<monitor>-<publication>-<day>`,
   raised by `router:<monitor>`). The same retry that starts items waiting for room starts these, each once, as soon as the records can be read; the flag is
-  withdrawn then. A trigger no record governs is not this case: it starts as before. Spec: `features_backend/agents/automation-limits-and-run-now.feature`.
+  withdrawn then. A trigger no record governs waits the same way, with its own flag ("has no automation record for a trigger"). Spec: `features_backend/agents/automation-limits-and-run-now.feature`.
 * Every retry builds the item's wake key from the row (the automation, or the procedure when none governed it; the
   Reference id; a new Reference), the form the first start used, and ignores any key stored on the row. A row deferred
   before wake keys existed therefore starts like any other, and a retry is the same wake as the first attempt, so it

@@ -56,6 +56,7 @@ from .automation_gate import (
     IN_FLIGHT,
     NEW_REFERENCE as AUTOMATION_NEW_REFERENCE,
     START_AS_BEFORE,
+    ungoverned_gate,
     STATUS_DEFERRED,
     unreadable_gate,
     Gate,
@@ -2846,8 +2847,8 @@ class Router:
         self.store.put_any(self.monitor_id, record)
 
     def gate(self, publication: dict, trigger: dict) -> Gate:
-        """What the site's Automation record for this trigger decides. A trigger no Automation record governs starts as before; records that cannot be
-        read, after a few short tries, start nothing: the item waits as a deferred one and one flag says so."""
+        """What the site's Automation record for this trigger decides. A trigger no Automation record governs, and records that cannot be read after a few
+        short tries, start nothing: the item waits as a deferred one and one flag says so."""
         publication_id = publication["publicationId"]
         try:
             if publication_id not in self._automation_rows:   # one read per publication per sweep, and only when a start is due
@@ -2858,7 +2859,7 @@ class Router:
             automation = matching_automation(rows, monitor_id=self.monitor_id, publication_id=publication_id,
                                              procedure_key=trigger["procedureKey"])
             if automation is None:
-                return START_AS_BEFORE
+                return ungoverned_gate(self.monitor_id, publication_id, trigger["procedureKey"])
             started_rows = self.store.query_prefix(self.monitor_id, trigger_prefix(publication_id, trigger["procedureKey"])) \
                 + self.store.query_prefix(self.monitor_id, manual_prefix(automation["id"]))
             return decide(automation, started_rows, now=self.now)
@@ -2890,9 +2891,14 @@ class Router:
         try:
             review_requests.raise_review(
                 self.client(publication), subject={"type": "automation_run", "id": self.unreadable_subject_id(publication)},
-                mode="flag", raised_by=f"router:{self.monitor_id}", request_id=self.unreadable_flag_id(publication),
-                reason=f"The router for monitor {self.monitor_id} cannot read the site's automations for {publication['publicationId']}, so new items wait and nothing starts. {gate.reason}"[:1000],
-                ask="Check that the router may read the site's Automation records. The waiting items start by themselves once it can.")
+                mode="flag", raised_by=f"router:{self.monitor_id}",
+                request_id=self.unreadable_flag_id(publication) if not gate.ungoverned else self.unreadable_flag_id(publication)[:100] + "-ungoverned",
+                reason=(f"The router for monitor {self.monitor_id} has no automation record for a trigger of {publication['publicationId']}, so new items wait and nothing starts. {gate.reason}"
+                        if gate.ungoverned else
+                        f"The router for monitor {self.monitor_id} cannot read the site's automations for {publication['publicationId']}, so new items wait and nothing starts. {gate.reason}")[:1000],
+                ask=("Add the automation record for this trigger (papyrus procedures create-automation). The waiting items start by themselves once it exists."
+                     if gate.ungoverned else
+                     "Check that the router may read the site's Automation records. The waiting items start by themselves once it can."))
             self.counts["procedureUnreadableFlagged"] += 1
         except Exception:
             self.counts["procedureUnreadableFlagFailed"] += 1
@@ -2945,7 +2951,7 @@ class Router:
                     # Recorded, not started. A skipped item stays skipped. A deferred item (at its concurrency limit)
                     # keeps its resolved request on the row, and `retry_deferred` starts it on a later run.
                     reason = gate.reason if gate.action == "skip" else f"deferred: {gate.reason}"
-                    if gate.unreadable:
+                    if gate.unreadable or gate.ungoverned:
                         self.flag_unreadable_automations(publication, gate)
                     if self.store.put_new(self.monitor_id, {**record, "status": gate.status, "reason": reason,
                                                             "automationId": gate.automation_id, "request": request}):
@@ -3008,7 +3014,7 @@ class Router:
                             return
                         gate = self.gate(publication, trigger)
                         if gate.action == "defer":
-                            if gate.unreadable:
+                            if gate.unreadable or gate.ungoverned:
                                 self.flag_unreadable_automations(publication, gate)
                             break   # still full, or the records still cannot be read: the rest wait too
                         self.clear_unreadable_flag(publication)
