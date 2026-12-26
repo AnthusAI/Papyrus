@@ -1153,9 +1153,7 @@ Resources:
                 Action:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
-                Resource:
-                  - !Sub "${RouterLogGroup.Arn}:*"
-                  - !Sub "${PrimeRubricLogGroup.Arn}:*"
+                Resource: !Sub "${RouterLogGroup.Arn}:*"
               - Sid: FailedInvocations
                 Effect: Allow
                 Action: sqs:SendMessage
@@ -1326,6 +1324,23 @@ Resources:
           PAPYRUS_RUNS_DIR: /tmp/.papyrus-runs
           PAPYRUS_GRAPHQL_AUTH: iam
           ENRICHMENT_OPENAI_KEY_PARAMETER: !If [HasEnrichmentKey, !Ref EnrichmentOpenAiKeyParameter, !Ref AWS::NoValue]
+
+  PrimeRubricLogWritePolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: >-
+        The rubric preview function runs as the router's role and writes its own log group. This is a managed policy
+        because the role's inline policies are near IAM's size limit.
+      Roles: [!Ref RouterRole]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: PrimeRubricLogs
+            Effect: Allow
+            Action:
+              - logs:CreateLogStream
+              - logs:PutLogEvents
+            Resource: !Sub "${PrimeRubricLogGroup.Arn}:*"
 
   RouterEnrichmentStoragePolicy:
     Type: AWS::IAM::ManagedPolicy
