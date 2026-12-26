@@ -20,7 +20,6 @@ class IndexOnlySite(FakeSite):
     def list_records(self, model: str, **_):
         raise AssertionError(f"a whole-table read of {model}")
 
-    safe_list_records = list_records
 
     def list_semantic_relations_by_object_state(self, state: str) -> list[dict]:
         return [row for row in self.relations if row.get("objectState") == state]

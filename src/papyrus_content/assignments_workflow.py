@@ -2358,7 +2358,7 @@ def backfill_section_indexes(client: PapyrusGraphQLAuthoringClient, options: dic
     target_section = normalize_string(options.get("section"))
     valid_sections = {
         key
-        for section in client.safe_list_records("NewsroomSection")
+        for section in client.list_records("NewsroomSection")
         if section.get("enabled") is not False and section.get("enabledStatus") != "disabled"
         for key in (normalize_string(section.get("id")), normalize_string(section.get("sectionKey")))
         if key

@@ -18,18 +18,18 @@ REPORTING_EDITION_ASSIGNMENT_TYPE = "reporting.candidate"
 
 def load_edition_planning_state(client: PapyrusGraphQLAuthoringClient) -> dict[str, Any]:
     return {
-        "editions": client.safe_list_records("Edition"),
-        "publishedEditions": client.safe_list_records("PublishedEdition"),
-        "editionItems": client.safe_list_records("EditionItem"),
-        "editionSlots": client.safe_list_records("EditionSlot"),
-        "categorySets": client.safe_list_records("CategorySet"),
-        "categories": client.safe_list_records("Category"),
-        "references": client.safe_list_records("Reference"),
-        "semanticRelations": client.safe_list_records("SemanticRelation"),
-        "semanticNodes": client.safe_list_records("SemanticNode"),
-        "assignments": client.safe_list_records("Assignment"),
-        "assignmentEvents": client.safe_list_records("AssignmentEvent"),
-        "newsroomSections": client.safe_list_records("NewsroomSection"),
+        "editions": client.list_records("Edition"),
+        "publishedEditions": client.list_records("PublishedEdition"),
+        "editionItems": client.list_records("EditionItem"),
+        "editionSlots": client.list_records("EditionSlot"),
+        "categorySets": client.list_records("CategorySet"),
+        "categories": client.list_records("Category"),
+        "references": client.list_records("Reference"),
+        "semanticRelations": client.list_records("SemanticRelation"),
+        "semanticNodes": client.list_records("SemanticNode"),
+        "assignments": client.list_records("Assignment"),
+        "assignmentEvents": client.list_records("AssignmentEvent"),
+        "newsroomSections": client.list_records("NewsroomSection"),
     }
 
 

@@ -18,8 +18,7 @@ Feature: A story has exactly one row in the stage head index
   lineage's head with the same rule `stories show` uses, writes only rows that differ, keeps each row's own `updatedAt`, never touches a
   superseded row, and is a dry run unless given `--apply`. Run again it changes nothing, so its dry run is also the health check.
 
-  The CLI serves sites on different versions from one install. A site whose data API has no `headStageKey` yet is written without it,
-  and the CLI says so once.
+  Every site has the head stage index, so a story row is always written with its key and the CLI never asks a site which fields it has.
 
   Background:
     Given an empty newsroom backend
@@ -83,12 +82,11 @@ Feature: A story has exactly one row in the stage head index
     Then the row it sends carries the head stage key "machines-on-machines#reporting"
     And the row keeps its plain stage "reporting"
 
-  Scenario: A site whose data API has no head stage key yet is written without it, and the CLI says so once
-    Given an authoring client on a site whose data API has no head stage key
+  Scenario: A story row is written with its head stage key and the site is never asked which fields it has
+    Given an authoring client on a site with no tenant
     When the client writes two story rows that carry head stage keys
-    Then neither row it sends names the head stage key
-    And the CLI said once that the site has no head stage key yet
-    And it asked the site for the Item fields only once
+    Then both rows it sends name the head stage key
+    And it never asked the site which fields a Story has
 
   Scenario: The backfill dry run lists what it would change and writes nothing
     Given a site with stories written before the head stage key existed:
@@ -130,14 +128,3 @@ Feature: A story has exactly one row in the stage head index
     When an operator runs the head-index backfill with --apply at 5 writes a second
     Then it reports 1 stories, 1 heads to set, 0 keys to remove and 0 already right
     And the head row of "Rivers" carries the head stage key "reporting"
-
-  Scenario: The backfill against a site whose data API has no head stage key yet
-    Given a site with stories written before the head stage key existed:
-      | story   | versions | stage       |
-      | Rivers  | 2        | reporting |
-    And the site's data API has no head stage key yet
-    When an operator runs the head-index backfill without --apply
-    Then it reports 1 stories, 1 heads to set, 0 keys to remove and 0 already right
-    And it says the site's data API needs the deploy that adds the head stage index first
-    When an operator runs the head-index backfill with --apply at 5 writes a second
-    Then the backfill refused to write and wrote nothing

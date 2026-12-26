@@ -35,7 +35,6 @@ INDEX_MODELS = {
     "itemsByParent": "Item",
     "itemsByStage": "Item",
     "itemsByHeadStage": "Item",
-    "itemHeadFieldsByStage": "Item",
     "itemHeadFieldsWithKeyByStage": "Item",
     "itemsByLanguageGroup": "Item",
     "localizationRequestsByState": "LocalizationRequest",

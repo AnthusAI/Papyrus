@@ -29,9 +29,6 @@ class Client(fake_client.FakeAuthoringClient):
     tenant_id = None
     endpoint = "https://example.test/graphql"
 
-    def safe_list_records(self, model_name):
-        return self.list_records(model_name)
-
     def get_records_by_id(self, model_name, record_ids):
         return {record_id: self.tables[model_name][record_id] for record_id in record_ids if record_id in self.tables.get(model_name, {})}
 

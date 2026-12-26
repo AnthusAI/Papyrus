@@ -129,10 +129,10 @@ def build_edition_purge_plan(
     purge_all: bool,
     edition_selector: str | None,
 ) -> dict:
-    editions = client.safe_list_records("Edition")
-    published_editions = client.safe_list_records("PublishedEdition")
-    edition_items = client.safe_list_records("EditionItem")
-    published_edition_items = client.safe_list_records("PublishedEditionItem")
+    editions = client.list_records("Edition")
+    published_editions = client.list_records("PublishedEdition")
+    edition_items = client.list_records("EditionItem")
+    published_edition_items = client.list_records("PublishedEditionItem")
     target_lineages = _resolve_edition_purge_lineages(
         editions=editions,
         published_editions=published_editions,
@@ -188,8 +188,8 @@ def build_edition_purge_plan(
         if row.get("id") in target_published_edition_item_ids
     }
     item_lineages = {lineage for lineage in item_lineages if lineage}
-    items = client.safe_list_records("Item")
-    published_items = client.safe_list_records("PublishedItem")
+    items = client.list_records("Item")
+    published_items = client.list_records("PublishedItem")
     ids["Item"] = {
         row["id"]
         for row in items

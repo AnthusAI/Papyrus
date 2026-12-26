@@ -27,7 +27,6 @@ class IndexOnlySite(FakeSite):
     def list_records(self, model: str, **_):
         raise AssertionError(f"a whole-table read of {model}")
 
-    safe_list_records = list_records
 
 
 def slug(name: str) -> str:

@@ -54,7 +54,6 @@ Feature: A Story keeps its star rating through every new version, and the rating
     When an editor saves a new version of the Story
     Then the new version has no stars
 
-  Scenario: A site on an older schema is read without the star fields
+  Scenario: A Story is always read with its three star fields
     Given the Story fields the authoring client asks for
     Then they include the three star fields
-    And a site without them is read without those fields

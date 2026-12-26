@@ -33,7 +33,7 @@ class Records:
 
     def get_record(self, kind, key): return copy.deepcopy(self.records.get(kind, {}).get(key))
 
-    def safe_list_records(self, kind): return copy.deepcopy(list(self.records.get(kind, {}).values()))
+    def list_records(self, kind): return copy.deepcopy(list(self.records.get(kind, {}).values()))
 
 
 class EditorialContextTests(unittest.TestCase):

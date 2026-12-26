@@ -22,7 +22,7 @@ from papyrus_content import console_links, env, site_document, story_commands  #
 from papyrus_content.console_links import ConsoleLink  # noqa: E402
 
 class SiteClient(FakeAuthoringClient):
-    def safe_list_records(self, model_name):
+    def list_records(self, model_name):
         return list(self.tables.get(model_name, {}).values())
 
 

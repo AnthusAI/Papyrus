@@ -62,7 +62,6 @@ def site():
     # co-occurrence: privacy and voice are together on s1 and ref-2 (two carriers)
     rows.append(relation("co1", "reference", "ref-2", "semanticNode", "voice", "tagged_with"))
     client = FakeAuthoringClient({"Item": items, "PublishedItem": published, "SemanticNode": nodes, "Reference": references, "SemanticRelation": rows})
-    client.safe_list_records = client.list_records
     return client
 
 
