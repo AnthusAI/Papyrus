@@ -4,6 +4,9 @@ The wake is a request to run what the record says and is trusted for nothing els
 role and the input are checked again against this runner's own registry. The record is then claimed with a condition, so one message delivered twice runs once, and money is set
 aside before anything paid runs. A job never waits for the next budget cycle: it ends and says why.
 
+A kind whose work is the site's knowledge pipeline (``pipeline.py``) is only started here. Its run is then ``running``, its money stays set aside, and a follow-up timer sends the same
+wake again every half hour. Each time the runner asks whether the pipeline has ended, and when it has, closes the run and counts what the pipeline recorded that it cost.
+
 A message this cannot act on raises, so the queue delivers it once more and then keeps it in the dead-letter queue.
 """
 from __future__ import annotations
@@ -18,17 +21,21 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from .. import automation_gate, job_kinds, run_bodies, run_outcomes, run_settle
+from .. import automation_gate, follow_up_timers, job_kinds, run_bodies, run_outcomes, run_settle
 from ..agent_policy import PolicyNotLocated, PolicyUnreadable
 from ..agent_policy.run_gate import JobGate
 from ..cloud_procedures import normalize_graphql_json_value, update_cloud_procedure_run_record
 from ..door_ops.door import AGENT, PERSON, UNDECLARED, DoorCaller, DoorRefusal, person_and_agent
 from ..newsroom_hold import hold_message, is_hold_refusal
 from ..spend_brake import SpendBrake
-from . import KNOWLEDGE_PIPELINE, JobKind, records
+from . import KNOWLEDGE_PIPELINE, JobKind, pipeline, records
+from .meter import COST_CAP
+from .pipeline import HANDED_OVER, QUEUE_ARN, STOPPED_FOR
 
 UNKNOWN_KIND, JOB_REFUSED, NEWSROOM_ON_HOLD = "unknown_kind", "job_refused", "newsroom_on_hold"
-HANDED_OVER = "handedOver"
+PIPELINE_FAILED, SETTLEMENT = "pipeline_failed", "settlement"
+FOLLOW_UP_RECORD_KIND = "job"
+FOLLOW_UP_FIELDS = ("wakeKey", "publicationId", "procedureKey", "trigger", "job")
 JOB_FIELDS = {"kind", "version", "runId", "input", "facts", "startedBy"}
 NEWSROOM_HOLD_QUERY = "query JobNewsroomHold { newsroomHold }"
 FIND_ATTEMPTS, FIND_PAUSE_SECONDS = 5, 2.0
@@ -47,6 +54,8 @@ class JobServices:
     execute: Callable[[JobKind, dict[str, Any], float], dict[str, Any]]
     now: Callable[[], str]
     pause: Callable[[float], None] = time.sleep
+    queue_arn: str | None = None
+    timers: Any = None
 
 
 def job_of(request: Mapping[str, Any]) -> dict[str, Any]:
@@ -133,9 +142,9 @@ class JobRun:
     def run(self) -> dict[str, Any]:
         row = recorded_run(self.client, self.request, self.job, self.services.pause)
         interrupted = row.get("runStatus") == records.STARTED and not row.get("outcome") and self.receive_count >= run_settle.SETTLING_RECEIPT
-        if row.get("runStatus") != records.QUEUED and not interrupted:
-            return self.already_dealt_with(row)
         kind = job_kinds.discovered_kinds().get(self.job["kind"])
+        if row.get("runStatus") != records.QUEUED and not interrupted:
+            return self.follow_the_pipeline(kind, row) if kind and kind.host == KNOWLEDGE_PIPELINE else self.already_dealt_with(row)
         if kind is None or kind.version != self.job["version"]:
             if interrupted:
                 return self.record_unknown(row)
@@ -152,11 +161,13 @@ class JobRun:
             if interrupted:
                 raise JobNotRunnable("the newsroom is on hold, so the interrupted run could not be settled")
             return self.close_queued(records.COMPLETED, "nothing", NEWSROOM_ON_HOLD, f"{hold_message()} The job was not run; start it again after the hold.")
+        if interrupted and self.pipeline_has_the_run(kind):
+            return self.leave_it_to_the_pipeline()
         if interrupted and not kind.safe_to_repeat:
             return self.record_unknown(row)
         started_at = self.services.now()
         if interrupted:
-            if kind.paid:
+            if kind.paid and kind.host != KNOWLEDGE_PIPELINE:
                 self.services.brake.charge_unfinished(self.request, self.run_id)
         elif not self.client.update_record_if(records.RUN_MODEL, {"id": self.run_id, "runStatus": records.STARTED, "startedAt": started_at}, {"runStatus": {"eq": records.QUEUED}}):
             return self.already_dealt_with(records.read_run(self.client, self.run_id) or row)
@@ -178,11 +189,11 @@ class JobRun:
             return self.finish(records.COMPLETED, "nothing", decision.reason_code, f"{decision.reason} Nothing was run.", skipped=True, **begun)
         stop = self.services.brake.stop_for(self.request, decision, estimate_usd=kind.estimate_usd)
         if stop is None and kind.paid:
-            held_until = records.time_of(started_at) + timedelta(seconds=kind.longest_seconds) if kind.longest_seconds else None
+            held_until = records.time_of(started_at) + timedelta(seconds=kind.longest_seconds) + pipeline.TIME_BETWEEN_LOOKS + pipeline.TIME_A_LOOK_MAY_BE_LATE if kind.longest_seconds else None
             stop = self.services.brake.reserve(self.request, decision, self.run_id, estimate_usd=kind.estimate_usd, held_until=held_until)
         if stop is not None:
             return self.finish(records.COMPLETED, "nothing", stop.reason_code, f"{stop.summary or stop.reason} Nothing was run, and the job does not start by itself later.", skipped=True, **begun)
-        site = {name: self.request.get(name) for name in SITE_FIELDS}
+        site = {**{name: self.request.get(name) for name in SITE_FIELDS}, QUEUE_ARN: self.services.queue_arn}
         job = {"kind": kind.key, "version": kind.version, "runId": self.run_id, "input": checked, "facts": self.job["facts"], "site": site}
         outcome = self.services.execute(kind, job, self.seconds_available)
         return self.record_outcome(kind, decision, outcome, begun)
@@ -191,9 +202,9 @@ class JobRun:
         from ..procedure_runner import spend_of, summarize_output, usage_record
 
         output, stopped = outcome.get("output"), outcome.get("stopped")
-        if kind.host == KNOWLEDGE_PIPELINE and outcome.get("success") and isinstance(output, dict) and output.get(HANDED_OVER) is True:
-            self.client.update_record_if(records.RUN_MODEL, {"id": self.run_id, "runStatus": records.RUNNING}, {"runStatus": {"eq": records.STARTED}})
-            return self.result(runStatus=records.RUNNING, outcome=None, outcomeReason=None, handedOver=True)
+        handed_over = kind.host == KNOWLEDGE_PIPELINE and outcome.get("success") and isinstance(output, dict) and output.get(HANDED_OVER) is True
+        if handed_over or (not outcome.get("success") and not stopped and self.pipeline_has_the_run(kind)):
+            return self.leave_it_to_the_pipeline()
         usage, cost_usd = usage_record(outcome)
         if stopped:
             status, ended_as, reason, words = stopped["status"], stopped["outcome"], stopped["reason"], str(outcome.get("error"))
@@ -203,6 +214,69 @@ class JobRun:
             words = str(ended["error"]) if status == records.FAILED else summarize_output(output, outcome.get("seconds", 0))
         return self.finish(status, ended_as, reason, words, output=output, error={"message": words, "logTail": outcome.get("logTail")} if status == records.FAILED else None,
                            usage=usage, cost_usd=cost_usd, spend=spend_of(self.request, decision, usage, cost_usd), usageReported=outcome.get("usageReported", True), **begun)
+
+    def pipeline_has_the_run(self, kind: JobKind) -> bool:
+        """Whether the pipeline took the run although the attempt that started it did not live to say so. When that cannot be asked the run counts as not started: starting it
+        again starts nothing twice, and the pipeline does no work for a run that is closed."""
+        if kind.host != KNOWLEDGE_PIPELINE:
+            return False
+        try:
+            return pipeline.KnowledgePipeline.of_queue(self.services.queue_arn).check_execution(self.run_id) is not None
+        except Exception as error:
+            print(json.dumps({"pipelineNotRead": self.run_id, "error": type(error).__name__}))
+            return False
+
+    def leave_it_to_the_pipeline(self) -> dict[str, Any]:
+        self.client.update_record_if(records.RUN_MODEL, {"id": self.run_id, "runStatus": records.RUNNING}, {"runStatus": {"eq": records.STARTED}})
+        return self.look_again_later()
+
+    def look_again_later(self) -> dict[str, Any]:
+        """Each look has a timer entry of its own: the scheduler deletes an entry after it fires, and could delete one that was moved while it fired."""
+        due_at = (records.time_of(self.services.now()) + pipeline.TIME_BETWEEN_LOOKS).strftime(follow_up_timers.TIME_FORMAT)
+        wake = {name: self.request[name] for name in FOLLOW_UP_FIELDS}
+        self.services.timers.wake_again_at(FOLLOW_UP_RECORD_KIND, f"{self.run_id}@{due_at}", wake, due_at=due_at)
+        return self.result(runStatus=records.RUNNING, outcome=None, outcomeReason=None, handedOver=True, nextLookAt=due_at)
+
+    def follow_the_pipeline(self, kind: JobKind, row: Mapping[str, Any]) -> dict[str, Any]:
+        """What a timer's wake does. A run that is already closed only has its money settled, which whoever closed it may not have been able to do."""
+        if row.get("runStatus") != records.RUNNING:
+            expired = row.get("outcomeReason") == run_settle.EXPIRED
+            return {**self.already_dealt_with(row), **({SETTLEMENT: self.settlement(charge=expired)} if records.is_finished(row) else {})}
+        started_at = records.time_of(row.get("startedAt") or row["requestedAt"])
+        time_taken = records.time_of(self.services.now()) - started_at
+        try:
+            if newsroom_is_held(self.client):
+                return self.look_again_later()
+            status = pipeline.KnowledgePipeline.of_queue(self.services.queue_arn).check_execution(self.run_id)
+        except Exception as error:
+            print(json.dumps({"pipelineNotRead": self.run_id, "error": type(error).__name__}))
+            status = pipeline.RUNNING
+        if status == pipeline.SUCCEEDED or status in pipeline.ENDED_BADLY:
+            return self.close_ended(row, status)
+        if time_taken > timedelta(seconds=kind.longest_seconds):
+            return self.close_followed(row, records.FAILED, "unknown", run_settle.EXPIRED, "The knowledge run recorded no end within its time limit, so its run is closed. What it wrote is unchecked.", charge=True)
+        if status is None and time_taken > pipeline.TIME_A_LOOK_MAY_BE_LATE:
+            return self.close_followed(row, records.FAILED, "unknown", run_settle.INTERRUPTED, "The knowledge run was handed over and cannot be found, so what came of it is not known.")
+        return self.look_again_later()
+
+    def close_ended(self, row: Mapping[str, Any], status: str) -> dict[str, Any]:
+        recorded = normalize_graphql_json_value((self.client.get_record_with_fields(records.RUN_MODEL, self.run_id, "usage costUsd") or {}).get("usage"))
+        stopped_for = recorded.get(STOPPED_FOR) if isinstance(recorded, dict) else None
+        if status != pipeline.SUCCEEDED:
+            return self.close_followed(row, records.FAILED, "failed", PIPELINE_FAILED, f"The knowledge run ended as {status}. knowledge runs list shows the stage it stopped at.")
+        if stopped_for == records.CANCELED:
+            return self.close_followed(row, records.COMPLETED, "nothing", records.CANCELED, row.get("resultSummary") or "Canceled while it was working.")
+        if stopped_for == COST_CAP:
+            return self.close_followed(row, records.FAILED, "failed", COST_CAP, "The knowledge run stopped part-way because it reached its cost limit. What it finished before that is kept.")
+        return self.close_followed(row, records.COMPLETED, "acted", None, "The knowledge run finished every stage.")
+
+    def close_followed(self, row: Mapping[str, Any], status: str, outcome: str, reason: str | None, summary: str, *, charge: bool = False) -> dict[str, Any]:
+        closed = self.finish(status, outcome, reason, summary, started_at=row.get("startedAt"), attempt=row.get("attempt") or 1)
+        return {**closed, SETTLEMENT: self.settlement(charge=charge)}
+
+    def settlement(self, *, charge: bool) -> dict[str, Any]:
+        """How the money set aside for a followed run is settled: charged whole, or replaced by the cost the pipeline recorded and charged whole when it recorded none."""
+        return {"runId": self.run_id, **({"usageReported": False} if charge else {"settled": True})}
 
 
 def execute_in_child(kind: JobKind, job: dict[str, Any], seconds_available: float, *, environment: dict[str, str], workroot: Path | None = None) -> dict[str, Any]:
@@ -239,7 +313,11 @@ def run_job(request: dict[str, Any], event: Any, context: Any, table: Any) -> di
             environment.pop("OPENAI_API_KEY", None)
         return execute_in_child(kind, job_file, seconds_available, environment=environment, workroot=Path("/tmp"))
 
-    services = JobServices(client, SpendBrake(table), lambda asked: procedure_runner.policy_for(asked, client, lambda: boto3.client("s3")), execute, procedure_runner.utc_now)
+    queue_arn = event["Records"][0]["eventSourceARN"]
+    home = pipeline.KnowledgePipeline.of_queue(queue_arn)
+    timers = follow_up_timers.FollowUpTimers.for_site(home.site, account=home.account, region=home.region, partition=home.partition)
+    services = JobServices(client, SpendBrake(table), lambda asked: procedure_runner.policy_for(asked, client, lambda: boto3.client("s3")), execute, procedure_runner.utc_now, queue_arn=queue_arn,
+                           timers=timers)
     receive_count = agent_wakes.receive_count(event)
     seconds_available = context.get_remaining_time_in_millis() / 1000 if hasattr(context, "get_remaining_time_in_millis") else automation_gate.MAX_TIMEOUT_SECONDS
     result = JobRun(site_request, services, receive_count=receive_count, seconds_available=seconds_available).run()
@@ -251,6 +329,9 @@ def run_job(request: dict[str, Any], event: Any, context: Any, table: Any) -> di
 def settle_money(table: Any, request: dict[str, Any], result: dict[str, Any], *, receive_count: int, client: Any) -> None:
     from ..procedure_runner import record_spend, settle_reservation
 
+    if SETTLEMENT in result:
+        settle_reservation(table, request, result[SETTLEMENT], receive_count=receive_count, client=client)
+        return
     if result.get("handedOver") or result.get("runStatus") == records.RUNNING:
         return
     if not result.get("duplicate"):
