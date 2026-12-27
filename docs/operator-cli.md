@@ -506,7 +506,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories schedule <id> --version-id VALUE --at VALUE` | Schedule a Story to publish at a time. | editorial | MCP and CLI |
 | `papyrus stories clear-schedule <id>` | Remove a Story's schedule. | editorial | MCP and CLI |
 | `papyrus stories check-lenses <id> [--lens people|agents|search|social] [--no-network]` | Check a Story's audience lenses. | editorial | MCP and CLI |
-| `papyrus stories import-translation <id> --language VALUE --body TEXT --written-by VALUE --reason VALUE [--front-matter VALUE] [--drafting-by-ai] [--dry-run]` | Attach finished copy as a published Story's translation. | editorial | MCP and CLI |
+| `papyrus stories import-translation <id> --language VALUE --body TEXT --written-by VALUE --reason VALUE [--front-matter VALUE] [--drafting-by-ai] [--dry-run] [--include-text]` | Attach finished copy as a published Story's translation. | editorial | MCP and CLI |
 | `papyrus stories request-publish <id> --version-id VALUE` | Request publication; it publishes where no approval is needed. | editorial | MCP and CLI |
 | `papyrus stories publish <id> --version-id VALUE [--public-correction VALUE] [--public-evidence-url VALUE] [--public-evidence-label VALUE]` | Publish a Story’s current version under the site’s approval rules. | editorial | MCP and CLI |
 | `papyrus stories history suppress <id> --correction-id VALUE [--asset-sha256 VALUE]` | Withhold all snapshots preceding a dated correction. | editorial | MCP and CLI |
