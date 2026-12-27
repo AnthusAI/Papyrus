@@ -48,6 +48,11 @@ def step_site_holds_an_untenanted_row(context):
     context.stored_row = stored_story_row(None)
 
 
+@given("the site holds no row for the Story")
+def step_site_holds_no_row(context):
+    context.stored_row = None
+
+
 @given("an authoring client that names no tenant")
 def step_client_without_a_tenant(context):
     context.site = SiteHoldingOneStoryRow(tenant_id=None, stored_row=getattr(context, "stored_row", None))

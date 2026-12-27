@@ -25,6 +25,12 @@ Feature: A client that names no tenant cannot write a bare index key on a tenant
     Then the write is refused because the row belongs to the tenant "mom" and the client names none
     And no change was sent to the site
 
+  Scenario: A new Story filed through a client with no tenant is still saved
+    Given the site holds no row for the Story
+    And an authoring client that names no tenant
+    When the client saves the Story in place with a head stage key
+    Then the change sent to the site carries the head stage key "reporting"
+
   Scenario: A site with no tenant still writes the bare key
     Given the site holds a Story row that carries no tenant
     And an authoring client that names no tenant
