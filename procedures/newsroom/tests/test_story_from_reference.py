@@ -6,7 +6,6 @@ import json
 
 import pytest
 
-from papyrus_content import cli as cli_module
 from papyrus_content import items_commands
 from papyrus_content.story_from_reference import (
     COPIED_RUN_WORDS,
@@ -20,7 +19,6 @@ from papyrus_content.story_from_reference import (
 )
 from papyrus_content.story_reporting import stories_based_on_reference, link_reference_to_story, story_references
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient
-from papyrus_content.content_item_lifecycle import without_sub_tasks
 
 NOW = "2026-10-29T12:00:00Z"
 ARTICLE_URL = "https://blog.example.com/clef-decision-models"

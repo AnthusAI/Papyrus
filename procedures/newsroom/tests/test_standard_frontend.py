@@ -6,7 +6,6 @@ import json
 import os
 import re
 from html.parser import HTMLParser
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -15,7 +14,7 @@ from papyrus_content.projection.projector import MarkusSiteProjector, read_stati
 from papyrus_content.projection.standard.config import standard_settings_from_mapping
 from papyrus_content.projection.standard.entries import entry_for_summary
 from papyrus_content.projection.standard.environment import resolve_environment
-from papyrus_content.projection.standard.feeds import atom_bytes, rss_bytes
+from papyrus_content.projection.standard.feeds import rss_bytes
 from papyrus_content.projection.standard.head import HeadBuilder, PageHead, json_ld_script
 from papyrus_content.projection.standard.hooks import load_hooks
 from papyrus_content.projection.standard.projector import StandardMarkusProjector

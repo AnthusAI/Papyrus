@@ -21,10 +21,10 @@ import copy
 import re
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Mapping
+from typing import Mapping
 
 from . import monitor_types
-from .monitor_roster import ROSTER_PK, Roster
+from .monitor_roster import Roster
 from .monitoring import SOURCE_TYPES
 
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")

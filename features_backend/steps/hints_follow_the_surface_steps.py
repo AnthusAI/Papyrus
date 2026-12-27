@@ -11,7 +11,7 @@ from features_backend.fixtures.design_system_index import DesignSystemIndex
 from features_backend.fixtures.tool_session import call_tool
 from papyrus_content import command_runner, grammar_cli
 from papyrus_content.hints import Entry
-from papyrus_content.hints.checks import guidance_features, table_problems
+from papyrus_content.hints.checks import guidance_features
 from papyrus_content.hosted_commands import hosted_commands
 
 

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
 
 from .env import PAPYRUS_ROOT
 from .graphql_authoring import create_authoring_client

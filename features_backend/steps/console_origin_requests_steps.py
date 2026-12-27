@@ -1,7 +1,7 @@
 from pathlib import Path
 import subprocess
 
-from behave import given, then, when
+from behave import then, when
 
 ROOT = Path(__file__).resolve().parents[2]
 

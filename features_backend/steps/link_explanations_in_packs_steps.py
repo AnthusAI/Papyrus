@@ -17,7 +17,7 @@ import test_idea_context_packs as support  # noqa: E402
 import test_idea_pack_stories as pack_support  # noqa: E402
 import test_idea_signal_inputs as inputs_support  # noqa: E402
 from papyrus_content.ideas.context_packs import PackLookups, build_packs  # noqa: E402
-from papyrus_content.ideas.signal_inputs import ConceptLink, ReferenceEdge, load_signal_inputs  # noqa: E402
+from papyrus_content.ideas.signal_inputs import ConceptLink, load_signal_inputs  # noqa: E402
 from procedures.newsroom.tests.ideas_fixtures import NOW  # noqa: E402
 
 

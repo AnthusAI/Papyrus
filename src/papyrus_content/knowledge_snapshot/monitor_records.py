@@ -21,7 +21,7 @@ the dating, the counts and the entities of one run agree and no later stage scan
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path

@@ -29,7 +29,7 @@ from .auto_accept import DEFAULT_PRECISION
 from .monitoring_router import link_decider_is_person
 from .reference_vote import is_person_vote
 from .priming_export import compose_text, iso_day, machine_story_actor, row, scrubbed
-from .suggestion_calibration import FEED_INDEX, REFERENCE_KIND, calibrate_kind, decided_suggestions
+from .suggestion_calibration import FEED_INDEX, REFERENCE_KIND, calibrate_kind
 
 LINK_CLASSIFIER_ID = "reference-link-fit"
 LINK_LABELS = ("fits", "does-not-fit")

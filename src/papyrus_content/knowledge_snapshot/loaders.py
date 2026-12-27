@@ -32,7 +32,7 @@ from .model import (
     PublishedItem,
 )
 from .monitor_import import is_record_mention
-from .parallel import DEFAULT_WORKERS, map_with_clients
+from .parallel import map_with_clients
 from .publish_run import NODE_KIND, is_item_mention, is_reference_mention, json_object
 
 CURRENT = "current"

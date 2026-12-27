@@ -6,8 +6,6 @@ language_serving_steps.py. Everything runs on the in-memory fake backend; no mod
 
 from __future__ import annotations
 
-import html
-import json
 import re
 import sys
 from pathlib import Path
@@ -19,7 +17,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from features_backend.steps.translation_publishing_steps import ENGLISH, PERSON, SPANISH, _ld, _site, _text, _translation  # noqa: E402
+from features_backend.steps.translation_publishing_steps import PERSON, SPANISH, _ld, _site, _text  # noqa: E402
 from papyrus_content.projection.engine import project  # noqa: E402
 from papyrus_content.publishing import publish_item  # noqa: E402
 

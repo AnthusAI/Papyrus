@@ -17,7 +17,6 @@ from papyrus_content.projection.standard.projector import ASSET_DIRECTORY, Stand
 from papyrus_content.projection.writers import LocalDirectoryWriter
 from procedures.newsroom.tests import knowledge_fixtures as data
 from procedures.newsroom.tests.standard_frontend_content_support import DirectorySite, item, settings
-from procedures.newsroom.tests.standard_frontend_support import static_directory
 
 BAND = '::band{size="bare"}\n'
 KINDS = {"maker": "Maker", "tool": "Tool"}

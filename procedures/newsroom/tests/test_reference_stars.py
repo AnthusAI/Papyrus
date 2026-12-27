@@ -16,9 +16,9 @@ from papyrus_content.ideas import connections as rules, editor_signals, rated_ou
 from papyrus_content.ideas.context_packs import build_packs, drop_lowest_ranked, rank_packs  # noqa: E402
 from papyrus_content.ideas.item_signals import ordered_lineage_ids, ordered_queue, score_items  # noqa: E402
 from papyrus_content.ideas.monitor_stories import rank  # noqa: E402
-from papyrus_content.ideas.signal_inputs import EditorRating, PendingReference, load_signal_inputs  # noqa: E402
-from test_idea_context_packs import LOOKUPS, NOW, acceptance_votes, inputs, message, moment, vote  # noqa: E402
-from test_idea_more_than_summary import Model, editor_accepted, one_reference, run_stories  # noqa: E402
+from papyrus_content.ideas.signal_inputs import EditorRating, load_signal_inputs  # noqa: E402
+from test_idea_context_packs import LOOKUPS, NOW, acceptance_votes, inputs, moment, vote  # noqa: E402
+from test_idea_more_than_summary import Model, one_reference, run_stories  # noqa: E402
 from test_item_signals import background, candidate, lively_thread  # noqa: E402
 from test_monitor_stories import world  # noqa: E402,F401
 from test_idea_more_than_summary import iam_auth  # noqa: E402,F401

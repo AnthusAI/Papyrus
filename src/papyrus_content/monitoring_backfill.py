@@ -11,7 +11,7 @@ recreated. Dry-run is the default; `apply=True` is the only path that writes.
 from __future__ import annotations
 
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime
 import json
 import time
 from typing import Any, Callable

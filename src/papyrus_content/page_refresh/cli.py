@@ -13,8 +13,7 @@ import sys
 from typing import Any
 
 from ..options import normalize_string, parse_boolean_option, parse_options, resolve_mutation_apply
-from .operations import run_operation
-from .service import RefreshError, RefreshService
+from .service import RefreshError
 
 REFRESH_MUTATION = "refreshSitePages"
 EXIT_FAILED = 1

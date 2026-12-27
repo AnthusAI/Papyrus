@@ -6,11 +6,9 @@ import json
 import secrets
 import time
 import uuid
-from pathlib import Path
 from typing import Any, Callable
 
 from papyrus_content.reference_feed_keys import feed_state_key, medium_key_patch, public_key_patch, topic_scope_patch
-from papyrus_content.reference_stars import validated_stars
 from papyrus_content.reference_vote import AGENT, vote_fields
 
 

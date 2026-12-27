@@ -23,7 +23,7 @@ from papyrus_content.ideas import commands, monitor_stories  # noqa: E402
 from papyrus_content.ideas.store import JsonStore  # noqa: E402
 from procedures.newsroom.tests.fake_idea_store import FakeIdeaStore  # noqa: E402
 from pdf_fixtures import make_pdf  # noqa: E402
-from test_idea_more_than_summary import REASON, story as connected_story  # noqa: E402
+from test_idea_more_than_summary import story as connected_story  # noqa: E402
 from test_monitor_stories import PAGE, MonitorClient, StoryModel, context as site_context, decision, good_story, provenance, with_editors_reasons  # noqa: E402
 
 SITE = "example-site"

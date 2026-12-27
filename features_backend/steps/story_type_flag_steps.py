@@ -8,7 +8,7 @@ from behave import given, then, when
 
 from papyrus_content.command_runner import _revision
 from papyrus_content.story_operations import Caller, run_story_operation
-from papyrus_content.story_operations_test import FakeDynamo, NOW, Recorder, Services, Site
+from papyrus_content.story_operations_test import FakeDynamo, NOW, Services, Site
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient  # noqa: F401
 
 EDITOR = Caller("Sam via cli", None, "cli-session")

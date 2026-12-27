@@ -397,7 +397,7 @@ def thread_save(client: Any, arguments: dict, caller: Caller, policy: AgentPolic
     from dataclasses import replace
 
     from . import delivery_text as dt
-    from . import story_thread, thread
+    from . import thread
     from .deliveries import Deliveries
     from .delivery_versions import Versions
     from .records import RecordError

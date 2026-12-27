@@ -16,7 +16,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT / "procedures" / "newsroom" / "tests"
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from test_reference_titles import ADDRESS, CORPUS, SETTINGS, Site, explored, preview_row, reference  # noqa: E402
+from test_reference_titles import ADDRESS, SETTINGS, Site, explored, preview_row, reference  # noqa: E402
 from papyrus_content import reference_titles as titles  # noqa: E402
 from papyrus_content import references_titles as repair  # noqa: E402
 from papyrus_content.home_page.export import public_reference  # noqa: E402

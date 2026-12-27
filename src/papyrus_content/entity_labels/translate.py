@@ -18,7 +18,7 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Callable, Mapping
+from typing import Any, Mapping
 
 from .keys import ALIAS, CURRENT, HELD, PREFERRED, entity_key, fold, label_id, name_key, sort_key, work_key
 from .store import LabelStore

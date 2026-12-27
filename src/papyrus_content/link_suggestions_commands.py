@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 from .graphql_authoring import create_authoring_client
-from .link_suggestions import KIND_LABELS, suggest_links
+from .link_suggestions import KIND_LABELS
 from .options import normalize_string, parse_options
 
 KINDS = tuple(KIND_LABELS)

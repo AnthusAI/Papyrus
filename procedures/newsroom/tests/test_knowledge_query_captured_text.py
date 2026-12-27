@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from captured_text_support import LINEAGE, LONG_ID, SENTINEL, CapturedTextGraph, CorporaOnlyText, edit, query  # noqa: E402
+from captured_text_support import LONG_ID, SENTINEL, CapturedTextGraph, CorporaOnlyText, edit, query  # noqa: E402
 
 from papyrus_content.model_attachments import attachment_safe_id, model_attachment_id, model_payload_storage_path  # noqa: E402
 from papyrus_content.reference_curation_store import AttachmentStore  # noqa: E402

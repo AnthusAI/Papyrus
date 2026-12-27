@@ -13,7 +13,7 @@ from curation_support import (ARTICLE_PARAGRAPHS, NOW, TEI, Explorer, Grobid, Me
                               reference, services)
 from pdf_fixtures import make_pdf
 from papyrus_content import reference_capture, reference_curation as curation
-from papyrus_content.reference_curation_store import CurationError, apply_editor_correction, correct_reference_capture, read_card
+from papyrus_content.reference_curation_store import CurationError, apply_editor_correction, correct_reference_capture
 from papyrus_content.reference_grobid import GrobidUnavailable, parse_tei, resolve_grobid_url
 
 ARTICLE_URL = "https://news.example.org/r1"

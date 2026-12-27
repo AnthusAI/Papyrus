@@ -7,7 +7,7 @@ from . import auto_accept
 from .catalog import reference_record
 from .command_runner import run_command
 from .mcp_reference_curation_test import EDITOR, Site, staff as show_staff
-from .reference_vote import AGENT, CATALOG, CYCLOTRON, HUMAN, RULE, acceptance_of, latest_vote, vote_standing
+from .reference_vote import AGENT, CATALOG, CYCLOTRON, HUMAN, LINKED_ACTOR, RULE, acceptance_of, vote_standing
 from .story_reference_list_test import reference as listed_reference, site as list_site
 
 ACCEPTED = {"curationStatus": "accepted", "curationStatusUpdatedAt": "2026-12-05T10:00:00Z"}
@@ -68,7 +68,7 @@ def test_a_monitor_rules_acceptance_records_the_rule_kind_and_reads_as_automatic
 
 def test_a_link_makes_the_rule_kind_and_a_trusted_import_makes_the_catalog_kind():
     backend = Backend()
-    assert auto_accept.accept_reference_automatically(backend, backend.row, reason="linked", evidence={}, now="2026-12-05T10:00:00Z", actor=auto_accept.LINKED_ACTOR, actor_kind=RULE)
+    assert auto_accept.accept_reference_automatically(backend, backend.row, reason="linked", evidence={}, now="2026-12-05T10:00:00Z", actor=LINKED_ACTOR, actor_kind=RULE)
     assert acceptance_of(backend.row)["decider"] == "automatic"
     imported = reference_record({"item_id": "item-1", "title": "T", "curation_status": "accepted"},
                                 {"corpusId": "corpus", "importRunId": "run", "now": "2026-12-05T10:00:00Z", "actor": "biblicus-import"})["expected"]

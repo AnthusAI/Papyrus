@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from papyrus_content.announcements.email_delivery import send_due_email
-from papyrus_content.announcements.records import EMAIL, LANDING_PAGE, QUIET_HOURS, READY
+from papyrus_content.announcements.records import EMAIL, LANDING_PAGE, READY
 from papyrus_content.list_cadence import late_issue
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient
 

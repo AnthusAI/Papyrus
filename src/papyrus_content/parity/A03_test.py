@@ -1,11 +1,9 @@
 import json
 import sys
-import types
 from collections import defaultdict
 
 import pytest
 
-from .. import command_registry
 from ..command_registry import BY_PATH, EDITORIAL
 from ..command_runner import InvalidArgument, Principal, StaffReads, ToolForbidden, run_command
 from . import A03

@@ -422,7 +422,6 @@ NEW_NAMES = {
     # --- end references, knowledge and editorial operator commands ---
 }
 # PPY-50ce3b: the automation and distribution commands are each named by their route's own words
-from .registry_automation import AUTOMATION_COMMANDS  # noqa: E402
 
 
 

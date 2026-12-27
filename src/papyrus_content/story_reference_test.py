@@ -81,7 +81,7 @@ def run(staff, words="stories show", **arguments):
     (f"https://newsroom.{HOST}/newsroom/stories/{ID}/versions/3", reference.CONSOLE_ADDRESS, ID, None, None, 3),
     (f"https://newsroom.{HOST}/newsroom/stories/{ID}/es-419/versions/2", reference.CONSOLE_ADDRESS, ID, None, "es-419", 2),
     (f"https://{HOST}/articles/the-sound/", reference.SLUG_ADDRESS, None, "the-sound", None, None),
-    (f"/articles/the-sound", reference.SLUG_ADDRESS, None, "the-sound", None, None),
+    ("/articles/the-sound", reference.SLUG_ADDRESS, None, "the-sound", None, None),
 ])
 def test_every_form_of_a_story_argument_is_read(given, kind, public_id, slug, language, version):
     found = reference.parse_story_reference(given)

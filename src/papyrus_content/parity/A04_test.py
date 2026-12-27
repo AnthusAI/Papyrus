@@ -1,6 +1,5 @@
 import json
 import sys
-import types
 
 import pytest
 
@@ -8,7 +7,7 @@ from ..command_registry import BY_PATH, PARITY
 from ..command_runner import InvalidArgument, Principal, StaffReads, ToolForbidden, run_command
 from .A04 import HANDLERS, LEAST_ROLE_OF_VERB, MOVED, VERBS
 from .audit import audit_captured
-from .roles import ADMIN, EDITOR
+from .roles import ADMIN
 
 PERSON = Principal("staff", "ed@example.test")
 AGENT = Principal("staff", "agent-1", is_agent=True, delegated_by="ed@example.test")

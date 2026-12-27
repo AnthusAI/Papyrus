@@ -2,7 +2,6 @@
 same one the unit tests use; the command line runs through the grammar front end. No network, login or AWS."""
 from __future__ import annotations
 
-import io
 import json
 import sys
 from pathlib import Path
@@ -13,7 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from papyrus_content import concept_tags, grammar_cli  # noqa: E402
+from papyrus_content import concept_tags  # noqa: E402
 from papyrus_content.mcp_reference_curation_test import ADD, AGENT, EDITOR, Site, TagSite  # noqa: E402,F401
 from papyrus_content.command_runner import InvalidArgument, StaffReads, StaleRevision  # noqa: E402
 
@@ -143,7 +142,7 @@ def _card_intake(context):
 
 @when('the command line is given "{line}"')
 def _line(context, line):
-    from papyrus_content.command_grammar import CommandLineError, Run, parse_command
+    from papyrus_content.command_grammar import CommandLineError, parse_command
     from papyrus_content.grammar_cli import cli_runnable
 
     context.parsed, context.refusal = None, None

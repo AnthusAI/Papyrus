@@ -1146,7 +1146,7 @@ def references_curate_recent(flags: list[str]) -> None:
     if json_output:
         print(json.dumps(output, indent=2))
         return
-    print(f"references\tcurate-recent\tmode\tassignment-dispatch")
+    print("references\tcurate-recent\tmode\tassignment-dispatch")
     print(f"references\tcurate-recent\trun\t{payload.get('runId', '-')}")
     print(f"references\tcurate-recent\tmanifest\t{payload.get('manifestPath', '-')}")
     print(f"references\tcurate-recent\tselected\t{len(selected_reference_ids)}")
@@ -1338,8 +1338,8 @@ def references_find_url_text(flags: list[str]) -> None:
 
     print(f"references\tfind-fetch-url-text\tcorpus\t{corpus_id or 'all'}")
     print(f"references\tfind-fetch-url-text\tstatus\t{curation_status}")
-    print(f"references\tfind-fetch-url-text\tqueue-order\tnewest-first")
-    print(f"references\tfind-fetch-url-text\tqueue-default\tmissing-only")
+    print("references\tfind-fetch-url-text\tqueue-order\tnewest-first")
+    print("references\tfind-fetch-url-text\tqueue-default\tmissing-only")
     print(f"references\tfind-fetch-url-text\tpdf-only\t{str(pdf_only).lower()}")
     if reference_ids:
         print(f"references\tfind-fetch-url-text\treference-filter\t{len(reference_ids)}")
@@ -1507,8 +1507,8 @@ def references_fetch_url_text(flags: list[str]) -> None:
 
     print(f"references\tprocess-fetch-url-text\tcorpus\t{corpus_id or 'all'}")
     print(f"references\tprocess-fetch-url-text\tstatus\t{curation_status}")
-    print(f"references\tprocess-fetch-url-text\tqueue-order\tnewest-first")
-    print(f"references\tprocess-fetch-url-text\tqueue-default\tprocessable-only")
+    print("references\tprocess-fetch-url-text\tqueue-order\tnewest-first")
+    print("references\tprocess-fetch-url-text\tqueue-default\tprocessable-only")
     print(f"references\tprocess-fetch-url-text\tpdf-only\t{str(pdf_only).lower()}")
     print(f"references\tprocess-fetch-url-text\tgrobid-url\t{grobid_url}")
     if reference_ids:

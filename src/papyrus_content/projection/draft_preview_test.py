@@ -71,7 +71,7 @@ def test_the_publish_path_still_writes_the_same_page(preview_site):
 
 
 def test_a_site_hook_sees_preview_true_in_the_preview_and_false_on_the_public_render(tmp_path):
-    from papyrus_content.projection.source import PublishedContentSource, with_saved_version
+    from papyrus_content.projection.source import PublishedContentSource
     from procedures.newsroom.tests.standard_frontend_support import FIXTURES, ProjectedSite, fixture_settings
 
     hooks = 'def main(page):\n    return f\'<p id="seen" data-preview="{page.preview}"></p>\' + page.fragment\n'

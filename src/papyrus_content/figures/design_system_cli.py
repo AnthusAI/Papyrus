@@ -12,7 +12,6 @@ A folder is ``mapping.json``, its tokens file, the fonts it names, ``examples/NA
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from papyrus_content.guidelines import GuidelineError
@@ -79,7 +78,7 @@ def show_lines(info: dict | None) -> list[str]:
         f"figures\tdesign-show\texamples\t{', '.join(info['examples']) or 'none'}",
         f"figures\tdesign-show\tsettings\t{', '.join(f'{key} = {str(value).lower()}' for key, value in info['settings'].items()) or 'none set'}",
         f"figures\tdesign-show\tguide\t{', '.join(info.get('guide') or []) or 'none (a design system in the mapping layout has no guide)'}",
-    ] + [line for name, text in (info.get("guideText") or {}).items() for line in (f"", f"===== {name} =====", *text.splitlines())]
+    ] + [line for name, text in (info.get("guideText") or {}).items() for line in ("", f"===== {name} =====", *text.splitlines())]
 
 
 def design_system_pull(tokens: list[str], opened=None) -> int:

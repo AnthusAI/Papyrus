@@ -12,7 +12,6 @@ import html
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from ..model import ItemSummary
 from .config import ShowcaseSettings
 
 

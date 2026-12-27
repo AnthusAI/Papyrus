@@ -5,7 +5,6 @@ import boto3
 from behave import given, then, when
 
 from papyrus_content.command_runner import InvalidArgument, ToolForbidden
-from papyrus_content.parity import B09
 from papyrus_content.parity.audit import audit_captured
 from papyrus_content.parity.B09_test import (
     ADMIN_AGENT, ADMIN_PERSON, EDITOR_PERSON, ENTITIES, INSTRUCTION, NO_GROUP_PERSON, nodes, run, site,

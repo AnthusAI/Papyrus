@@ -14,7 +14,7 @@ from papyrus_content.section_concepts import build_editor_concept_node, concept_
 
 from section_concepts_adapter import sections_concepts
 
-from newsroom_context_pack_steps import ENDPOINT, SECTION_ID, TENANT, build_newsroom, layer, moment, give_core_concepts
+from newsroom_context_pack_steps import ENDPOINT, SECTION_ID, build_newsroom, layer, moment, give_core_concepts
 
 FIXTURE = "scripts/fixtures/editor-concept-vectors.json"
 

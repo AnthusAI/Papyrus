@@ -14,7 +14,6 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 from papyrus_content.ideas import trends  # noqa: E402
 from papyrus_content.knowledge_snapshot import commands  # noqa: E402
 from papyrus_content.knowledge_snapshot.commands_test import snapshot_context  # noqa: E402
-from papyrus_content.knowledge_snapshot.builder import INDEX_FILE  # noqa: E402
 from papyrus_content.knowledge_snapshot.commands_test import HUB_CORPUS, routed_story  # noqa: E402
 
 

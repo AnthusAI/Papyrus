@@ -5,10 +5,9 @@ from __future__ import annotations
 
 from behave import given, then, when
 
-from papyrus_content import story_citation_check as citation_check
 from papyrus_content.markus_renderer.content_markup import tweet_snapshots_of
 from papyrus_content.tweet_snapshot import _front_matter_with_block, embedded_post_warnings, ensure_tweet_snapshots
-from papyrus_content.tweet_translation import MAXIMUM_POSTS_TRANSLATED_PER_CALL, TranslationFailed, _mask, localized_view, translate_snapshots_in_front_matter
+from papyrus_content.tweet_translation import TranslationFailed, _mask, localized_view, translate_snapshots_in_front_matter
 
 POST = "123456"
 
@@ -227,7 +226,7 @@ def card_html_translation(context, label):
 @then('the card keeps the author\'s own words in Chinese inside a closed "{summary}" reveal that needs no script')
 def card_html_reveal(context, summary):
     html = _card(context, "en")
-    assert f"<details" in html and "<details open" not in html and f'<span class="papyrus-tweet-show">{summary}</span>' in html and "papyrus-tweet-hide" in html, html
+    assert "<details" in html and "<details open" not in html and f'<span class="papyrus-tweet-show">{summary}</span>' in html and "papyrus-tweet-hide" in html, html
     assert 'class="papyrus-tweet-original-text" lang="zh"' in html and context.original_text.split()[0] in html, html
 
 

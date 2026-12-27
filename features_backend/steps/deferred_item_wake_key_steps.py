@@ -2,7 +2,7 @@ import json
 import sys
 from pathlib import Path
 
-from behave import given, then, when
+from behave import given, then
 
 TESTS = Path(__file__).resolve().parents[2] / "procedures" / "newsroom" / "tests"
 sys.path.insert(0, str(TESTS))

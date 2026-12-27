@@ -2,10 +2,8 @@
 with content-based deduplication, and a record store; no network. Scheduled publishing's own steps are reused for the last scenario."""
 from __future__ import annotations
 
-import copy
 import json
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 from behave import given, then, when

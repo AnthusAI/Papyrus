@@ -33,7 +33,6 @@ from typing import Any, Callable, Iterator, Mapping, Sequence
 
 from .tenant_knowledge_keys import SEMANTIC_NODE_FEED_KEY, global_key, tenant_unique_id
 from .auto_decision_gate import auto_decision_gate, load_approved_proof
-from .assignments import active_claim_held_by_different_assignee
 from .catalog import _record, semantic_relation_record
 from .ids import hash_short, knowledge_corpus_id, safe_id
 from .relevance_cyclotron import decision_model_from_environment, optimizer_from_environment

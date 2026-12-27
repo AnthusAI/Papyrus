@@ -11,7 +11,7 @@ from behave import given, then, when
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "procedures" / "newsroom" / "tests"))
 import test_procedure_runner as tpr  # noqa: E402
-from papyrus_content import model_attachments, procedure_runner as pr, run_outcomes, run_attention  # noqa: E402
+from papyrus_content import model_attachments, procedure_runner as pr, run_attention  # noqa: E402
 from papyrus_content.agent_policy import PersonStart  # noqa: E402
 
 

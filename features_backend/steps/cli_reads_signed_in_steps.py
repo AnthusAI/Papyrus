@@ -19,7 +19,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
 
 import test_cli_reads as support  # noqa: E402
 from papyrus.operator.errors import OperatorError  # noqa: E402
-from papyrus_content import assignments_commands, projection_trigger, publication, steering, story_commands, story_reporting  # noqa: E402
+from papyrus_content import projection_trigger, publication, steering, story_reporting  # noqa: E402
 from papyrus_content.registered_commands import run_registered_command  # noqa: E402
 
 STORIES = {"idea": "a", "reporting": "b", "spiked": "c"}
