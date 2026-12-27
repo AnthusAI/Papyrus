@@ -4388,8 +4388,8 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
     config = validate_router_config(raw)
     if not config["enabled"]:
         return {"monitorId": monitor_id, "runId": run_id, "status": "disabled"}
-    for publication_id in entries_naming_no_site_identity(raw):
-        print(json.dumps({"warning": "routing_entry_names_no_tenant_or_policy_owner", "monitorId": monitor_id, "publicationId": publication_id, "task": task}))
+    for entry_without_identity in entries_naming_no_site_identity(raw):
+        print(json.dumps({"warning": "routing_entry_names_no_tenant_or_policy_owner", "monitorId": monitor_id, "publicationId": entry_without_identity}))
     if plan_id is not None and (task != "monitor-stories" or publication_id is None):
         return {"monitorId": monitor_id, "runId": run_id, "status": "error", "reason": "planId is only for one publication's monitor-stories task"}
     if task in FAN_OUT_TASKS and publication_id is None and fan_out is not None:
