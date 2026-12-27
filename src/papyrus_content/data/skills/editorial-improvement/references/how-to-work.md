@@ -34,8 +34,9 @@ only supports one, choose that.
 Analysis is welcome, stated as plain fact and backed by the sources. The
 site's voice is not defined here: read it with `papyrus guidelines show --kind
 writing` (add `--section SECTION` for the Story's section) before you write,
-and follow it. Do not moralize, and do not hedge everything until it says
-nothing.
+and follow it. Do not moralize, and do not hedge: a sentence that steps outside
+the argument to qualify or disclaim the evidence is a mistake. Rework the claim
+it protects until that claim is true as written, then cut the disclaimer.
 
 If the assigner named a specific problem, solve that first and most visibly.
 The named problem is what they will check. Direction from the assigner
