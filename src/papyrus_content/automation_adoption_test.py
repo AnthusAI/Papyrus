@@ -11,6 +11,10 @@ from papyrus_content.images.handlers import Caller
 class AutomationTableWithOneUnadoptedAutomation:
     def __init__(self):
         self.updates = []
+        self.tenant_id = None
+
+    def list_row_owners(self, model_name, **ignored):
+        return []
 
     def get_record(self, model, record_id):
         return {"id": record_id, "title": "Announce", "enabled": True, "trigger": {"kind": "event", "config": {}}, "procedureKey": "announce_story"} if record_id == "announce" else None

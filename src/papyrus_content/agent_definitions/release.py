@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Iterable, Any
 
 from ..graphql_authoring import AUTOMATION_FIELDS
-from ..automations import AutomationError, build_record, read_record, stored_payload
+from ..automations import AutomationError, build_record, read_record, refuse_a_row_the_site_deploy_would_not_list, stored_payload
 from ..procedure_deploy import ProcedureDeployError, load_site_registry
 from ..procedure_registry import registered_kinds
 from . import definition as agent_definition
@@ -171,6 +171,11 @@ def apply_release(client, definitions: list[Definition], procedures: set[str], *
     entries, retiring = plan(client, definitions, procedures)
     if not apply:
         return [entry.as_dict() for entry in entries]
+    if any(entry.status != "unchanged" for entry in entries) or retiring:
+        try:
+            refuse_a_row_the_site_deploy_would_not_list(client)
+        except AutomationError as error:
+            raise ReleaseError(str(error)) from error
     by_id = {item.id: item for item in definitions}
     results: list[Entry] = []
     for entry in entries:

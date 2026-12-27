@@ -53,9 +53,9 @@ def test_an_agent_of_an_admin_says_whose_instruction_it_followed():
 
 def test_a_kind_that_is_not_registered_is_refused():
     site = JobSite()
-    for kind in ("knowledge-run", "job:free-example", "FREE-EXAMPLE", "../free-example"):
+    for kind in ("no-such-kind", "job:free-example", "FREE-EXAMPLE", "../free-example"):
         assert site.start(kind)["error"] == "unknown_kind"
-    assert site.ask("job.list", {"kind": "knowledge-run"})["error"] == "unknown_kind"
+    assert site.ask("job.list", {"kind": "no-such-kind"})["error"] == "unknown_kind"
 
 
 ORDINARY_RUN = {"runStatus": "started", "tenantId": "alpha", "requestedAt": "2026-12-25T11:59:00Z", "requestedBy": "agent: finish"}

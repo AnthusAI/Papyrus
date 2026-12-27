@@ -4393,3 +4393,64 @@ def test_an_unexpected_failure_anywhere_in_the_narrow_handler_is_an_error_answer
     monkeypatch.setattr(mr, "validate_router_config", lambda raw: (_ for _ in ()).throw(ValueError("router publication example is invalid")))
     answer = mr.prime_rubric_handler({"monitorId": "hn", "publicationId": "anth-us"}, None)
     assert "ValueError: router publication example is invalid" in answer["error"]
+
+
+def test_a_preview_reads_only_and_says_when_a_background_write_is_needed_and_never_calls_the_model(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    writer, calls, spend = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=[REWRITTEN_FOR_TEST])
+    reading = mr.stored_model_rubric_writer(store, "hn", now=6000, read_sources=lambda p: SOURCES_FOR_TEST, transport_factory=lambda: writer, spend_factory=lambda: spend, allow_model=False)
+    publication = {"publicationId": "anth-us", "appsyncEndpoint": "https://x"}
+    with pytest.raises(mr.RubricNeedsWriting):
+        reading(publication)
+    assert calls == []
+    writer(publication)
+    assert reading(publication) == REWRITTEN_FOR_TEST
+
+
+def test_a_second_ask_while_one_is_being_written_starts_no_second_paid_write(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    publication = {"publicationId": "anth-us", "appsyncEndpoint": "https://x"}
+    assert store.acquire_router_lock("hn", "another-writer", 6000, lease=180, sk="LOCK#rubric#anth-us")
+    writer, calls, spend = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=[REWRITTEN_FOR_TEST])
+    with pytest.raises(mr.RubricBeingWritten):
+        writer(publication)
+    reading = mr.stored_model_rubric_writer(store, "hn", now=6010, read_sources=lambda p: SOURCES_FOR_TEST, spend_factory=lambda: spend, allow_model=False)
+    with pytest.raises(mr.RubricBeingWritten):
+        reading(publication)
+    assert calls == []
+
+
+def test_a_failed_write_shows_its_reason_once_in_the_next_preview_then_the_preview_asks_again(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    publication = {"publicationId": "anth-us", "appsyncEndpoint": "https://x"}
+    keyless, _, spend = stored_writer(table, store, monkeypatch, sources=lambda: SOURCES_FOR_TEST, answers=[], transport_available=False)
+    with pytest.raises(mr.RubricNotWritten):
+        keyless(publication)
+    assert ("MONITOR#hn", "LOCK#rubric#anth-us") not in table.items
+    reading = mr.stored_model_rubric_writer(store, "hn", now=7000, read_sources=lambda p: SOURCES_FOR_TEST, spend_factory=lambda: spend, allow_model=False)
+    with pytest.raises(mr.RubricNotWritten, match="last attempt to write it failed: no model key"):
+        reading(publication)
+    with pytest.raises(mr.RubricNeedsWriting):
+        reading(publication)
+
+
+def test_the_narrow_handlers_preview_answers_needs_writing_working_or_the_saved_text(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    publication = {"publicationId": "anth-us", "appsyncEndpoint": "https://x"}
+
+    def reader(allow_model):
+        return mr.stored_model_rubric_writer(store, "hn", now=6000, read_sources=lambda p: SOURCES_FOR_TEST, allow_model=allow_model, spend_factory=lambda: FakeRubricSpend())
+    ask = lambda: mr.prepare_rubric_for_publication(store, config, None, monitor_id="hn", publication_id="anth-us", send=False, now=6000, write_rubric=reader(False))
+    assert ask() == {"state": "needs_writing"}
+    store.acquire_router_lock("hn", "w", 6000, lease=180, sk="LOCK#rubric#anth-us")
+    assert ask() == {"state": "working"}
+
+
+def test_a_send_with_no_saved_rubric_sends_nothing_and_says_to_preview_first(table, monkeypatch):
+    store, cyclotron = setup_router(table)
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    reading = mr.stored_model_rubric_writer(store, "hn", now=6000, read_sources=lambda p: SOURCES_FOR_TEST, allow_model=False, spend_factory=lambda: FakeRubricSpend())
+    answer = mr.prepare_rubric_for_publication(store, config, client, monitor_id="hn", publication_id="anth-us", send=True, now=6000, write_rubric=reading)
+    assert "run `papyrus monitors prime-rubric hn` first" in answer["error"] and cyclotron.prime_rubric_bodies == []
