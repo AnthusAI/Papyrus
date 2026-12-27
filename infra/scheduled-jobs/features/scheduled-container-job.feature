@@ -117,8 +117,13 @@ Feature: Scheduled container jobs
     Then the ledger has partition key "publication", sort key "runKey", point-in-time recovery, TTL on "expiresAt" and is retained
 
   Scenario: a failed run alarms to SNS
-    Then an alarm sums ExecutionsFailed, ExecutionsAborted and ExecutionsTimedOut over 5 minutes, filling gaps with zero
+    Then an alarm sums ExecutionsFailed and ExecutionsTimedOut over 5 minutes, filling gaps with zero
     And it alarms at 1 or more, treats missing data as not breaching, and notifies the SNS topic
+
+  Scenario: an abort nobody asked for notifies SNS
+    Then an EventBridge rule on the state machine's ABORTED executions notifies the SNS topic
+    And it skips only the exact causes "job cancelled" and "job expired", so any other cause, an empty cause or no cause notifies
+    And it publishes through a role that may only publish to that topic, and the topic's default policy stays
 
   Scenario: a missed week alarms to SNS
     Then a daily watchdog Lambda publishes the days since the last successful execution, because CloudWatch cannot evaluate 8 days in one alarm
@@ -134,6 +139,12 @@ Feature: Scheduled container jobs
     Then the schedule is "cron(0 5 ? * MON *)" in UTC with no flexible window and input {"publication":"shipped"}
     And its state and expression come from config
     And its role may only do states:StartExecution on the state machine
+
+  Scenario: each site's state machine has a fixed name the procedure runner can build
+    Then the state machine of brand "shipped" is named "papyrus-shipped-knowledge-run"
+    And the site in the name is the brand id as the site's wake queue writes it, so DataParade's is "papyrus-data-parade-knowledge-run"
+    And every name is 1 to 80 letters, digits, hyphens and underscores
+    And the schedule, the watchdog, the failure alarm, the abort rule and the StateMachineArn output refer to that one machine
 
   Scenario: the task role is least privilege
     Then every action on the task role is named, with no wildcard actions and no "*" resource

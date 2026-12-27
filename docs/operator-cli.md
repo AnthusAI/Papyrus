@@ -641,6 +641,7 @@ Procedures, their runs and agents.
 | `papyrus procedures list-attention [--json]` | List the runs that need a person. | cli | CLI only |
 | `papyrus procedures acknowledge-run --run VALUE [--dry-run] [--json]` | Take one run off the attention list. | cli | CLI only |
 | `papyrus procedures skip-trigger --monitor VALUE --source VALUE --reason VALUE [--procedure VALUE] [--dry-run] [--json]` | Close a monitor's waiting item so it is never started. | editorial | MCP and CLI |
+| `papyrus procedures runs cancel <run> --reason VALUE [--on-instruction-of VALUE] [--quote VALUE]` | Cancel a job that was started and is not finished. | editorial | MCP and CLI |
 <!-- /generated:commands:procedures -->
 
 ### monitors
@@ -710,6 +711,7 @@ Concepts, sections, doctrine and relations.
 | `papyrus knowledge doctrine update --kind mission|policy [--tenant VALUE] [--dry-run] [--file-text VALUE] [--body TEXT] [--on-instruction-of VALUE] [--quote VALUE]` | Set the publication's mission or policy from a Markdown file. | editorial | MCP and CLI |
 | `papyrus knowledge runs run-cloud-stage --stage VALUE` | Run one stage of the scheduled cloud knowledge run. | operator | CLI only |
 | `papyrus knowledge runs list --site VALUE [--region VALUE] [--table VALUE] [--json] [--last N]` | List the latest knowledge runs with what each stage took and cost. | editorial | MCP and CLI |
+| `papyrus knowledge runs start [--dry-run] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Start the site's knowledge run once, now. | editorial | MCP and CLI |
 | `papyrus knowledge runs undo --run-id VALUE [--apply] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Undo one knowledge run (a dry run unless --apply). | editorial | MCP and CLI |
 | `papyrus knowledge runs restore --run-id VALUE [--apply] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Restore what an undone knowledge run changed (a dry run unless --apply). | editorial | MCP and CLI |
 | `papyrus knowledge runs publish [--corpus-id VALUE] [--corpus-key VALUE] [--actor-name VALUE] [--monitor-ledger VALUE] [--category-set VALUE] [--apply] [--skip-front-matter] [--monitor-full] [--confirm-resolved] [--json] [--parallel N] [--identity-text VALUE] [--trends-text VALUE] [--entities-text VALUE] [--monitor-records-text VALUE] [--reference-documents-text VALUE] [--stop-words-text VALUE] [--vocabulary-text VALUE] [--on-instruction-of VALUE] [--quote VALUE]` | Import a workstation run's clusters and Concepts. | editorial | MCP and CLI |

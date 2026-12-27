@@ -13,6 +13,7 @@ from typing import Any, Callable, Mapping
 from .. import spend_estimates, spend_ledger, unusual_cost
 from ..agent_policy import PolicyUnreadable, RunDecision
 from ..monitor_stories_spend import SitePolicy
+from ..policy_location import ledger_site_for
 from ..spend_brake import SpendBrake
 
 TENANT_ENVIRONMENT = "PAPYRUS_TENANT_ID"
@@ -87,7 +88,9 @@ def budget_from_environment(client: Any, environment: Mapping[str, str], *, tabl
         return boto3.resource("dynamodb").Table(name)
 
     def site() -> SitePolicy:
-        tenant_id = (environment.get(TENANT_ENVIRONMENT) or environment.get(POLICY_OWNER_ENVIRONMENT) or "").strip()
+        tenant = (environment.get(TENANT_ENVIRONMENT) or "").strip()
+        policy_owner = (environment.get(POLICY_OWNER_ENVIRONMENT) or "").strip()
+        tenant_id = tenant or policy_owner
         bucket = (environment.get(SITE_BUCKET_ENVIRONMENT) or "").strip()
         if not tenant_id or not bucket:
             raise PolicyUnreadable("This site's announcements function has not been given what it needs to count a model call against the site's AI budget (its tenant or policy owner, "
@@ -98,7 +101,7 @@ def budget_from_environment(client: Any, environment: Mapping[str, str], *, tabl
             state = AgentPolicyStore(SiteStore(s3 or boto3.client("s3"), bucket, SiteCatalogue(client))).read(tenant_id)
         except Exception as error:
             raise PolicyUnreadable(f"The agent policy could not be read: {type(error).__name__}: {error}") from error
-        return SitePolicy(tenant_id, state)
+        return SitePolicy(ledger_site_for(tenant or None, policy_owner or None), state)
 
     return CheckBudget(resolved_table(), client, site=site)
 

@@ -104,7 +104,14 @@ export function createMcpHandler<P>(deps: McpDependencies<P>) {
         default: return error(id, -32601, "Method not found");
       }
       return json({ jsonrpc: "2.0", id, result });
-    } catch { return error(id, -32603, "Internal error"); }
+    } catch (failure) {
+      const reason = failure instanceof Error && failure.name === "ToolsServiceFailure" ? failure.message : undefined;
+      try {
+        console.error(JSON.stringify({ event: "papyrus_mcp_call_failed", method: message.method, tool: typeof params.name === "string" ? params.name : undefined,
+          errorName: failure instanceof Error ? failure.name : typeof failure, message: (failure instanceof Error ? failure.message : String(failure)).slice(0, 300) }));
+      } catch { /* logging must never change the response */ }
+      return error(id, -32603, reason ? `Internal error: ${reason} Repeat a read; before repeating a change, read the record again, because the change may have been made.` : "Internal error");
+    }
   };
   return async (request: Request): Promise<Response> => {
     const response = await handle(request);

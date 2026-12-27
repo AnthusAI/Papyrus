@@ -10,6 +10,9 @@ import { ScheduledContainerJob, type PipelineDefinition } from "./scheduled-cont
 
 export const KNOWLEDGE_JOB_ID = "knowledge-run";
 
+/** What the procedure runner gives as the cause when it stops a cancelled or expired job (`requested-stop-causes.json`). */
+export const KNOWLEDGE_RUN_REQUESTED_STOP_CAUSES = ["job cancelled", "job expired"];
+
 export const TREND_DRAFTS_STAGE = "trend-drafts";
 /** The job script baked into the image (infra/knowledge-run/trend_drafts.py). It never exits non-zero. */
 export const TREND_DRAFTS_COMMAND = ["python", "/opt/papyrus-jobs/trend_drafts.py"];
@@ -26,6 +29,15 @@ export type MonitorStoriesOptions = { enabled: string; endpoint: string };
 /** Where the stack publishes its ledger table's name, for the site's staff door to read when it is asked (docs/knowledge-cloud-run.md, "What a run costs"). */
 export function knowledgeRunLedgerTableNameParameter(publication: string): string {
   return `/papyrus/${publication}/knowledge-run/ledger-table-name`;
+}
+
+const WAKE_QUEUE_SITE_ID_LENGTH = 40;
+
+/** The procedure runner builds the same name from the site in the wake queue's name, so the site here is the brand id as that queue writes it (`state-machine-names.json`). */
+export function knowledgeRunStateMachineName(brandId: string): string {
+  const site = brandId.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, WAKE_QUEUE_SITE_ID_LENGTH);
+  if (site === "") throw new Error(`The state machine is named after the site's brand, which must contain a letter or digit (got ${JSON.stringify(brandId)}).`);
+  return `papyrus-${site}-${KNOWLEDGE_JOB_ID}`;
 }
 
 export function knowledgeRunStackName(publication: string): string {
@@ -249,6 +261,7 @@ export class KnowledgeRunStack extends Stack {
     this.job = new ScheduledContainerJob(this, "Job", {
       jobId: KNOWLEDGE_JOB_ID,
       publication: config.publication,
+      stateMachineName: knowledgeRunStateMachineName(config.brandId),
       pipeline: knowledgePipeline(config, trendDrafts, monitorStories),
       imageTag,
       reuseImageRepository: config.reuseImageRepository,
@@ -261,6 +274,7 @@ export class KnowledgeRunStack extends Stack {
       ledgerTableEnvVar: "KNOWLEDGE_LEDGER_TABLE",
       taskPolicyStatements: knowledgeTaskStatements(config, settings),
       alarmEmailParameter: config.alarmEmailParameter,
+      requestedStopCauses: KNOWLEDGE_RUN_REQUESTED_STOP_CAUSES,
     });
     this.job.addOutputs(this);
     new ssm.StringParameter(this, "LedgerTableNameParameter", {

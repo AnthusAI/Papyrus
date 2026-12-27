@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { schema } from "../amplify/data/schema";
 import { IMAGE_SERVICE_TIMEOUT_SECONDS } from "../amplify/functions/image-service/resource";
-import { IMAGE_SERVICE_BUCKET_ACTIONS, IMAGE_SERVICE_BUCKET_PREFIX, IMAGE_SERVICE_FUNCTION_FIELDS, IMAGE_SERVICE_LIST_ACTIONS, IMAGE_SERVICE_MEDIA_ACTIONS, IMAGE_SERVICE_MEDIA_PREFIX, imageServiceSpendGrants } from "../amplify/functions/image-service/wire";
+import { IMAGE_SERVICE_BUCKET_ACTIONS, IMAGE_SERVICE_BUCKET_PREFIX, IMAGE_SERVICE_FUNCTION_FIELDS, IMAGE_SERVICE_LIST_ACTIONS, IMAGE_SERVICE_MEDIA_ACTIONS, IMAGE_SERVICE_MEDIA_PREFIX, imageServiceSpendGrants, imageServiceBudgetPolicyObjectPattern } from "../amplify/functions/image-service/wire";
 import { imageFunctionStorage } from "./picture-storage-grants";
 
 const text = schema.transform().schema;
@@ -128,3 +128,11 @@ assert.deepEqual(spendGrants, [
 assert.ok(spendGrants.every((grant) => !grant.actions.includes("dynamodb:DeleteItem")), "no spend row is deleted");
 assert.ok(spendGrants.every((grant) => grant.leadingKeys.every((key) => key.startsWith("SPEND#"))), "only spend rows");
 assert.ok(!spendGrants.flatMap((grant) => grant.leadingKeys).some((key) => key.includes("tenant-2")), "no other site's rows");
+
+// A site with no tenant is counted under its ledger name, publication:<owner> (policy_location.ledger_site_for): the same rights keyed by that name, and the agent policy of the bare owner is the only site document its function reads for the budget.
+assert.match(wire, /imageServiceSpendGrants\(`publication:\$\{followUps\.brandId\}`\)/, "an untenanted site's spend rows are keyed by its ledger name");
+assert.deepEqual(imageServiceSpendGrants("publication:anth-us"), [
+  { actions: ["dynamodb:GetItem"], leadingKeys: ["SPEND#HALT#publication:anth-us", "SPEND#HALT#ALL"] },
+  { actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"], leadingKeys: ["SPEND#publication:anth-us#ai*", "SPEND#publication:anth-us#reservations"] },
+]);
+assert.equal(imageServiceBudgetPolicyObjectPattern("anth-us"), "tenants/anth-us/site/agents/*");

@@ -195,3 +195,28 @@ def test_a_correction_at_the_budget_makes_no_call_and_is_refused_in_words():
     with pytest.raises(BudgetStopped, match="AI budget is spent"):
         judge()
     judge.settle()
+
+
+from papyrus_content.announcements import recheck_budget as recheck_budget_module
+
+
+@pytest.mark.parametrize("environment, ledger_site, policy_owner_read", [
+    ({"PAPYRUS_TENANT_ID": "shipped"}, "shipped", "shipped"),
+    ({"PAPYRUS_POLICY_OWNER": "anth-us"}, "publication:anth-us", "anth-us"),
+])
+def test_a_function_counts_under_the_ledger_name_of_its_site_and_reads_the_policy_under_the_owner(monkeypatch, environment, ledger_site, policy_owner_read):
+    policy_reads = []
+
+    class RecordingPolicyStore:
+        def __init__(self, store):
+            pass
+
+        def read(self, owner):
+            policy_reads.append(owner)
+            return "the policy state"
+
+    monkeypatch.setattr("papyrus_content.agent_policy.store.AgentPolicyStore", RecordingPolicyStore)
+    monkeypatch.setattr("papyrus_content.site_store.SiteStore", lambda s3, bucket, catalogue: None)
+    monkeypatch.setattr("papyrus_content.agent_policy.run_gate.SiteCatalogue", lambda client: None)
+    budget = recheck_budget_module.budget_from_environment(object(), {**environment, "PAPYRUS_SITE_BUCKET": "bucket"}, table=object(), s3=object())
+    assert budget.site.tenant_id == ledger_site and policy_reads == [policy_owner_read]

@@ -31,7 +31,7 @@ from .agent_policy import Gate, PolicyGate, PolicyNotLocated, PolicyUnreadable, 
 from .agent_policy.run_gate import RunDecision
 from .spend_brake import SpendBrake
 from .spend_stop import SpendStop, runner_timers
-from .policy_location import S3_BUCKET, policy_owner_of
+from .policy_location import S3_BUCKET, ledger_site_of, policy_owner_of
 from .model_cost import estimate_cost
 from .site_procedures import SKILL_SORT_KEY_PREFIX
 from .tenancy import TENANT_ID_ENVIRONMENT_VARIABLE, TenantError, validate_tenant_id
@@ -289,9 +289,9 @@ def usage_record(outcome: dict) -> tuple[dict | None, float | None]:
 
 def spend_of(request: dict, decision, usage: dict | None, cost_usd: float | None) -> dict | None:
     """What the ledger needs to count this run (``unusual_cost.spend_for_run``). None when the run made no model call or names no site."""
-    if not usage or not policy_owner_of(request):
+    if not usage or not ledger_site_of(request):
         return None
-    return unusual_cost.spend_for_run(tenant_id=policy_owner_of(request), responsibility=decision.responsibility,
+    return unusual_cost.spend_for_run(tenant_id=ledger_site_of(request), responsibility=decision.responsibility,
                                       document=decision.state.document if decision.state is not None else {}, cost_usd=cost_usd,
                                       calls=usage.get("calls") or 0, unpriced_calls=usage.get("unpricedCalls", 0),
                                       estimated_usd=usage.get("estimatedUsd", 0))
@@ -308,7 +308,7 @@ def settle_reservation(table, request: dict, result: dict, *, receive_count: int
     that ended with nothing to count gets it back here, whether it succeeded, failed, was stopped at its time limit or was refused. One whose end an earlier
     delivery recorded is counted at the cost on its run record. One that says nothing about its cost is charged what was set aside, because what it spent is not
     known. A ledger that cannot be written leaves the money set aside, which can only stop work, until the brake gives it back as stale."""
-    tenant_id, run_id = policy_owner_of(request), result.get("runId")
+    tenant_id, run_id = ledger_site_of(request), result.get("runId")
     if table is None or not tenant_id or not run_id or result.get("waiting") or result.get("released"):
         return
     if result.get("duplicate") and receive_count < run_settle.SETTLING_RECEIPT:
@@ -334,7 +334,7 @@ def count_from_run_record(table, client, tenant_id: str, run_id: str, *, moment:
     except Exception:
         return False   # a site whose API has no usage fields yet, or cannot be asked
     usage = normalize_graphql_json_value(run.get("usage"))
-    if not isinstance(usage, dict) or not usage.get("calls"):
+    if not isinstance(usage, dict) or usage.get("calls") is None or (not usage["calls"] and not run_id.startswith("job-")):
         return False
     return spend_ledger.record_run(table, tenant_id=tenant_id, responsibility=run.get("responsibility"), run_id=run_id, period=held.period,
                                    cost_usd=Decimal(str(run.get("costUsd") or 0)) + Decimal(str(usage.get("estimatedUsd") or 0)), calls=int(usage["calls"]),
@@ -706,6 +706,11 @@ def record_rejected_site(open_table: Callable[[], Any], request: dict, rejected:
     row_publication = rest.partition("#")[0]
     if rejected.queue_site and row_kind == "TRIGGER" and re.search("[A-Za-z0-9]", row_publication) and agent_wakes.site_id(row_publication) == rejected.queue_site:
         record_trigger_outcome(open_table(), trigger, result)
+    elif rejected.queue_site and row_kind == "MANUAL" and str(trigger.get("pk") or "").startswith("MONITOR#"):
+        table = open_table()
+        stored = table.get_item(Key={"pk": trigger["pk"], "sk": trigger["sk"]}).get("Item") if table is not None else None
+        if stored and re.search("[A-Za-z0-9]", str(stored.get("publicationId") or "")) and agent_wakes.site_id(stored["publicationId"]) == rejected.queue_site:
+            record_trigger_outcome(table, trigger, result)   # a Run-now row names its publication itself, so only the queue's own site's row is written
 
 
 def frees_a_slot(result: dict) -> bool:

@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 import { App, Stack } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import * as iam from "aws-cdk-lib/aws-iam";
+import { wakeQueueNames } from "../amplify/agents/wake-queue";
 import { parseSiteConfig } from "../infra/amplify-app-shell/lib/site-config";
-import { KnowledgeRunStack, knowledgeRunLedgerTableNameParameter, knowledgeRunStackName } from "../infra/scheduled-jobs/lib/knowledge-pipeline";
+import { KnowledgeRunStack, knowledgeRunLedgerTableNameParameter, knowledgeRunStackName, knowledgeRunStateMachineName } from "../infra/scheduled-jobs/lib/knowledge-pipeline";
 import { KNOWLEDGE_STAGE_NAMES, resolveKnowledgeRunConfig } from "../infra/scheduled-jobs/lib/knowledge-run-config";
 import { PROJECTION_LOCK_PARAMETER_NAME, PROJECTION_LOCK_TABLE_NAME, ProjectionLockStack } from "../infra/scheduled-jobs/lib/projection-lock-stack";
 import { ScheduledContainerJob } from "../infra/scheduled-jobs/lib/scheduled-container-job";
@@ -299,12 +300,57 @@ template.hasResourceProperties("AWS::CloudWatch::Alarm", {
   TreatMissingData: "notBreaching",
   AlarmActions: [{ Ref: Match.stringLikeRegexp("^JobAlarmTopic") }],
   Metrics: Match.arrayWith([
-    Match.objectLike({ Expression: "FILL(failed, 0) + FILL(aborted, 0) + FILL(timedOut, 0)" }),
+    Match.objectLike({ Expression: "FILL(failed, 0) + FILL(timedOut, 0)" }),
     Match.objectLike({ MetricStat: Match.objectLike({ Metric: Match.objectLike({ MetricName: "ExecutionsFailed" }), Period: 300 }) }),
-    Match.objectLike({ MetricStat: Match.objectLike({ Metric: Match.objectLike({ MetricName: "ExecutionsAborted" }) }) }),
     Match.objectLike({ MetricStat: Match.objectLike({ Metric: Match.objectLike({ MetricName: "ExecutionsTimedOut" }) }) }),
   ]),
 });
+assert.ok(!everything.includes("ExecutionsAborted"), "the aborted metric cannot tell a requested stop, so no alarm counts it");
+
+const REQUESTED_STOP_CAUSES: string[] = JSON.parse(fs.readFileSync(path.resolve(here, "../infra/scheduled-jobs/test/requested-stop-causes.json"), "utf8"));
+
+function abortRulesOf(jobTemplate: Template): any[] {
+  return Object.values<any>(jobTemplate.findResources("AWS::Events::Rule")).filter((rule) => rule.Properties.EventPattern);
+}
+
+function assertEveryUnrequestedAbortNotifies(jobTemplate: Template, causeFilter: object): void {
+  const [stateMachineLogicalId] = Object.keys(jobTemplate.findResources("AWS::StepFunctions::StateMachine"));
+  const [alarmTopicLogicalId] = Object.keys(jobTemplate.findResources("AWS::SNS::Topic"));
+  const abortRules = abortRulesOf(jobTemplate);
+  assert.equal(abortRules.length, 1, "one abort rule per state machine");
+  const [{ Properties: rule }] = abortRules;
+  assert.deepEqual(rule.EventPattern, {
+    source: ["aws.states"],
+    "detail-type": ["Step Functions Execution Status Change"],
+    detail: { status: ["ABORTED"], stateMachineArn: [{ Ref: stateMachineLogicalId }], ...causeFilter },
+  });
+  assert.equal(rule.State, "ENABLED");
+  assert.equal(rule.EventBusName, undefined, "Step Functions sends its events to the default bus");
+  assert.equal(rule.Targets.length, 1);
+  const [target] = rule.Targets;
+  assert.deepEqual(target.Arn, { Ref: alarmTopicLogicalId });
+  assert.deepEqual(Object.values(target.InputTransformer.InputPathsMap).sort(), ["$.detail.cause", "$.detail.executionArn", "$.detail.name"]);
+  assert.ok(JSON.stringify(target.InputTransformer.InputTemplate).includes(JSON.stringify({ "Fn::GetAtt": [stateMachineLogicalId, "Name"] })), "the message names the state machine");
+  assert.equal(Object.keys(jobTemplate.findResources("AWS::SNS::TopicPolicy")).length, 0, "a topic policy would replace the default one that lets the CloudWatch alarms publish");
+  const roleLogicalId = target.RoleArn["Fn::GetAtt"][0];
+  const [trust, ...otherTrusts] = jobTemplate.findResources("AWS::IAM::Role")[roleLogicalId].Properties.AssumeRolePolicyDocument.Statement;
+  assert.equal(otherTrusts.length, 0);
+  assert.deepEqual(trust, {
+    Action: "sts:AssumeRole", Effect: "Allow", Principal: { Service: "events.amazonaws.com" }, Condition: { StringEquals: { "aws:SourceAccount": env.account } },
+  });
+  assert.deepEqual(
+    policyStatements(jobTemplate, "JobAbortNotificationRoleDefaultPolicy"),
+    [{ Action: "sns:Publish", Effect: "Allow", Resource: { Ref: alarmTopicLogicalId } }],
+    "the rule may publish to this alarm topic and do nothing else",
+  );
+}
+
+const EVERY_CAUSE_BUT_A_REQUESTED_STOP = {
+  $or: [{ cause: [{ "anything-but": REQUESTED_STOP_CAUSES }] }, { cause: [{ exists: false }] }, { cause: [""] }],
+};
+assert.deepEqual(REQUESTED_STOP_CAUSES, ["job cancelled", "job expired"], "no third cause is silenced without changing this line");
+assertEveryUnrequestedAbortNotifies(template, EVERY_CAUSE_BUT_A_REQUESTED_STOP);
+
 // Missed week: CloudWatch cannot look back 8 days, so a daily watchdog publishes the days since the last success.
 template.hasResourceProperties("AWS::CloudWatch::Alarm", {
   MetricName: "DaysSinceLastSuccess",
@@ -485,6 +531,7 @@ assert.equal(customEnvironment.HF_HOME, "/opt/hf", "computed variables win over 
   const otherTemplate = Template.fromStack(other);
   otherTemplate.resourceCountIs("AWS::ECS::TaskDefinition", 2);
   otherTemplate.hasResourceProperties("AWS::ECR::Repository", { RepositoryName: "papyrus-scheduled-jobs/trend-story" });
+  assertEveryUnrequestedAbortNotifies(otherTemplate, {});
   const otherDefinition = definitionOf(otherTemplate);
   assert.equal(otherDefinition.States.gather.Next, "render");
   assert.equal(otherDefinition.States.gather.TimeoutSeconds, 3600);
@@ -630,6 +677,40 @@ const siteExpectations: Record<string, { hour: number; key: string; corpusKey?: 
   dataparade: { hour: 11, key: "/amplify/shared/d35q7zv4zad2we/OPENAI_API_KEY", corpusKey: "data-parade" },
   "machines-on-machines": { hour: 12, key: SHIPPED_KEY, corpusKey: "ai-ml-research", distribution: "E1PTZ8B9ZF9GCU", referenceDocuments: "corpora/ai-ml-research/extracted/markitdown/raw/" },
 };
+const pinnedStateMachineNames: { brandId: string; siteId: string; stateMachineName: string; stackName: string }[] = JSON.parse(
+  fs.readFileSync(path.resolve(here, "../infra/scheduled-jobs/test/state-machine-names.json"), "utf8"),
+);
+for (const { brandId, siteId, stateMachineName, stackName } of pinnedStateMachineNames) {
+  assert.equal(knowledgeRunStateMachineName(brandId), stateMachineName);
+  assert.equal(knowledgeRunStackName(siteId), stackName, `${brandId}: the stack is named after the siteId, which the runs command looks up`);
+  assert.match(stateMachineName, /^[A-Za-z0-9_-]{1,80}$/, `${stateMachineName} is a name Step Functions takes`);
+  const siteOfTheWakeQueue = wakeQueueNames(brandId).queue.replace(/^papyrus-/, "").replace(/-agent-wakes\.fifo$/, "");
+  assert.equal(stateMachineName, `papyrus-${siteOfTheWakeQueue}-knowledge-run`, `${brandId}: the state machine and the wake queue name the same site`);
+}
+assert.throws(() => knowledgeRunStateMachineName("..."), /must contain a letter or digit/);
+
+function assertOneFixedStateMachine(siteTemplate: Template, brandId: string): void {
+  const machines = Object.entries<any>(siteTemplate.findResources("AWS::StepFunctions::StateMachine"));
+  assert.equal(machines.length, 1);
+  const [stateMachineLogicalId, machine] = machines[0];
+  const pinned = pinnedStateMachineNames.find((entry) => entry.brandId === brandId);
+  assert.ok(pinned, `${brandId} is pinned in state-machine-names.json`);
+  assert.equal(machine.Properties.StateMachineName, pinned.stateMachineName);
+  assert.equal(stateMachineLogicalId, "JobStateMachineE2E0FF72", "the logical id stays, so a deployed stack replaces its machine once and for the name only");
+  const stateMachineReference = { Ref: stateMachineLogicalId };
+  const [scheduleResource] = Object.values<any>(siteTemplate.findResources("AWS::Scheduler::Schedule"));
+  assert.deepEqual(scheduleResource.Properties.Target.Arn, stateMachineReference);
+  assert.deepEqual(policyStatements(siteTemplate, "JobScheduleRoleDefaultPolicy")[0].Resource, stateMachineReference);
+  const watchdogFunction = Object.values<any>(siteTemplate.findResources("AWS::Lambda::Function")).find((fn) => fn.Properties.Environment?.Variables?.STATE_MACHINE_ARN);
+  assert.deepEqual(watchdogFunction.Properties.Environment.Variables.STATE_MACHINE_ARN, stateMachineReference);
+  const listing = policyStatements(siteTemplate, "JobMissedWeekWatchdogServiceRoleDefaultPolicy").find((statement) => statement.Action === "states:ListExecutions");
+  assert.deepEqual(listing.Resource, stateMachineReference);
+  const failureAlarm = Object.values<any>(siteTemplate.findResources("AWS::CloudWatch::Alarm")).find((alarm) => alarm.Properties.Metrics);
+  const watchedMachines = failureAlarm.Properties.Metrics.filter((metric: any) => metric.MetricStat).map((metric: any) => metric.MetricStat.Metric.Dimensions);
+  assert.deepEqual(watchedMachines, Array(2).fill([{ Name: "StateMachineArn", Value: stateMachineReference }]));
+  assert.deepEqual(siteTemplate.toJSON().Outputs.StateMachineArn.Value, stateMachineReference);
+}
+
 const seenHours = new Set<number>();
 for (const [siteId, expected] of Object.entries(siteExpectations)) {
   const site = JSON.parse(fs.readFileSync(path.join(exampleDirectory, `${siteId}.site.json`), "utf8"));
@@ -650,9 +731,11 @@ for (const [siteId, expected] of Object.entries(siteExpectations)) {
   if (expected.distribution) assert.equal(resolved.edgeDistributionId, expected.distribution);
   const built = new KnowledgeRunStack(new App(), `KnowledgeRun-${siteId}`, resolved, { env, imageTag: "test" });
   assert.equal(built.stackName, knowledgeRunStackName(siteId));
-  // A stack that reuses the account's one ECR repository has 41 resources, one fewer than Shipped's 42 (43 with the CDK metadata a synth adds).
+  assertOneFixedStateMachine(Template.fromStack(built), resolved.brandId);
+  assertEveryUnrequestedAbortNotifies(Template.fromStack(built), EVERY_CAUSE_BUT_A_REQUESTED_STOP);
+  // A stack that reuses the account's one ECR repository has 44 resources, one fewer than Shipped's 45 (46 with the CDK metadata a synth adds).
   const builtTemplate = Template.fromStack(built);
-  assert.equal(Object.keys(builtTemplate.toJSON().Resources).length, resolved.reuseImageRepository ? 41 : 42, `${siteId}: the same resources as Shipped, less the shared repository when reused`);
+  assert.equal(Object.keys(builtTemplate.toJSON().Resources).length, resolved.reuseImageRepository ? 44 : 45, `${siteId}: the same resources as Shipped, less the shared repository when reused`);
   assert.equal(Object.keys(builtTemplate.findResources("AWS::ECR::Repository")).length, resolved.reuseImageRepository ? 0 : 1);
 }
 
