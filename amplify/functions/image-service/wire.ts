@@ -122,6 +122,8 @@ export const imageServiceSpendGrants = (tenantId: string) => [
   { actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"], leadingKeys: [`SPEND#${tenantId}#ai*`, `SPEND#${tenantId}#reservations`] },
 ];
 
+export const imageServiceBudgetPolicyObjectPattern = (policyOwner: string) => `tenants/${policyOwner}/site/agents/*`;
+
 export function wireImageService(backend: any, followUps?: ImageServiceFollowUps, corrections: ImageServiceCorrections = {}, storyWriting?: ImageServiceStoryWriting): void {
   const lambda = backend.imageService.resources.lambda as LambdaFunction;
   connectToSiteApi(lambda, backend.data.resources.cfnResources.cfnGraphqlApi.attrGraphQlUrl as string);
@@ -190,5 +192,25 @@ export function wireImageService(backend: any, followUps?: ImageServiceFollowUps
     }
     lambda.addEnvironment("PAPYRUS_AWS_ACCOUNT_ID", stack.account);
     lambda.addEnvironment("PAPYRUS_AWS_PARTITION", stack.partition);
+  } else if (followUps !== undefined) {
+    // A site with no tenant is known by its policy owner, the site itself (docs/design/always-on-agents-architecture.md): its agent policy is kept under that name and its AI spend under `publication:` and that name, as every other writer of the spend ledger names it (policy_location.ledger_site_for). The function
+    // is given only what counting a model call against the site's AI budget needs, so it makes no paid call it cannot count. It reads the agent policy and nothing else of the site's documents.
+    const stack = Stack.of(lambda);
+    lambda.addEnvironment("PAPYRUS_POLICY_OWNER", followUps.brandId);
+    lambda.addEnvironment("PAPYRUS_SITE_BUCKET", bucket.bucketName);
+    lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/${imageServiceBudgetPolicyObjectPattern(followUps.brandId)}`] }));
+    lambda.addEnvironment("PAPYRUS_MONITORING_TABLE_PARAMETER", MONITORING_TABLE_PARAMETER);
+    lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["ssm:GetParameter"], resources: [monitoringViewParameterArn(stack.region, stack.account)] }));
+    for (const grant of imageServiceSpendGrants(`publication:${followUps.brandId}`)) {
+      lambda.addToRolePolicy(new PolicyStatement({
+        effect: Effect.ALLOW,
+        actions: grant.actions,
+        resources: monitoringViewTableArns(stack.region, stack.account).slice(0, 1),
+        conditions: {
+          "ForAllValues:StringLike": { "dynamodb:LeadingKeys": grant.leadingKeys },
+          "Null": { "dynamodb:LeadingKeys": "false" },
+        },
+      }));
+    }
   }
 }

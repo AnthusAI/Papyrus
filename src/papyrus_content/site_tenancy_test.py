@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from papyrus_content import site_document, site_tenancy
+from papyrus_content import site_document, site_runtime_record, site_tenancy
 from papyrus_content.site_tenancy import SiteTenancyMismatch
 
 SITE_ORIGIN = "https://newsroom.example.test"
@@ -22,6 +22,7 @@ class ClientWithAutomationRows:
 def site_serving(monkeypatch):
     monkeypatch.setenv("PAPYRUS_SITE_ORIGIN", SITE_ORIGIN)
     monkeypatch.setattr("papyrus_content.env.site_tenant_id", lambda endpoint=None: None)
+    monkeypatch.setattr(site_runtime_record, "record_of_the_endpoint", lambda endpoint, **options: None)
 
     def serve(document):
         monkeypatch.setattr(site_document, "for_site", lambda origin, refresh=False, opener=None: document)
@@ -32,6 +33,7 @@ def site_serving(monkeypatch):
 def no_site_document(monkeypatch):
     monkeypatch.delenv("PAPYRUS_SITE_ORIGIN", raising=False)
     monkeypatch.setattr("papyrus_content.env.site_tenant_id", lambda endpoint=None: None)
+    monkeypatch.setattr(site_runtime_record, "record_of_the_endpoint", lambda endpoint, **options: None)
 
 
 def test_a_command_acting_for_a_tenant_is_refused_on_a_site_whose_document_names_none(site_serving):
@@ -63,9 +65,30 @@ def test_without_a_document_a_tenanted_row_shows_the_site_is_tenanted(no_site_do
         site_tenancy.refuse_a_write_that_disagrees_with_the_site(ClientWithAutomationRows(None, ["anth-us"]))
 
 
-def test_without_a_document_untenanted_rows_never_show_an_untenanted_site(no_site_document):
-    site_tenancy.refuse_a_write_that_disagrees_with_the_site(ClientWithAutomationRows("anth-us", [None, None]))
+def test_without_a_document_untenanted_rows_never_show_an_untenanted_site_so_a_named_tenant_nothing_corroborates_is_refused(no_site_document):
+    with pytest.raises(SiteTenancyMismatch, match="acts for the tenant anth-us.*could be read.*nothing was written"):
+        site_tenancy.refuse_a_write_that_disagrees_with_the_site(ClientWithAutomationRows("anth-us", [None, None]))
+    with pytest.raises(SiteTenancyMismatch, match="nothing was written"):
+        site_tenancy.refuse_a_write_that_disagrees_with_the_site(ClientWithAutomationRows("anth-us", []))
     site_tenancy.refuse_a_write_that_disagrees_with_the_site(ClientWithAutomationRows(None, [None]))
+
+
+def test_without_a_document_a_row_that_carries_the_tenant_the_caller_names_corroborates_it(no_site_document):
+    site_tenancy.refuse_a_write_that_disagrees_with_the_site(ClientWithAutomationRows("anth-us", ["anth-us", None]))
+
+
+def test_the_runtime_record_of_the_sites_endpoint_says_a_site_has_no_tenant_when_no_document_can_be_read(no_site_document, monkeypatch):
+    monkeypatch.setattr(site_runtime_record, "record_of_the_endpoint", lambda endpoint, **options: {"tenantId": None, "policyOwner": "anth-us"})
+    with pytest.raises(SiteTenancyMismatch, match="has no tenant \\(the site's runtime record names none\\)|has no tenant.*runtime record.*acts for the tenant anth-us"):
+        site_tenancy.refuse_a_write_that_disagrees_with_the_site(ClientWithAutomationRows("anth-us"))
+    site_tenancy.refuse_a_write_that_disagrees_with_the_site(ClientWithAutomationRows(None))
+
+
+def test_the_runtime_record_of_the_sites_endpoint_names_the_tenant_a_tenanted_site_has(no_site_document, monkeypatch):
+    monkeypatch.setattr(site_runtime_record, "record_of_the_endpoint", lambda endpoint, **options: {"tenantId": "anth-us", "policyOwner": None})
+    site_tenancy.refuse_a_write_that_disagrees_with_the_site(ClientWithAutomationRows("anth-us"))
+    with pytest.raises(SiteTenancyMismatch, match="this site's tenant is anth-us"):
+        site_tenancy.refuse_a_write_that_disagrees_with_the_site(ClientWithAutomationRows("other"))
 
 
 def test_a_backfill_is_refused_for_a_site_whose_document_names_no_tenant(site_serving):

@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from .responsibilities import BY_KEY
-from .automations import AutomationError, read_record, stored_payload, build_record
+from .automations import AutomationError, read_record, refuse_a_row_the_site_deploy_would_not_list, stored_payload, build_record
 from .images.handlers import Caller
 
 
@@ -61,6 +61,7 @@ def adopt(client, caller: Caller, automation_id: str, responsibility: str, *, ap
               "applied": False, **({"instruction": instruction} if instruction else {}), "note": "Adopting does not set a rung. Until an admin sets one in the agent policy, the runner records rung_off and starts nothing."}
     if current == responsibility or not apply:
         return result
+    refuse_a_row_the_site_deploy_would_not_list(client)
     record = build_record({"id": automation_id, "responsibility": responsibility}, existing=existing, actor=caller.subject, now=now)
     client.update_record("Automation", stored_payload(record))
     return {**result, "applied": True}
