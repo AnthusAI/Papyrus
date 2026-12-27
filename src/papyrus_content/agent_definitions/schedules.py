@@ -376,6 +376,13 @@ def router_publications_of_site(reader, rows: Iterable[dict[str, Any]], site: st
     return [entry for entry in entries if re.search("[A-Za-z0-9]", str(entry.get("publicationId") or "")) and agent_wakes.site_id(entry["publicationId"]) == agent_wakes.site_id(site)]
 
 
+def router_publications_at_endpoint(reader, rows: Iterable[dict[str, Any]], endpoint: str | None) -> list[dict]:
+    """Every router publication, on the monitors this site's automations name, that delivers to this endpoint, whatever its id: the entries that write to the site's API."""
+    configs = [(read_record(row).get("trigger") or {}).get("config") or {} for row in rows]
+    monitors = sorted({config["monitorId"] for config in configs if config.get("monitorId")}) if reader is not None and endpoint else []
+    return [entry for monitor in monitors for entry in (reader.router_config(monitor) or {}).get("publications") or [] if entry.get("appsyncEndpoint") == endpoint]
+
+
 def reconcile_site(sqs, scheduler, rows: Iterable[dict[str, Any]], site: str, *, reader, endpoint: str | None, apply: bool,
                    lists: Mapping[str, Mapping[str, Any]] | None = None, site_origin: str | None = None, site_urls: Mapping[str, Any] | None = None,
                    only_entry: str | None = None, as_if_enabled: bool = False, deploy_site: Mapping[str, Any] | None = None, site_record: Mapping[str, Any] | None = None) -> dict[str, Any]:
