@@ -6,6 +6,7 @@ aside before anything paid runs. A job never waits for the next budget cycle: it
 
 A kind whose work is the site's knowledge pipeline (``pipeline.py``) is only started here. Its run is then ``running``, its money stays set aside, and a follow-up timer sends the same
 wake again every half hour. Each time the runner asks whether the pipeline has ended, and when it has, closes the run and counts what the pipeline recorded that it cost.
+A run that has expired or was canceled has its own execution stopped first, so it cannot go on spending.
 
 A message this cannot act on raises, so the queue delivers it once more and then keeps it in the dead-letter queue.
 """
@@ -231,41 +232,95 @@ class JobRun:
         return self.look_again_later()
 
     def look_again_later(self) -> dict[str, Any]:
+        return self.result(runStatus=records.RUNNING, outcome=None, outcomeReason=None, handedOver=True, nextLookAt=self.set_the_next_look())
+
+    def set_the_next_look(self) -> str:
         """Each look has a timer entry of its own: the scheduler deletes an entry after it fires, and could delete one that was moved while it fired."""
         due_at = (records.time_of(self.services.now()) + pipeline.TIME_BETWEEN_LOOKS).strftime(follow_up_timers.TIME_FORMAT)
         wake = {name: self.request[name] for name in FOLLOW_UP_FIELDS}
         self.services.timers.wake_again_at(FOLLOW_UP_RECORD_KIND, f"{self.run_id}@{due_at}", wake, due_at=due_at)
-        return self.result(runStatus=records.RUNNING, outcome=None, outcomeReason=None, handedOver=True, nextLookAt=due_at)
+        return due_at
 
     def follow_the_pipeline(self, kind: JobKind, row: Mapping[str, Any]) -> dict[str, Any]:
-        """What a timer's wake does. A run that is already closed only has its money settled, which whoever closed it may not have been able to do."""
+        """What a timer's wake does. A run that is already closed only has its pipeline stopped if it expired and its money settled, which whoever closed it may not have been able to do."""
+        self.refuse_other_input(kind)
+        time_taken = records.time_of(self.services.now()) - records.time_of(row.get("startedAt") or row["requestedAt"])
+        time_allowed = timedelta(seconds=kind.longest_seconds)
         if row.get("runStatus") != records.RUNNING:
-            expired = row.get("outcomeReason") == run_settle.EXPIRED
-            return {**self.already_dealt_with(row), **({SETTLEMENT: self.settlement(charge=expired)} if records.is_finished(row) else {})}
-        started_at = records.time_of(row.get("startedAt") or row["requestedAt"])
-        time_taken = records.time_of(self.services.now()) - started_at
+            return self.settle_closed(row, may_try_again=time_taken < time_allowed + pipeline.TIME_TO_KEEP_TRYING_TO_STOP)
+        why_to_stop = pipeline.JOB_EXPIRED if time_taken > time_allowed else pipeline.JOB_CANCELLED if records.cancel_was_requested(row) else None
+        held, status = False, None
         try:
-            if newsroom_is_held(self.client):
-                return self.look_again_later()
-            status = pipeline.KnowledgePipeline.of_queue(self.services.queue_arn).check_execution(self.run_id)
+            held = newsroom_is_held(self.client)
+            status = None if held else pipeline.KnowledgePipeline.of_queue(self.services.queue_arn).check_execution(self.run_id)
+            status_was_read = True
         except Exception as error:
             print(json.dumps({"pipelineNotRead": self.run_id, "error": type(error).__name__}))
-            status = pipeline.RUNNING
-        if status == pipeline.SUCCEEDED or status in pipeline.ENDED_BADLY:
+            status_was_read = False
+        if held:
+            if why_to_stop:
+                self.stop_the_pipeline(why_to_stop)
+            return self.look_again_later()
+        stopped_before = status == pipeline.ABORTED and why_to_stop is not None
+        if (status == pipeline.SUCCEEDED or status in pipeline.ENDED_BADLY) and not stopped_before:
             return self.close_ended(row, status)
-        if time_taken > timedelta(seconds=kind.longest_seconds):
+        if why_to_stop == pipeline.JOB_EXPIRED:
+            if not self.stop_the_pipeline(why_to_stop):
+                self.set_the_next_look()
             return self.close_followed(row, records.FAILED, "unknown", run_settle.EXPIRED, "The knowledge run recorded no end within its time limit, so its run is closed. What it wrote is unchecked.", charge=True)
-        if status is None and time_taken > pipeline.TIME_A_LOOK_MAY_BE_LATE:
+        if why_to_stop == pipeline.JOB_CANCELLED and status is not None:
+            return self.close_canceled(row) if stopped_before or self.stop_the_pipeline(why_to_stop) else self.look_again_later()
+        if status_was_read and status is None and time_taken > pipeline.TIME_A_LOOK_MAY_BE_LATE:
             return self.close_followed(row, records.FAILED, "unknown", run_settle.INTERRUPTED, "The knowledge run was handed over and cannot be found, so what came of it is not known.")
         return self.look_again_later()
 
-    def close_ended(self, row: Mapping[str, Any], status: str) -> dict[str, Any]:
+    def refuse_other_input(self, kind: JobKind) -> None:
+        if kind.version != self.job["version"]:
+            return
+        try:
+            job_kinds.checked_kind_input(kind, self.job["input"])
+        except DoorRefusal as refusal:
+            raise JobNotRunnable(f"the job wake's input is not one its kind takes: {refusal.message}") from None
+
+    def settle_closed(self, row: Mapping[str, Any], *, may_try_again: bool) -> dict[str, Any]:
+        if not records.is_finished(row):
+            return self.already_dealt_with(row)
+        expired = row.get("outcomeReason") == run_settle.EXPIRED
+        if expired and not self.stop_the_pipeline(pipeline.JOB_EXPIRED) and may_try_again:
+            self.set_the_next_look()
+        return {**self.already_dealt_with(row), SETTLEMENT: self.settlement(charge=expired or self.was_cut_off_before_any_cost(row))}
+
+    def stop_the_pipeline(self, cause: str) -> bool:
+        """Whether nothing of this run is working any more. The site is the queue's and the execution is named after the run, as when it was started."""
+        try:
+            pipeline.KnowledgePipeline.of_queue(self.services.queue_arn).stop_execution(self.run_id, cause)
+        except pipeline.NotTheExecutionOfAJob:
+            raise
+        except Exception as error:
+            print(json.dumps({"pipelineNotStopped": self.run_id, "error": type(error).__name__}))
+            return False
+        return True
+
+    def recorded_usage(self) -> dict[str, Any]:
         recorded = normalize_graphql_json_value((self.client.get_record_with_fields(records.RUN_MODEL, self.run_id, "usage costUsd") or {}).get("usage"))
-        stopped_for = recorded.get(STOPPED_FOR) if isinstance(recorded, dict) else None
+        return recorded if isinstance(recorded, dict) else {}
+
+    def was_cut_off_before_any_cost(self, row: Mapping[str, Any]) -> bool:
+        """A canceled pipeline that was stopped in the middle of a stage with no model call recorded yet: that stage may have made some, so no calls does not mean no cost."""
+        if row.get("outcomeReason") not in (records.CANCEL_REQUESTED, records.CANCELED):
+            return False
+        usage = self.recorded_usage()
+        return not usage.get("calls") and not usage.get(STOPPED_FOR)
+
+    def close_canceled(self, row: Mapping[str, Any]) -> dict[str, Any]:
+        return self.close_followed(row, records.COMPLETED, "nothing", records.CANCELED, row.get("resultSummary") or "Canceled while it was working.", charge=self.was_cut_off_before_any_cost(row))
+
+    def close_ended(self, row: Mapping[str, Any], status: str) -> dict[str, Any]:
+        stopped_for = self.recorded_usage().get(STOPPED_FOR)
         if status != pipeline.SUCCEEDED:
             return self.close_followed(row, records.FAILED, "failed", PIPELINE_FAILED, f"The knowledge run ended as {status}. knowledge runs list shows the stage it stopped at.")
         if stopped_for == records.CANCELED:
-            return self.close_followed(row, records.COMPLETED, "nothing", records.CANCELED, row.get("resultSummary") or "Canceled while it was working.")
+            return self.close_canceled(row)
         if stopped_for == COST_CAP:
             return self.close_followed(row, records.FAILED, "failed", COST_CAP, "The knowledge run stopped part-way because it reached its cost limit. What it finished before that is kept.")
         return self.close_followed(row, records.COMPLETED, "acted", None, "The knowledge run finished every stage.")

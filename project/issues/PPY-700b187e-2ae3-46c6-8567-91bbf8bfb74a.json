@@ -1,0 +1,25 @@
+{
+  "id": "PPY-700b187e-2ae3-46c6-8567-91bbf8bfb74a",
+  "title": "Give 37 Distinctive Stories a head version",
+  "description": "A dry run of `papyrus stories backfill-head-index` on Distinctive on 2026-12-26 reported 37 Stories as \"no head\": none of their versions is marked as the current one, so the head stage index cannot hold them and lists that read it leave them out. For each Story run `papyrus stories repair-versions --story <lineage> --dry-run` with PAPYRUS_TENANT_ID set, read what it would change, then apply. Afterwards the backfill dry run on Distinctive should report no Story without a head. Do this before or with the head index backfill on that site.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T23:14:51.379119Z",
+  "updated_at": "2026-12-26T23:14:56.075600Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Fable 5.2",
+    "name": "Review Papyrus code health"
+  }
+}

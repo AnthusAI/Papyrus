@@ -500,14 +500,15 @@ def test_the_runner_never_retries_and_stops_inside_its_lambda_timeout():
         "Logs", "FailedInvocations", "PublicationOpenAiKeys", "AgentModelKeyParameters", "TriggerOutcomes", "StageTriggerRows", "SiteDeployJobsRead",
         "ReadWakeQueues", "PutWakes", "PublicationNewsrooms", "SiteAgentPolicyBody", "SpendLedger", "ContinuationTimers", "PassSchedulerRole", "SiteBroadcastFunctions",
         "AgentRuntimeLogs", "AgentRuntimeSwitch", "RunWakesOnTheAgentRuntime", "SiteCyclotronStore", "ListSiteCyclotronStore", "SiteListsDocument", "WakeDeadLetterQueuesRead",
-        "SiteRuntimeRecords", "StartKnowledgeRuns", "ReadKnowledgeRunsOfJobs"}
+        "SiteRuntimeRecords", "StartKnowledgeRuns", "ReadKnowledgeRunsOfJobs", "StopKnowledgeRunsOfJobs"}
     assert all("*" != statement["Resource"] for statement in statements)
     by_sid = {statement["Sid"]: statement for statement in statements}
-    start, read = by_sid["StartKnowledgeRuns"], by_sid["ReadKnowledgeRunsOfJobs"]
+    start, read, stop = by_sid["StartKnowledgeRuns"], by_sid["ReadKnowledgeRunsOfJobs"], by_sid["StopKnowledgeRunsOfJobs"]
     states_arn = "arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:"
     assert start == {"Sid": "StartKnowledgeRuns", "Effect": "Allow", "Action": "states:StartExecution", "Resource": ("Sub", f"{states_arn}stateMachine:papyrus-*-knowledge-run")}
     assert read == {"Sid": "ReadKnowledgeRunsOfJobs", "Effect": "Allow", "Action": "states:DescribeExecution", "Resource": ("Sub", f"{states_arn}execution:papyrus-*-knowledge-run:job-*")}
-    assert sum("states:" in str(statement["Action"]) for statement in statements) == 2
+    assert stop == {"Sid": "StopKnowledgeRunsOfJobs", "Effect": "Allow", "Action": "states:StopExecution", "Resource": ("Sub", f"{states_arn}execution:papyrus-*-knowledge-run:job-*")}
+    assert sum("states:" in str(statement["Action"]) for statement in statements) == 3
     site_records = by_sid["SiteRuntimeRecords"]   # where each site is, written by its own deploy: read only
     assert site_records["Action"] == "ssm:GetParameter" and site_records["Resource"][1].endswith(":parameter/papyrus/sites/*/runtime")
     dead_letters = by_sid["WakeDeadLetterQueuesRead"]   # the hygiene sweep reads how many wakes a site's dead-letter queue holds: no receive, no delete, no send

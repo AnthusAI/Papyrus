@@ -236,7 +236,7 @@ def analysis_create_reindex_assignment(flags: list[str]) -> None:
     plan = _build_analysis_reindex_plan_from_options(options, flags)
     client, _ = create_authoring_client()
     category_sets = client.list_records("CategorySet")
-    newsroom_sections = client.safe_list_records("NewsroomSection")
+    newsroom_sections = client.list_records("NewsroomSection")
     category_set = _select_analysis_category_set(category_sets, plan, options.get("category-set"))
     section_target = _resolve_newsroom_section_target(newsroom_sections, options.get("section"))
     assignment_plan = build_analysis_reindex_assignment_records(
@@ -286,7 +286,7 @@ def analysis_run_now(flags: list[str]) -> None:
     )
     client, auth = create_authoring_client()
     category_sets = client.list_records("CategorySet")
-    newsroom_sections = client.safe_list_records("NewsroomSection")
+    newsroom_sections = client.list_records("NewsroomSection")
     category_set = _select_analysis_category_set(category_sets, plan, options.get("category-set"))
     section_target = _resolve_newsroom_section_target(newsroom_sections, options.get("section"))
     assignment_plan = build_analysis_reindex_assignment_records(

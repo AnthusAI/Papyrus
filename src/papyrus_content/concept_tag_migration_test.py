@@ -52,7 +52,7 @@ class FakeClient:
         field = {"semanticRelationsBySubjectState": "subjectStateKey", "semanticRelationsByObjectState": "objectStateKey"}[index_name]
         return [row for row in self.tables["SemanticRelation"].values() if row[field] == key_value]
 
-    def safe_list_records(self, model):
+    def list_records(self, model):
         return NODES if model == "SemanticNode" else list(self.tables[model].values())
 
     def list_semantic_relations_by_subject_state(self, key):

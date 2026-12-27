@@ -20,6 +20,26 @@ Feature: An admin starts the site's knowledge run on their own sign-in
     And the knowledge run start timer comes
     Then the knowledge run start run is "failed" and $0.50 counts against the budget
 
+  Scenario: A canceled run has its pipeline stopped and is charged what was set aside when no cost is recorded
+    Given a knowledge run start site
+    When a knowledge run start admin starts the run
+    And the knowledge run start runner takes the wake
+    And a knowledge run start admin cancels the run
+    And the knowledge run start timer comes
+    Then the knowledge run start pipeline of the run was stopped once as "job cancelled"
+    And the knowledge run start run is "completed" and $0.50 counts against the budget
+    And the knowledge run start run ended because "canceled"
+
+  Scenario: A run that is past its time limit has its pipeline stopped
+    Given a knowledge run start site
+    When a knowledge run start admin starts the run
+    And the knowledge run start runner takes the wake
+    And the knowledge run start run passes its time limit
+    And the knowledge run start timer comes
+    Then the knowledge run start pipeline of the run was stopped once as "job expired"
+    And the knowledge run start run is "failed" and $0.50 counts against the budget
+    And the knowledge run start run ended because "expired"
+
   Scenario: A dry run says the estimate and the room in the budget and starts nothing
     Given a knowledge run start site
     When a knowledge run start admin asks for a dry run

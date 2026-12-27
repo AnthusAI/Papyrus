@@ -5,7 +5,7 @@ Feature: An editor lists the concepts a section should be especially aware of, a
   unless it is asked for a dry run. Every agent's context pack then carries one card for each core concept, with its aliases, kind,
   description, the editor's note and its links to other concepts, and a ring of the accepted References that are tagged with or mention a
   core concept. A concept that no longer resolves or was rejected is a warning, never a card. A site whose data API predates the field
-  reads as having none. Nothing here calls a model or the network.
+  is refused as older than the client. Nothing here calls a model or the network.
 
   Background:
     Given a newsroom whose section "law-policy" has one core concept and a Story "story-1" in it
@@ -101,10 +101,10 @@ Feature: An editor lists the concepts a section should be especially aware of, a
     When the reporter context pack is built for the Story
     Then both concept layers are empty with the reason "the section has no core concepts"
 
-  Scenario: A site that predates the field is read without it
+  Scenario: A site that predates the field is refused and not read without it
     Given a site whose schema has no core concepts on a section
-    When the router reads that site's sections twice
-    Then both reads return the sections and the field was asked for once
+    When the router reads that site's sections
+    Then the read stops, says the site is on an older release than the client, and the site was asked once
 
   Scenario: The command line and the hashtag box make the same concept
     Then the Python writer produces every editor concept in the shared fixture

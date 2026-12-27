@@ -61,9 +61,6 @@ class FakeNewsroom:
         return row
 
     def list_records(self, model):
-        return copy.deepcopy(list(self.records[model].values()))
-
-    def safe_list_records(self, model):
         return [self._bare(model, row) for row in self.records[model].values()]
 
     def primary_language(self):

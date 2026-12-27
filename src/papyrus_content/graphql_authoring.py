@@ -571,8 +571,7 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     # The published head rows with who rated each and when, for the quality decision to learn from a site's person ratings (src/papyrus_content/story_quality_cyclotron.py). Same partition as itemsByHeadStage.
     "itemsByHeadStageForQuality": {"field": "listItemsByHeadStageAndUpdatedAt", "partitionKey": "headStageKey",
                                    "fields": "id tenantId lineageId versionState stage status type section title headline deck bodyMarkus sourceLineageId languageGroupId starRating starRatedBy starRatedAt updatedAt"},
-    # The rows of one old stage partition with what `stories backfill-head-index` needs to pick each lineage's head (the WithKey form once the site has it).
-    "itemHeadFieldsByStage": {"field": "listItemsByStageAndUpdatedAt", "partitionKey": "stage", "fields": HEAD_INDEX_ROW_FIELDS},
+    # The rows of one old stage partition with what `stories backfill-head-index` needs to pick each lineage's head.
     "itemHeadFieldsWithKeyByStage": {"field": "listItemsByStageAndUpdatedAt", "partitionKey": "stage", "fields": f"{HEAD_INDEX_ROW_FIELDS} headStageKey"},
     # A Story's language group: every version of the primary and of each localization, one language with sortEq (item_language.py). Tenant-prefixed.
     # Today (docs/design/always-on-agents-architecture.md section 7.1): the runs of one status inside a time range.
@@ -1002,40 +1001,31 @@ mutation Delete{model_name}($input: Delete{model_name}Input!) {{
 MUTATIONS = {model: _model_mutations(model) for model in LIST_DEFINITIONS}
 
 
-# Reference, Item and NewsroomSection fields newer than some deployed sites (Stories got the same three star fields a Reference has; a section got coreConcepts). One router serves sites on different versions, so a site whose
-# schema does not have these yet is read without them instead of failing every Reference read.
 TOPIC_SCOPE_KEY_FIELD = "topicScopeKey"
 TOPIC_DATE_FIELD = "topicDate"
 PUBLIC_REFERENCE_FIELDS = ("publicFeedKey", "publicOrderKey", "cardImage", "cardSummary", "cardSiteName", "cardPageTitle")   # the public-blocks attributes (docs/plans/public-blocks-from-indexes.md)
-NEWER_REFERENCE_FIELDS = ("curationNeighbours", "starRating", "starRatedAt", "starRatedBy", "starFeedKey", "captureState", "coreConcepts", "medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", TOPIC_SCOPE_KEY_FIELD, TOPIC_DATE_FIELD, *PUBLIC_REFERENCE_FIELDS)
-_UNDEFINED_NEWER_FIELD = re.compile(r"FieldUndefined: Field '(?:" + "|".join(NEWER_REFERENCE_FIELDS) + r")' in type")
-_NEWER_FIELD_SELECTION = re.compile(r"(?<![$\w])(?:" + "|".join(NEWER_REFERENCE_FIELDS) + r")\b\s*")
-# The medium fields are derived from the address and rebuilt by `papyrus references backfill-medium` (a vote's neighbourhood, `curationNeighbours`, is as new), so a write that names them to a site whose data API does
-# not have them yet is sent again without them (one router serves sites on different versions) instead of failing the Reference write.
-MEDIUM_REFERENCE_FIELDS = ("curationNeighbours", "medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", TOPIC_SCOPE_KEY_FIELD, TOPIC_DATE_FIELD, *PUBLIC_REFERENCE_FIELDS)
-_UNDEFINED_MEDIUM_INPUT = re.compile(r"field name '(?:" + "|".join(MEDIUM_REFERENCE_FIELDS) + r")'")
+# Every site runs the release that carries a field before any client uses it (a new field reaches every site one release before code reads or
+# writes it; Ryan, 2026-12-26). So a site that refuses a field or an operation as unknown is behind this client, and the request stops with that said.
+_SITE_DOES_NOT_KNOW_A_NAME = re.compile(
+    r"FieldUndefined|Cannot query field|Unknown field|Unknown type|UnknownType|UnknownArgument|Unknown argument|contains a field name '[^']+' which is not defined"
+)
 
 
-# The head stage key (docs/plans/story-head-stage-index.md) is newer than some deployed sites, and one CLI install serves them all: a site whose Item
-# type has no headStageKey is written without it. Checked once per endpoint per process (graphql_type_field_names), and a write the schema refuses
-# anyway is sent again without it (a validation error means it never ran).
-_UNDEFINED_HEAD_STAGE_KEY_INPUT = re.compile(r"field name '" + HEAD_STAGE_KEY_FIELD + r"'")
-_HEAD_STAGE_KEY_SUPPORT: dict[str, bool] = {}
-_SCHEDULE_FIELDS_SUPPORT: dict[str, bool] = {}
+class SiteBackendOlderThanClientError(GraphQLRequestError):
+    """The site's data API refused a field, argument or operation this client names, so the site is on an older release than the client."""
+
+
+def refusal_of_a_site_older_than_this_client(endpoint: str, error: GraphQLRequestError) -> SiteBackendOlderThanClientError:
+    host = urllib.parse.urlparse(endpoint).netloc or endpoint
+    what_the_site_said = str(error).removeprefix("GraphQL request failed: ").splitlines()[0][:300]
+    return SiteBackendOlderThanClientError(
+        f"The site at {host} is on an older Papyrus release than this client: it does not know a field or operation the client sent "
+        f"({what_the_site_said}). The request was refused before it ran, so nothing was read or written. Deploy the current release to the site, "
+        "or use the client release that matches the site."
+    )
+
+
 _CONDITION_FAILED = re.compile(r"conditional request failed|ConditionalCheckFailed", re.IGNORECASE)
-_HEAD_STAGE_KEY_NOTICE_SHOWN: set[str] = set()
-
-
-def _without_head_stage_key(variables: dict[str, Any] | None) -> dict[str, Any] | None:
-    if not variables or not isinstance(variables.get("input"), dict) or HEAD_STAGE_KEY_FIELD not in variables["input"]:
-        return variables
-    return {**variables, "input": {key: value for key, value in variables["input"].items() if key != HEAD_STAGE_KEY_FIELD}}
-
-
-def _without_medium_fields(variables: dict[str, Any] | None) -> dict[str, Any] | None:
-    if not variables or not isinstance(variables.get("input"), dict):
-        return variables
-    return {**variables, "input": {key: value for key, value in variables["input"].items() if key not in MEDIUM_REFERENCE_FIELDS}}
 
 
 #: A read (a ``query``) changes nothing, so it is sent again, with a growing pause, when the failure is the network's or the data store's and not the request's:
@@ -1093,8 +1083,6 @@ class PapyrusGraphQLAuthoringClient:
             self._endpoint_path = f"{self._endpoint_path}?{self._parsed_endpoint.query}"
         self._local = threading.local()   # each thread keeps its own connection, so reads may run side by side (``list_cadence.read_ahead``)
         self._connection = None
-        self._schema_lacks_newer_reference_fields = False
-        self._schema_lacks_medium_fields = False
 
     def _request_headers(self, payload: bytes) -> dict[str, str]:
         if self.header_factory is not None:
@@ -1102,24 +1090,14 @@ class PapyrusGraphQLAuthoringClient:
         return graphql_request_headers(endpoint=self.endpoint, body=payload)
 
     def graphql(self, query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
-        if self._schema_lacks_newer_reference_fields:
-            query = _NEWER_FIELD_SELECTION.sub("", query)
-        if getattr(self, "_schema_lacks_medium_fields", False):
-            variables = _without_medium_fields(variables)
         try:
             return self._send_graphql(query, variables)
+        except SiteBackendOlderThanClientError:
+            raise
         except GraphQLRequestError as error:
-            if _UNDEFINED_HEAD_STAGE_KEY_INPUT.search(str(error)) and _without_head_stage_key(variables) is not variables:
-                self._note_no_head_stage_key()   # the request never ran (a validation error), so sending it again cannot repeat a write
-                return self.graphql(query, _without_head_stage_key(variables))
-            if not getattr(self, "_schema_lacks_medium_fields", False) and _UNDEFINED_MEDIUM_INPUT.search(str(error)):
-                self._schema_lacks_medium_fields = True   # the request never ran (a validation error), so sending it again cannot repeat a write
-                return self.graphql(query, variables)
-            # A validation error means the request never ran, so sending it again cannot repeat a write.
-            if self._schema_lacks_newer_reference_fields or not _UNDEFINED_NEWER_FIELD.search(str(error)):
-                raise
-        self._schema_lacks_newer_reference_fields = True
-        return self._send_graphql(_NEWER_FIELD_SELECTION.sub("", query), variables)
+            if _SITE_DOES_NOT_KNOW_A_NAME.search(str(error)):
+                raise refusal_of_a_site_older_than_this_client(self.endpoint, error) from error
+            raise
 
     def _send_graphql(self, query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
         payload = json.dumps({"query": query, "variables": variables or {}}).encode("utf-8")
@@ -1280,27 +1258,6 @@ class PapyrusGraphQLAuthoringClient:
             raise ValueError(f"GraphQL type '{type_name}' was not found.")
         fields = graphql_type.get("fields") or []
         return sorted(str(field.get("name")) for field in fields if field.get("name"))
-
-    def has_head_stage_key(self) -> bool:
-        """Whether this site's Item type has ``headStageKey`` (the deploy that adds the head stage index). Asked once per endpoint per process; a
-        site that cannot be asked is assumed to have it, and a write it refuses is sent again without the field."""
-        if self.endpoint not in _HEAD_STAGE_KEY_SUPPORT:
-            try:
-                _HEAD_STAGE_KEY_SUPPORT[self.endpoint] = HEAD_STAGE_KEY_FIELD in self.graphql_type_field_names("Item")
-            except Exception:   # noqa: BLE001 - a site that cannot answer (introspection off, a stand-in transport) is assumed to have it
-                _HEAD_STAGE_KEY_SUPPORT[self.endpoint] = True
-            if not _HEAD_STAGE_KEY_SUPPORT[self.endpoint]:
-                self._note_no_head_stage_key()
-        return _HEAD_STAGE_KEY_SUPPORT[self.endpoint]
-
-    def _note_no_head_stage_key(self) -> None:
-        _HEAD_STAGE_KEY_SUPPORT[self.endpoint] = False
-        if self.endpoint in _HEAD_STAGE_KEY_NOTICE_SHOWN:
-            return
-        _HEAD_STAGE_KEY_NOTICE_SHOWN.add(self.endpoint)
-        host = self._parsed_endpoint.netloc or self.endpoint
-        print(f"papyrus: the data API at {host} has no {HEAD_STAGE_KEY_FIELD} yet (the deploy that adds the head stage index); stories are written "
-              "without it. After that deploy, `papyrus stories backfill-head-index --apply` fills it in.", file=sys.stderr)
 
     def iter_record_pages(self, model_name: str, *, page_size: int = 100, fields: str | None = None) -> Iterator[list[dict[str, Any]]]:
         """The rows of the model one page at a time, read only as far as the caller asks: a reader that needs a few rows stops after the first pages and never pays for the whole
@@ -1497,8 +1454,6 @@ class PapyrusGraphQLAuthoringClient:
     def update_record_unscoped(self, model_name: str, input_payload: dict[str, Any]) -> None:
         if model_name not in MUTATIONS:
             raise ValueError(f"Unsupported model for update: {model_name}")
-        if model_name == "Item" and HEAD_STAGE_KEY_FIELD in input_payload and not self.has_head_stage_key():
-            input_payload = {key: value for key, value in input_payload.items() if key != HEAD_STAGE_KEY_FIELD}
         self.graphql(MUTATIONS[model_name]["update"], {"input": input_payload})
 
     def get_records_by_id(self, model_name: str, record_ids: list[str]) -> dict[str, dict[str, Any]]:
@@ -1747,15 +1702,6 @@ class PapyrusGraphQLAuthoringClient:
         self.graphql(MUTATIONS[model_name]["delete"], {"input": {"id": stored_id}})
         return True
 
-    def safe_list_records(self, model_name: str) -> list[dict[str, Any]]:
-        try:
-            return self.list_records(model_name)
-        except RuntimeError as error:
-            message = str(error)
-            if "FieldUndefined" in message or "not available" in message.lower():
-                return []
-            raise
-
     def update_newsroom_summary(
         self,
         delta: dict[str, Any],
@@ -1780,8 +1726,6 @@ class PapyrusGraphQLAuthoringClient:
             raise TenantError(f"{model_name} {record_id} does not exist in tenant {self.tenant_id}.")
 
     def _prepared_payload(self, model_name: str, input_payload: dict[str, Any], *, creating: bool = False) -> dict[str, Any]:
-        if model_name == "Item" and HEAD_STAGE_KEY_FIELD in input_payload and not self.has_head_stage_key():
-            input_payload = {key: value for key, value in input_payload.items() if key != HEAD_STAGE_KEY_FIELD}
         stamped = tenant_stamped_payload(model_name, self.tenant_id, input_payload)
         if self.tenant_id and model_name in TENANT_FIELD_MODELS:
             stamped = tenant_field_stamped_payload(model_name, self.tenant_id, stamped)
@@ -1888,12 +1832,6 @@ class PapyrusGraphQLAuthoringClient:
             if not next_token:
                 break
         return rows_for_tenant("Item", self.tenant_id, rows)
-
-    def has_schedule_fields(self) -> bool:
-        """Whether this site's Item type has the schedule fields (the deploy that adds scheduled publishing). Asked once per endpoint per process."""
-        if self.endpoint not in _SCHEDULE_FIELDS_SUPPORT:
-            _SCHEDULE_FIELDS_SUPPORT[self.endpoint] = "scheduleState" in self.graphql_type_field_names("Item")
-        return _SCHEDULE_FIELDS_SUPPORT[self.endpoint]
 
     def create_model_attachment_upload(self, attachment: dict[str, Any]) -> dict[str, Any]:
         result = self.graphql(
