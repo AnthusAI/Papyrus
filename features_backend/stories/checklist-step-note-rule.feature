@@ -43,6 +43,25 @@ Feature: A checklist step's record says whether it needs a note
     Then the procedure output mentions "note_rule_recorded_on_items 15"
     And the record of the step "review_social" does not say whether a note is needed
 
+  Scenario: The backfill asked only for the rule gives a Story with no checklist no steps
+    Given a Story at the "review" stage
+    When I run "stories backfill-checklists" with "--only-note-rule"
+    Then the procedure command succeeded
+    And the procedure output mentions "created_items 0"
+    And the procedure output mentions "done_by_evidence 0"
+    And the procedure output mentions "note_rule_recorded_on_items 0"
+
+  Scenario: The backfill asked only for the rule records it on the steps a Story already has
+    Given a Story at the "review" stage
+    And the Story's checklist exists
+    And the step records were written before they said whether a note is needed
+    When I run "stories backfill-checklists" with "--only-note-rule"
+    Then the procedure command succeeded
+    And the record of the step "review_social" says a findings note is needed
+    And the step "review_social" still has 1 version
+    And the procedure output mentions "created_items 0"
+    And the procedure output mentions "note_rule_recorded_on_items 15"
+
   Scenario: The rule stays on the record when the step changes
     Given a Story at the "review" stage
     And a site whose procedure is choose, draft, a step of its own "label_check" at the "review" stage, and publish

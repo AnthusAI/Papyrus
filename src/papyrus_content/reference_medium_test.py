@@ -162,7 +162,7 @@ def test_the_medium_index_is_registered_and_read_newest_first_by_partition():
     definition = g.INDEX_DEFINITIONS["referencesByMediumFeedAndArrival"]
     assert definition["field"] == "listReferencesByMediumFeedAndArrival" and definition["partitionKey"] == "mediumFeedKey"
     for field in ("medium", "evidenceLevel", "playlistUrl", "mediumFeedKey"):
-        assert field in g.REFERENCE_FIELDS.split() and field in g.NEWER_REFERENCE_FIELDS   # a site without the schema is read without them
+        assert field in g.REFERENCE_FIELDS.split()
     assert medium_partition("knowledge-corpus-site") == "knowledge-corpus-site#video#accepted"
 
     asked = []
@@ -182,14 +182,9 @@ def test_the_medium_index_is_registered_and_read_newest_first_by_partition():
     assert {variables["mediumFeedKey"] for _, variables in asked} == {"knowledge-corpus-site#video#accepted"}
 
 
-def test_an_older_site_without_the_new_fields_is_read_without_them():
-    from . import graphql_authoring as g
+def test_a_write_naming_the_medium_fields_to_a_site_that_lacks_them_is_refused_as_an_older_site_and_not_sent_again():
+    import pytest
 
-    stripped = g._NEWER_FIELD_SELECTION.sub("", "id medium evidenceLevel playlistUrl mediumFeedKey captureState title")
-    assert "medium" not in stripped and "playlistUrl" not in stripped and "evidenceLevel" not in stripped and "title" in stripped
-
-
-def test_a_write_naming_the_medium_fields_to_a_site_that_lacks_them_is_sent_again_without_them():
     from . import graphql_authoring as g
 
     sent = []
@@ -197,18 +192,15 @@ def test_a_write_naming_the_medium_fields_to_a_site_that_lacks_them_is_sent_agai
     class Client(g.PapyrusGraphQLAuthoringClient):
         def __init__(self):
             self.tenant_id = None
-            self._schema_lacks_newer_reference_fields = False
-            self._schema_lacks_medium_fields = False
+            self.endpoint = "https://older-site.example.test/graphql"
 
         def _send_graphql(self, query, variables=None):
             sent.append(variables)
-            if variables and "medium" in variables["input"]:
-                raise g.GraphQLRequestError("The variables input contains a field name 'medium' that is not defined for input object type 'CreateReferenceInput'")
-            return {"createReference": {"id": "r"}}
+            raise g.GraphQLRequestError("GraphQL request failed: The variables input contains a field name 'medium' which is not defined for input object type 'CreateReferenceInput'")
 
-    client = Client()
-    client.graphql("mutation { createReference }", {"input": {"id": "r", "title": "T", "medium": "video", "mediumFeedKey": "c#video#pending"}})
-    assert sent == [{"input": {"id": "r", "title": "T", "medium": "video", "mediumFeedKey": "c#video#pending"}}, {"input": {"id": "r", "title": "T"}}]
-    client.graphql("mutation { updateReference }", {"input": {"id": "r", "mediumFeedKey": "c#video#accepted", "curationStatus": "accepted"}})
-    assert sent[-1] == {"input": {"id": "r", "curationStatus": "accepted"}}, "later writes are not sent twice"
-    assert len(sent) == 3
+    written = {"input": {"id": "r", "title": "T", "medium": "video", "mediumFeedKey": "c#video#pending"}}
+    with pytest.raises(g.SiteBackendOlderThanClientError) as refusal:
+        Client().graphql("mutation { createReference }", written)
+    assert sent == [written]
+    assert "older-site.example.test is on an older Papyrus release than this client" in str(refusal.value)
+    assert "field name 'medium'" in str(refusal.value) and "nothing was read or written" in str(refusal.value)

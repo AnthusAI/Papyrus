@@ -219,7 +219,7 @@ VERBS: tuple[Verb, ...] = (
     wrapped("stories", "list-link-problems", "concept_tags_commands:stories_check_links", "Checklist & Links", "List Story links and concept tags that are not the official shape.",
             "Read only; fixing is out of scope.", "--story story-1", lane=CLI_ANY, writes=False, options=_options(text="story", switch="legacy-only json"), note=""),
     wrapped("stories", "backfill-checklists", "story_commands:stories_checklist_backfill", "Maintain", "Add the procedure checklist to Stories that lack one.",
-            "Operator backfill; --dry-run previews it.", "--dry-run", lane=OPERATOR_WRITE, writes=True, options=_options(repeated="stage", whole="page-size", switch="dry-run"), note=""),
+            "Operator backfill; --dry-run previews it. --only-note-rule creates no step and marks none done: it only records, on existing steps, whether done needs a note.", "--dry-run", lane=OPERATOR_WRITE, writes=True, options=_options(repeated="stage", whole="page-size", switch="dry-run only-note-rule"), note=""),
     wrapped("stories", "measure-text", "story_commands:stories_measure", "Checklist & Links", "Measure a Story's text: size, structure and sourcing.",
             "Plain measurements of the text from Humanus, and the change from another version. Guidance, never a limit. Read only.", "--story story-1", lane=CLI_ANY, writes=False, options=_options(text="story body body-file front-matter front-matter-file language", switch="json"), note=""),
     wrapped("stories", "write-outline", "story_writing:stories_outline", "Write & Edit", "Outline a Story with the writing model.",
