@@ -9,6 +9,7 @@
    "guidelines apply-copy-edits",
    "ideas choose-for-sections",
    "ideas generate-from-digest",
+   "ideas generate-from-monitors",
    "ideas generate-from-trends",
    "ideas write-digest",
    "knowledge corpus export",
@@ -79,11 +80,11 @@
   ]
  },
  "summary": {
-  "could_not_run_offline": 200,
+  "could_not_run_offline": 201,
   "could_not_run_offline_by_cause": {
    "ended_with_a_failure_exit_code": 1,
    "needs_a_file_the_example_does_not_supply": 3,
-   "raised_an_error": 28,
+   "raised_an_error": 29,
    "refused_before_running_operator_lane_needs_aws_credentials": 128,
    "stopped_with_exit_code_2_on_arguments_or_sign_in": 37,
    "tried_a_network_connection": 2,
@@ -91,13 +92,13 @@
   },
   "no_external_calls": 4,
   "operator_lane_run_of_the_refused": {
-   "could_not_run_offline": 77,
+   "could_not_run_offline": 79,
    "no_external_calls": 1,
-   "reached_aws": 7,
-   "site_api_only": 43
+   "reached_aws": 6,
+   "site_api_only": 42
   },
   "reached_aws": 1,
-  "site_api_only": 19
+  "site_api_only": 18
  },
  "verbs": {
   "announcements save-linkedin-app-keys": {
@@ -492,7 +493,7 @@
    "example": "papyrus ideas choose-for-sections",
    "exit_code": 2,
    "expected_on_the_callers_token": true,
-   "first_stderr_line": "usage: papyrus ideas choose-for-sections [-h]",
+   "first_stderr_line": "usage: papyrus ideas choose-for-sections [-h] (--section SECTION |",
    "ledger_category": "move",
    "ledger_lane": "cli",
    "outcome": "could_not_run_offline",
@@ -518,12 +519,15 @@
    "site_requests": 1
   },
   "ideas generate-from-monitors": {
+   "cause": "raised_an_error",
+   "error": "ValueError",
    "example": "papyrus ideas generate-from-monitors --site shipped --limit 3 --dry-run",
+   "exit_code": null,
    "expected_on_the_callers_token": true,
    "ledger_category": "move",
    "ledger_lane": "cli",
-   "outcome": "site_api_only",
-   "site_requests": 28
+   "outcome": "could_not_run_offline",
+   "site_requests": 4
   },
   "ideas generate-from-trends": {
    "cause": "needs_a_file_the_example_does_not_supply",
@@ -913,7 +917,7 @@
    "ledger_lane": "operator-write",
    "operator_lane_run": {
     "cause": "raised_an_error",
-    "error": "BiblicusWorkdirError",
+    "error": "ModuleNotFoundError",
     "example": "papyrus knowledge topics import-steering",
     "exit_code": null,
     "outcome": "could_not_run_offline",
@@ -1599,7 +1603,7 @@
    "example": "papyrus references capture-transcripts",
    "exit_code": 2,
    "expected_on_the_callers_token": true,
-   "first_stderr_line": "Not signed in or session unusable: No valid native OAuth configuration. Ask the publication owner to configure a native client; use `papyrus",
+   "first_stderr_line": "Reading transcripts needs the youtube-transcript-api package, which a base install does not carry. Install the optional extra (`poetry insta",
    "ledger_category": "local",
    "ledger_lane": "cli",
    "outcome": "could_not_run_offline",
@@ -1697,7 +1701,7 @@
     "cause": "stopped_with_exit_code_2_on_arguments_or_sign_in",
     "example": "papyrus references curate-quality set",
     "exit_code": 2,
-    "first_stderr_line": "usage: papyrus references quality set [-h] --reference REFERENCE --rating",
+    "first_stderr_line": "usage: papyrus references quality set [-h] --reference REFERENCE",
     "outcome": "could_not_run_offline",
     "site_requests": 0
    },
@@ -1728,9 +1732,12 @@
    "ledger_category": "move",
    "ledger_lane": "operator-write",
    "operator_lane_run": {
+    "cause": "raised_an_error",
+    "error": "ModuleNotFoundError",
     "example": "papyrus references decide-relevance",
-    "outcome": "site_api_only",
-    "site_requests": 2
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
+    "site_requests": 0
    },
    "outcome": "could_not_run_offline",
    "site_requests": 0
@@ -1841,11 +1848,11 @@
    "ledger_category": "move",
    "ledger_lane": "operator-write",
    "operator_lane_run": {
-    "aws_calls": [
-     "boto3.client at papyrus_content/relevance_sweep.py:97 __init__"
-    ],
+    "cause": "raised_an_error",
+    "error": "ModuleNotFoundError",
     "example": "papyrus references export-relevance-recording --output probe-value",
-    "outcome": "reached_aws",
+    "exit_code": null,
+    "outcome": "could_not_run_offline",
     "site_requests": 0
    },
    "outcome": "could_not_run_offline",
@@ -1875,8 +1882,8 @@
    "ledger_category": "move",
    "ledger_lane": "operator-write",
    "operator_lane_run": {
-    "cause": "tried_a_network_connection",
-    "error": "ProgramRefused",
+    "cause": "raised_an_error",
+    "error": "ModuleNotFoundError",
     "example": "papyrus references extract-queued-pdf-text",
     "exit_code": null,
     "outcome": "could_not_run_offline",
@@ -1892,8 +1899,8 @@
    "ledger_category": "move",
    "ledger_lane": "operator-write",
    "operator_lane_run": {
-    "cause": "tried_a_network_connection",
-    "error": "ProgramRefused",
+    "cause": "raised_an_error",
+    "error": "ModuleNotFoundError",
     "example": "papyrus references extract-text",
     "exit_code": null,
     "outcome": "could_not_run_offline",
@@ -1969,11 +1976,11 @@
    "ledger_lane": "operator-write",
    "operator_lane_run": {
     "cause": "raised_an_error",
-    "error": "ValueError",
+    "error": "ModuleNotFoundError",
     "example": "papyrus references freeze-priming-cross-validation --proof-id probe-value --output probe-value",
     "exit_code": null,
     "outcome": "could_not_run_offline",
-    "site_requests": 3
+    "site_requests": 0
    },
    "outcome": "could_not_run_offline",
    "site_requests": 0
@@ -1986,11 +1993,11 @@
    "ledger_lane": "operator-write",
    "operator_lane_run": {
     "cause": "raised_an_error",
-    "error": "ValueError",
+    "error": "ModuleNotFoundError",
     "example": "papyrus references freeze-priming-held-out --proof-id probe-value --output probe-value",
     "exit_code": null,
     "outcome": "could_not_run_offline",
-    "site_requests": 3
+    "site_requests": 0
    },
    "outcome": "could_not_run_offline",
    "site_requests": 0
@@ -2069,8 +2076,8 @@
    "ledger_category": "move",
    "ledger_lane": "operator-write",
    "operator_lane_run": {
-    "cause": "needs_a_file_the_example_does_not_supply",
-    "error": "FileNotFoundError",
+    "cause": "raised_an_error",
+    "error": "ModuleNotFoundError",
     "example": "papyrus references prove-priming-cross-validated --folds-file probe-value --output probe-value",
     "exit_code": null,
     "outcome": "could_not_run_offline",
@@ -2299,7 +2306,7 @@
    "ledger_category": "delete",
    "ledger_lane": "cli",
    "outcome": "site_api_only",
-   "site_requests": 7
+   "site_requests": 8
   },
   "stories backfill-languages": {
    "example": "papyrus stories backfill-languages --dry-run",
