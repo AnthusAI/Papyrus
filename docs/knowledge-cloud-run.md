@@ -207,6 +207,8 @@ Alarms (SNS topic `papyrus-scheduled-job-knowledge-run-<publication>`, email sub
 - Execution failed, aborted or timed out: any of them in a 5-minute window.
 - Missed week: no successful execution in 8 days. CloudWatch cannot evaluate an alarm over more than 7 days, so a small daily Lambda (12:17 UTC) publishes the days since the last success as a metric and the alarm fires at 8 or more. If that Lambda stops, the alarm fires too.
 
+A requested stop cannot be told from a failure by this alarm. It adds the state machine's `ExecutionsFailed`, `ExecutionsAborted` and `ExecutionsTimedOut` metrics, none of which carry the stop cause (`job cancelled`, `job expired`) as a dimension, and the alarm has no EventBridge rule on execution status changes. `StopExecution` ends an execution as ABORTED, so a cancelled or expired job pages like a failed run. The smallest safe change, once the runner stops executions: drop `aborted` from the expression (keeping failed and timed out) and add a separate alarm or EventBridge rule on `Step Functions Execution Status Change` with status `ABORTED` whose detail `cause` is not one of the requested-stop causes, so an abort from anyone else still alarms. Dropping ABORTED without that replacement would silence manual stops from the console, so do not do it alone. No alarm is changed yet.
+
 A new subscription must be confirmed once from the mailbox. A stack that has never run alarms for a missed week until its first success, and so does one whose [state machine was replaced](#replacing-the-state-machine).
 
 ## Operating it
@@ -429,7 +431,7 @@ of an export that does not exist fails the importing stack, so every site withou
 backend holds names built from the site ID and never looks the parameter up while it deploys, and the knowledge run's stack owns the parameter alone, so the two deploy, change or
 go away in any order. Nothing else may create that parameter by hand: CloudFormation would refuse to create one that exists.
 
-With AWS credentials (`papyrus --auth iam knowledge runs list ...`) the command reads the table itself. It reads the ledger table named by the `LedgerTableName` output of the stack `KnowledgeRun-<site>` (`--table` names it directly, `--region` defaults to `us-east-1`). Runs from before this accounting show `-` for the figures they lack and are marked partial. The console has no knowledge-run status view, so there is no console panel for this yet.
+With AWS credentials (`papyrus --auth iam knowledge runs list ...`) the command reads the table itself. It reads the ledger table named by the `LedgerTableName` output of the stack `papyrus-scheduled-job-knowledge-run-<site>`, where `<site>` is the site's `siteId` (for Data Parade `dataparade`, although its brand is `data-parade`; the name is pinned per site in `infra/scheduled-jobs/test/state-machine-names.json`, `--table` names it directly, `--region` defaults to `us-east-1`). Runs from before this accounting show `-` for the figures they lack and are marked partial. The console has no knowledge-run status view, so there is no console panel for this yet.
 
 ## Cost
 
