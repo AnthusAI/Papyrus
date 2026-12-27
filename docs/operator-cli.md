@@ -1118,6 +1118,7 @@ Deployments, costs and site settings.
 | `papyrus system content recount-newsroom-summary [--dry-run] [--json] [--output VALUE]` | Recount the newsroom summary from the records. | cli | CLI only |
 | `papyrus system content backfill-feed-fields [--dry-run] [--json]` | Write the feed keys on records that predate them. | cli | CLI only |
 | `papyrus system content backfill-public-id-claims [--dry-run] [--json]` | Claim the public id of every Story, published or not. | cli | CLI only |
+| `papyrus system content list-claims-naming-a-translation [--json]` | List public id claims that record a translation's lineage. | cli | CLI only |
 | `papyrus system content migrate-board-stages [--apply] [--json]` | Move Stories off the removed board stages (one time per site). | cli | CLI only |
 | `papyrus system content migrate-reference-links [--apply] [--json]` | Fold story-to-Reference see-also links into the Reference link. | cli | CLI only |
 | `papyrus system content record-pre-switch-addresses [--dry-run] [--json]` | Record, once, the old address of each Story at the switch to ids. | cli | CLI only |
