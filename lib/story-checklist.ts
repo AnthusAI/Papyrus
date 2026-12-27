@@ -54,6 +54,8 @@ export interface StoryStepRecord {
   changeKind?: string | null;
   /** The log of notes people and agents left on the step, newest last. */
   notes: StoryStepNote[];
+  /** Whether marking the step done needs a findings note: the step's own stored flag (`metadata.checklist.manual`). `null` when its record carries none yet (written before the flag; the server then decides). */
+  manual?: boolean | null;
 }
 
 /** The fields of a sub-task Item the panel reads (`listItemsByParentAndOrder`). Every version of every step comes back; the newest version of each is the step. */
@@ -69,13 +71,10 @@ export interface SubTaskItemRecord {
   metadata?: unknown;
 }
 
-/** The steps whose done needs a short findings note (the four review lenses, and a translation's `human_review`); mirrors `manual` in src/papyrus_content/newsroom_process.py and TRANSLATION_STEPS in src/papyrus_content/story_checklist.py. */
-export const MANUAL_STEP_KEYS: readonly string[] = ["review_people", "human_review", "review_reader_agents", "review_search", "review_social", "concepts", "coverage"];
-
-/** What an editor must give for a change, the same rules the backend enforces (src/papyrus_content/story_checklist.py): a reason to skip or mark not applicable, findings to mark a review done. */
-export function stepChangeProblem(stepKey: string, state: StoryStepState, input: { reason?: string; note?: string }): string | null {
+/** What an editor must give for a change, the same rules the backend enforces (src/papyrus_content/story_checklist.py): a reason to skip or mark not applicable, findings to mark a manual step done (the step's own `manual` flag, never a list of keys). */
+export function stepChangeProblem(manual: boolean | null | undefined, state: StoryStepState, input: { reason?: string; note?: string }): string | null {
   if ((state === "skipped" || state === "not_applicable") && !input.reason?.trim()) return `Say why the step is ${state === "skipped" ? "skipped" : "not applicable"}.`;
-  if (state === "done" && MANUAL_STEP_KEYS.includes(stepKey) && !input.note?.trim()) return "Write a short note of what the review found.";
+  if (state === "done" && manual === true && !input.note?.trim()) return "Write a short note of what the review found.";
   return null;
 }
 
@@ -111,7 +110,7 @@ export function storyStepsFromItems(items: readonly SubTaskItemRecord[]): StoryS
       templateVersion: count(meta.templateVersion), title: item.title ?? null, command: text(meta.command), state: item.status as StoryStepState,
       actorKind: text(entry.actorKind), actorLabel: text(entry.actorLabel), onBehalfOf: text(entry.onBehalfOf), instruction: text(entry.instruction), changedAt: text(entry.at) ?? item.versionCreatedAt ?? null,
       reason: text(entry.reason), note: text(entry.note), evidence: text(entry.evidence),
-      storyVersion: typeof entry.storyVersion === "number" ? entry.storyVersion : null, changeKind: text(entry.changeKind), notes: storyStepNotes(meta.notes),
+      storyVersion: typeof entry.storyVersion === "number" ? entry.storyVersion : null, changeKind: text(entry.changeKind), notes: storyStepNotes(meta.notes), manual: typeof meta.manual === "boolean" ? meta.manual : null,
     };
   }).sort((a, b) => a.stepOrder - b.stepOrder);
 }
