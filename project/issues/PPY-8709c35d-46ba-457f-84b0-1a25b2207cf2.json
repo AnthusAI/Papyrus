@@ -1,0 +1,25 @@
+{
+  "id": "PPY-8709c35d-46ba-457f-84b0-1a25b2207cf2",
+  "title": "Refuse a bare index key on a tenant's row",
+  "description": "A run that names no tenant (PAPYRUS_TENANT_ID not set) could update a Story that carries a tenant and save its head stage key, or another index key, without the tenant in front. The row kept its tenant and left the lists the site reads, and nothing failed. Head index dry runs on 2026-12-26 found such rows on three sites. The authoring client now refuses the write on create, conditional create, update, conditional update and upsert, and the refusal names the missing setting and how to give it. Spec: features_backend/tenancy/no-bare-index-key-on-a-tenant-row.feature. After this is live on every site, the head index backfill is run with the tenant set to repair the rows.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-27T13:39:36.726281Z",
+  "updated_at": "2026-12-27T13:39:36.727984Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Fable 5.2",
+    "name": "Review Papyrus code health"
+  }
+}
