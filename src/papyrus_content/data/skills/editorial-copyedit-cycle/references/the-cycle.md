@@ -51,6 +51,11 @@ Part of the editorial-copyedit-cycle skill (`papyrus skills show editorial-copye
    narrower judgment question. That's how site knowledge reaches the policies
    instead of staying in one agent's head. A person approves policy changes.
 
+   A `hedging` finding is never fixed by deletion alone. Ask whether the claim the
+   sentence protects is true as written. If it is, cut the disclaimer. If it is
+   not, rework the claim until it is. Leave a negative fact that is the point of
+   its sentence ("the court did not rule on the contract").
+
 4. **Suggest** for the findings worth fixing, or for any passage:
 
    ```bash
