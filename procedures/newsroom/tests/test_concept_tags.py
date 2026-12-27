@@ -20,7 +20,6 @@ from test_story_cli_live_test_edges import run  # noqa: E402
 
 
 class Site(FakeAuthoringClient):
-    safe_list_records = FakeAuthoringClient.list_records
 
     def __init__(self):
         def node(key, name, status="accepted", aliases=None):

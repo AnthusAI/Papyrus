@@ -183,7 +183,8 @@ def backend_output(outputs: Any) -> dict[str, Any] | None:
     return found if isinstance(found, dict) else None
 
 
-def record_of_deploy(site: str, facts: Mapping[str, Any], *, output: Mapping[str, Any] | None = None, publications: Iterable[Mapping[str, Any]] = ()) -> tuple[dict[str, Any], list[str]]:
+def record_of_deploy(site: str, facts: Mapping[str, Any], *, output: Mapping[str, Any] | None = None, publications: Iterable[Mapping[str, Any]] = (),
+                     entries_at_the_endpoint: Iterable[Mapping[str, Any]] = ()) -> tuple[dict[str, Any], list[str]]:
     """The record this deploy writes. A router publication of the site that the runner would refuse stops the step (``SiteRecordError``), because a warning in a build log went unread.
 
     What the deploy names wins (`facts`, then the backend's own output). A tenant or a model key it does not name is the one the site's router publications name.
@@ -214,6 +215,13 @@ def record_of_deploy(site: str, facts: Mapping[str, Any], *, output: Mapping[str
         raise SiteRecordError(f"A router publication of the site {site_id(site)!r} names another {', '.join(differing)} than the site's record, so the runner would refuse its wakes and the record was not written. "
                               "Change the publication to the record's value with papyrus monitors update <monitor> --routing, or the site's configuration to the publication's, and deploy again.")
     warnings: list[str] = []
+    if record["tenantId"]:
+        writing_here = {str(publication.get("publicationId")): publication for publication in (*named, *entries_at_the_endpoint)}
+        without_tenant = sorted(publication_id for publication_id, publication in writing_here.items() if not publication.get("tenantId"))
+        if without_tenant:
+            warnings.append(f"The router publication {', '.join(without_tenant)} writes to the API of the site {site_id(site)!r} and names no tenantId, though the site's record names {record['tenantId']}. "
+                            "What it files is stamped with no tenant and read through bare keys, so the site's own lists miss it. Count the rows with and without a tenant first, "
+                            "then set it with papyrus monitors update <monitor> --routing, one entry at a time.")
     return record, warnings
 
 

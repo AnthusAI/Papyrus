@@ -204,8 +204,19 @@ The projection also takes the [projection lease](site-hosting.md#projection-leas
 
 Alarms (SNS topic `papyrus-scheduled-job-knowledge-run-<publication>`, email subscription from the SSM parameter `/papyrus/<publication>/knowledge-run/alarm-email`; the address is never in the repository):
 
-- Execution failed, aborted or timed out: any of them in a 5-minute window.
+- Execution failed or timed out: either of them in a 5-minute window.
+- Execution aborted, unless the procedure runner stopped it because its job was cancelled or expired. This is an EventBridge rule, not a CloudWatch alarm, and it notifies the same topic.
 - Missed week: no successful execution in 8 days. CloudWatch cannot evaluate an alarm over more than 7 days, so a small daily Lambda (12:17 UTC) publishes the days since the last success as a metric and the alarm fires at 8 or more. If that Lambda stops, the alarm fires too.
+
+A run that a person cancelled, or that went past its time limit, sends no failure email. The procedure runner stops it with the cause `job cancelled` or `job expired`, and the rule skips those two
+exact texts. Every other abort of the state machine notifies: a stop from the console or the CLI, any other cause, an empty cause and no cause at all. The CloudWatch alarm used to count aborted
+executions too, but the `ExecutionsAborted` metric does not carry the cause, so a cancel paged like a failure; the rule now covers every abort that alarm covered except those two. To see a
+requested stop, read the run record (`papyrus procedures runs show <run id>`) or the execution, which Step Functions shows as aborted with its cause. The missed-week alarm
+is unchanged: it still fires when nothing succeeds in 8 days. `infra/scheduled-jobs/test/requested-stop-causes.json` pins the two texts for the TypeScript and Python tests.
+
+The rule publishes with a role of its own, not a topic policy: a policy on the topic would replace the default one, which is what lets the CloudWatch alarms publish. After the first deploy with
+the rule, stop one `test-` execution from the console without a cause and check that the email arrives. EventBridge receives these events from Step Functions on a best-effort basis; the
+missed-week alarm still catches a job that stops succeeding.
 
 A new subscription must be confirmed once from the mailbox. A stack that has never run alarms for a missed week until its first success, and so does one whose [state machine was replaced](#replacing-the-state-machine).
 
@@ -223,7 +234,22 @@ npx cdk diff   -c site=$SITE -c imageTag=<tag> KnowledgeRun-shipped    # read th
 npx cdk deploy -c site=$SITE -c imageTag=<tag> KnowledgeRun-shipped
 ```
 
-Start a run by hand (the same state machine the schedule starts). Name it `manual-...`; a name starting `test-` is the only kind that honours `failStage`:
+An admin starts a run on their own sign-in, with no AWS login:
+
+```bash
+papyrus knowledge runs start --dry-run     # what it sets aside and whether the budget has room; starts nothing
+papyrus knowledge runs start               # answers with the run's id, such as job-knowledge-run-000001
+papyrus procedures runs show job-knowledge-run-000001
+```
+
+This needs the state machine to be named `papyrus-<publication>-knowledge-run`; until it is, the run ends as `not_available`. The run's execution has the name of its run id. Only
+such an execution counts against the site's AI budget: after each stage it writes the running total of its model calls to the run record, and before each stage it reads that record.
+After a cancel the next stages do nothing, and within half an hour the runner stops the execution, which Step Functions then shows as aborted. That sends no failure email. A run
+that is past its time limit is stopped too. A scheduled run is never stopped this way. When the model calls reach the run's cost limit, it stops before the next
+stage unless every stage that calls a model is already done. The scheduled run does none of this. The optional steps after `projection` do not read the cancel, so only the stop ends them, and their cost is not in the
+run's total. How the runner follows the run is in [Procedure runner](procedure-runner.md), under Jobs.
+
+Start a run with AWS credentials (the same state machine the schedule starts). Name it `manual-...`; a name starting `test-` is the only kind that honours `failStage`:
 
 ```bash
 aws stepfunctions start-execution --state-machine-arn <StateMachineArn> \
@@ -244,11 +270,11 @@ the stack is `papyrus-scheduled-job-knowledge-run-dataparade`. `infra/scheduled-
 ### Replacing the state machine
 
 A deploy that changes the state machine's name replaces the machine. The first deploy of a stack made before the names were fixed is such a deploy: the old machine is called
-`JobStateMachineE2E0FF72-<random letters>`. CloudFormation creates the new machine, points the schedule, the watchdog, the failure alarm, their roles and the `StateMachineArn` output at it,
+`JobStateMachineE2E0FF72-<random letters>`. CloudFormation creates the new machine, points the schedule, the watchdog, the failure alarm, the abort rule, their roles and the `StateMachineArn` output at it,
 and deletes the old one last. If the update fails before that, it rolls back and the old machine stays. After it:
 
 - **The old execution history is gone.** The run ledger, the state bucket and the logs stay, so `papyrus knowledge runs list` shows the same runs as before.
-- **A run in flight is lost.** AWS ends the old machine's executions at their next state change, so later stages never run, and the failure alarm no longer watches that machine.
+- **A run in flight is lost.** AWS ends the old machine's executions at their next state change, so later stages never run, and neither the failure alarm nor the abort rule watches that machine any longer.
 - **The missed-week alarm can fire although nothing is wrong.** Every day at 12:17 UTC the watchdog asks for the newest succeeded execution of the new machine. Until there is one it publishes
   999 days, and the alarm notifies at 8 or more. The next successful run brings the number down at the next 12:17, and the alarm clears within about a day of that. Leave the alarm on and do
   not start a run only to clear it. For a site with a daily run, deploy soon after 12:17: if the next run succeeds before the following 12:17, the alarm does not fire. Machines on Machines
@@ -415,7 +441,7 @@ of an export that does not exist fails the importing stack, so every site withou
 backend holds names built from the site ID and never looks the parameter up while it deploys, and the knowledge run's stack owns the parameter alone, so the two deploy, change or
 go away in any order. Nothing else may create that parameter by hand: CloudFormation would refuse to create one that exists.
 
-With AWS credentials (`papyrus --auth iam knowledge runs list ...`) the command reads the table itself. It reads the ledger table named by the `LedgerTableName` output of the stack `KnowledgeRun-<site>` (`--table` names it directly, `--region` defaults to `us-east-1`). Runs from before this accounting show `-` for the figures they lack and are marked partial. The console has no knowledge-run status view, so there is no console panel for this yet.
+With AWS credentials (`papyrus --auth iam knowledge runs list ...`) the command reads the table itself. It reads the ledger table named by the `LedgerTableName` output of the stack `papyrus-scheduled-job-knowledge-run-<site>`, where `<site>` is the site's `siteId` (for Data Parade `dataparade`, although its brand is `data-parade`; the name is pinned per site in `infra/scheduled-jobs/test/state-machine-names.json`, `--table` names it directly, `--region` defaults to `us-east-1`). Runs from before this accounting show `-` for the figures they lack and are marked partial. The console has no knowledge-run status view, so there is no console panel for this yet.
 
 ## Cost
 

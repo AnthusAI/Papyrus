@@ -1301,7 +1301,7 @@ Resources:
   # It runs the router's code and role, but its handler takes no task, so a site's grant to invoke it reaches nothing else the router does.
   PrimeRubricFunction:
     Type: AWS::Lambda::Function
-    DependsOn: PrimeRubricLogGroup
+    DependsOn: RouterLogGroup
     Properties:
       Tags:
         - { Key: "anthus:account", Value: shared }
@@ -1312,8 +1312,10 @@ Resources:
       Architectures: [arm64]
       Handler: papyrus_content.monitoring_router.prime_rubric_handler
       MemorySize: 512
-      Timeout: 60
+      Timeout: 170
       Role: !GetAtt RouterRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref RouterLogGroup
       Code:
         S3Bucket: !Ref CodeBucket
         S3Key: !Ref RouterCodeKey

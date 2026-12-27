@@ -500,12 +500,13 @@ def story_next_rows(result: dict) -> list[str]:
 
 
 def stories_checklist_backfill(flags: list[str]) -> None:
-    """papyrus stories backfill-checklists [--dry-run] [--stage STAGE ...] [--page-size N]
+    """papyrus stories backfill-checklists [--dry-run] [--only-note-rule] [--stage STAGE ...] [--page-size N]
 
     The one-time sweep that gives every existing Story a checklist, published ones included (docs/story-procedure.md). Steps are marked done where a
     record proves them (including the publish step of a published Story) and left open otherwise; the four review lenses start open. A Story that
     already has a full checklist is left alone, so running it again is safe. Paged by stage, newest first. With --dry-run nothing is written and the
-    counts say what would be."""
+    counts say what would be. With --only-note-rule no step is created and none is marked done: the steps a Story already has get, in place, the record of
+    whether marking them done needs a note, and nothing else about the Story changes."""
     from .story_checklist import backfill
 
     options = parse_options(flags)
@@ -515,7 +516,7 @@ def stories_checklist_backfill(flags: list[str]) -> None:
     from . import request_meter
 
     with request_meter.sweep("stories-checklist-backfill"):   # a declared sweep: every Story, one stage at a time, in pages
-        counts = backfill(client, apply=apply, stages=stages, page_size=int(options.get("page-size") or 50))
+        counts = backfill(client, apply=apply, stages=stages, page_size=int(options.get("page-size") or 50), only_record_the_note_rule=bool(options.get("only-note-rule")))
     print(f"stories\tchecklist-backfill\t{'write' if apply else 'dry run'}\t" + "\t".join(f"{name} {value}" for name, value in counts.items()))
 
 def stories_lens_check(flags: list[str]) -> None:

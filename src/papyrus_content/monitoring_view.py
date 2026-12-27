@@ -866,10 +866,21 @@ def _prime_rubric_invoker(env):
     if not name:
         return None
 
-    def invoke(event: dict) -> dict:
+    def invoke(event: dict, wait: bool = True) -> dict:
+        """Waits at most ten seconds (the data API's own limit is fifteen); a slow answer is "working", and a background request (``wait=False``) is not waited for."""
         import boto3  # provided by the Lambda runtime
-        answer = boto3.client("lambda", region_name=env.get("PAPYRUS_MONITORING_REGION") or env.get("AWS_REGION") or "us-east-1").invoke(
-            FunctionName=name, InvocationType="RequestResponse", Payload=json.dumps(event).encode())
+        from botocore.config import Config
+        from botocore.exceptions import ReadTimeoutError
+
+        client = boto3.client("lambda", region_name=env.get("PAPYRUS_MONITORING_REGION") or env.get("AWS_REGION") or "us-east-1",
+                              config=Config(read_timeout=10, retries={"max_attempts": 0}))
+        if not wait:
+            client.invoke(FunctionName=name, InvocationType="Event", Payload=json.dumps(event).encode())
+            return {}
+        try:
+            answer = client.invoke(FunctionName=name, InvocationType="RequestResponse", Payload=json.dumps(event).encode())
+        except ReadTimeoutError:
+            return {"state": "working"}
         return json.loads(answer["Payload"].read() or b"{}")
     return invoke
 

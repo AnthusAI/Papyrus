@@ -38,7 +38,7 @@ class Store:
     def __init__(self, rows):
         self.rows = rows
 
-    def safe_list_records(self, model):
+    def list_records(self, model):
         return NODES
 
     def list_semantic_relations_by_subject_state(self, key):

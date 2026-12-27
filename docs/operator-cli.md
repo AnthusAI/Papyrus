@@ -524,7 +524,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories export-files --story VALUE --body-file VALUE --front-matter-file VALUE [--version VALUE] [--json]` | Write a Story's stored text and front matter to two files. | cli | CLI only |
 | `papyrus stories suggest-associations [--story VALUE] [--reference VALUE] [--kinds VALUE] [--json] [--limit N]` | Suggest related content for a Story or a Reference. | cli | CLI only |
 | `papyrus stories list-link-problems [--story VALUE] [--legacy-only] [--json]` | List Story links and concept tags that are not the official shape. | editorial | MCP and CLI |
-| `papyrus stories backfill-checklists [--dry-run] [--page-size N] [--stage VALUE]` | Add the procedure checklist to Stories that lack one. | operator | CLI only |
+| `papyrus stories backfill-checklists [--dry-run] [--only-note-rule] [--page-size N] [--stage VALUE]` | Add the procedure checklist to Stories that lack one. | operator | CLI only |
 | `papyrus stories measure-text [--story VALUE] [--front-matter VALUE] [--language VALUE] [--json] [--body-file-text VALUE] [--front-matter-file-text VALUE] [--body TEXT]` | Measure a Story's text: size, structure and sourcing. | editorial | MCP and CLI |
 | `papyrus stories write-outline --story VALUE [--direction VALUE] [--model VALUE] [--dry-run]` | Outline a Story with the writing model. | operator | CLI only |
 | `papyrus stories write-draft --story VALUE [--direction VALUE] [--model VALUE] [--dry-run]` | Draft a Story's body with the writing model. | operator | CLI only |
@@ -641,6 +641,7 @@ Procedures, their runs and agents.
 | `papyrus procedures list-attention [--json]` | List the runs that need a person. | cli | CLI only |
 | `papyrus procedures acknowledge-run --run VALUE [--dry-run] [--json]` | Take one run off the attention list. | cli | CLI only |
 | `papyrus procedures skip-trigger --monitor VALUE --source VALUE --reason VALUE [--procedure VALUE] [--dry-run] [--json]` | Close a monitor's waiting item so it is never started. | editorial | MCP and CLI |
+| `papyrus procedures runs cancel <run> --reason VALUE [--on-instruction-of VALUE] [--quote VALUE]` | Cancel a job that was started and is not finished. | editorial | MCP and CLI |
 <!-- /generated:commands:procedures -->
 
 ### monitors
@@ -710,6 +711,7 @@ Concepts, sections, doctrine and relations.
 | `papyrus knowledge doctrine update --kind mission|policy [--tenant VALUE] [--dry-run] [--file-text VALUE] [--body TEXT] [--on-instruction-of VALUE] [--quote VALUE]` | Set the publication's mission or policy from a Markdown file. | editorial | MCP and CLI |
 | `papyrus knowledge runs run-cloud-stage --stage VALUE` | Run one stage of the scheduled cloud knowledge run. | operator | CLI only |
 | `papyrus knowledge runs list --site VALUE [--region VALUE] [--table VALUE] [--json] [--last N]` | List the latest knowledge runs with what each stage took and cost. | editorial | MCP and CLI |
+| `papyrus knowledge runs start [--dry-run] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Start the site's knowledge run once, now. | editorial | MCP and CLI |
 | `papyrus knowledge runs undo --run-id VALUE [--apply] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Undo one knowledge run (a dry run unless --apply). | editorial | MCP and CLI |
 | `papyrus knowledge runs restore --run-id VALUE [--apply] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Restore what an undone knowledge run changed (a dry run unless --apply). | editorial | MCP and CLI |
 | `papyrus knowledge runs publish [--corpus-id VALUE] [--corpus-key VALUE] [--actor-name VALUE] [--monitor-ledger VALUE] [--category-set VALUE] [--apply] [--skip-front-matter] [--monitor-full] [--confirm-resolved] [--json] [--parallel N] [--identity-text VALUE] [--trends-text VALUE] [--entities-text VALUE] [--monitor-records-text VALUE] [--reference-documents-text VALUE] [--stop-words-text VALUE] [--vocabulary-text VALUE] [--on-instruction-of VALUE] [--quote VALUE]` | Import a workstation run's clusters and Concepts. | editorial | MCP and CLI |

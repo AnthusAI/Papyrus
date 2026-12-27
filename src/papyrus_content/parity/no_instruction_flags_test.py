@@ -13,6 +13,7 @@ EXPECTED_FLAGS = {
     "procedures seed-required": ("dryRun", "check"),
     "procedures check-wake-guard": ("dryRun",),
     "procedures register": ("dryRun",),
+    "knowledge runs start": ("dryRun",),
     "system pages rerender": ("dryRun",),
     "system config set-publish-approval": ("dryRun",),
 }

@@ -242,6 +242,11 @@ Feature: A reporting agent works from a context pack that knows the Story, the e
     Then the layers are, in order, "writing_guidelines, editorial_policies, byline, assignment, story, process, audience_lenses, story_references, related_references, story_conversation, prior_research, voice_examples, section_concepts, concept_references, desk_published, desk_references, publication_published, publication_references"
     And the system text says it is a copywriter and it writes a draft, never publishing
 
+  Scenario: The copywriter is told to rework a claim instead of hedging it
+    When the copywriter's context pack is built for the Story
+    Then the system text says hedging is a mistake and a claim that needs a clarification is reworked
+    And the system text never asks the copywriter to tell readers what is unconfirmed
+
   Scenario: The copywriter reads the rules the draft will be checked against
     Given the site has a publication policy, a section policy of the same key that replaces it, and a disabled policy
     When the copywriter's context pack is built for the Story

@@ -12,9 +12,17 @@
     "cleanup"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "121f2070-2b2b-429e-afc8-694ee5a64d55",
+      "author": "unknown",
+      "text": "Done in the Python client on 2026-12-26: a request the site refuses for an unknown field, argument or operation raises SiteBackendOlderThanClientError, which names the site, quotes the site's own words and says nothing was read or written. The request is sent once.",
+      "created_at": "2026-12-26T20:36:16.117651Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-26T18:18:51.286110Z",
-  "updated_at": "2026-12-26T18:18:51.287175Z",
+  "updated_at": "2026-12-26T20:36:16.128044Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

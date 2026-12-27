@@ -61,7 +61,7 @@ try:
 except Exception as error:
     result["check"] = str(error)
 class Client:
-    def safe_list_records(self, name):
+    def list_records(self, name):
         return []
 result["ontology"] = [check for check in ontology_enrichment.run_preflight_checks(Client()) if check["name"].startswith("procedure-")]
 print(json.dumps(result))

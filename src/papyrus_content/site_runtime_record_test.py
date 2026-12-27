@@ -223,3 +223,22 @@ def test_the_record_of_the_endpoint_is_the_one_record_naming_it_and_none_when_tw
     assert records.record_of_the_endpoint(endpoint + "x", parameters=only_one) is None
     assert records.record_of_the_endpoint(endpoint, parameters=Parameters({"a": record("a", "a"), "b": record("b", "b")})) is None
     assert records.record_of_the_endpoint(endpoint, parameters=object()) is None
+
+
+def test_a_router_publication_of_a_tenanted_site_that_names_no_tenant_is_a_warning_not_a_refusal():
+    entry = {key: value for key, value in {"publicationId": SITE, **CARRIED}.items() if key != "tenantId"}
+    record, warnings = records.record_of_deploy(SITE, FACTS, publications=[entry])
+    assert record["tenantId"] == FACTS["tenantId"]
+    assert len(warnings) == 1 and "names no tenantId" in warnings[0] and SITE in warnings[0] and "one entry at a time" in warnings[0]
+
+
+def test_a_publication_that_names_the_sites_tenant_gives_no_warning():
+    _, warnings = records.record_of_deploy(SITE, FACTS, publications=[{"publicationId": SITE, **CARRIED}])
+    assert warnings == []
+
+
+def test_an_entry_with_another_id_that_writes_to_the_sites_api_is_named_in_the_warning():
+    own = {"publicationId": SITE, **CARRIED}
+    elsewhere_named = {"publicationId": "web-" + SITE, "appsyncEndpoint": CARRIED["appsyncEndpoint"]}
+    _, warnings = records.record_of_deploy(SITE, FACTS, publications=[own], entries_at_the_endpoint=[own, elsewhere_named])
+    assert len(warnings) == 1 and "web-" + SITE in warnings[0] and f"publication {SITE} " not in warnings[0]
