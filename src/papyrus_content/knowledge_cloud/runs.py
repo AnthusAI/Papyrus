@@ -1,7 +1,7 @@
 """``papyrus knowledge runs list --site <site> [--last N]``: the recent cloud knowledge runs, with what each stage took and cost.
 
 Reads the run ledger (DynamoDB) the stages write. The table is found from the ``LedgerTableName`` output of the CloudFormation
-stack ``KnowledgeRun-<site>`` unless ``--table`` names it. Uses the caller's AWS credentials (set ``AWS_PROFILE``).
+stack ``papyrus-scheduled-job-knowledge-run-<site>`` (``<site>`` is the site's ``siteId``) unless ``--table`` names it. Uses the caller's AWS credentials (set ``AWS_PROFILE``).
 """
 
 from __future__ import annotations
@@ -64,15 +64,23 @@ def render(runs: list[dict[str, Any]]) -> str:
     return "\n".join(lines).rstrip() or "No runs in the ledger."
 
 
+KNOWLEDGE_RUN_STACK_NAME_PREFIX = "papyrus-scheduled-job-knowledge-run-"
+
+
+def knowledge_run_stack_name(site_id: str) -> str:
+    return f"{KNOWLEDGE_RUN_STACK_NAME_PREFIX}{site_id}"
+
+
 def ledger_table(site: str, region: str, table: str | None, *, session: Any = None):
     import boto3  # noqa: PLC0415
 
     session = session or boto3.session.Session(region_name=region)
     if not table:
-        outputs = session.client("cloudformation").describe_stacks(StackName=f"KnowledgeRun-{site}")["Stacks"][0].get("Outputs", [])
+        stack_name = knowledge_run_stack_name(site)
+        outputs = session.client("cloudformation").describe_stacks(StackName=stack_name)["Stacks"][0].get("Outputs", [])
         table = next((out["OutputValue"] for out in outputs if out["OutputKey"] == "LedgerTableName"), None)
         if not table:
-            raise ValueError(f"The stack KnowledgeRun-{site} has no LedgerTableName output; pass --table.")
+            raise ValueError(f"The stack {stack_name} has no LedgerTableName output; pass --table.")
     return session.resource("dynamodb").Table(table)
 
 

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "1dc7753a-7702-4f20-aa2c-6429321d25a2",
+  "issue_id": "PPY-700b187e-2ae3-46c6-8567-91bbf8bfb74a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T23:14:51.379Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Give 37 Distinctive Stories a head version",
+    "description": "A dry run of `papyrus stories backfill-head-index` on Distinctive on 2026-12-26 reported 37 Stories as \"no head\": none of their versions is marked as the current one, so the head stage index cannot hold them and lists that read it leave them out. For each Story run `papyrus stories repair-versions --story <lineage> --dry-run` with PAPYRUS_TENANT_ID set, read what it would change, then apply. Afterwards the backfill dry run on Distinctive should report no Story without a head. Do this before or with the head index backfill on that site.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+    "labels": []
+  }
+}

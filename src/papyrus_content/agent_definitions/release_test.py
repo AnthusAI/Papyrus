@@ -300,7 +300,7 @@ def test_wakes_that_name_a_stage_need_the_automation_they_are_checked_against():
     assert [problem.line for problem in definition.validate_definition("bot-one", data)] == ["wakes.monitor"]
 
 
-def test_the_listener_index_names_the_automation_a_definition_is_registered_onto(core, tmp_path, monkeypatch):
+def test_the_listener_index_names_the_automation_a_definition_is_registered_onto(core, tmp_path, monkeypatch, the_runtime_record_names_the_tenant):
     from papyrus_content.site_store import SiteStore
     from papyrus_content.site_store_test import FakeS3, FakeTable
 
@@ -316,7 +316,7 @@ def test_the_listener_index_names_the_automation_a_definition_is_registered_onto
     assert "site.rating" in agents and "rate" not in agents
 
 
-def test_a_definition_registered_nowhere_is_warned_about_and_the_others_are_still_listed(core, tmp_path, monkeypatch):
+def test_a_definition_registered_nowhere_is_warned_about_and_the_others_are_still_listed(core, tmp_path, monkeypatch, the_runtime_record_names_the_tenant):
     from papyrus_content.site_store import SiteStore
     from papyrus_content.site_store_test import FakeS3, FakeTable
 
@@ -340,3 +340,46 @@ def test_two_adopted_automations_of_one_responsibility_stop_the_apply_and_write_
     code, body = run([], site, core, tmp_path)
     message = body["error"]["message"]
     assert code == 2 and "site.rating" in message and "site.rating-again" in message and "a definition lands on one" in message and site.writes == 0
+
+
+@pytest.fixture
+def the_runtime_record_names_the_tenant(monkeypatch):
+    from papyrus_content import site_runtime_record
+
+    monkeypatch.setattr(site_runtime_record, "record_of_the_endpoint", lambda endpoint, **options: {"tenantId": "alpha", "policyOwner": None})
+
+
+@pytest.fixture
+def the_site_document_names_no_tenant(monkeypatch):
+    from papyrus_content import site_document
+
+    monkeypatch.setenv("PAPYRUS_SITE_ORIGIN", "https://newsroom.example.test")
+    monkeypatch.setattr("papyrus_content.env.site_tenant_id", lambda endpoint=None: None)
+    monkeypatch.setattr(site_document, "for_site", lambda origin, refresh=False, opener=None: {"papyrus_version": "6.61.0"})
+
+
+def test_an_apply_that_acts_for_a_tenant_on_a_site_with_no_tenant_writes_no_row(core, tmp_path, the_site_document_names_no_tenant):
+    site = Site()
+    site.tenant_id = "anth-us"
+    code, body = run([], site, core, tmp_path)
+    assert code == 2 and "this site has no tenant" in body["error"]["message"] and "Unset PAPYRUS_TENANT_ID" in body["error"]["message"]
+    assert site.writes == 0 and site.rows == {}
+
+
+def test_registering_a_definition_and_adopting_an_automation_for_the_wrong_tenant_write_nothing(the_site_document_names_no_tenant):
+    from papyrus_content.agent_definitions import definition as agent_definition
+    from papyrus_content.agent_definitions import release
+    from papyrus_content.agent_definitions.registered import register
+    from papyrus_content.automation_adoption import adopt
+    from papyrus_content.automations import AutomationError, build_record, stored_payload
+    from papyrus_content.images.handlers import Caller
+
+    site = Site()
+    site.tenant_id = "anth-us"
+    site.rows["rate"] = dict(stored_payload(build_record({"id": "rate", "title": "rate", "enabled": False, "trigger": {"kind": "manual"}, "procedureKey": "rate"}, actor="test", now="2026-12-26T00:00:00Z")))
+    first = release.load(None, agent_definition.CORE_DIRECTORY)[0]
+    with pytest.raises(AutomationError, match="has no tenant"):
+        register(site, "rate", first, actor="test", apply=True)
+    with pytest.raises(AutomationError, match="has no tenant"):
+        adopt(site, Caller(kind="person", subject="ada@example.test", is_admin=True), "rate", "rate", apply=True)
+    assert site.writes == 0

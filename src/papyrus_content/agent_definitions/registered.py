@@ -15,7 +15,7 @@ import hashlib
 import json
 from typing import Any
 
-from ..automations import AutomationError, build_record, read_record, stored_payload
+from ..automations import AutomationError, build_record, read_record, refuse_a_row_the_site_deploy_would_not_list, stored_payload
 from .definition import Definition
 
 DIGEST_PREFIX = "sha256:"
@@ -46,6 +46,7 @@ def register(client, automation_id: str, definition: Definition, *, actor: str, 
     result = {"automationId": automation_id, "definitionId": definition.id, "version": version, "digest": new_digest, "action": action, "applied": False}
     if action == "unchanged" or not apply:
         return result
+    refuse_a_row_the_site_deploy_would_not_list(client)
     record = build_record({"id": automation_id, "definitionId": definition.id, "definitionVersion": version, "definitionDigest": new_digest,
                            "definition": definition.data}, existing=existing, actor=actor, now=now)
     client.update_record("Automation", stored_payload(record))

@@ -167,9 +167,9 @@ const invokes = relayStatements.filter((statement) => statement.Action === "lamb
 assert.equal(invokes.length, 1);
 assert.ok(JSON.stringify(invokes[0].Resource).includes("function:papyrus-test-site-search-document"), "the invoke grant names the one function, by its literal name");
 
-// The tools function: 1024 MB for the entries it holds, the bucket in its environment, read on `search/v1/*` and write on the Stories' shards only.
+// The tools function: 1769 MB (a full CPU for the import checks) for the entries it holds, the bucket in its environment, read on `search/v1/*` and write on the Stories' shards only.
 const toolsTemplate = stack("McpTools");
-toolsTemplate.hasResourceProperties("AWS::Lambda::Function", { Handler: "handler.handler", MemorySize: 1024, Environment: { Variables: { [SEARCH_DOCUMENT_BUCKET_ENV]: Match.anyValue() } } });
+toolsTemplate.hasResourceProperties("AWS::Lambda::Function", { Handler: "handler.handler", MemorySize: 1769, Environment: { Variables: { [SEARCH_DOCUMENT_BUCKET_ENV]: Match.anyValue() } } });
 const toolsStatements = (Object.values(toolsTemplate.findResources("AWS::IAM::Policy")) as Array<{ Properties: { PolicyDocument: { Statement: Array<Record<string, unknown>> } } }>)
   .flatMap((policy) => policy.Properties.PolicyDocument.Statement);
 const toolsS3 = toolsStatements.filter((statement) => [statement.Action].flat().some((action) => String(action).startsWith("s3:")));

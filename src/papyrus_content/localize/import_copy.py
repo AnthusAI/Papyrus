@@ -30,11 +30,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import sys
 import time
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 from ..item_front_matter import DEK_KEYS
 from ..item_language import localization_lineage_id
@@ -199,35 +201,89 @@ def _finding_row(block: int | None, kind: str, finding: Finding) -> dict[str, An
     return {"block": block, "kind": kind, **finding.payload()}
 
 
+SECONDS_THE_SAVE_NEEDS = 8.0
+SECONDS_TO_WORD_AN_ANSWER = 1.0
+
+
+class ImportNeedsMoreTime(ValueError):
+    """The copy cannot be checked and saved inside the time this call has. Nothing was saved."""
+
+
+class StepTimes:
+    """How long each step of one import took, written to the function's log by a call that runs in a function, so a slow import explains itself."""
+
+    def __init__(self, clock: Callable[[], float]):
+        self.clock, self.started, self.seconds, self.blocks = clock, clock(), {}, 0
+
+    def timed(self, step: str, function: Callable[..., Any], *arguments: Any, **keywords: Any) -> Any:
+        began = self.clock()
+        try:
+            return function(*arguments, **keywords)
+        finally:
+            self.seconds[step] = round(self.seconds.get(step, 0.0) + self.clock() - began, 3)
+
+    def log(self, how_it_ended: str) -> None:
+        if os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+            print(json.dumps({"importSteps": self.seconds, "blocks": self.blocks, "seconds": round(self.clock() - self.started, 3), "ended": how_it_ended}), file=sys.stderr)
+
+
+def _refuse_when_the_time_will_not_do(clock: Callable[[], float], deadline: float | None, seconds_needed: float, what_remains: str) -> None:
+    if deadline is not None and deadline - clock() < seconds_needed:
+        raise ImportNeedsMoreTime(
+            f"This copy needs more time than one call of the connector has, so nothing was saved: {what_remains} Nothing is half done. Import it with the command line "
+            "(`papyrus stories import-translation`, which has no such limit) or ask for the copy to be split by Story section.")
+
+
 def import_translation(client, *, story: str, language: str, body: str, front_matter: str | None, written_by: str, applied_by: str, reason: str,
-                       drafting_by_ai: bool = False, apply: bool = True, now: str | None = None) -> Imported:
+                       drafting_by_ai: bool = False, apply: bool = True, now: str | None = None, deadline: float | None = None,
+                       clock: Callable[[], float] = time.monotonic) -> Imported:
     """Saves finished copy as the next version of ``<story>--<language>``, paired with the published English version. ``apply`` False only works out the
     alignment and the findings and writes nothing. Every refusal raises with its reason and saves nothing."""
     if not written_by or not reason:
         raise ValueError("An import names who wrote the copy (--written-by) and why it is attached (--reason).")
+    steps = StepTimes(clock)
     try:
-        request = collect(client, story=story, language=language, judge=None, procedure_version=PROCEDURE_KEY)
+        imported = _import_translation(client, steps, story=story, language=language, body=body, front_matter=front_matter, written_by=written_by, applied_by=applied_by,
+                                       reason=reason, drafting_by_ai=drafting_by_ai, apply=apply, now=now, deadline=deadline)
+    except BaseException as ended:
+        steps.log(f"{type(ended).__name__}: {str(ended)[:120]}")
+        raise
+    steps.log("saved" if apply else "dry run")
+    return imported
+
+
+def _import_translation(client, steps: StepTimes, *, story: str, language: str, body: str, front_matter: str | None, written_by: str, applied_by: str, reason: str,
+                        drafting_by_ai: bool, apply: bool, now: str | None, deadline: float | None) -> Imported:
+    clock = steps.clock
+    try:
+        request = steps.timed("collect", collect, client, story=story, language=language, judge=None, procedure_version=PROCEDURE_KEY)
     except NothingToDo as error:
         raise ValueError(f"{error} Finished copy is attached to a Story's published version: publish the English Story first.") from error
     source = request.source
     lineage = localization_lineage_id(story, request.language)
-    copy = read_copy(body, front_matter, source.fields, bool(source.deck))
+    copy = steps.timed("read the copy", read_copy, body, front_matter, source.fields, bool(source.deck))
     source_blocks = blocks_of(source.body, title=source.title, deck=source.deck, fields=source.fields)
     copy_blocks = blocks_of(copy.body, title=copy.title, deck=copy.deck or None, fields=_front_of(copy, source.fields))
-    pairs = align(source_blocks, copy_blocks)
+    pairs = steps.timed("align", align, source_blocks, copy_blocks)
+    steps.blocks = len(pairs)
 
     checker = request.checker
     findings: list[dict[str, Any]] = []
-    for number, (s, c) in enumerate(pairs, start=1):
-        if not s.translated:
-            continue
-        parity, _ = checker.parity(s.text, c.text)
-        edit, _ = checker.copy_edit(c.text)
+    seconds_to_finish = SECONDS_THE_SAVE_NEEDS if apply else SECONDS_TO_WORD_AN_ANSWER
+    to_check = [(number, s, c) for number, (s, c) in enumerate(pairs, start=1) if s.translated]
+    loop_began = clock()
+    for done, (number, s, c) in enumerate(to_check):
+        if done:
+            average = (clock() - loop_began) / done
+            _refuse_when_the_time_will_not_do(clock, deadline, average * (len(to_check) - done) + seconds_to_finish,
+                                              f"{done} of {len(to_check)} blocks were checked in {clock() - loop_began:.0f} s and the rest would not fit.")
+        parity, _ = steps.timed("parity", checker.parity, s.text, c.text)
+        edit, _ = steps.timed("copy edit", checker.copy_edit, c.text)
         findings += [_finding_row(number, s.kind, f) for f in parity + edit]
     texts = [c.text for _, c in pairs]
     body_texts = [c.text for s, c in pairs if not _is_front(s)]
     body_markus = join_body(body_texts)
-    document, _ = checker.faithfulness_document(source.body, body_markus)
+    document, _ = steps.timed("whole-body check", checker.faithfulness_document, source.body, body_markus)
     seen = {(row["policy"], row["message"], row["excerpt"]) for row in findings}
     findings += [_finding_row(None, "body", f) for f in document if (f.policy, f.message, f.excerpt) not in seen]
     remaining = [row for row in findings if row["category"] == "faithfulness" and row["severity"] == "error" and row["status"] == "violation"]
@@ -237,17 +293,18 @@ def import_translation(client, *, story: str, language: str, body: str, front_ma
                   checker_versions={**checker.versions, "copy": hashlib.sha256(json.dumps(texts, ensure_ascii=False).encode("utf-8")).hexdigest()[:32],
                                     "writtenBy": written_by, "draftingByAi": drafting_by_ai})
     request.run_key = key   # the version and the request carry the import's own key
-    versions = _versions(client, lineage)
+    versions = steps.timed("versions", _versions, client, lineage)
     current = next((row for row in versions if row.get("versionState") == "current"), versions[0] if versions else None)
     result = Imported(
         lineage=lineage, language=request.language, run_key=key, findings=findings, unresolved=bool(reasons), reason="; ".join(reasons),
         pairs=[{"block": number, "kind": s.kind, "english": s.text, "copy": c.text} for number, (s, c) in enumerate(pairs, start=1)],
         replaces=_replaces(current))
-    existing = desired_state.current(client, source.lineage_id, request.language)
+    existing = steps.timed("request", desired_state.current, client, source.lineage_id, request.language)
     if existing is not None and existing.get("state") == "started" and not desired_state.never_reported(existing, time.time()):
         raise ValueError(f"A translation run for {story} in {request.language} is in progress (its request is started). Wait for it to finish, then import.")
     if not apply:
         return result
+    _refuse_when_the_time_will_not_do(clock, deadline, SECONDS_THE_SAVE_NEEDS, "the checks finished, but the save needs more time than the call has left.")
     now = now or utc_now_iso()
     source_row = {"id": source.version_id, "lineageId": source.lineage_id, "versionNumber": source.version_number, "contentHash": source.content_hash}
     state = "saved"
@@ -264,7 +321,7 @@ def import_translation(client, *, story: str, language: str, body: str, front_ma
                "translation": {"title": title, "deck": deck, "fields": fields, "body": body_markus, "blocks": texts},
                "provenance": _provenance(request, key, pairs, findings, remaining, alignment, state, result.reason, written_by, applied_by, reason, now,
                                          current, lineage)}
-    result.record = save(client, request, outcome, now=now, author=written_by,
+    result.record = steps.timed("save", save, client, request, outcome, now=now, author=written_by,
                          change_reason=f"imported copy written by {written_by}: {reason}",
                          byline={"author": written_by, "draftingByAi": drafting_by_ai},
                          localization={"translation": TRANSLATION_KIND, "writtenBy": written_by, "draftingByAi": drafting_by_ai, "importedBy": applied_by, "reason": result.reason,

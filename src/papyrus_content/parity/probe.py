@@ -133,7 +133,6 @@ def poisoned_world(recorder: Recorder) -> Iterator[None]:
 
     def fake_client_init(self: Any, endpoint: str | None = None, header_factory: Any = None, tenant_id: str | None = None, site_tenant: bool = True) -> None:
         self.endpoint, self.header_factory, self.tenant_id, self.timeout_seconds = FAKE_ENDPOINT, header_factory, tenant_id, 1
-        self._schema_lacks_newer_reference_fields = self._schema_lacks_medium_fields = False
 
     def fake_site_request(self: Any, query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
         recorder.site_requests += 1

@@ -39,6 +39,7 @@ HINTS = {
     "run": "The run started in the background. Read `papyrus monitors status <id>` in a minute for its result; an X monitor's calls are counted against the site's X budget first.",
     "disable": "A disabled monitor is skipped, even by a manual run, until it is enabled again.",
     "prime-rubric": "This is exactly the text that would be sent, and nothing was sent. A site admin sends it with `papyrus monitors prime-rubric <monitorId> --send --reason ...`.",
+    "prime-rubric-writing": "The rubric is being written from the site's texts (one model call, counted against the site's budget). Run the same command again in a minute: it then shows the saved text, which is also what --send sends.",
     "prime-rubric-send": "Sent. Cyclotron decides what it does (`outcome`: filled, replaced, primed or hint); nothing is retrained and no live decision changes.",
     "pause-site": "The router leaves this site out of the monitor from its next run. Nothing already stored is deleted: deliveries still waiting stay as they are and carry on when the site is resumed with `papyrus monitors resume`.",
     "resume-site": "The router includes this site again from its next run, and carries on with the deliveries it was holding.",
@@ -291,9 +292,13 @@ def prime_rubric(roster: Roster, caller: Caller, request: Mapping, invoke_prime_
     answer = invoke_prime_rubric({"monitorId": monitor_id, "publicationId": own["publicationId"], "send": send})
     if not isinstance(answer, dict) or answer.get("error"):
         raise MonitorSettingsError("invalid", str((answer or {}).get("error") or "The rubric could not be prepared."))
+    if answer.get("state") in ("needs_writing", "working"):
+        if answer["state"] == "needs_writing":
+            invoke_prime_rubric({"monitorId": monitor_id, "publicationId": own["publicationId"], "send": False, "write": True}, wait=False)
+        return {"monitor": monitor_id, "publication": own["publicationId"], "sent": False, "rubricState": "writing", "hint": HINTS["prime-rubric-writing"]}
     if send:
         _audit(roster, caller, monitor_id, "prime-rubric", None, {"outcome": answer.get("outcome"), "revision": answer.get("revision")}, request.get("reason"), ["primeRubric"])
-    return {"monitor": monitor_id, "publication": own["publicationId"], "sent": send, **{key: answer.get(key) for key in ("rubric", "characters", "fingerprint", "wouldSend", "outcome", "revision", "labOutcome", "state", "reason") if key in answer},
+    return {"monitor": monitor_id, "publication": own["publicationId"], "sent": send, **({"rubricState": answer["state"]} if "state" in answer else {}), **{key: answer.get(key) for key in ("rubric", "characters", "fingerprint", "wouldSend", "outcome", "revision", "labOutcome", "reason") if key in answer},
             "hint": HINTS["prime-rubric-send" if send else "prime-rubric"]}
 
 

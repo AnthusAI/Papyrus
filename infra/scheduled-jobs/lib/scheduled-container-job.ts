@@ -1,4 +1,4 @@
-import { CfnOutput, Duration, RemovalPolicy } from "aws-cdk-lib";
+import { CfnOutput, Duration, RemovalPolicy, Stack } from "aws-cdk-lib";
 import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import * as cwActions from "aws-cdk-lib/aws-cloudwatch-actions";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
@@ -84,6 +84,8 @@ export type ScheduledContainerJobProps = {
   taskPolicyStatements: iam.PolicyStatement[];
   /** SSM String parameter holding the alarm e-mail address. The address is never in the template or the code. */
   alarmEmailParameter: string;
+  /** The exact StopExecution causes of a stop someone asked for. Every other abort notifies the alarm topic; with none given, every abort does. */
+  requestedStopCauses?: string[];
 };
 
 const RETRY_DEFAULTS: StageRetry = { maxAttempts: 2, intervalSeconds: 60, backoffRate: 2 };
@@ -91,6 +93,21 @@ const RETRYABLE_ERRORS = ["States.TaskFailed", "ECS.AmazonECSException", "ECS.Se
 const MISSED_WEEK_DAYS = 8;
 export const WATCHDOG_NAMESPACE = "Papyrus/ScheduledJob";
 export const WATCHDOG_METRIC = "DaysSinceLastSuccess";
+
+function abortedExecutionPattern(stateMachineArn: string, requestedStopCauses: string[]): events.EventPattern {
+  return {
+    source: ["aws.states"],
+    detailType: ["Step Functions Execution Status Change"],
+    detail: {
+      status: ["ABORTED"],
+      stateMachineArn: [stateMachineArn],
+      ...(requestedStopCauses.length > 0
+        ? { $or: [{ cause: [{ "anything-but": requestedStopCauses }] }, { cause: [{ exists: false }] }, { cause: [""] }] }
+        : {}),
+    },
+  };
+}
+
 const WATCHDOG_SOURCE = `
 import datetime, os
 import boto3
@@ -130,6 +147,7 @@ export class ScheduledContainerJob extends Construct {
   readonly stateMachine: sfn.StateMachine;
   readonly alarmTopic: sns.Topic;
   readonly failureAlarm: cloudwatch.Alarm;
+  readonly unrequestedAbortRule: events.Rule;
   readonly missedWeekAlarm: cloudwatch.Alarm;
   readonly schedule: scheduler.CfnSchedule;
 
@@ -339,13 +357,12 @@ export class ScheduledContainerJob extends Construct {
     // Step Functions emits a failure metric only when something fails, so each series is filled with 0.
     const fiveMinutes = { period: Duration.minutes(5), statistic: "Sum" };
     this.failureAlarm = new cloudwatch.Alarm(this, "FailureAlarm", {
-      alarmDescription: `A ${props.jobId} execution for ${props.publication} failed, timed out or was aborted.`,
+      alarmDescription: `A ${props.jobId} execution for ${props.publication} failed or timed out.`,
       metric: new cloudwatch.MathExpression({
-        expression: "FILL(failed, 0) + FILL(aborted, 0) + FILL(timedOut, 0)",
+        expression: "FILL(failed, 0) + FILL(timedOut, 0)",
         period: Duration.minutes(5),
         usingMetrics: {
           failed: this.stateMachine.metricFailed(fiveMinutes),
-          aborted: this.stateMachine.metricAborted(fiveMinutes),
           timedOut: this.stateMachine.metricTimedOut(fiveMinutes),
         },
       }),
@@ -355,6 +372,26 @@ export class ScheduledContainerJob extends Construct {
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     });
     this.failureAlarm.addAlarmAction(alarmAction);
+
+    // The aborted metric does not carry the stop cause, so aborts notify through a rule that can read it. The rule publishes with a role:
+    // a topic policy would replace the topic's default policy, which is what lets the CloudWatch alarms publish.
+    const abortNotificationRole = new iam.Role(this, "AbortNotificationRole", {
+      assumedBy: new iam.ServicePrincipal("events.amazonaws.com", { conditions: { StringEquals: { "aws:SourceAccount": Stack.of(this).account } } }),
+    });
+    this.unrequestedAbortRule = new events.Rule(this, "UnrequestedAbortRule", {
+      description: `A ${props.jobId} execution for ${props.publication} was aborted and nobody asked for it through the job.`,
+      eventPattern: abortedExecutionPattern(this.stateMachine.stateMachineArn, props.requestedStopCauses ?? []),
+      targets: [new eventTargets.SnsTopic(this.alarmTopic, {
+        role: abortNotificationRole,
+        message: events.RuleTargetInput.fromText(
+          `The ${props.jobId} execution ${events.EventField.fromPath("$.detail.name")} for ${props.publication} was aborted. ` +
+          `State machine: ${this.stateMachine.stateMachineName}. ` +
+          `Execution: ${events.EventField.fromPath("$.detail.executionArn")}. ` +
+          `Cause (blank or null when none was given): ${events.EventField.fromPath("$.detail.cause")}`,
+        ),
+      })],
+    });
+    this.failureAlarm.node.addDependency(this.unrequestedAbortRule, abortNotificationRole);
 
     // Missed week: no successful execution in 8 days. CloudWatch cannot evaluate a metric over more than 7 days
     // (EvaluationPeriods * Period <= 604800 for periods of an hour or more), so a small daily watchdog publishes

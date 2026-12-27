@@ -1289,11 +1289,14 @@ def steps_for_display(rows: list[dict[str, Any]], lineage: str, procedure: Proce
     return shown
 
 
-def backfill(client, *, apply: bool, stages: tuple[str, ...] | None = None, page_size: int = 50, report=None) -> dict[str, int]:
+def backfill(client, *, apply: bool, stages: tuple[str, ...] | None = None, page_size: int = 50, report=None, only_record_the_note_rule: bool = False) -> dict[str, int]:
     """The one-time sweep: a checklist for every existing Story, published ones included, paged by stage.
 
     Steps are marked done where evidence exists (the same logic as a live write) and left open otherwise. A Story that already has a full
-    checklist is counted and not touched. With ``apply`` False nothing is written and the counts say what would be."""
+    checklist is counted and not touched. With ``apply`` False nothing is written and the counts say what would be.
+
+    With ``only_record_the_note_rule`` the sweep creates no step and closes none: it records, on the steps a Story already has, whether marking them done
+    needs a note, in place, and leaves the Story's own row and its progress as they are."""
     from .content_item_lifecycle import CONTENT_ITEM_STAGES, is_story_item_type
 
     counts = {"stories": 0, "already_complete": 0, "created_items": 0, "done_by_evidence": 0, "failed": 0, "note_rule_recorded_on_items": 0}
@@ -1306,7 +1309,7 @@ def backfill(client, *, apply: bool, stages: tuple[str, ...] | None = None, page
             seen.add(lineage)
             counts["stories"] += 1
             try:
-                outcome = _backfill_one(client, lineage, apply=apply)
+                outcome = _backfill_one(client, lineage, apply=apply, only_record_the_note_rule=only_record_the_note_rule)
             except Exception as error:  # noqa: BLE001 - one bad Story never stops the sweep
                 counts["failed"] += 1
                 print(f"stories\tchecklist-backfill\tfailed\t{lineage}\t{type(error).__name__}: {str(error)[:160]}", file=sys.stderr)
@@ -1322,7 +1325,7 @@ def backfill(client, *, apply: bool, stages: tuple[str, ...] | None = None, page
     return counts
 
 
-def _backfill_one(client, lineage: str, *, apply: bool) -> dict[str, Any] | None:
+def _backfill_one(client, lineage: str, *, apply: bool, only_record_the_note_rule: bool = False) -> dict[str, Any] | None:
     rows = {row["stepKey"]: row for row in read_steps(client, lineage)}
     facts = story_facts(client, lineage)
     procedure = Procedure.from_spec(facts.get("procedureSpec"))
@@ -1336,7 +1339,7 @@ def _backfill_one(client, lineage: str, *, apply: bool) -> dict[str, Any] | None
     completable = [key for key, row in rows.items() if row["state"] == OPEN and states.get(key) == DONE and not _reopened_by_person(row)]
     procedure_of_these_steps = translation_procedure(procedure_of(client)) if facts.get("localizationOf") else procedure
     manual_flag_recorded = record_manual_flag_on_steps_that_lack_it(client, lineage, rows, procedure_of_these_steps, apply=apply)
-    if not missing and not completable:
+    if only_record_the_note_rule or (not missing and not completable):
         return {"created": [], "completed": [], "manualFlagRecorded": manual_flag_recorded} if manual_flag_recorded else None
     if apply:
         return {**sync_checklist(client, lineage, facts=facts, assessment=assessment), "manualFlagRecorded": manual_flag_recorded}

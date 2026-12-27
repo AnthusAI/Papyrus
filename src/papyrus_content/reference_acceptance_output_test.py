@@ -118,29 +118,21 @@ def test_only_reference_show_reports_the_existing_neighbour_payload(stored, expe
     assert site.sent == []
 
 
-def test_reference_show_falls_back_on_an_older_schema_but_not_an_authorization_error():
+def test_reference_show_stops_when_the_site_refuses_the_neighbours_field_and_asks_once():
     from .operator_errors import GraphQLRequestError
 
-    class OlderSite(Site):
-        refusal = "FieldUndefined: Field 'curationNeighbours' in type 'Reference'"
+    asked = []
 
+    class OlderSite(Site):
         def graphql(self, query, variables=None):
+            asked.append(query)
             if "curationNeighbours" in query:
-                raise GraphQLRequestError(self.refusal)
+                raise GraphQLRequestError("FieldUndefined: Field 'curationNeighbours' in type 'Reference'")
             return super().graphql(query, variables)
 
-    site = OlderSite()
-    assert show_staff(site).reference_get(EDITOR, lineageId="ref")["reference"]["neighbours"] is None
-    for refusal in (
-        "Not authorized to access curationNeighbours",
-        "FieldUndefined: Field 'curationNeighbours' in type 'Reference'; Not authorized",
-        "FieldUndefined: Field 'starRating' in type 'Reference' (curationNeighbours selected too)",
-        "FieldUndefined: Field 'curationNeighbours' in type 'OtherType'",
-    ):
-        site.refusal = refusal
-        with pytest.raises(GraphQLRequestError) as error:
-            show_staff(site).reference_get(EDITOR, lineageId="ref")
-        assert str(error.value) == refusal
+    with pytest.raises(GraphQLRequestError) as error:
+        show_staff(OlderSite()).reference_get(EDITOR, lineageId="ref")
+    assert "curationNeighbours" in str(error.value) and len(asked) == 1
 
 
 def test_reference_show_does_not_expose_neighbours_to_readers_or_other_tenants():

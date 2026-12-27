@@ -119,6 +119,11 @@ def before_scenario(context, scenario):
         from unittest import mock
 
         mock.patch("papyrus_content.story_checklist.require_development_complete", lambda client, lineage: None).start()
+    from unittest import mock
+    from papyrus_content import site_tenancy
+
+    mock.patch.object(site_tenancy, "declared_by_the_site_document",
+                      lambda client: site_tenancy.DeclaredTenancy(True, client.tenant_id, "the site the scenario runs on") if getattr(client, "tenant_id", None) else site_tenancy.UNKNOWN).start()
     if ISOLATION_PENDING_TAG in scenario.effective_tags:
         scenario.skip("pending: needs the shared stack with two seeded tenants (features_backend/tenancy/tenant-isolation-adversarial.feature)")
         return

@@ -193,7 +193,7 @@ class StaffStoryCommands:
         who = f"agent:{principal.subject}" if principal.is_agent else principal.subject
         try:
             done = import_translation(self.client, story=lineageId, language=language, body=body, front_matter=frontMatter or None, written_by=writtenBy, applied_by=who, reason=reason,
-                                      drafting_by_ai=bool(draftingByAi), apply=not dryRun)
+                                      drafting_by_ai=bool(draftingByAi), apply=not dryRun, deadline=getattr(self.client, "deadline", None))
         except ValueError as error:
             raise _tools().InvalidArgument(str(error)) from None
         record = done.record
