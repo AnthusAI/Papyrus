@@ -6,7 +6,6 @@ local bare remote. The GitHub Actions mode is covered, unchanged, by test_stack_
 from __future__ import annotations
 
 import importlib.util
-import io
 import json
 import subprocess
 import sys

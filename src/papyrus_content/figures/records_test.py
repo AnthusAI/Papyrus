@@ -16,8 +16,8 @@ from papyrus_content.figures import design_system_cli, records
 from papyrus_content.figures.context_entry import design_system_entry
 from papyrus_content.figures.design_system import DesignSystemError, DirectorySource, load_design_system
 from papyrus_content.figures.neutral import MAPPING, neutral_design_system
-from papyrus_content.figures.records import BackendSource, DesignSystemRecords, collect, validate_design_system_document
-from papyrus_content.guidelines import GuidelineError, kind_names, slug_for
+from papyrus_content.figures.records import BackendSource, DesignSystemRecords, validate_design_system_document
+from papyrus_content.guidelines import kind_names, slug_for
 from papyrus_content.guidelines.fakes import FakeBackend, FakeFiles
 from papyrus_content.story_images import dark_figures_required
 

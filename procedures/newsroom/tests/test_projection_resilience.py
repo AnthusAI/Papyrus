@@ -15,7 +15,7 @@ from unittest import mock
 from papyrus_content import cli
 from papyrus_content.projection.writers import S3PageWriter, body_etag
 
-from papyrus_content.projection.engine import ProjectionContext, project, project_all, project_removals, reconcile
+from papyrus_content.projection.engine import ProjectionContext, project, project_removals, reconcile
 from papyrus_content.projection.source import PublishedContentSource
 from papyrus_content.publishing import unpublish_item
 from procedures.newsroom.tests.incremental_site import (

@@ -4,7 +4,6 @@ The model is always a fake; nothing here reaches the network."""
 
 from __future__ import annotations
 
-import copy
 import io
 import json
 import os

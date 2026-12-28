@@ -17,7 +17,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 from fake_client import FakeAuthoringClient  # noqa: E402
 
 from papyrus_content import story_commands  # noqa: E402
-from papyrus_content.operator_errors import OperatorError  # noqa: E402
 from papyrus_content.story_reporting import story_anchor_key, story_thread_id  # noqa: E402
 
 LINEAGE = "item-edge-story"

@@ -7,7 +7,6 @@ from unittest import mock
 from behave import given, then, when
 
 from papyrus_content.command_runner import InvalidArgument, Principal, ToolForbidden
-from papyrus_content.door_ops.door_fakes import SITE
 from papyrus_content.job_kinds.fakes import ADMIN_PERSON, KNOWLEDGE_RUN_ARN
 from papyrus_content.parity.fixtures_for_tests._knowledge_run_site import KnowledgeRunSite
 from papyrus_content.tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE

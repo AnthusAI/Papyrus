@@ -26,7 +26,6 @@ from ..knowledge_snapshot.entity_duplicates import DuplicateFinder, duplicate_pr
 from ..knowledge_snapshot.entity_review import accept_patches, reject_patches
 from ..knowledge_snapshot.keys import slug
 from ..knowledge_snapshot.page_answer import page_order_key
-from ..knowledge_snapshot.publish_run import is_item_mention
 from ..knowledge_snapshot.relation_review import (
     PROPOSED,
     accept_relation_patches,

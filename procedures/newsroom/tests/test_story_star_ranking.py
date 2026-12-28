@@ -9,7 +9,7 @@ import pytest
 from papyrus_content.projection.engine import project, project_all, project_stale_listings
 from papyrus_content.projection.story_stars import MemoryStarStore
 from papyrus_content.projection.story_stars_task import run_story_stars_task
-from procedures.newsroom.tests.standard_frontend_content_support import cards, cms_site, featured, item, settings
+from procedures.newsroom.tests.standard_frontend_content_support import cards, cms_site, item, settings
 from procedures.newsroom.tests.standard_frontend_support import edit_item, written_keys
 
 BAND = '::band{size="bare"}\n'

@@ -10,7 +10,6 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from papyrus_content.newsletter import addresses  # noqa: E402
 from papyrus_content.newsletter.newsletter_test import ORIGIN, running_harness  # noqa: E402
 from papyrus_content.newsletter.rate import IP_LIMIT  # noqa: E402
 

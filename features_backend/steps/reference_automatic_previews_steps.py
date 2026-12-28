@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import functools
 import json
 import sys
 from pathlib import Path
@@ -18,7 +17,8 @@ from curation_support import MemoryClient, MemoryStore  # noqa: E402
 from papyrus_content import monitoring_enrichment as me  # noqa: E402
 from papyrus_content.link_exploration import Exploration  # noqa: E402
 from papyrus_content.reference_images import attach_preview  # noqa: E402
-from test_monitoring_enrichment import ONE_FEED, Delivery, collected_table, enricher, go, good, setup_router  # noqa: E402
+from test_monitoring_enrichment import ONE_FEED, collected_table, enricher, go, good, setup_router  # noqa: E402
+from test_monitoring_router import Delivery  # noqa: E402
 
 
 

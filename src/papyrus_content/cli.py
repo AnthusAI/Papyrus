@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import json
-import os
 import re
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -43,7 +41,7 @@ from .corpora import (
     print_corpus_worker_bootstrap,
     run_or_print_corpus_sync_plan,
 )
-from .env import PAPYRUS_ROOT, graphql_endpoint, load_dotenv, storage_bucket_from_amplify_outputs
+from .env import graphql_endpoint, load_dotenv, storage_bucket_from_amplify_outputs
 from .cli_body_features import install as install_cli_body_features, uninstall as uninstall_cli_body_features
 from .site_selection import install as install_site_selection, uninstall as uninstall_site_selection, unsupported_command
 from .graphql_authoring import create_authoring_client

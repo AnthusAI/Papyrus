@@ -16,7 +16,6 @@ if str(SRC_ROOT) not in sys.path:
 from papyrus_content import cli as papyrus_content_cli
 from papyrus_content.catalog import build_prepared_reference_catalog, build_reference_catalog_registration_records, catalog_items
 from papyrus_content.ids import hash_short, knowledge_corpus_id, reference_lineage_id_for
-from papyrus_content.model_attachments import build_text_model_payload_attachment
 from papyrus_content.editions_commands import editions_plan
 from papyrus_content.papyrus_config import (
     editions_enabled,

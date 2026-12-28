@@ -13,7 +13,7 @@ import sys
 from typing import Any
 
 from . import signed_in_lane as lane
-from .signed_in_lane import SIGN_IN, Refusal
+from .signed_in_lane import Refusal
 
 LISTS = ("runs", "routerRuns", "items", "emailSubmissions", "cyclotronStatus")
 SCOPES = ("publication", "all")

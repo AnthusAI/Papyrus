@@ -530,4 +530,4 @@ def failing_group(context, title, count):
 def failing_line(context):
     lines = today.render(context.today)
     assert any(line.startswith("FAILING (3 failed runs, 1 cause)") for line in lines), lines
-    assert any(f"× 3" in line and context.failure_group["command"] in line for line in lines), lines
+    assert any("× 3" in line and context.failure_group["command"] in line for line in lines), lines

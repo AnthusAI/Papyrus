@@ -15,9 +15,6 @@ import os
 import re
 import subprocess
 import uuid
-import urllib.error
-import urllib.parse
-import urllib.request
 from pathlib import Path
 from typing import Any
 

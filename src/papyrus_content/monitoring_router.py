@@ -55,7 +55,6 @@ from .automation_gate import (
     GRACE_SECONDS,
     IN_FLIGHT,
     NEW_REFERENCE as AUTOMATION_NEW_REFERENCE,
-    START_AS_BEFORE,
     ungoverned_gate,
     STATUS_DEFERRED,
     unreadable_gate,
@@ -88,7 +87,7 @@ from .cyclotron_rubric_writer import (MODEL as RUBRIC_MODEL, RESPONSIBILITY as R
                                       sources_fingerprint, write_with_model as write_rubric_with_model)
 from .cyclotron_rubric import (FAILED, NO_RUBRIC, UNCHANGED, doctrine_from_context, prime_rubric_for_publication, priming_is_switched_on,
                                rubric_row_sort_key, text_fingerprint)
-from .cyclotron_item_text import (DEFAULT_SENDS_PER_RUN, FAILED as TEXT_FAILED, ITEM_NOT_RECEIVED_DETAIL, ITEM_NOT_RECEIVED_STATUS, TEXT_FIELDS_DIFFER_DETAIL, ItemNotReceived, LabRefused, TextFieldsDiffer, item_text_row_sort_key,
+from .cyclotron_item_text import (DEFAULT_SENDS_PER_RUN, ITEM_NOT_RECEIVED_DETAIL, ITEM_NOT_RECEIVED_STATUS, TEXT_FIELDS_DIFFER_DETAIL, ItemNotReceived, LabRefused, TextFieldsDiffer, item_text_row_sort_key,
                                   send_item_text, sending_is_switched_on as text_sending_is_switched_on)
 from . import agent_wakes, request_meter, wake_keys
 from .reference_vote import WORKER_ACTOR, is_person_vote, person_of_vote, tally_votes

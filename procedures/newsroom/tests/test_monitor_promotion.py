@@ -8,7 +8,6 @@ from datetime import date
 import pytest
 import yaml
 
-from papyrus_content import cli as cli_module
 from papyrus_content import references_commands
 from papyrus_content.knowledge_snapshot.commands_test import hub_model
 from papyrus_content.knowledge_snapshot.monitor_records import MonitorRecord, record_of

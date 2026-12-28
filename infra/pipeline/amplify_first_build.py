@@ -30,7 +30,6 @@ import re
 import subprocess
 import sys
 import time
-from pathlib import Path
 
 BOOTSTRAP_VARIABLE = "PAPYRUS_BOOTSTRAP_STAGE"
 PASS_1_MESSAGE = "first-build pass 1"

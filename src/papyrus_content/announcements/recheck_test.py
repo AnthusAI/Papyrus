@@ -9,7 +9,7 @@ from papyrus_content.announcements.deliveries import Deliveries, Plan
 from papyrus_content.announcements.delivery_versions import Versions
 from papyrus_content.announcements.eligibility import StoryFacts
 from papyrus_content.announcements.recheck_budget import BudgetStopped
-from papyrus_content.announcements.records import BLOCKED, CHECK_FAILED_CODE, READY, RecordError, blocked_reason_words
+from papyrus_content.announcements.records import BLOCKED, READY, RecordError, blocked_reason_words
 from papyrus_content.announcements.records_fakes import MemoryDeliveryFiles, RecordsBackend
 
 NOW = "2026-12-26T13:40:00Z"

@@ -128,7 +128,6 @@ def step_offered(context):
 
 
 import test_idea_pack_stories as pack_support  # noqa: E402
-from papyrus_content.ideas import pack_stories  # noqa: E402
 from papyrus_content.ideas.items import generated_of  # noqa: E402
 from papyrus_content.story_reporting import story_references  # noqa: E402
 
@@ -341,6 +340,7 @@ from types import SimpleNamespace  # noqa: E402
 from unittest import mock  # noqa: E402
 
 import test_monitoring_packs as router_support  # noqa: E402
+from test_monitor_stories import pages  # noqa: E402
 from fake_idea_store import FakeIdeaStore  # noqa: E402
 from test_idea_items import FakeGate  # noqa: E402
 from papyrus_content.monitoring_stories import run_publication  # noqa: E402
@@ -415,7 +415,7 @@ def step_router_run(context):
 
     def drafter(client, publication, **options):
         options = {**options, **({"out_of_time": state.stop} if state.stop else {})}
-        return partial(run_publication, fetch=router_support.pages(1, 2), explorer=None, **state.drafter_options)(client, publication, **options)
+        return partial(run_publication, fetch=pages(1, 2), explorer=None, **state.drafter_options)(client, publication, **options)
 
     from monitor_stories_spend_fixture import monitor_stories_spend
 

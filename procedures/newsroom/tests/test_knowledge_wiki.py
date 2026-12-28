@@ -381,7 +381,7 @@ def test_a_published_page_appears_in_the_listing_sitemap_llms_and_markdown_twin(
     for part in ("trend", "neighbourhood", "related"):
         assert f'::include{{kind="block" name="knowledge-entity" key="{ACME}" part="{part}"}}' in twin
     assert "papyrus-knowledge" not in twin and "<svg" not in twin
-    assert f"## Related coverage" in twin
+    assert "## Related coverage" in twin
 
 
 def test_a_page_shows_draft_and_edited_by_ai_above_its_text(client, made_site):

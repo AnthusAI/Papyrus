@@ -8,7 +8,6 @@ import json
 
 from behave import given, then, when
 
-from papyrus_content.agent_definitions import cli as agents_cli
 from papyrus_content.agent_policy.function import PokeInServices, handle
 from papyrus_content.spend_stop import WAITING, WAITING_FOR
 

@@ -258,7 +258,6 @@ def _(context):
 @then('a rebuild naming the tenant "{other}" is refused and one naming "{own}" is not')
 def _(context, other, own):
     from papyrus_content import graphql_authoring, operator_errors
-    from papyrus_content.search_document import cli
 
     context.rebuilt = []
     with mock.patch.object(graphql_authoring, "create_authoring_client", lambda *args, **kwargs: (object(), {})), \

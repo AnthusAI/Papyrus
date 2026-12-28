@@ -15,7 +15,6 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content import live_schema  # noqa: E402
-from procedures.newsroom.tests.tenant_support import dedicated_call  # noqa: E402
 
 
 class LiveSchema:

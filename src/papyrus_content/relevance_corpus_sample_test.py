@@ -1,6 +1,5 @@
 """The relevance cyclotron's own corpus and the shadow-run sample, through the sweep (no network, no model)."""
 import json
-from pathlib import Path
 from unittest import mock
 
 import pytest

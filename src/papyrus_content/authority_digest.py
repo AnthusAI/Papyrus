@@ -221,7 +221,7 @@ def _run_log_path() -> Path:
 
 
 def render_markdown(digest: dict) -> str:
-    lines = [f"# Delegated authority digest", "", f"From {digest['since']} to {digest['until']}" + (f" in {digest['repo']}" if digest.get("repo") else "") + ".", ""]
+    lines = ["# Delegated authority digest", "", f"From {digest['since']} to {digest['until']}" + (f" in {digest['repo']}" if digest.get("repo") else "") + ".", ""]
 
     def block(title: str, key: str, row: Callable[[dict], str], empty: str) -> None:
         lines.append(f"## {title}")

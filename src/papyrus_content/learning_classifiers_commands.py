@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from .graphql_authoring import create_authoring_client
-from .learning_classifiers import (DEFAULT_HELD_OUT_SHARE, LEARNING_CLASSIFIER_IDS, LINK_CLASSIFIER_ID, PACK_CLASSIFIER_ID, evaluate_link_fit,
+from .learning_classifiers import (DEFAULT_HELD_OUT_SHARE, LEARNING_CLASSIFIER_IDS, LINK_CLASSIFIER_ID, evaluate_link_fit,
                                    evaluate_pack_fit, example_rows, load_link_examples, load_pack_examples, record_evaluation,
                                    split_chronologically)
 from .options import normalize_string, parse_options

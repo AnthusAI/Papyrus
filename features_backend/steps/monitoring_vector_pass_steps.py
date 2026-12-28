@@ -505,7 +505,7 @@ def step_only_real_cards(context):
 @then("a card for an author that was written earlier is not offered as a suggested concept")
 def step_old_author_card(context):
     from papyrus_content.reference_suggestions import suggest_for
-    from test_reference_suggestions import FakeVectorProvider, build
+    from test_reference_suggestions import build
 
     client, provider = build()
     provider.entries["concept_card-node-author"] = {"vector": provider.entries["concept_card-node-voice"]["vector"],

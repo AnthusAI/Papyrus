@@ -18,8 +18,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
         sys.path.insert(0, str(entry))
 
 from fake_client import FakeAuthoringClient  # noqa: E402
-from papyrus_content import console_links, env, site_document, story_commands  # noqa: E402
-from papyrus_content.console_links import ConsoleLink  # noqa: E402
+from papyrus_content import console_links, env, site_document  # noqa: E402
 
 class SiteClient(FakeAuthoringClient):
     def list_records(self, model_name):

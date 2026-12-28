@@ -3,9 +3,7 @@ from __future__ import annotations
 import json
 import pathlib
 import sys
-import tempfile
 import unittest
-from unittest import mock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 SRC_ROOT = REPO_ROOT / "src"
@@ -15,7 +13,6 @@ if str(SRC_ROOT) not in sys.path:
 from papyrus_content import cli as papyrus_content_cli
 from papyrus_content import messages_commands
 from papyrus_content import relation_types
-from papyrus_content import relations_commands
 
 
 class RelationsCommandsTests(unittest.TestCase):

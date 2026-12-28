@@ -258,7 +258,7 @@ def x_gives_the_whole(context, text):
 
 @then('the warning says the card stops at "{words}"')
 def warning_says_where(context, words):
-    assert f'stops at "...' in context.derived.warnings[0].message and f'{words}"' in context.derived.warnings[0].message, context.derived.warnings
+    assert 'stops at "...' in context.derived.warnings[0].message and f'{words}"' in context.derived.warnings[0].message, context.derived.warnings
 
 
 @then("the save carries no warning about the post")

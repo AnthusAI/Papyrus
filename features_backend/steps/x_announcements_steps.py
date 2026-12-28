@@ -8,7 +8,7 @@ import urllib.parse
 from pathlib import Path
 
 import boto3
-from behave import given, then, step
+from behave import given, step
 from moto import mock_aws
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

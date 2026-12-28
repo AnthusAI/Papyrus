@@ -15,8 +15,8 @@ from ..markus_renderer.build import DEFAULT_THEME, render_fragment_text
 from ..markus_renderer.citations import DEFAULT_LINK_MODE, LINK_MODES, CitationRendering
 from ..markus_renderer.external_links import LinkWords, mark_outside_links
 from ..markus_renderer.content_markup import prepare_page
-from ..markus_renderer.images import ImagePipelineError, ImageRequest, dark_sibling_candidates
-from ..markus_renderer.video import VideoRendering, VideoRequest
+from ..markus_renderer.images import ImagePipelineError, dark_sibling_candidates
+from ..markus_renderer.video import VideoRendering
 from ..markus_renderer.tweet import TweetRendering
 from ..markus_renderer.convert import convert_text_in_process
 from ..markus_renderer.pages import (

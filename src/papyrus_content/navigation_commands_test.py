@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from . import cli_user_auth, command_runner, mcp_tools, navigation_commands as navigation, site_document, site_selection
+from . import cli_user_auth, command_runner, mcp_tools, site_document, site_selection
 from .navigation_commands import SiteEntry, StaffNavigation, cli_site_entries, jwt_claims, role_from_claims, server_site_names, site_entry_for_server
 
 

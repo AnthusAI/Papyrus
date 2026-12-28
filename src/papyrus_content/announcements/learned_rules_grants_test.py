@@ -5,7 +5,6 @@ grant has stopped a function at start before (LinkedIn, the newsletter lists); h
 from __future__ import annotations
 
 import fnmatch
-import io
 import json
 from pathlib import Path
 

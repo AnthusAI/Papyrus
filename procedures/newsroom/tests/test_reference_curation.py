@@ -13,7 +13,7 @@ from curation_support import (ARTICLE_PARAGRAPHS, NOW, TEI, Explorer, Grobid, Me
                               reference, services)
 from pdf_fixtures import make_pdf
 from papyrus_content import reference_capture, reference_curation as curation
-from papyrus_content.reference_curation_store import CurationError, apply_editor_correction, correct_reference_capture, read_card
+from papyrus_content.reference_curation_store import CurationError, apply_editor_correction, correct_reference_capture
 from papyrus_content.reference_grobid import GrobidUnavailable, parse_tei, resolve_grobid_url
 
 ARTICLE_URL = "https://news.example.org/r1"
@@ -679,7 +679,7 @@ def test_a_router_trigger_for_the_procedure_validates():
 def test_a_delivery_starts_curation_without_waiting_for_it_and_the_started_request_curates_the_reference():
     """The router only records and starts (asynchronously); the request it starts is what curates the delivered Reference."""
     from test_monitoring_router import Delivery
-    from test_procedure_runner import KEY_PARAMETER, route, triggered_table
+    from test_procedure_runner import route, triggered_table
 
     trigger = {"procedureKey": "papyrus.reference.curate", "input": {"reference_id": "{referenceId}"}}
     table, delivery, started = triggered_table(procedureTriggers=[trigger]), Delivery(), []
