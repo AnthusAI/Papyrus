@@ -51,11 +51,11 @@ class DoorDeclarationError(ValueError):
 
 
 class DoorRefusal(ValueError):
-    """A call the door or an operation will not do. ``message`` reaches the caller, so it names no input value."""
+    """A call the door or an operation will not do. ``message`` reaches the caller, so it names no input value. ``run_id`` is the run the refusal is about, when there is one."""
 
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, run_id: str | None = None):
         super().__init__(message)
-        self.code, self.message = code, message
+        self.code, self.message, self.run_id = code, message, run_id
 
 
 class RequestAlreadyRecorded(Exception):
@@ -68,10 +68,11 @@ class DoorNotConfigured(Exception):
 
 @dataclass(frozen=True)
 class TextField:
-    """One field of an operation's input. Text only: a door takes ids and short notes, never a file or a nested document."""
+    """One field of an operation's input. Text only: a door takes ids and short notes, never a file or a nested document. A ``pattern`` is what the whole text must match."""
 
     required: bool = False
     max_length: int = 200
+    pattern: str | None = None
 
 
 @dataclass(frozen=True)
@@ -101,6 +102,7 @@ class DoorCall:
     context: TenantContext
     site_client: Callable[[], Any]
     now: str
+    request_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -151,8 +153,8 @@ def log_to_function_output(entry: dict[str, Any]) -> None:
     print(json.dumps(entry, sort_keys=True), flush=True)
 
 
-def refused(code: str, message: str) -> dict[str, Any]:
-    return {"ok": False, "error": code, "message": message}
+def refused(code: str, message: str, run_id: str | None = None) -> dict[str, Any]:
+    return {"ok": False, "error": code, "message": message, **({"runId": run_id} if run_id else {})}
 
 
 def unavailable_reason(operation: DoorOperation, context: TenantContext) -> str | None:
@@ -196,6 +198,14 @@ def caller_of(event: Mapping[str, Any], context: TenantContext) -> DoorCaller:
     return DoorCaller(str(claims["sub"]), str(label)[:200], role, actor_kind, short_text(arguments, "onInstructionOf"), short_text(arguments, "quote"))
 
 
+def person_and_agent(caller: DoorCaller, agent_name: str | None) -> tuple[str, dict[str, str]]:
+    """Who asked, in one line and in full. The person is the token's; the agent's name is what the caller declares."""
+    agent = agent_name if caller.actor_kind == AGENT else None
+    label = f"agent: {agent or 'not named'}, for {caller.label}" if caller.actor_kind == AGENT else f"{caller.actor_kind}: {caller.label}"
+    provenance = {"actorKind": caller.actor_kind, "person": caller.label, "personSub": caller.subject, "agent": agent, "onInstructionOf": caller.on_instruction_of, "quote": caller.quote}
+    return label, {name: value for name, value in provenance.items() if value}
+
+
 def require_role(operation: DoorOperation, caller: DoorCaller) -> None:
     if ROLE_RANK[caller.role] < ROLE_RANK[operation.least_role]:
         raise DoorRefusal("not_authorized", f"{operation.name} is for the site's {operation.least_role} group. Ask an {operation.least_role} to run it.")
@@ -211,7 +221,8 @@ def require_answerable_actor(operation: DoorOperation, caller: DoorCaller) -> No
         raise DoorRefusal("invalid_input", f"{operation.name} is an admin write, so an agent says whose instruction it followed and quotes it: give onInstructionOf and quote.")
 
 
-def checked_input(operation: DoorOperation, raw: Any) -> dict[str, str]:
+def checked_fields(taker: str, input_rule: Mapping[str, TextField], raw: Any) -> dict[str, str]:
+    """The input of ``taker`` (an operation or a job kind) with only the fields its rule names, or a refusal: an unknown field is never dropped."""
     try:
         given = json.loads(raw) if isinstance(raw, str) else raw
     except ValueError:
@@ -222,19 +233,21 @@ def checked_input(operation: DoorOperation, raw: Any) -> dict[str, str]:
         raise DoorRefusal("invalid_input", "The input is a JSON object.")
     if "tenantId" in given:
         raise DoorRefusal("invalid_input", "The tenant comes from the caller's token; an input that names one is refused.")
-    if any(name not in operation.input_rule for name in given):
-        known = ", ".join(operation.input_rule) or "no field"
-        raise DoorRefusal("invalid_input", f"The input holds a field {operation.name} does not take. It takes: {known}.")
+    if any(name not in input_rule for name in given):
+        known = ", ".join(input_rule) or "no field"
+        raise DoorRefusal("invalid_input", f"The input holds a field {taker} does not take. It takes: {known}.")
     checked: dict[str, str] = {}
-    for name, rule in operation.input_rule.items():
+    for name, rule in input_rule.items():
         value = given.get(name)
         if value is None or value == "":
             if rule.required:
-                raise DoorRefusal("invalid_input", f"{operation.name} needs {name}.")
+                raise DoorRefusal("invalid_input", f"{taker} needs {name}.")
             continue
         if not isinstance(value, str) or not value.strip() or len(value) > rule.max_length:
             raise DoorRefusal("invalid_input", f"{name} is a text of at most {rule.max_length} characters.")
         checked[name] = value.strip()
+        if rule.pattern is not None and not re.fullmatch(rule.pattern, checked[name]):
+            raise DoorRefusal("invalid_input", f"{name} is not in the form {taker} takes.")
     return checked
 
 
@@ -323,13 +336,13 @@ class DoorRun:
         if not isinstance(request_id, str) or not REQUEST_ID_PATTERN.fullmatch(request_id):
             raise DoorRefusal("invalid_input", "requestId is 8 to 100 letters, digits, hyphens and underscores, new for each request.")
         self.request_id = request_id
-        checked = checked_input(operation, arguments.get("input"))
+        checked = checked_fields(operation.name, operation.input_rule, arguments.get("input"))
         try:
             services = self.build_services()
         except DoorNotConfigured:
             raise DoorRefusal("not_available", "This operation is not available on this site.") from None
         require_newsroom_open(services)
-        call = DoorCall(checked, self.caller, self.context, services.site_client, services.now())
+        call = DoorCall(checked, self.caller, self.context, services.site_client, services.now(), request_id)
         audit_folder = f"{AUDIT_PREFIX}/{self.context.tenant_id or services.audit_site}/{self.door}/{request_id}"
         self.begin_record(services, audit_folder, call)
         return call, services, audit_folder
@@ -351,7 +364,7 @@ class DoorRun:
             answer = {"ok": True, "result": self.operation.handler(call)}
         except DoorRefusal as refusal:
             outcome, code = "refused", refusal.code
-            answer = refused(refusal.code, refusal.message)
+            answer = refused(refusal.code, refusal.message, refusal.run_id)
         except Exception as error:   # noqa: BLE001 - an error's own text can repeat an input value, so only its type and its place in the code are kept
             outcome, code = "failed", type(error).__name__
             self.write_log({"event": "papyrus.door.failure", "errorType": code, "frames": [f"{os.path.basename(frame.filename)}:{frame.lineno} {frame.name}"

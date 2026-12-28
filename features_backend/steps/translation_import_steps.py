@@ -7,6 +7,7 @@ import json
 import re
 import sys
 import tempfile
+from datetime import datetime, timedelta, timezone
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -133,6 +134,13 @@ def step_in_progress(context, language, story):
     desired_state.record_outcome(context.client, record, state="started", run_key="run-1")
 
 
+@given('a translation run for "{language}" was started for "{story}" two hours ago and nothing has touched it since')
+def step_abandoned(context, language, story):
+    step_in_progress(context, language, story)
+    long_ago = (datetime.now(timezone.utc) - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    context.client.update_record(desired_state.MODEL, {"id": desired_state.request_id(context.primary["lineageId"], language), "updatedAt": long_ago})
+
+
 # --- running the command ------------------------------------------------------------------------------------------------------------------
 
 
@@ -201,6 +209,42 @@ def _import(context, writer, language, *, story=STORY, reason="Beijing draft", e
             for patch in patches:
                 patch.stop()
     context.printed = output.getvalue()
+
+
+@when('"{writer}" previews importing the copy as the "{language}" translation of "{story}" with the text of every block')
+def step_preview_with_text(context, writer, language, story):
+    _import(context, writer, language, story=story, extra=["--dry-run", "--include-text"])
+    assert context.error is None, context.error
+
+
+@when('"{writer}" imports the copy as the "{language}" translation of "{story}" because "{reason}" and asks for the answer as JSON')
+def step_import_json(context, writer, language, story, reason):
+    _import(context, writer, language, story=story, reason=reason, extra=["--json"])
+    assert context.error is None, context.error
+
+
+@when('"{writer}" imports the copy as the "{language}" translation of "{story}" because "{reason}" and asks for the answer as JSON with the text of every block')
+def step_import_json_with_text(context, writer, language, story, reason):
+    _import(context, writer, language, story=story, reason=reason, extra=["--json", "--include-text"])
+    assert context.error is None, context.error
+
+
+@then("the JSON answer names the lineage, the language, the version, the findings and that nothing is published")
+def step_json_summary(context):
+    answer = json.loads(context.printed)
+    assert answer["lineage"] == "story-waymo--es-419" and answer["language"] == "es-419" and answer["versionId"] and answer["published"] is False and "findings" in answer, answer
+
+
+@then("the JSON answer counts {count:d} blocks and holds no block text")
+def step_json_counts(context, count):
+    answer = json.loads(context.printed)
+    assert answer["blockCount"] == count and "blocks" not in answer, answer
+
+
+@then("the JSON answer holds {count:d} blocks, each pairing the English with the copy")
+def step_json_blocks(context, count):
+    blocks = json.loads(context.printed)["blocks"]
+    assert len(blocks) == count and all(block["english"] and block["copy"] for block in blocks), blocks
 
 
 @given('"{writer}" imported the copy as the "{language}" translation of "{story}" because "{reason}"')

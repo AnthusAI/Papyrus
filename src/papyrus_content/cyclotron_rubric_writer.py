@@ -10,9 +10,10 @@ import hashlib
 import json
 import re
 from typing import Any, Callable, Mapping, Sequence
+from .model_defaults import HOUSE_LLM_MODEL
 
 RESPONSIBILITY = "cyclotron_rubric"
-MODEL = "gpt-6-luna"
+MODEL = HOUSE_LLM_MODEL
 RESPONSES_URL = "https://api.openai.com/v1/responses"
 MAXIMUM_OUTPUT_TOKENS = 3000
 MAXIMUM_SOURCE_CHARACTERS = 60_000
@@ -34,6 +35,14 @@ class RubricNotWritten(Exception):
     def __init__(self, message: str, *, refused: bool = False, usage: Mapping[str, Any] | None = None):
         super().__init__(message)
         self.refused, self.usage = refused, usage
+
+
+class RubricNeedsWriting(RubricNotWritten):
+    """No saved rubric matches the site's current texts, and this caller may not start a model call."""
+
+
+class RubricBeingWritten(RubricNotWritten):
+    """Another request is already writing this rubric, so no second paid write starts."""
 
 
 def sources_bundle(doctrine: Sequence[Mapping[str, Any]], sections: Sequence[Mapping[str, Any]]) -> dict[str, Any]:

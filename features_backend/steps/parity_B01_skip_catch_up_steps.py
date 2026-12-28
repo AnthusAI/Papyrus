@@ -1,7 +1,6 @@
 """Steps for features_backend/agents/parity-b01-skip-catch-up.feature: the verbs through run_command, against the staff door's real frame on in-memory services. No network, login or AWS."""
 import json
 import os
-from types import SimpleNamespace
 from unittest import mock
 
 import boto3
@@ -12,7 +11,6 @@ from papyrus_content.door_ops import b01
 from papyrus_content.door_ops.door_fakes import AccountWithAMonitoringTable
 from papyrus_content.parity.B01_door import CATCH_UP_WORDS, SKIP_TRIGGER_WORDS
 from papyrus_content.parity.fixtures_for_tests._skip_and_catch_up_site import SETTINGS, SkipAndCatchUpSite
-from papyrus_content.spend_ledger_test import FakeLedgerTable
 from papyrus_content.tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
 
 SURFACES = {"the command line": "cli", "the hosted tools": None}
@@ -44,10 +42,12 @@ def step_skip_site(context, role):
 
 @given("the B01 skip site has spent its budget")
 def step_skip_budget_spent(context):
-    site = context.b01_skip_site
-    decision = SimpleNamespace(paid=True, responsibility="finish", state=SimpleNamespace(document={"site": {"budget": {"amountUsd": 0, "period": "month"}}}))
-    site.starter = b01.CatchUpStarter(lambda agent, story: [{"wakeKey": "finish|story-1|story-1-v1|stage_entered.review", "tenantId": "alpha"}], lambda wake: decision,
-                                      FakeLedgerTable(), site.sent.append)
+    context.b01_skip_site.jobs.document["site"]["budget"]["amountUsd"] = 0
+
+
+@given("the B01 skip site has no agents")
+def step_skip_no_agents(context):
+    context.b01_skip_site.jobs.has_a_queue = False
 
 
 @given("the B01 skip account names its monitoring table in the monitoring stack's parameter")
@@ -120,4 +120,27 @@ def step_skip_answer_refuses(context, words):
 def step_skip_answer_exits_with_1(context, words):
     answer = context.b01_skip_answer
     assert answer["exitCode"] == 1 and words in json.loads(answer["text"])["error"]["message"], answer
+    assert context.b01_skip_site.sent == []
+
+
+@then('the B01 skip answer names the job run "{run_id}"')
+def step_skip_answer_names_run(context, run_id):
+    answer = context.b01_skip_answer
+    assert answer["exitCode"] == 0 and json.loads(answer["text"])["result"]["job"]["runId"] == run_id, answer
+    assert context.b01_skip_site.sent == []
+
+
+@when("the B01 skip site's runner takes the job")
+def step_skip_runner_takes_job(context):
+    context.b01_skip_site.deliver_the_job()
+
+
+@then("the agent of the B01 skip site is started once")
+def step_skip_agent_started_once(context):
+    assert len(context.b01_skip_site.sent) == 1, context.b01_skip_site.sent
+
+
+@then('the B01 skip job "{run_id}" ended as "{reason}" and nothing was started')
+def step_skip_job_ended(context, run_id, reason):
+    assert context.b01_skip_site.world.runs[run_id]["outcomeReason"] == reason, context.b01_skip_site.world.runs
     assert context.b01_skip_site.sent == []

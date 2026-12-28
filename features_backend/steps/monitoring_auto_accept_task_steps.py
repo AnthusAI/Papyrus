@@ -116,17 +116,31 @@ def step_first_free(context):
     assert context.store.acquire_router_lock("hn", "first", now=1010, sk=f"LOCK#auto-accept#{context.publications[0]}")
 
 
-@then("the stack has an hourly auto-accept schedule for the hn monitor and one for the web-distinctive monitor")
-def step_schedules(context):
+LEARNED_MONITORS_WITH_A_SCHEDULE = ("hn", "web-distinctive", "papers-arxiv-ai", "papers-arxiv-security", "papers-huggingface", "feed-metr",
+                                    "web-anth-us", "web-p-apyr-us", "web-threat-intelligence", "web-data-parade", "web-pilobol-us", "web-shipped")
+
+
+def auto_accept_schedules():
     resources = tr._template()["Resources"]
-    inputs = {name: json.loads(resources[name]["Properties"]["Target"]["Input"]) for name in ("AutoAcceptSchedule", "DistinctiveAutoAcceptSchedule")}
-    assert inputs == {"AutoAcceptSchedule": {"task": "auto-accept", "monitorId": "hn"},
-                      "DistinctiveAutoAcceptSchedule": {"task": "auto-accept", "monitorId": "web-distinctive"}}
-    assert all(resources[name]["Properties"]["ScheduleExpression"].endswith("* * ? *)") for name in inputs)   # minute N, every hour
+    found = {}
+    for name, resource in resources.items():
+        target = resource.get("Properties", {}).get("Target", {})
+        if resource["Type"] == "AWS::Scheduler::Schedule" and '"auto-accept"' in str(target.get("Input", "")):
+            found[json.loads(target["Input"])["monitorId"]] = resource["Properties"]
+    return found
+
+
+@then("the stack has a twice-a-day auto-accept schedule for every monitor whose decisions come from the Cyclotron and none for a rule monitor")
+def step_schedules(context):
+    found = auto_accept_schedules()
+    assert sorted(found) == sorted(LEARNED_MONITORS_WITH_A_SCHEDULE), sorted(found)
+    for monitor, properties in found.items():
+        assert properties["ScheduleExpression"].endswith(" 3,15 * * ? *)"), (monitor, properties["ScheduleExpression"])
+        assert "hour" not in properties["Description"].lower().replace("hours", ""), (monitor, properties["Description"])
+    assert "ttab" not in found and "huggingface" not in found and "p-apyr-us-email" not in found
 
 
 @then("neither schedule retries a failed run")
 def step_no_retry(context):
-    resources = tr._template()["Resources"]
-    for name in ("AutoAcceptSchedule", "DistinctiveAutoAcceptSchedule"):
-        assert resources[name]["Properties"]["Target"]["RetryPolicy"]["MaximumRetryAttempts"] == 0
+    for monitor, properties in auto_accept_schedules().items():
+        assert properties["Target"]["RetryPolicy"]["MaximumRetryAttempts"] == 0, monitor

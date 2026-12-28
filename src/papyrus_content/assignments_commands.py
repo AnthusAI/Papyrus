@@ -92,14 +92,6 @@ def assignment_show_rows(result: dict) -> list[str]:
     return rows
 
 
-def assignments_create_research(flags: list[str]) -> None:
-    options = parse_options(flags)
-    client, _ = create_authoring_client()
-    result = create_research_assignment(client, options)
-    if options.get("json"):
-        print(json.dumps({"ok": True, **result}, indent=2))
-
-
 def assignments_create_reporting(flags: list[str]) -> None:
     options = parse_options(flags)
     client, _ = create_authoring_client()
@@ -139,10 +131,6 @@ def assignments_run(argv: list[str]) -> None:
         raise ValueError(f"Assignment {assignment_id} is of type {type_key or 'none'}, which papyrus assignments run does not run.")
 
 
-def assignments_run_research(flags: list[str]) -> None:
-    run_research_assignment(flags)
-
-
 def assignments_run_tavily_deep_research(flags: list[str]) -> None:
     run_tavily_deep_research(flags)
 
@@ -153,18 +141,6 @@ def assignments_poll_tavily_deep_research(flags: list[str]) -> None:
 
 def assignments_research_multi(flags: list[str]) -> None:
     research_multi_command(flags)
-
-
-def assignments_run_reporting(flags: list[str]) -> None:
-    run_reporting_assignment(flags)
-
-
-def assignments_apply_research_packet(flags: list[str]) -> None:
-    options = parse_options(flags)
-    client, _ = create_authoring_client()
-    result = apply_research_packet(client, options)
-    if options.get("json"):
-        print(json.dumps({"ok": True, **result}, indent=2))
 
 
 def assignments_apply_reporting_packet(flags: list[str]) -> None:
@@ -364,8 +340,8 @@ def assignments_cleanup_automatic(flags: list[str]) -> None:
     client, _ = create_authoring_client()
     deletions = plan_automatic_assignment_cleanup(
         assignments=client.list_records("Assignment"),
-        assignment_events=client.safe_list_records("AssignmentEvent"),
-        semantic_relations=client.safe_list_records("SemanticRelation"),
+        assignment_events=client.list_records("AssignmentEvent"),
+        semantic_relations=client.list_records("SemanticRelation"),
     )
     for model_name in ("Assignment", "AssignmentEvent", "SemanticRelation"):
         count = sum(1 for deletion in deletions if deletion["modelName"] == model_name)

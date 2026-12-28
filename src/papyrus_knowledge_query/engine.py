@@ -1030,14 +1030,6 @@ def _int_or_none(value: Any) -> int | None:
     return None
 
 
-def excerpt_provenance_label(reason: str) -> str:
-    return {
-        "semantic_vector": "Semantic vector match",
-        "query_overlap": "Extracted-text query match",
-        "first_available_passage": "Extracted-text fallback",
-    }.get(reason, "")
-
-
 def _full_source_text_for_reference(structured: dict[str, Any], reference: dict[str, Any] | None) -> dict[str, Any] | None:
     if not reference:
         return None
@@ -3314,20 +3306,6 @@ def source_header_text(reference: dict[str, Any]) -> str:
     if date:
         lines.append(f"Published: {date}")
     return "\n".join(lines)
-
-
-def source_brief(reference: dict[str, Any]) -> str:
-    pieces = []
-    authors = reference.get("authors")
-    if isinstance(authors, list) and authors:
-        pieces.append("by " + ", ".join(str(author) for author in authors[:3]) + (" et al." if len(authors) > 3 else ""))
-    date = reference.get("sourcePublishedAt") or reference.get("sourceUpdatedAt")
-    if date:
-        pieces.append(str(date))
-    source_uri = reference.get("sourceUri")
-    if isinstance(source_uri, str) and source_uri.strip():
-        pieces.append(source_uri.strip())
-    return "; ".join(pieces)
 
 
 def _best_sentence(text: str, semantic_query: str) -> str:

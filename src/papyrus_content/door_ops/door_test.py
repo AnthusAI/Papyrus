@@ -253,7 +253,8 @@ def test_a_bad_declaration_is_refused_when_it_is_read(bad):
 
 def test_only_the_operations_approved_for_editors_are_open_to_them():
     roles = {name: operation.least_role for name, operation in discovered_operations().items()}
-    assert roles == {"catch_up.listeners": EDITOR, "catch_up.quiet_window": EDITOR, "catch_up.start": EDITOR, "door.describe": ADMIN, "knowledge.runs": EDITOR, "packet.apply": EDITOR,
+    assert roles == {"corpora.catalog": ADMIN, "corpora.compare": ADMIN, "corpora.download": ADMIN, "corpora.list": ADMIN, "corpora.put_inline": ADMIN, "corpora.upload_links": ADMIN,
+                     "catch_up.listeners": EDITOR, "catch_up.quiet_window": EDITOR, "door.describe": ADMIN, "job.start": EDITOR, "job.get": EDITOR, "job.list": EDITOR, "job.cancel": EDITOR, "knowledge.runs": EDITOR, "packet.apply": EDITOR,
                      "reference.capture_thumbnail": EDITOR, "reference.preview": EDITOR, "submission.mark_handled": EDITOR, "trigger.skip": EDITOR}
 
 
@@ -269,17 +270,18 @@ def test_every_granted_right_is_declared_by_an_operation_and_every_declared_righ
             if grant["operations"] == "every":
                 assert file.name == "_base.json"
                 continue
+            modules = {Path(sys.modules[operations[name].handler.__module__].__file__).stem.lower() for name in grant["operations"]}
+            assert file.stem.lower() in modules, "a line is in the file of an item that uses it, whoever else does"
             for name in grant["operations"]:
                 assert operations[name].door == grant["door"]
-                assert Path(sys.modules[operations[name].handler.__module__].__file__).stem.lower() == file.stem.lower()
                 granted |= {(name, grant["action"], resource) for resource in grant["resources"]}
     declared = {(name, grant.action, grant.resource) for name, operation in operations.items() for grant in operation.grants}
     assert granted == declared
 
 
 def test_the_approved_lines_are_the_only_grants():
-    lines = sorted(grant["line"] for file in GRANTS.glob("*.json") for grant in json.loads(file.read_text())["grants"])
-    assert lines == [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 34, 35, 36]
+    lines = sorted({grant["line"] for file in GRANTS.glob("*.json") for grant in json.loads(file.read_text())["grants"]})
+    assert lines == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 27, 28, 34, 35, 36]
 
 
 FUNCTION_PROBE = r'''

@@ -125,8 +125,9 @@ class StandardEntry:
     @property
     def recency(self) -> str:
         """The day every listing orders and ranks by (Ryan, 2026-12-11: an updated Story counts as new): the latest of its date, an ``updated`` the author
-        wrote, and, from its second version on, the day the live version was published (``versionPublishedAt``, which an unchanged republish keeps)."""
-        return recency_day(self.date, self.summary.front_matter, self.summary)
+        wrote, and, from its second version on, the day the live version was published (``versionPublishedAt``, which an unchanged republish keeps).
+        On a language edition it is the day the edition gave the Story from its original (``ItemSummary.ranking_day``)."""
+        return self.summary.ranking_day or recency_day(self.date, self.summary.front_matter, self.summary)
 
     @property
     def sort_key(self) -> tuple:
@@ -216,6 +217,15 @@ def recency_day(date: str, front_matter: Mapping, summary: ItemSummary) -> str:
     return max(days)
 
 
+def publication_day(summary: ItemSummary) -> str:
+    return calendar_date(summary.front_matter.get("date")) or calendar_date(summary.published_at)
+
+
+def summary_recency_day(summary: ItemSummary) -> str:
+    """:func:`recency_day` of a Story that has no entry yet."""
+    return recency_day(publication_day(summary), summary.front_matter, summary)
+
+
 def entry_for_summary(summary: ItemSummary, settings: StandardSettings, policy: UrlPolicy, derive=None, accept=None) -> StandardEntry | None:
     if PurePosixPath(summary.output_path).name.startswith(("_", ".")):
         return None
@@ -254,7 +264,7 @@ def entry_for_summary(summary: ItemSummary, settings: StandardSettings, policy: 
         and (section.feed if section is not None else True)
         and key is not None
     )
-    date = calendar_date(front_matter.get("date")) or calendar_date(summary.published_at)
+    date = publication_day(summary)
     updated = calendar_date(first_text(front_matter, UPDATED_FIELDS)) or calendar_date(summary.published_at) or date
     details = authors_of(front_matter)
     image = first_text(front_matter, IMAGE_FIELDS) or None

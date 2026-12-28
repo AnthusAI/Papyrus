@@ -34,3 +34,8 @@ Feature: A change to the deploy roles is checked by machine instead of waiting f
     When its apply job is read
     Then the apply job needs the plan job
     And the workflow says no person approves a change
+
+  Scenario: The pull request check cannot hide a refusal behind the pipe into the job summary
+    Given the pull request role check workflow
+    When the step that runs the automatic check is read
+    Then the step runs with pipefail, or does not pipe the check into another command

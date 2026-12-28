@@ -15,7 +15,10 @@ so two jobs that arrive together cannot both take the last of a budget. A run ma
 passed by, and the next job is judged against the real cost.
 
 Money set aside for a job that never came to an end is not lost to the budget: before a site's room is judged, what was set aside longer ago than any run can
-last (``automation_gate.expiry_seconds``: the longest run, the grace and the queue's settling delivery) is given back.
+last (``automation_gate.expiry_seconds``: the longest run, the grace and the queue's settling delivery) is given back. Work that lasts longer names the moment
+its money is held until, and is given back only after that.
+
+A site with no tenant keeps its money under its policy owner (``policy_location.ledger_site_of``), here and wherever a reservation is settled.
 """
 from __future__ import annotations
 
@@ -27,7 +30,7 @@ from decimal import Decimal
 from typing import Any, Callable
 
 from . import automation_gate, spend_ledger
-from .policy_location import policy_owner_of
+from .policy_location import ledger_site_of
 
 HALTED, BUDGET_REACHED, SPEND_UNREADABLE = "halted", "budget_reached", "spend_unreadable"
 DEFAULT_BUDGET_USD = Decimal("10")   # Ryan 2026-11-22: a site with no budget gets $10 a month
@@ -61,7 +64,7 @@ class SpendBrake:
 
     def stop_for(self, request: dict, decision: Any, *, estimate_usd: Decimal = Decimal(0)) -> Stop | None:
         """Why this run may not start, or None. ``reserve`` is what holds the room for it; the only thing written here gives back what no running job holds."""
-        tenant_id = policy_owner_of(request)
+        tenant_id = ledger_site_of(request)
         if self.table is None:
             return Stop(SPEND_UNREADABLE, "The spend ledger is not configured for this runner, so no run starts: a run is not started without a way to count and limit its cost.")
         try:
@@ -99,20 +102,21 @@ class SpendBrake:
     def holds(self, request: dict, run_id: str) -> bool:
         """Whether money is set aside for this run already, by an earlier delivery of its wake."""
         try:
-            return bool(request.get("tenantId")) and spend_ledger.held_reservation(self.table, tenant_id=request["tenantId"], run_id=run_id) is not None
+            owner = ledger_site_of(request)
+            return bool(owner) and spend_ledger.held_reservation(self.table, tenant_id=owner, run_id=run_id) is not None
         except Exception:
             return False   # the brake is asked next, and it says that the ledger cannot be read
 
-    def reserve(self, request: dict, decision: Any, run_id: str, *, estimate_usd: Decimal) -> Stop | None:
+    def reserve(self, request: dict, decision: Any, run_id: str, *, estimate_usd: Decimal, held_until: datetime | None = None) -> Stop | None:
         """Set the run's estimate aside, or say why it may not start after all (another job took the room since ``stop_for`` looked). A run that is free, or names
-        no site, sets nothing aside."""
-        tenant_id = request.get("tenantId") or None
+        no site, sets nothing aside. ``held_until`` is for work that outlasts a run of the runner: its money is not given back as stale before then."""
+        tenant_id = ledger_site_of(request)
         if not tenant_id or getattr(decision, "paid", None) is False:
             return None
         try:
             budget, moment = self._budget_of(decision), self.clock()
             held = spend_ledger.reserve(self.table, tenant_id=tenant_id, run_id=run_id, period=budget["period"], estimate_usd=estimate_usd,
-                                        budget_usd=budget["amountUsd"], moment=moment)
+                                        budget_usd=budget["amountUsd"], moment=moment, held_until=held_until)
         except Exception as error:
             return Stop(SPEND_UNREADABLE, f"No money could be set aside in the spend ledger ({type(error).__name__}), so no run starts.")
         return None if held is None else self._no_room(held, budget, moment, estimate_usd)
@@ -120,12 +124,13 @@ class SpendBrake:
     def charge_unfinished(self, request: dict, run_id: str) -> None:
         """Count what an earlier attempt of this run set aside as spent: it died, so what it cost is not known. A ledger that cannot be written keeps the money
         set aside, and this attempt runs under it."""
-        if self.table is None or not request.get("tenantId"):
+        owner = ledger_site_of(request)
+        if self.table is None or not owner:
             return
         try:
-            spend_ledger.charge_reservation(self.table, tenant_id=request["tenantId"], run_id=run_id, moment=self.clock())
+            spend_ledger.charge_reservation(self.table, tenant_id=owner, run_id=run_id, moment=self.clock())
         except Exception as error:
-            print(json.dumps({"reservationNotSettled": run_id, "tenantId": request["tenantId"], "error": type(error).__name__}))
+            print(json.dumps({"reservationNotSettled": run_id, "tenantId": owner, "error": type(error).__name__}))
 
     @staticmethod
     def _no_room(held: spend_ledger.Spent, budget: dict[str, Any], moment: datetime, estimate_usd: Decimal) -> Stop:

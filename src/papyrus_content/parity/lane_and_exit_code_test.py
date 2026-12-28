@@ -72,3 +72,52 @@ def test_the_command_line_exits_with_the_exit_code_a_moved_verb_answered(exit_co
     output, error = io.StringIO(), io.StringIO()
     code = grammar_cli.run(words.split(), client=StubbedFunctionClient(), out=output, err=error)
     assert code == exit_code
+
+
+SIGNED_OUT_MESSAGE = "Not signed in to site.example.test; run `papyrus login site.example.test`."
+
+
+@pytest.fixture
+def signed_out_site(monkeypatch):
+    from .. import cli_user_auth
+
+    def refuse(endpoint):
+        raise cli_user_auth.AuthError(SIGNED_OUT_MESSAGE)
+
+    monkeypatch.delenv("PAPYRUS_GRAPHQL_AUTH", raising=False)
+    monkeypatch.setattr(cli_user_auth, "selected_headers", refuse)
+
+
+@pytest.mark.parametrize("words", ["system costs impact", "system costs show", "system config show", "system deployments show", "system corpora show"])
+def test_a_system_read_run_signed_out_exits_2_and_says_to_log_in(words, signed_out_site):
+    output, error = io.StringIO(), io.StringIO()
+    code = grammar_cli.run(words.split(), client=StubbedFunctionClient(), out=output, err=error)
+    printed = output.getvalue() + error.getvalue()
+    assert code == 2
+    assert "papyrus login" in printed
+    assert "operator credentials" not in printed and "AWS" not in printed
+
+
+def test_a_system_read_run_signed_in_without_the_admin_group_is_refused_without_naming_operator_credentials(monkeypatch):
+    from .. import cli_user_auth
+
+    monkeypatch.delenv("PAPYRUS_GRAPHQL_AUTH", raising=False)
+    monkeypatch.setattr(cli_user_auth, "selected_headers", lambda endpoint: {"Authorization": "token"})
+    monkeypatch.setattr(grammar_cli, "_signed_in_admin", lambda client: False)
+    output, error = io.StringIO(), io.StringIO()
+    code = grammar_cli.run(["system", "costs", "impact"], client=StubbedFunctionClient(), out=output, err=error)
+    printed = output.getvalue() + error.getvalue()
+    assert code == 1 and "admin group" in printed and "operator credentials" not in printed
+
+
+def test_a_system_read_run_with_no_sign_in_at_all_exits_2_and_says_to_log_in(monkeypatch):
+    from .. import operator_errors
+
+    def nobody_is_signed_in(endpoint):
+        raise operator_errors.OperatorError("Not signed in: run `papyrus login <site>`.")
+
+    monkeypatch.delenv("PAPYRUS_GRAPHQL_AUTH", raising=False)
+    monkeypatch.setattr("papyrus_content.cli_user_auth.selected_headers", nobody_is_signed_in)
+    error = io.StringIO()
+    assert grammar_cli.run(["system", "costs", "impact"], client=StubbedFunctionClient(), out=io.StringIO(), err=error) == 2
+    assert "papyrus login" in error.getvalue()

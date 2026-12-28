@@ -98,13 +98,15 @@ def is_localization_of(lineage_id: str | None, group_id: str | None, language: s
 #: copy a person or another agent wrote and imported (``papyrus stories import-translation``).
 MACHINE_TRANSLATION = "machine"
 IMPORTED_TRANSLATION = "imported"
+#: A companion a person or agent wrote for the language, which is not a translation (``authored_editions.py``).
+AUTHORED_EDITION = "authored"
 
 
 def translation_kind(recorded: str | None) -> str:
     """What a localization version says about who wrote it. A version that records no kind was written by the procedure, as every translation was before
     ``imported`` existed. An unknown kind is refused: a page must never say a kind it does not know."""
     kind = recorded or MACHINE_TRANSLATION
-    if kind not in (MACHINE_TRANSLATION, IMPORTED_TRANSLATION, "authored"):
+    if kind not in (MACHINE_TRANSLATION, IMPORTED_TRANSLATION, AUTHORED_EDITION):
         raise ValueError(f"A translation's kind is {MACHINE_TRANSLATION!r} or {IMPORTED_TRANSLATION!r}, not {kind!r}.")
     return kind
 

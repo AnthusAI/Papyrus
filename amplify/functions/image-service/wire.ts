@@ -5,6 +5,7 @@ import { allowFollowUpTimers } from "../../agents/schedule-group";
 import { setModelKeyParameter } from "../../agents/model-key";
 import { connectToSiteApi } from "../../site-api-access";
 import { allowTopicRunsAccess } from "../search-document/wire";
+import { MONITORING_TABLE_PARAMETER, monitoringViewParameterArn, monitoringViewTableArns } from "../monitoring-view/wire";
 import siteDocumentGrants from "../agent-policy/site-document-grants.json";
 
 /**
@@ -44,6 +45,8 @@ export const IMAGE_SERVICE_FUNCTION_FIELDS = [
   "Query/fields/getSiteDocument",
   "Query/fields/getSiteDocumentVersion",
   "Mutation/fields/updateDelivery",
+  // ...and the flag that asked a person for a late newsletter issue's new time, acknowledged when they give it one.
+  "Mutation/fields/updateReviewRequest",
   // A person's correction (PPY-e7a232): the next generation of a sent Delivery is created, and the ``supersedes`` relation between the two is written (read, then created or updated).
   "Mutation/fields/createDelivery",
   "Query/fields/getSemanticRelation",
@@ -111,6 +114,18 @@ export type ImageServiceFollowUps = { brandId: string; tenantId: string };
 export type ImageServiceCorrections = { openAiKeyParameter?: string; siteOrigin?: string };
 
 /** The function's environment: the site's own API, and (for a correction's checks) the name of the model key's parameter, which it reads with its own role and never stores. */
+/**
+ * What the function may do in the monitoring table, and only to this site's own rows. A function that spends must not be able to lift a halt, so the halt switches are read and never written;
+ * the AI totals and the reservations are read, added to and queried; nothing is deleted (releasing a reservation settles it with an update). The condition requires the key to be present,
+ * so a request that names no key passes none of them.
+ */
+export const imageServiceSpendGrants = (tenantId: string) => [
+  { actions: ["dynamodb:GetItem"], leadingKeys: [`SPEND#HALT#${tenantId}`, "SPEND#HALT#ALL"] },
+  { actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"], leadingKeys: [`SPEND#${tenantId}#ai*`, `SPEND#${tenantId}#reservations`] },
+];
+
+export const imageServiceBudgetPolicyObjectPattern = (policyOwner: string) => `tenants/${policyOwner}/site/agents/*`;
+
 export function wireImageService(backend: any, followUps?: ImageServiceFollowUps, corrections: ImageServiceCorrections = {}, storyWriting?: ImageServiceStoryWriting): void {
   const lambda = backend.imageService.resources.lambda as LambdaFunction;
   connectToSiteApi(lambda, backend.data.resources.cfnResources.cfnGraphqlApi.attrGraphQlUrl as string);
@@ -163,7 +178,41 @@ export function wireImageService(backend: any, followUps?: ImageServiceFollowUps
     for (const kind of siteDocumentGrants.imageServiceReadOnlySiteDocumentKinds) {
       lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/tenants/${followUps.tenantId}/site/${kind}/*`] }));
     }
+    // A facts check on words a person or an agent saved makes a model call, so it is set aside in and counted against the site's one AI budget (src/papyrus_content/announcements/recheck_budget.py).
+    lambda.addEnvironment("PAPYRUS_MONITORING_TABLE_PARAMETER", MONITORING_TABLE_PARAMETER);
+    lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["ssm:GetParameter"], resources: [monitoringViewParameterArn(stack.region, stack.account)] }));
+    for (const grant of imageServiceSpendGrants(followUps.tenantId)) {
+      lambda.addToRolePolicy(new PolicyStatement({
+        effect: Effect.ALLOW,
+        actions: grant.actions,
+        resources: monitoringViewTableArns(stack.region, stack.account).slice(0, 1),
+        conditions: {
+          "ForAllValues:StringLike": { "dynamodb:LeadingKeys": grant.leadingKeys },
+          "Null": { "dynamodb:LeadingKeys": "false" },
+        },
+      }));
+    }
     lambda.addEnvironment("PAPYRUS_AWS_ACCOUNT_ID", stack.account);
     lambda.addEnvironment("PAPYRUS_AWS_PARTITION", stack.partition);
+  } else if (followUps !== undefined) {
+    // A site with no tenant is known by its policy owner, the site itself (docs/design/always-on-agents-architecture.md): its agent policy is kept under that name and its AI spend under `publication:` and that name, as every other writer of the spend ledger names it (policy_location.ledger_site_for). The function
+    // is given only what counting a model call against the site's AI budget needs, so it makes no paid call it cannot count. It reads the agent policy and nothing else of the site's documents.
+    const stack = Stack.of(lambda);
+    lambda.addEnvironment("PAPYRUS_POLICY_OWNER", followUps.brandId);
+    lambda.addEnvironment("PAPYRUS_SITE_BUCKET", bucket.bucketName);
+    lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/${imageServiceBudgetPolicyObjectPattern(followUps.brandId)}`] }));
+    lambda.addEnvironment("PAPYRUS_MONITORING_TABLE_PARAMETER", MONITORING_TABLE_PARAMETER);
+    lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["ssm:GetParameter"], resources: [monitoringViewParameterArn(stack.region, stack.account)] }));
+    for (const grant of imageServiceSpendGrants(`publication:${followUps.brandId}`)) {
+      lambda.addToRolePolicy(new PolicyStatement({
+        effect: Effect.ALLOW,
+        actions: grant.actions,
+        resources: monitoringViewTableArns(stack.region, stack.account).slice(0, 1),
+        conditions: {
+          "ForAllValues:StringLike": { "dynamodb:LeadingKeys": grant.leadingKeys },
+          "Null": { "dynamodb:LeadingKeys": "false" },
+        },
+      }));
+    }
   }
 }

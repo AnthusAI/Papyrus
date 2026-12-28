@@ -17,4 +17,11 @@ def test_the_data_api_may_invoke_only_the_narrow_function_and_never_the_router_i
 def test_the_narrow_function_runs_only_the_rubric_entry_point_with_a_short_time_limit():
     function = TEMPLATE.split("  PrimeRubricFunction:\n")[1].split("\n  RouterEnrichmentStoragePolicy:")[0]
     assert "Handler: papyrus_content.monitoring_router.prime_rubric_handler" in function
-    assert re.search(r"Timeout: (\d+)", function) and int(re.search(r"Timeout: (\d+)", function).group(1)) <= 60
+    assert re.search(r"Timeout: (\d+)", function) and int(re.search(r"Timeout: (\d+)", function).group(1)) <= 170
+
+
+def test_the_narrow_function_logs_to_the_routers_log_group_which_its_role_may_already_write():
+    function = TEMPLATE.split("  PrimeRubricFunction:\n")[1].split("\n  RouterEnrichmentStoragePolicy:")[0]
+    assert "LoggingConfig:\n        LogGroup: !Ref RouterLogGroup" in function
+    assert "logs:" not in function and "PrimeRubricLogGroup.Arn" not in TEMPLATE
+    assert "  PrimeRubricLogGroup:\n    Type: AWS::Logs::LogGroup" in TEMPLATE

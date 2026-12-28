@@ -13,7 +13,7 @@ import tempfile
 import unicodedata
 from pathlib import Path
 
-from behave import given, then, when
+from behave import given, step, then, when
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom" / "tests"):
@@ -113,15 +113,17 @@ class LanguageSite:
         assert report.ok, report.errors
 
     def publish(self, item_id: str, *, lineage: str, slug: str, title: str, language: str, group: str, date: str | None = "2026-11-01",
-                item_type: str = "article", section: str = "articles", entity_key: str | None = None, published_at: str = NOW) -> None:
+                item_type: str = "article", section: str = "articles", entity_key: str | None = None, published_at: str = NOW,
+                version_number: int = 1, version_published_at: str | None = None, independently_authored: bool = False) -> None:
         dated = f"date: '{date}'\n" if date else ""   # a translation made without one has no date of its own
         item = {"id": item_id, "lineageId": lineage, "type": item_type, "slug": slug, "section": section, "title": title, "status": "published",
                 "language": language, "languageGroupId": group, "contentHash": f"{slug}-{language}",
                 "metadata": {"frontMatterYaml": f"title: {json.dumps(title, ensure_ascii=False)}\n{dated}description: {json.dumps(title, ensure_ascii=False)}\n"
-                                          + (f"entityKey: {entity_key}\n" if entity_key else "")},
+                                          + (f"entityKey: {entity_key}\n" if entity_key else ""),
+                             **({"authoredEdition": {"kind": "independent"}} if independently_authored else {})},
                 "bodyMarkus": f"{title}.\n"}
         self.client.tables.setdefault("Item", {})[item_id] = item
-        published, _media = project_item_to_published(item, [], published_at=published_at, version_published_at=published_at, version_published_by="t", version_number=1)
+        published, _media = project_item_to_published(item, [], published_at=published_at, version_published_at=version_published_at or published_at, version_published_by="t", version_number=version_number)
         self.client.tables.setdefault("PublishedItem", {})[published["id"]] = published
 
     def unpublish(self, item_id: str) -> None:
@@ -625,7 +627,7 @@ def step_ranked_stars(context):
     _site(context).context.source.star_store.record({"alpha-star": 5})
 
 
-@when('their Spanish translations are published on the 15th without a date of their own, "new-plain" first and "alpha-star" last')
+@step('their Spanish translations are published on the 15th without a date of their own, "new-plain" first and "alpha-star" last')
 def step_ranked_spanish(context):
     site = _site(context)
     for slug in ("new-plain", "mid-plain", "alpha-star"):
@@ -662,6 +664,40 @@ def step_ranked_date(context):
     html = _site(context).text("es/articles/index.html")
     card = re.search(r'es-alpha-star/.*?datetime="([^"]+)"', html, re.S)
     assert card and card.group(1) == "2026-11-09", card and card.group(1)
+
+
+def _update_ranked(context, slug: str, language: str, *, independently_authored: bool = False) -> None:
+    site = _site(context)
+    english = language == "en"
+    lineage = slug if english else localization_lineage_id(slug, language)
+    title = slug if english else f"es {slug}"
+    site.publish(f"{lineage}-v2", lineage=lineage, slug=title.replace(" ", "-"), title=title, language=language, group=slug,
+                 date=RANKED_DATES[slug] if english else None, version_number=2, version_published_at="2026-11-13T08:00:00Z",
+                 independently_authored=independently_authored)
+    site.project(f"{lineage}-v2")
+
+
+@when('only the English "{slug}" is updated and published on the 13th')
+def step_update_english(context, slug):
+    _update_ranked(context, slug, "en")
+
+
+@when('only the Spanish translation of "{slug}" is published again on the 13th')
+def step_update_spanish(context, slug):
+    _update_ranked(context, slug, "es-419")
+
+
+@when('the Spanish edition of "{slug}" is rewritten as an article of its own and published on the 13th')
+def step_update_authored(context, slug):
+    _update_ranked(context, slug, "es-419", independently_authored=True)
+
+
+@then('the {language} articles listing and home list "{first}", "{second}", "{third}"')
+def step_ranked_order(context, language, first, second, third):
+    root, prefix = {"English": ("", ""), "Spanish": ("es/", "es-")}[language]
+    for key in (f"{root}articles/index.html", f"{root}index.html"):
+        found = _listed(_site(context).text(key), f"/{root}articles/")
+        assert found == [f"/{root}articles/{prefix}{slug}/" for slug in (first, second, third)], (key, found)
 
 
 # ---- authored pages in editions (features_backend/translation/language-authored-pages.feature)

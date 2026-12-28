@@ -28,10 +28,15 @@ URLS = json.dumps({"style": "clean"})
 BODY = """## One
 
 ::image{src="assets/a/one.png" alt="A box with a secret inside"}
+
+## Two
+
+::image{src="assets/a/two.png" alt="Two boxes joined by an arrow"}
 """
 PERSON = Caller(kind="person", subject="ellie", is_admin=False)
 AGENT = Caller(kind="agent", subject="announce")
-WRITTEN = [{"text": "A box can keep a secret.", "kind": "lead", "picture": None},
+LEAD_PICTURE = {"source": "assets/a/two.png", "sourceDark": None, "alt": "Two boxes joined by an arrow", "caption": ""}
+WRITTEN = [{"text": "A box can keep a secret.", "kind": "lead", "picture": dict(LEAD_PICTURE)},
            {"text": "Inside the box.", "kind": "illustration", "picture": {"source": "assets/a/one.png", "sourceDark": None, "alt": "A box with a secret inside", "caption": ""}},
            {"text": "Read it:\n\n{link}", "kind": "link", "picture": None}]
 
@@ -152,8 +157,8 @@ def test_a_second_thread_is_the_first_ones_to_edit_never_another_delivery(monkey
 def test_the_thread_is_released_when_its_story_publishes_whatever_the_rating(monkeypatch):
     world = World(monkeypatch, stars=3)
     answer = made(world)
-    posts = [thread.Post(thread.LEAD, "A box can keep a secret."), thread.Post(thread.LINK_POST, f"Read it:\n\n{answer['link']}")]
-    Versions(world.deliveries).save_thread(answer["id"], replaces=1, posts=[post.record() for post in posts], available=[], by="ellie", now=NOW)
+    posts = [thread.Post(thread.LEAD, "A box can keep a secret.", dict(LEAD_PICTURE)), thread.Post(thread.LINK_POST, f"Read it:\n\n{answer['link']}")]
+    Versions(world.deliveries).save_thread(answer["id"], replaces=1, posts=[post.record() for post in posts], available=thread.illustrations(BODY), by="ellie", now=NOW)
     row = world.deliveries.get(answer["id"])
     choice = ReviewChoice("soft", "publish_soft", "publication", None, 1)
     ready, why = story_thread.release(world.deliveries, row, choice=choice, text=world.deliveries.text(row), by="announce", now=LATER)
@@ -188,8 +193,8 @@ def test_the_write_door_says_when_it_cannot_read_the_publications_review():
 
 def _thread_with_link(world, link):
     answer = {"id": world.x_rows()[0]["id"]}
-    posts = [thread.Post(thread.LEAD, "A box can keep a secret.").record(), thread.Post(thread.LINK_POST, f"Read it:\n\n{link}").record()]
-    Versions(world.deliveries).save_thread(answer["id"], replaces=1, posts=posts, available=[], by="ellie", now=NOW, link=link)
+    posts = [thread.Post(thread.LEAD, "A box can keep a secret.", dict(LEAD_PICTURE)).record(), thread.Post(thread.LINK_POST, f"Read it:\n\n{link}").record()]
+    Versions(world.deliveries).save_thread(answer["id"], replaces=1, posts=posts, available=thread.illustrations(BODY), by="ellie", now=NOW, link=link)
     return answer["id"], world.deliveries.get(answer["id"])
 
 

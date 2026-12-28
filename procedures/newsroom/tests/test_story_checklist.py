@@ -229,10 +229,10 @@ def test_the_backfill_skips_pages_that_are_not_stories_and_survives_one_bad_stor
     drop_sub_tasks(client)
     original = checklist._backfill_one
 
-    def flaky(client, lineage, *, apply):
+    def flaky(client, lineage, **options):
         if lineage == "bad-1":
             raise RuntimeError("unreadable")
-        return original(client, lineage, apply=apply)
+        return original(client, lineage, **options)
 
     with patch.object(checklist, "_backfill_one", flaky):
         counts = checklist.backfill(client, apply=True)

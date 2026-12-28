@@ -112,15 +112,15 @@ class SiteRecords:
     def __init__(self, read: Callable[[str], str | None] = read_from_parameter_store, now: Callable[[], float] = time.time):
         self._read, self._now, self._kept = read, now, {}
 
-    def fresh(self, site: str) -> dict[str, Any] | None:
-        """The site's record as stored now, or None when it has none and none is required yet."""
+    def fresh(self, site: str, *, required: bool = False) -> dict[str, Any] | None:
+        """The site's record as stored now, or None when it has none and none is required yet. ``required`` is for a wake that never runs without one: a job's."""
         self._kept.pop(site, None)
         try:
             text = self._read(site)
         except Exception as unreadable:
             raise WakeSiteRejected(f"the record of the site {site!r} ({parameter_name(site)}) could not be read ({type(unreadable).__name__}); nothing was run", site) from unreadable
         if text is None:
-            if not SITE_RECORD_REQUIRED:
+            if not (SITE_RECORD_REQUIRED or required):
                 return None
             raise WakeSiteRejected(f"the site {site!r} has no record at {parameter_name(site)}; its deploy writes it (papyrus procedures sync-schedules); nothing was run", site)
         try:
@@ -130,14 +130,14 @@ class SiteRecords:
         self._kept[site] = (self._now(), record)
         return record
 
-    def request_at_its_site(self, request: dict, site: str) -> dict:
+    def request_at_its_site(self, request: dict, site: str, *, required: bool = False) -> dict:
         """The request with its site's endpoint, tenant, bucket and key parameter from the record of the site the queue names. A request that disagrees with a
         kept record is compared once more with the stored one, because a deploy may have changed it since. While no record is required, the request of a site
         without one is returned as it came, and the runner's log says so."""
         kept = self._kept.get(site)
         if kept and self._now() - kept[0] < SECONDS_A_RECORD_IS_KEPT and not disagreements(request, kept[1]):
             return placed(request, kept[1])
-        record = self.fresh(site)
+        record = self.fresh(site, required=required)
         if record is None:
             warn_of_a_missing_record(site)
             return request
@@ -183,8 +183,9 @@ def backend_output(outputs: Any) -> dict[str, Any] | None:
     return found if isinstance(found, dict) else None
 
 
-def record_of_deploy(site: str, facts: Mapping[str, Any], *, output: Mapping[str, Any] | None = None, publications: Iterable[Mapping[str, Any]] = ()) -> tuple[dict[str, Any], list[str]]:
-    """The record this deploy writes, and a warning for each router publication of the site whose wakes the runner would refuse.
+def record_of_deploy(site: str, facts: Mapping[str, Any], *, output: Mapping[str, Any] | None = None, publications: Iterable[Mapping[str, Any]] = (),
+                     entries_at_the_endpoint: Iterable[Mapping[str, Any]] = ()) -> tuple[dict[str, Any], list[str]]:
+    """The record this deploy writes. A router publication of the site that the runner would refuse stops the step (``SiteRecordError``), because a warning in a build log went unread.
 
     What the deploy names wins (`facts`, then the backend's own output). A tenant or a model key it does not name is the one the site's router publications name.
     A backend or a router publication that is another site's stops the step, so running it with the wrong --brand cannot aim one site's queue at another."""
@@ -210,8 +211,17 @@ def record_of_deploy(site: str, facts: Mapping[str, Any], *, output: Mapping[str
     except SiteRecordError as problem:
         raise SiteRecordError(f"The record of the site {site_id(site)!r} cannot be written: {problem}.") from problem
     differing = sorted({name for publication in named for name in disagreements(dict(publication), record) if name in SITE_FIELDS})
-    warnings = [f"A router publication of this site names another {name} than the site's record, so the runner refuses its wakes: "
-                "change it with papyrus monitors update <monitor> --routing." for name in differing]
+    if differing:
+        raise SiteRecordError(f"A router publication of the site {site_id(site)!r} names another {', '.join(differing)} than the site's record, so the runner would refuse its wakes and the record was not written. "
+                              "Change the publication to the record's value with papyrus monitors update <monitor> --routing, or the site's configuration to the publication's, and deploy again.")
+    warnings: list[str] = []
+    if record["tenantId"]:
+        writing_here = {str(publication.get("publicationId")): publication for publication in (*named, *entries_at_the_endpoint)}
+        without_tenant = sorted(publication_id for publication_id, publication in writing_here.items() if not publication.get("tenantId"))
+        if without_tenant:
+            warnings.append(f"The router publication {', '.join(without_tenant)} writes to the API of the site {site_id(site)!r} and names no tenantId, though the site's record names {record['tenantId']}. "
+                            "What it files is stamped with no tenant and read through bare keys, so the site's own lists miss it. Count the rows with and without a tenant first, "
+                            "then set it with papyrus monitors update <monitor> --routing, one entry at a time.")
     return record, warnings
 
 
@@ -272,3 +282,18 @@ def owner_in_the_record_of_the_endpoint(endpoint: str | None, *, read_record: Ca
         record = read_record(endpoint)
         found = [record] if record else []
     return found[0]["policyOwner"] if len(found) == 1 else None
+
+
+def record_of_the_endpoint(endpoint: str | None, *, parameters: Any = None) -> dict[str, Any] | None:
+    """The record of the one site whose record names this endpoint, or None when no record or more than one does, or the records cannot be read."""
+    if not endpoint:
+        return None
+    try:
+        if parameters is None:
+            import boto3
+
+            parameters = boto3.client("ssm")
+        found = [record for record in records_of_every_site(parameters) if record["appsyncEndpoint"] == endpoint]
+    except Exception:
+        return None
+    return found[0] if len(found) == 1 else None

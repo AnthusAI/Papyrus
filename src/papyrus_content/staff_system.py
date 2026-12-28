@@ -83,7 +83,20 @@ class StaffSystemReads:
         from .command_runner import ToolForbidden
 
         if not (getattr(principal, "is_operator", False) or self.site_admin):
-            raise ToolForbidden("papyrus system is for the site's admin group (admin). Ask an admin, or run it on the command line with operator credentials.")
+            self._require_a_sign_in_on_the_command_line()
+            raise ToolForbidden("papyrus system is for the site's admin group (admin). Ask an admin.")
+
+    def _require_a_sign_in_on_the_command_line(self) -> None:
+        """A command-line run with no sign-in is told to log in (the refusal every moved command gives), not that it is not an admin: nobody has said who it is yet."""
+        endpoint = getattr(getattr(self, "client", None), "endpoint", None)
+        if getattr(self, "through", None) == "cli" and endpoint:
+            from .cli_user_auth import AuthError, selected_headers
+            from .operator_errors import OperatorError
+
+            try:
+                selected_headers(endpoint)
+            except OperatorError as error:
+                raise AuthError(str(error)) from None
 
     def system_deployments_status(self, principal, *, limit: int = 5) -> dict:
         from .command_runner import InvalidArgument

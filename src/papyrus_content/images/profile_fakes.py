@@ -145,7 +145,7 @@ class FakeBackend:
     def get_record_with_fields(self, model: str, record_id: str, extra_fields: str) -> dict | None:
         return self.get_record(model, record_id)
 
-    def safe_list_records(self, model: str) -> list[dict]:
+    def list_records(self, model: str) -> list[dict]:
         return copy.deepcopy(list(self.sections.values())) if model == "NewsroomSection" else []
 
     def create_record(self, model: str, record: dict) -> None:

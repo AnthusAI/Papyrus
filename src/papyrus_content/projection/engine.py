@@ -27,7 +27,7 @@ from __future__ import annotations
 import functools
 import logging
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 import contextlib
 from contextlib import contextmanager
 from urllib.parse import quote
@@ -451,7 +451,11 @@ def project(context: ProjectionContext, item_id: str, *, unpublished: bool = Fal
         if draft is None or previous_state is not None:   # a Story that was never live has nothing to take down: its draft page is all there is
             _project_removal(context, report, item_id, previous_state, site)
     else:
-        _project_publication(context, report, item, previous_state, site)
+        with_current_stars = getattr(context.source, "with_current_stars", None)   # a directory source has no private ratings
+        listed_stars = site.story_stars
+        if with_current_stars is not None:
+            site = with_current_stars(site, item.summary.lineage_id)
+        _project_publication(context, report, item, previous_state, site, listed_stars)
     _sync_draft_page(context, report, item_id, draft, site)
     if report.follow_up_item_pages and not context.defer_follow_up:
         _run_follow_up(context, report, item_id)
@@ -613,12 +617,13 @@ def _absorb(report: ProjectionReport, other: ProjectionReport) -> None:
 
 
 def _project_publication(
-    context: ProjectionContext, report: ProjectionReport, item, previous_state: ItemState | None, site: SiteIndex
+    context: ProjectionContext, report: ProjectionReport, item, previous_state: ItemState | None, site: SiteIndex, listed_stars: Mapping[str, int]
 ) -> None:
+    """``listed_stars`` are the ratings the listing pages were last ordered by, so a rating corrected by this publish re-renders the pages whose order it moves."""
     projector = context.projector
     current = item.summary
     previous = previous_state.summary if previous_state is not None and previous_state.projected else None
-    site_before = replace_item(site, current.item_id, previous)
+    site_before = replace(replace_item(site, current.item_id, previous), story_stars=listed_stars)
     dirty, removed, inputs = _listing_difference(projector, site_before, site)
     report.follow_up_item_pages = projector.shared_inputs(site_before) != projector.shared_inputs(site)
     item_pages = projector.item_pages(item, site)
@@ -793,12 +798,6 @@ def project_listings(context: ProjectionContext, only: Collection[str] | None = 
 
 class UnsafeRewrite(ValueError):
     """A rewrite would touch a page the caller did not select; raised before anything is written."""
-
-
-def stale_listing_keys(context: ProjectionContext, only: Collection[str] | None = None) -> list[str]:
-    """The listing pages whose stored inputs digest differs from the projector's now; with ``only``, just those among that selection."""
-    stale = _stale_listing_keys(context, context.source.site_index())
-    return stale if only is None else [key for key in stale if key in only]
 
 
 def check_rewrite_selection(context: ProjectionContext, only: Collection[str]) -> None:

@@ -231,7 +231,7 @@ The warning is one JSON line in the runner's log (`/aws/lambda/papyrus-procedure
    `sync-schedules` step fails.
 3. Bump each site to release 1. Its production build writes the record. For a site that is not bumped yet, an operator runs release 1's
    `papyrus procedures sync-schedules --brand <brand>` as the site's operator from the site's checkout, first with `--dry-run`. This also reconciles the site's schedules, as its build does.
-4. Resolve every warning the step prints. From the moment a site has a record, a router publication that names another key parameter has its wakes refused.
+4. A router publication that names another key parameter, endpoint, tenant or bucket than the site's record stops the step with the field and the `papyrus monitors update <monitor> --routing` fix, because the runner refuses its wakes. A refused wake writes its reason on the Run-now or trigger row.
 5. Check that each site has its record: `aws ssm get-parameter --name /papyrus/sites/<site>/runtime`. Then watch the runner's log until no `site_record_missing` line has appeared
    for as long as the least frequent agent takes to run. A quiet site logs nothing, so the log alone does not prove that every site is seeded.
 
@@ -537,6 +537,57 @@ The monitoring router's monitor-stories job does not run through the procedure r
 ## Who changes the agent policy
 
 A signed-in admin changes the agent policy (the console's rung board, pause and resume, announcement review and AI budget controls; `papyrus procedures set-rung --apply`, pause, resume, loop limit, overrides) only through the site's `agent-policy` function (`agentPolicyChange`). The function checks that the caller is an admin, whoever holds the token (a person on the console, or an agent in an admin's CLI or MCP session; Ryan, 2026-12-14). No client id or person declaration is read. Operators with AWS credentials write directly, as the deploy does, on the operator lane (`--auth iam`). Note `set-rung --id` names an agent definition the command can load, so a site's own agent (`papyrus-site-agents/`) is found by running it from the site's checkout or with `--dir`.
+
+## Jobs: work a person starts through the staff door
+
+A job is work an editor or an admin starts on their own sign-in and the runner does. It needs no AWS login. `procedures catch-up --send` is the first one.
+
+**The registry.** Each kind of job is declared once in `src/papyrus_content/job_kinds/`: its command, its input fields with the pattern each must match, the least role that may
+start it, whether it is paid, what is set aside for it, its cost limit and its time limit. The staff door and the runner read the same registry. A caller never gives any of these.
+
+**The door** (`src/papyrus_content/door_ops/jobs.py`) has four operations: `job.start`, `job.get`, `job.list` and `job.cancel`. They read and change only `job:` runs of the site.
+A start checks the role and the input, creates the run record, and puts one wake on the site's own queue. It builds every field of the wake itself. A kind has one active run at a
+time, so a second start is refused and names the first.
+
+**The run record** is a `ProcedureRun` like any other. Its `procedureKey` is `job:<kind>` and its id is `job-<kind>-<number>`. `requestedBy` names the person, and the agent when one
+acted for them. The run's stored body and the door's audit record name them too. Read it with `papyrus procedures runs show <run id>`, or list a kind with
+`papyrus procedures runs list job:<kind>`.
+
+| Status | Meaning |
+|---|---|
+| `queued` | The door recorded it and no runner has taken it. After 30 minutes the next start closes it as `never_started` |
+| `started` | A runner took it |
+| `running` | Its work was handed to the knowledge pipeline. The sweep of expired runs does not close it, and its money stays set aside until the kind's own time limit |
+| `completed`, `failed` | It ended. `outcomeReason` says why when it did nothing: `canceled`, `budget_reached`, `newsroom_on_hold`, `paused`. A knowledge run can also end as `not_available`, `cost_cap`, `pipeline_failed` or `expired` |
+
+**The runner** (`job_kinds/runner.py`) takes the site from the queue and needs the site's own record, even while other wakes may still run without one. It compares the wake with the
+run record and refuses a difference. It then checks the kind, the role, the input, the hold, the site's pause and the budget again before the command runs. A job never waits for the
+next budget cycle: at the budget it ends as `budget_reached` and does not start by itself later. The command runs in a child process and checks between units of work whether a cancel
+was asked for and whether its cost limit is reached.
+
+**The knowledge run** (`knowledge runs start`, kind `knowledge-run`) is an admin's and is done by the site's knowledge pipeline, not in the runner. The runner takes the pipeline's
+name from the ARN of the queue that delivered the wake (`papyrus-<site>-knowledge-run`), and sends it no input, so the machine runs for its own publication (the one its weekly run uses), under the run's id as the execution's name. So a
+caller cannot name another pipeline or a stage, and one run is started once. The runner then sets a follow-up timer and looks every half hour whether the pipeline has ended. When it
+has, the runner closes the run and replaces the money set aside with the cost the pipeline recorded, or charges what was set aside when it recorded none. A run that has not ended
+after 61 hours is closed as `unknown` with the reason `expired`, and charged. A site with no pipeline of that name gets `not_available` and pays nothing.
+
+The runner also stops the pipeline's execution, so that it cannot go on spending, in two cases:
+
+- **The run expired.** The runner stops the execution with the cause `job expired`. If the stop fails, the run is still closed and charged, and the stop is tried every half hour for a day.
+- **The run was canceled after it started.** At its next look, at most half an hour after the cancel, the runner stops the execution with the cause `job cancelled` and closes the run as
+  `canceled`. The recorded cost replaces the money set aside. When no model call is recorded yet, all of it is charged, because the stage that was cut off may have made some. After a
+  recorded call, the calls of the stage that was cut off are not counted. If the stop fails, the run stays open and the next look tries again.
+
+A newsroom hold does not delay a stop. Only the run record waits for the end of the hold. A stopped execution counts as aborted, so it sets off the knowledge run's failure alarm.
+
+The runner's role has three rights for this, `StartKnowledgeRuns`, `ReadKnowledgeRunsOfJobs` and `StopKnowledgeRunsOfJobs`; no door has any of them. The last allows only
+`states:StopExecution`, on `execution:papyrus-*-knowledge-run:job-*`. The most it can do if misused is abort knowledge runs that jobs started, at any site with a pipeline in the runner's
+account. It cannot stop a scheduled run, because no scheduled execution has a name that starts with `job-`, and it cannot touch another state machine. An execution that an operator names
+`job-...` by hand could be stopped too, so do not use that prefix. IAM does not limit the right to one site: the code does, by taking the site from the queue and the name from the run record.
+
+**The prefix `job:` is reserved.** A procedure cannot be registered or started under it, and the runner refuses a wake that uses it without the job's own block.
+
+**Order of release.** Release the runner first, then each site's backend, then the CLI. A runner that does not know a kind or its version closes the run as `unknown_kind`.
 
 ## Deploying
 

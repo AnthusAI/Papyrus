@@ -65,12 +65,12 @@ class ClientLookup:
         self._seen: dict[str, Target | None] = {}
 
     def by_public_id(self, public_id: str) -> Target | None:
-        from .public_id_claims import CLAIM_MODEL, claim_id
+        from .public_id_claims import CLAIM_MODEL, claim_id, original_lineage_of_claim
 
         claim = self.client.get_record(CLAIM_MODEL, claim_id(self.client, public_id))
         if claim is None:
             return None
-        lineage = str(claim.get("itemLineageId") or "")
+        lineage = original_lineage_of_claim(claim)
         if not lineage:
             return None
         return self._target(lineage)

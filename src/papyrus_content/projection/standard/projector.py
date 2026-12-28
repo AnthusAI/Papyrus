@@ -39,7 +39,7 @@ from ...markus_renderer.shell import BodyParts, PageContext, SiteChrome, render_
 from ...markus_renderer.video import csp_text as video_csp_text
 from ...renditions import PrefixedRenditionStore, RenditionCatalog
 
-from ...item_language import translation_kind
+from ...item_language import AUTHORED_EDITION, translation_kind
 from ...quality_ranking import BUCKETS, rank, rank_in_buckets
 from ...story_from_reference import url_key
 from ...story_public_id import ID_SEGMENT_KEY_SHAPE, check_unique, public_id_of
@@ -66,7 +66,7 @@ from ...markus_renderer.external_links import mark_outside_links, site_hosts
 from ..history_paths import DIRECTORY as HISTORY_DIRECTORY, history_directory, is_history_payload
 from . import alexa_pages, blocks, card_images, components, draft_index, forum_pages, front_layout, home_page_blocks, home_page_components, home_page_lists, includes, knowledge_blocks, newsletter_pages, notifications_pages, page_twin
 from .config import STANDARD_KEYS, CollectionConfig, CustomPage, SectionConfig, StandardSettings, standard_settings_from_mapping
-from .entries import SUMMARY_FIELDS, StandardEntry, apply_floor, build_entries, entry_for_summary, entry_title, first_text, is_id_addressed, newest_first, order_of, sorted_by
+from .entries import SUMMARY_FIELDS, StandardEntry, apply_floor, build_entries, entry_for_summary, entry_title, first_text, is_id_addressed, newest_first, order_of, sorted_by, summary_recency_day
 from .environment import SiteEnvironment, resolve_environment
 from .feeds import feed_files, feed_selection
 from .story_order import rank_entries
@@ -410,8 +410,9 @@ class StandardMarkusProjector(MarkusSiteProjector):
 
     def _edition_view(self, site: SiteIndex, tag: str) -> SiteIndex:
         """``site`` as the ``tag`` edition lists it. A translation stands where its original stands: it takes the original's publication date (its bucket,
-        and the date its card shows unless it has a date of its own) and the original's private stars, so an edition ranks its Stories in the order the
-        primary language does (``story_order.py``) and a rating of the original moves the translation with it."""
+        and the date its card shows unless it has a date of its own), the day the original was last updated and the original's private stars, so an edition
+        ranks its Stories in the order the primary language does (``story_order.py``) and an update or a rating of the original moves the translation with
+        it. An independently authored edition is a Story of its own, so its own update moves it too."""
         items = tuple(summary for summary in site.items if self._tag_of(summary) == tag)
         primary = self._serving.primary if self._serving is not None else None
         if tag == primary:
@@ -424,7 +425,9 @@ class StandardMarkusProjector(MarkusSiteProjector):
             if original is None:
                 standing.append(summary)
                 continue
-            changes: dict = {}
+            original_day = summary_recency_day(original)
+            authored = summary.translation_kind == AUTHORED_EDITION
+            changes: dict = {"ranking_day": max(original_day, summary_recency_day(summary)) if authored else original_day}
             if original.published_at:
                 changes["published_at"] = original.published_at
             if original.front_matter.get("date") and not summary.front_matter.get("date"):
@@ -432,7 +435,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             rating = site.story_stars.get(original.lineage_id or "")
             if rating and summary.lineage_id:
                 stars[summary.lineage_id] = rating
-            standing.append(dataclasses.replace(summary, **changes) if changes else summary)
+            standing.append(dataclasses.replace(summary, **changes))
         return dataclasses.replace(site, items=tuple(standing), story_stars=stars)
 
     def _editions_of(self, site: SiteIndex) -> list[tuple["StandardMarkusProjector", SiteIndex]]:

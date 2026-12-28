@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "event_id": "464c4296-f23e-48ba-babd-fcf1b319246d",
+  "issue_id": "PPY-4694b3ba-0f83-46d6-8dca-cc6bbe0a5f49",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T18:18:51.286Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "The client refuses a site older than it needs, in plain words",
+    "description": "Replaces the schema probes and retries. The Python client states the oldest site release it works with, reads the site's release once at connect, and refuses an older site with both release numbers. Needs: where a site's release is read from without a new query per command. Comes before the head-index and newer-field removals (PPY-3504bf).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+    "labels": [
+      "cleanup"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2"
+    }
+  }
+}

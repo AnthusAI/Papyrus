@@ -135,9 +135,19 @@ from papyrus_content.list_cadence.store import ListState
 class ListsHere:
     def read(self, tenant):
         return ListState(1, state["lists"])
+class BudgetWithRoom:
+    def clock(self):
+        from datetime import datetime, timezone
+        return datetime(2026, 12, 26, 14, 0, tzinfo=timezone.utc)
+
+    def set_aside(self, run_id):
+        pass
+
+    def count(self, run_id, *, model_call_made):
+        pass
 handlers = review_handlers.door_write_handlers(backend, files, None, {"SITE_ORIGIN": "https://machines.example", "SITE_URLS_JSON": '{"style": "clean"}'},
                                             settings=lambda client: {"spacing": {"x#mom": 30}, "prices": {}}, account=lambda client: "mom", issue_persist=memory_story_persist(backend),
-                                            lists=lambda client: ("mom", ListsHere()))
+                                            lists=lambda client: ("mom", ListsHere()), check_budget=BudgetWithRoom())
 caller = Caller(kind=state["caller"], subject="ada@example.test")
 answers = {}
 for operation in review_handlers.DOOR_WRITE_OPERATIONS:
@@ -248,7 +258,7 @@ def seeded_door_state() -> dict:
     files = MemoryDeliveryFiles(backend)
     deliveries = Deliveries(backend, files)
     announcements = Announcements(backend, deliveries)
-    backend.add_story("live", stars=3, summary="What the Story is about.")
+    backend.add_story("live", stars=3, summary="What the Story is about.", body='## One\n\n::image{src="assets/a/one.png" alt="A box with a secret inside"}\n')
     backend.add_story("gone", stars=3, summary="What the Story was about.")
     backend.retire("gone")
     # The retired Story keeps its front matter beside the note of where it went, as a Story retired in the newsroom does.
@@ -262,10 +272,11 @@ def seeded_door_state() -> dict:
 
     ids = {name: delivery(name, "gone" if name == "withdraw" else "live", approval="soft" if name in ("review", "unlock") else "hard", mode="manual" if name == "manual" else "automatic",
                                           channel="email" if name == "correct_email" else "x")
-           for name in ("withdraw", "release", "review", "retry", "draft", "candidate", "pinned", "unlock", "manual", "correct", "correct_email", "schedule")}
+           for name in ("withdraw", "release", "review", "retry", "recheck", "draft", "candidate", "pinned", "unlock", "manual", "correct", "correct_email", "schedule")}
     from papyrus_content.announcements import thread
     link = "https://machines.example/live?utm_source=x&utm_medium=social&utm_campaign=announcement"
-    drafted = [thread.Post(thread.LEAD, "First words."), thread.Post(thread.LINK_POST, f"Second words.\n\n{link}")]
+    lead_picture = {"source": "assets/a/one.png", "sourceDark": None, "alt": "A box with a secret inside", "caption": ""}
+    drafted = [thread.Post(thread.LEAD, "First words.", lead_picture), thread.Post(thread.LINK_POST, f"Second words.\n\n{link}")]
     plan = Plan(channel="x", account_id="thread", approval="hard", approval_policy="test", text=thread.words_of(drafted), lock_at=later, posts=thread.structure_of(drafted))
     ids["thread"] = announcements.announce(dedupe_key="thread", kind="story", stories=[StoryRef("live", "live-v1", 1)], plans=[plan], created_by="announce", trigger="test", release_at=later, now=now).deliveries[0]["id"]
     deliveries.finish(deliveries.get(ids["retry"]), FAILED, by="worker", note="failed", now=now)
@@ -279,12 +290,13 @@ def seeded_door_state() -> dict:
         "announcements_release": [{"delivery": ids["release"]}],
         "announcements_delivery_review_set": [{"delivery": ids["review"], "approval": "none"}],
         "announcements_retry": [{"delivery": ids["retry"]}],
+        "announcements_recheck": [{"delivery": ids["recheck"]}],
         "announcements_resume_deliveries": [{"deliveries": [], "now": "2026-12-23T22:00:00Z"}],
         "announcements_draft": [{"delivery": ids["draft"], "replaces": 1, "text": "New first words.\n\nSecond words."}],
         "announcements_candidate_choose": [{"delivery": ids["candidate"], "candidate": candidate["id"], "replaces": 1}],
         "announcements_pinned_change": [{"delivery": ids["pinned"], "replaces": 2, "block": 1, "text": "Changed again."}],
         "announcements_unlock": [{"delivery": ids["unlock"], "lockAt": "2099-01-01T00:00:00Z", "releaseAt": "2099-01-01T00:10:00Z"}],
-        "announcements_thread_save": [{"delivery": ids["thread"], "replaces": 1, "posts": [{"text": "A new first post.", "kind": "lead", "picture": None},
+        "announcements_thread_save": [{"delivery": ids["thread"], "replaces": 1, "posts": [{"text": "A new first post.", "kind": "lead", "picture": lead_picture},
                                                                                          {"text": f"Second words.\n\n{link}", "kind": "link", "picture": None}]}],
         "announcements_schedule": [{"delivery": ids["schedule"], "at": "2099-01-01T00:00:00Z"}],
         "announcements_thread_start": [{"story": "live"}],

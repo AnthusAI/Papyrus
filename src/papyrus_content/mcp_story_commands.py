@@ -186,19 +186,22 @@ class StaffStoryCommands:
         return {"lineageId": lineageId, "versionId": story.version_id, "versionNumber": story.version_number, "lensVersion": LENS_VERSION, "siteSettingsRead": site is not None,
                 "findings": findings, "counts": summarize(findings), "problems": [found["check"] for found in blockers(findings)], "notRun": not_run(lens)}
 
-    def story_import_translation(self, principal, *, lineageId, language, body, writtenBy, reason, frontMatter=None, draftingByAi=False, dryRun=False) -> dict:
+    def story_import_translation(self, principal, *, lineageId, language, body, writtenBy, reason, frontMatter=None, draftingByAi=False, dryRun=False, includeText=False) -> dict:
         """Attach finished copy, written by a person or another agent, as the unpublished translation of a published Story, checked with no model. Never publishes."""
         from .localize.import_copy import import_translation
 
         who = f"agent:{principal.subject}" if principal.is_agent else principal.subject
         try:
             done = import_translation(self.client, story=lineageId, language=language, body=body, front_matter=frontMatter or None, written_by=writtenBy, applied_by=who, reason=reason,
-                                      drafting_by_ai=bool(draftingByAi), apply=not dryRun)
+                                      drafting_by_ai=bool(draftingByAi), apply=not dryRun, deadline=getattr(self.client, "deadline", None))
         except ValueError as error:
             raise _tools().InvalidArgument(str(error)) from None
         record = done.record
-        return {"dryRun": bool(dryRun), "lineageId": done.lineage, "language": done.language, "blocks": done.pairs, "findings": done.findings, "unresolved": done.unresolved,
-                "reason": done.reason, "replaces": done.replaces, "unchanged": done.unchanged, "versionId": record["id"] if record else None, "published": False}
+        answer = {"dryRun": bool(dryRun), "lineageId": done.lineage, "language": done.language, "blockCount": len(done.pairs), "findings": done.findings, "unresolved": done.unresolved,
+                  "reason": done.reason, "replaces": done.replaces, "unchanged": done.unchanged, "versionId": record["id"] if record else None, "published": False}
+        if includeText:
+            answer["blocks"] = done.pairs
+        return answer
 
     def story_citations_convert(self, principal, *, lineageId, apply=False) -> dict:
         """Hoist the ``<Citation>`` and ``<CitationsList>`` components of the Story's current version into front matter ``citations:``, ``[@key]`` markers and

@@ -223,10 +223,7 @@ def _title(row: Mapping[str, Any]) -> str:
 
 
 def scheduled_versions(client: Any, lineage_id: str) -> list[dict[str, Any]]:
-    """The versions of a Story that carry a schedule, read with one query of its lineage. A site without the schedule fields (the deploy that adds scheduled
-    publishing has not reached it) has none."""
-    if not client.has_schedule_fields():
-        return []
+    """The versions of a Story that carry a schedule, read with one query of its lineage."""
     return [row for row in client.list_by_index("itemScheduleByLineage", lineage_id) if row.get("scheduleState")]
 
 
@@ -238,9 +235,6 @@ def carry_forward(client: Any, record: Mapping[str, Any], now: str | None = None
     old row is cleared only if it is still in the state it was read in; if a run claimed it in between, the copy is taken off the new version again, so one run is
     the only thing that can publish the schedule. A failure leaves the schedule where it was, which is still correct: the run finds it by the Story, not by the version.
     Returns whether the schedule moved."""
-    has_fields = getattr(client, "has_schedule_fields", None)
-    if has_fields is None or not has_fields():
-        return False
     lineage_id = str(record.get("lineageId") or record["id"])
     holders = [row for row in scheduled_versions(client, lineage_id) if row["id"] != record["id"] and row.get("scheduleState") in (SCHEDULED, BLOCKED)]
     if not holders:
@@ -270,9 +264,6 @@ def save_note(client: Any, record: Mapping[str, Any], environment: Mapping[str, 
     """What an editor should hear in the answer to a save: the Story is scheduled and the normal publish gate would refuse this version at that time, in the gate's own
     words. None when the Story is not scheduled or the version can publish. Reads only, and never fails the save."""
     try:
-        has_fields = getattr(client, "has_schedule_fields", None)
-        if has_fields is None or not has_fields():
-            return None
         held = [row for row in scheduled_versions(client, str(record.get("lineageId") or record["id"])) if row.get("scheduleState") in (SCHEDULED, BLOCKED)]
         if not held:
             return None
@@ -359,6 +350,18 @@ class ScheduleService:
 
         return [REQUIRED_RATING_NOTE if read_required(self.client) else UNRATED_NOTE]
 
+    def checklist_notes(self, item: Mapping[str, Any]) -> list[str]:
+        """What the publish gate would refuse this version for right now, in its own words, so an editor hears it when scheduling and not at the slot. Reads only."""
+        from .story_checklist import ChecklistError, require_checklist_closed
+
+        try:
+            require_checklist_closed(self.client, dict(item))
+        except ChecklistError as error:
+            return [f"This version would not publish now: {error} Close those steps before the scheduled time or the schedule is blocked."]
+        except Exception:   # noqa: BLE001 - a note never fails a schedule
+            log.warning(json.dumps({"event": "papyrus_schedule_checklist_note_failed", "itemId": item.get("id")}), exc_info=True)
+        return []
+
     def entry(self, row: Mapping[str, Any]) -> dict[str, Any]:
         state = effective_state(row, self.now())
         found = {
@@ -416,7 +419,7 @@ class ScheduleService:
             "ok": True, "scheduled": not dry_run, "dryRun": dry_run, "itemId": row["id"], "lineageId": lineage_id, "versionNumber": row.get("versionNumber"),
             "title": _title(row), "scheduledPublishAt": at, "scheduledBy": caller.actor, "replaced": [other["id"] for other in replaced], "timeZone": zone_name, **local_view(at, zone_name),
         }
-        notes = self.rating_notes(item)
+        notes = self.rating_notes(item) + self.checklist_notes(item)
         if notes:
             result["notes"] = notes
         if dry_run:

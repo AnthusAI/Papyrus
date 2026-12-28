@@ -83,7 +83,7 @@ from .email_submission_authorization import (
 from .policy_location import policy_location
 from .cyclotron_contract_names import answer_says_binding_changed
 from .cyclotron_machine_answers import CriteriaPending, OperationNotAvailable, answer_says_criteria_are_pending, answer_says_operation_is_unknown
-from .cyclotron_rubric_writer import (MODEL as RUBRIC_MODEL, RESPONSIBILITY as RUBRIC_RESPONSIBILITY, ROW_PREFIX as RUBRIC_TEXT_ROW_PREFIX, RubricNotWritten, sources_bundle,
+from .cyclotron_rubric_writer import (MODEL as RUBRIC_MODEL, RESPONSIBILITY as RUBRIC_RESPONSIBILITY, ROW_PREFIX as RUBRIC_TEXT_ROW_PREFIX, RubricBeingWritten, RubricNeedsWriting, RubricNotWritten, sources_bundle,
                                       sources_fingerprint, write_with_model as write_rubric_with_model)
 from .cyclotron_rubric import (FAILED, NO_RUBRIC, UNCHANGED, doctrine_from_context, prime_rubric_for_publication, priming_is_switched_on,
                                rubric_row_sort_key, text_fingerprint)
@@ -444,6 +444,12 @@ def routed_publications(publications: list[dict]) -> tuple[list[dict], bool]:
     """The publications a monitor routes to now, and whether any does. A paused site, or one in dry-run, is left out; when every site is, the monitor routes to none and is switched off."""
     active = [p for p in publications if receives(p)]
     return (active, True) if active else (publications, False)
+
+
+def entries_naming_no_site_identity(raw: dict) -> list[str]:
+    """The publication ids of a router config's entries that name neither a ``tenantId`` nor a ``policyOwner``. What such an entry files carries no tenant, so on a site that has one the
+    site's own lists never show it. The router cannot tell from the entry which kind of site it is; it says so each run, and the site's deploy compares with the site's record."""
+    return sorted(str(entry.get("publicationId")) for entry in raw.get("publications") or [] if not entry.get("tenantId") and not entry.get("policyOwner"))
 
 
 def validate_router_config(raw: dict) -> dict:
@@ -1244,6 +1250,29 @@ def decimalize(value):
 def deferred_wake_key(row: dict) -> str:
     """The wake key the first start of this row's item used: its automation (its procedure when none governed it), its Reference, a new Reference."""
     return wake_key_of(row)
+
+
+def auto_accept_pass(client, store, monitor_id: str, publication: dict, *, now: datetime, out_of_time=lambda: False, dry_run: bool = False) -> dict:
+    """The one pass over one publication that both the router's auto-accept task and the read-only preview run: the publication's own corpus,
+    positive label and stored policy, the monitor's own since row, and the status row only when it is a real run."""
+    return run_auto_accept(client, publication, publication["autoAccept"], now=now, dry_run=dry_run, out_of_time=out_of_time,
+                           since_row=SinceRow(store, monitor_id), status_row=None if dry_run else StatusRow(store, monitor_id))
+
+
+def preview_auto_accept(client, store, monitor_id: str, publication_id: str, *, now: datetime) -> dict:
+    """What the next real auto-accept pass would do for one publication of one monitor, writing nothing. Reads the monitor's stored router config."""
+    raw = store.get_router_config(monitor_id)
+    if raw is None:
+        raise ValueError(f"monitor {monitor_id} has no router configuration")
+    config = validate_router_config(raw)
+    publication = next((entry for entry in config["publications"] if entry["publicationId"] == publication_id), None)
+    if publication is None:
+        raise ValueError(f"monitor {monitor_id} does not list publication {publication_id}")
+    if config["mode"] != "live" or config["decisions"] != "cyclotron":
+        return {"publicationId": publication_id, "status": "not-applicable", "reason": "the monitor is not live with decisions from the Cyclotron: its pass accepts nothing", "dryRun": True}
+    if not publication["autoAccept"]["enabled"]:
+        return {"publicationId": publication_id, "status": "not-applicable", "reason": "automatic acceptance is off for this publication", "dryRun": True}
+    return auto_accept_pass(client, store, monitor_id, publication, now=now, dry_run=True)
 
 
 class RouterStore(DynamoStore):
@@ -3468,9 +3497,8 @@ class Router:
                 result = {"publicationId": publication["publicationId"], "status": "skipped", "reason": "time budget"}
             else:
                 try:
-                    result = run_auto_accept(self.client(publication), publication, policy, now=datetime.fromtimestamp(self.now, timezone.utc),
-                                             out_of_time=lambda: self.time_left() < MIN_REMAINING_SECONDS, since_row=SinceRow(self.store, self.monitor_id),
-                                             status_row=StatusRow(self.store, self.monitor_id))
+                    result = auto_accept_pass(self.client(publication), self.store, self.monitor_id, publication, now=datetime.fromtimestamp(self.now, timezone.utc),
+                                              out_of_time=lambda: self.time_left() < MIN_REMAINING_SECONDS)
                 except Exception as error:  # noqa: BLE001 - never fails the run
                     result = {"publicationId": publication["publicationId"], "status": "failed", "reason": short(error)}
             results[publication["publicationId"]] = result
@@ -3968,24 +3996,44 @@ def prime_rubric_through(cyclotron: CyclotronClient, publication_id: str):
     return send
 
 
+RUBRIC_FAILURE_ROW_PREFIX = "RUBRICFAIL#"
+RUBRIC_LOCK_PREFIX = "LOCK#rubric#"
+RUBRIC_WRITE_LEASE_SECONDS = 200
+
+
+def section_sort_key(row: dict) -> tuple:
+    try:
+        order = int(float(row.get("sortOrder") or 0))
+    except (TypeError, ValueError):
+        order = 0
+    return (order, str(row.get("id") or ""))
+
+
 def read_rubric_sources_from_site(publication: dict) -> dict:
-    """The site's mission, policies and enabled sections' guidance as the rubric writer sees them; empty when the site has no mission or policy."""
+    """The site's mission, policies and enabled sections' guidance as the rubric writer sees them; empty when the site has no mission or policy.
+    One client, carrying the publication's tenant when it names one, reads both: the editorial check refuses a record whose tenant differs from the client's."""
     from .editorial_context import resolve_editorial_context
     endpoint = publication["appsyncEndpoint"]
-    pack = resolve_editorial_context(make_appsync_client(endpoint, None), endpoint=endpoint,
-                                     publication_key=publication["corpusKey"], optional_publication_doctrine=True)
-    rows = make_appsync_client(endpoint, publication.get("tenantId")).list_by_index("newsroomSectionsByEnabledStatus", "enabled")
-    sections = sorted((row for row in rows if row.get("enabled") is not False), key=lambda row: (int(row.get("sortOrder") or 0), str(row["id"])))
+    client = make_appsync_client(endpoint, publication.get("tenantId"))
+    pack = resolve_editorial_context(client, endpoint=endpoint, publication_key=publication["corpusKey"], optional_publication_doctrine=True)
+    rows = client.list_by_index("newsroomSectionsByEnabledStatus", "enabled")
+    sections = sorted((row for row in rows if row.get("enabled") is not False), key=section_sort_key)
     return sources_bundle(doctrine_from_context(pack), sections)
 
 
 def stored_model_rubric_writer(store, monitor_id: str, *, now: float, read_sources: Callable[[dict], dict] = read_rubric_sources_from_site,
                                transport_factory: Callable[[], Callable | None] = lambda: lambda_story_transport(),
-                               spend_factory: Callable[[], Any] | None = None, retry_refused: bool = False) -> Callable[[dict], str]:
+                               spend_factory: Callable[[], Any] | None = None, retry_refused: bool = False, allow_model: bool = True) -> Callable[[dict], str]:
     """The rubric of a publication: the stored one while the site's source texts are unchanged, otherwise one model call, checked, stored and counted against the site's budget.
     Preview, send and the hourly pass all read this one saved text, so the request id stays the same until the sources change."""
     def write(publication: dict) -> str:
-        bundle = read_sources(publication)
+        try:
+            bundle = read_sources(publication)
+        except RubricNotWritten:
+            raise
+        except Exception as error:
+            LOG.error("rubric sources not read for %s: %s", publication.get("publicationId"), short(error))
+            raise RubricNotWritten(f"the site's texts could not be read ({short(error)[:240]})") from error
         if not bundle:
             return ""
         fingerprint = sources_fingerprint(bundle)
@@ -3995,6 +4043,35 @@ def stored_model_rubric_writer(store, monitor_id: str, *, now: float, read_sourc
             return str(row["rubric"])
         if row and row.get("sourceFingerprint") == fingerprint and row.get("refusedReason") and not retry_refused:
             raise RubricNotWritten(f"{row['refusedReason']} (not tried again until the site's texts change, or a person runs `monitors prime-rubric`)", refused=True)
+        failure_key, lock_key = RUBRIC_FAILURE_ROW_PREFIX + publication["publicationId"], RUBRIC_LOCK_PREFIX + publication["publicationId"]
+        if not allow_model:
+            lock = store.get_any(monitor_id, lock_key)
+            if lock and int(lock.get("expiresAt") or 0) > int(now):
+                raise RubricBeingWritten("the rubric is being written now")
+            failure = store.get_any(monitor_id, failure_key)
+            if failure and failure.get("sourceFingerprint") == fingerprint and not failure.get("shown"):
+                store.put_any(monitor_id, {**{k: v for k, v in failure.items() if k not in ("pk", "sk")}, "pk": pk(monitor_id), "sk": failure_key, "shown": True})
+                raise RubricNotWritten(f"the last attempt to write it failed: {failure.get('reason')} (ask again to try again)")
+            raise RubricNeedsWriting("no saved rubric matches the site's current texts")
+        owner = f"rubric-{int(now)}-{os.getpid()}"
+        if not store.acquire_router_lock(monitor_id, owner, now, lease=RUBRIC_WRITE_LEASE_SECONDS, sk=lock_key):
+            raise RubricBeingWritten("the rubric is already being written")
+        try:
+            return write_and_store(publication, bundle, fingerprint, row_key, failure_key)
+        finally:
+            store.release_router_lock(monitor_id, owner, sk=lock_key)
+
+    def write_and_store(publication: dict, bundle: dict, fingerprint: str, row_key: str, failure_key: str) -> str:
+        try:
+            return write_with_failure_note(publication, bundle, fingerprint, row_key)
+        except RubricNotWritten as error:
+            store.put_any(monitor_id, {"pk": pk(monitor_id), "sk": failure_key, "sourceFingerprint": fingerprint, "reason": str(error)[:300], "at": _iso(now), "shown": False})
+            raise
+        except Exception as error:
+            store.put_any(monitor_id, {"pk": pk(monitor_id), "sk": failure_key, "sourceFingerprint": fingerprint, "reason": short(error)[:300], "at": _iso(now), "shown": False})
+            raise
+
+    def write_with_failure_note(publication: dict, bundle: dict, fingerprint: str, row_key: str) -> str:
         transport = transport_factory()
         if transport is None:
             raise RubricNotWritten("no model key is configured for the router, so no rubric was written")
@@ -4049,7 +4126,7 @@ def run_rubric_priming(store, config: dict, cyclotron: CyclotronClient, *, monit
         try:
             rubric = write_rubric(publication)
         except Exception as error:
-            outcomes[publication_id] = {"state": FAILED, "reason": f"rubric could not be written: {error if isinstance(error, RubricNotWritten) else type(error).__name__}"}
+            outcomes[publication_id] = {"state": FAILED, "reason": f"rubric could not be written: {error if isinstance(error, RubricNotWritten) else short(error)[:240]}"}
             continue
         row_key = rubric_row_sort_key(publication_id)
         outcome, new_row = prime_rubric_for_publication(
@@ -4062,19 +4139,25 @@ def run_rubric_priming(store, config: dict, cyclotron: CyclotronClient, *, monit
 
 
 def prepare_rubric_for_publication(store, config: dict, cyclotron: CyclotronClient | None, *, monitor_id: str, publication_id: str, send: bool, now: float,
-                                   write_rubric: Callable[[dict], str] | None = None) -> dict:
-    """One publication's rubric, by hand: without ``send`` the exact text that would go (no Cyclotron call at all), with ``send`` one `primeRubric` call that ignores the hourly switches.
+                                   write_rubric: Callable[[dict], str] | None = None, allow_model: bool = False) -> dict:
+    """One publication's rubric, by hand (the saved one; a model call only when ``allow_model``, which the background write asks for): without ``send`` the exact text that would go (no Cyclotron call at all), with ``send`` one `primeRubric` call that ignores the hourly switches.
     The publication is found in the monitor's own config, so the caller can only name one the monitor routes to."""
     publication = next((entry for entry in config["publications"] if entry["publicationId"] == publication_id), None)
     if publication is None:
         return {"error": f"monitor {monitor_id} does not route to {publication_id}"}
-    write_rubric = write_rubric or stored_model_rubric_writer(store, monitor_id, now=now, retry_refused=True)
+    write_rubric = write_rubric or stored_model_rubric_writer(store, monitor_id, now=now, retry_refused=True, allow_model=allow_model and not send)
     try:
         rubric = write_rubric(publication)
+    except RubricBeingWritten:
+        return {"state": "working"}
+    except RubricNeedsWriting:
+        if send:
+            return {"error": f"there is no saved rubric for the site's current texts, so nothing was sent: run `papyrus monitors prime-rubric {monitor_id}` first and read the preview"}
+        return {"state": "needs_writing"}
     except RubricNotWritten as error:
         return {"error": f"the rubric could not be written: {error}"}
     except Exception as error:
-        return {"error": f"the rubric could not be written: {type(error).__name__}"}
+        return {"error": f"the rubric could not be written: {short(error)[:240]}"}
     row_key = rubric_row_sort_key(publication_id)
     stored_row = store.get_any(monitor_id, row_key)
     already_primed = bool(stored_row and stored_row.get("output") == publication["output"] and stored_row.get("primedFingerprint") == text_fingerprint(rubric))
@@ -4101,14 +4184,19 @@ def prime_rubric_handler(event, context):
     monitor_id, publication_id = str(event.get("monitorId") or ""), str(event.get("publicationId") or "")
     if not monitor_id or not publication_id:
         return {"error": "monitorId and publicationId are needed"}
-    store = RouterStore(boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]))
-    raw = store.get_any(monitor_id, "CONFIG#router")
-    if raw is None:
-        return {"error": f"there is no router config for monitor {monitor_id}"}
-    config = validate_router_config(raw)
-    send = event.get("send") is True
-    cyclotron = CyclotronClient(config, sign=sigv4_signer(config, assume_invoker(config))) if send and config.get("cyclotron") is not None else None
-    return prepare_rubric_for_publication(store, config, cyclotron, monitor_id=monitor_id, publication_id=publication_id, send=send, now=time.time())
+    try:
+        store = RouterStore(boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]))
+        raw = store.get_any(monitor_id, "CONFIG#router")
+        if raw is None:
+            return {"error": f"there is no router config for monitor {monitor_id}"}
+        config = validate_router_config(raw)
+        send = event.get("send") is True
+        cyclotron = CyclotronClient(config, sign=sigv4_signer(config, assume_invoker(config))) if send and config.get("cyclotron") is not None else None
+        return prepare_rubric_for_publication(store, config, cyclotron, monitor_id=monitor_id, publication_id=publication_id, send=send, now=time.time(),
+                                           allow_model=event.get("write") is True)
+    except Exception as error:
+        LOG.error("prime rubric failed: %s", short(error))
+        return {"error": f"the rubric request failed: {short(error)[:240]}"}
 
 
 def send_item_text_through(cyclotron: CyclotronClient, publication_id: str):
@@ -4341,6 +4429,8 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
     config = validate_router_config(raw)
     if not config["enabled"]:
         return {"monitorId": monitor_id, "runId": run_id, "status": "disabled"}
+    for entry_without_identity in entries_naming_no_site_identity(raw):
+        print(json.dumps({"warning": "routing_entry_names_no_tenant_or_policy_owner", "monitorId": monitor_id, "publicationId": entry_without_identity}))
     if plan_id is not None and (task != "monitor-stories" or publication_id is None):
         return {"monitorId": monitor_id, "runId": run_id, "status": "error", "reason": "planId is only for one publication's monitor-stories task"}
     if task in FAN_OUT_TASKS and publication_id is None and fan_out is not None:

@@ -1,7 +1,7 @@
 Feature: Automatic acceptance runs as its own task, once per publication, with the whole time budget
   Automatic acceptance used to run at the end of every routing run, after the sweep and the feedback pass. Those stages used the
   Lambda's time, and a pass that started with less than the reserve left was skipped: it was skipped in about one run of every four.
-  It is cheap beside routing, so it no longer follows the routing run. Every hour the router starts one invocation per publication
+  It is cheap beside routing, so it no longer follows the routing run. Twice a day the router starts one invocation per publication
   whose automatic acceptance is on; each has its own lock and the Lambda's whole time budget, and a routing run never touches it.
 
   Background:
@@ -11,7 +11,7 @@ Feature: Automatic acceptance runs as its own task, once per publication, with t
     When the router runs a routing pass
     Then no publication had an automatic acceptance pass in that run
 
-  Scenario: The hourly task only starts one run for each publication
+  Scenario: The scheduled task only starts one run for each publication
     When the router runs the auto-accept task without naming a publication
     Then it started one run for each of the three publications
     And it took no lock and wrote no receipt
@@ -36,6 +36,6 @@ Feature: Automatic acceptance runs as its own task, once per publication, with t
     And the routing lock is free
     And the first publication's auto-accept lock is free
 
-  Scenario: The stack schedules the task every hour for the shared monitor and for Distinctive Mark
-    Then the stack has an hourly auto-accept schedule for the hn monitor and one for the web-distinctive monitor
+  Scenario: The stack schedules the task twice a day for every monitor whose decisions come from the Cyclotron
+    Then the stack has a twice-a-day auto-accept schedule for every monitor whose decisions come from the Cyclotron and none for a rule monitor
     And neither schedule retries a failed run

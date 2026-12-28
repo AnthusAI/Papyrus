@@ -33,8 +33,12 @@ class Site:
 
     def __init__(self):
         self.rows, self.writes = {}, 0
+        self.tenant_id = None
         self.s3, self.table = FakeS3(), FakeTable()
         self.policy = AgentPolicyStore(SiteStore(self.s3, "bucket", self.table, now=lambda: "2026-11-17T00:00:00Z"))
+
+    def list_row_owners(self, model, **ignored):
+        return [{"id": row["id"], "tenantId": row.get("tenantId")} for row in self.rows.values()]
 
     def list_tenant_rows(self, model, fields):
         assert model == "Automation"

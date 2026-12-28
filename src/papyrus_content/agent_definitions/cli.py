@@ -289,7 +289,8 @@ def _site_record(site: str, client, rows: list[dict], reader) -> tuple[dict, boo
     backend = site_runtime_record.backend_output(outputs) if env.outputs_belong_to_selection(outputs) else None
     facts = {**_deploy_site(site, os.environ), "appsyncEndpoint": endpoint, site_runtime_record.PROVIDER_KEYS: key_parameters(os.environ)}
     facts["tenantId"] = facts.get("tenantId") or getattr(client, "tenant_id", None)
-    record, warnings = site_runtime_record.record_of_deploy(site, facts, output=backend, publications=schedules.router_publications_of_site(reader, rows, site))
+    record, warnings = site_runtime_record.record_of_deploy(site, facts, output=backend, publications=schedules.router_publications_of_site(reader, rows, site),
+                                                         entries_at_the_endpoint=schedules.router_publications_at_endpoint(reader, rows, facts.get("appsyncEndpoint")))
     return record, backend is not None, warnings
 
 

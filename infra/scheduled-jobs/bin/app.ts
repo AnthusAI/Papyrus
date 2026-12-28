@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as cdk from "aws-cdk-lib";
 import { parseSiteConfig, resolveDeployEnvironment } from "../../amplify-app-shell/lib/site-config";
+import { assertImageTagMeetsContract } from "../lib/image-tag";
 import { KnowledgeRunStack } from "../lib/knowledge-pipeline";
 import { resolveKnowledgeRunConfig } from "../lib/knowledge-run-config";
 import { ProjectionLockStack } from "../lib/projection-lock-stack";
@@ -19,6 +20,8 @@ const config = resolveKnowledgeRunConfig(site, process.env, path.dirname(path.re
 
 // Synth works without an image tag so tests and `cdk diff` of everything but the image run; deploy with a real one.
 const imageTag = (app.node.tryGetContext("imageTag") as string | undefined)?.trim() || "placeholder";
+const imageContract = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../knowledge-run/image-contract.json"), "utf8"));
+assertImageTagMeetsContract(imageTag, imageContract.minimumPapyrusVersion);
 
 new ProjectionLockStack(app, "ProjectionLock", { env, description: "Shared Papyrus projection lease table (one per account)" });
 new KnowledgeRunStack(app, `KnowledgeRun-${config.publication}`, config, {

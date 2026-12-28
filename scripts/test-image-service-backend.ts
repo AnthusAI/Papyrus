@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { schema } from "../amplify/data/schema";
 import { IMAGE_SERVICE_TIMEOUT_SECONDS } from "../amplify/functions/image-service/resource";
-import { IMAGE_SERVICE_BUCKET_ACTIONS, IMAGE_SERVICE_BUCKET_PREFIX, IMAGE_SERVICE_FUNCTION_FIELDS, IMAGE_SERVICE_LIST_ACTIONS, IMAGE_SERVICE_MEDIA_ACTIONS, IMAGE_SERVICE_MEDIA_PREFIX } from "../amplify/functions/image-service/wire";
+import { IMAGE_SERVICE_BUCKET_ACTIONS, IMAGE_SERVICE_BUCKET_PREFIX, IMAGE_SERVICE_FUNCTION_FIELDS, IMAGE_SERVICE_LIST_ACTIONS, IMAGE_SERVICE_MEDIA_ACTIONS, IMAGE_SERVICE_MEDIA_PREFIX, imageServiceSpendGrants, imageServiceBudgetPolicyObjectPattern } from "../amplify/functions/image-service/wire";
 import { imageFunctionStorage } from "./picture-storage-grants";
 
 const text = schema.transform().schema;
@@ -61,7 +61,7 @@ assert.doesNotMatch(readFileSync(join(process.cwd(), "amplify/storage/resource.t
 // The function writes Item versions, the attachment rows of guideline documents, and Deliveries with their words and the relation of a correction: no other model is created or updated.
 // It also gives a failed picture upload back to the upload function (abort), which deletes that file.
 const mutations = IMAGE_SERVICE_FUNCTION_FIELDS.filter((field) => field.startsWith("Mutation/"));
-assert.deepEqual(mutations.sort(), ["Mutation/fields/abortModelAttachmentUpload", "Mutation/fields/completeModelAttachmentUpload", "Mutation/fields/createDelivery", "Mutation/fields/createItem", "Mutation/fields/createModelAttachment", "Mutation/fields/createModelAttachmentDownload", "Mutation/fields/createModelAttachmentUpload", "Mutation/fields/createSemanticRelation", "Mutation/fields/issueStorySave", "Mutation/fields/updateDelivery", "Mutation/fields/updateItem", "Mutation/fields/updateSemanticRelation"]);
+assert.deepEqual(mutations.sort(), ["Mutation/fields/abortModelAttachmentUpload", "Mutation/fields/completeModelAttachmentUpload", "Mutation/fields/createDelivery", "Mutation/fields/createItem", "Mutation/fields/createModelAttachment", "Mutation/fields/createModelAttachmentDownload", "Mutation/fields/createModelAttachmentUpload", "Mutation/fields/createSemanticRelation", "Mutation/fields/issueStorySave", "Mutation/fields/updateDelivery", "Mutation/fields/updateItem", "Mutation/fields/updateReviewRequest", "Mutation/fields/updateSemanticRelation"]);
 
 // Its role reaches only the payloads of Item versions in the bucket, to read and write, never delete (it lists the bucket only so a free key answers 404, PPY-3ff949).
 assert.equal(IMAGE_SERVICE_BUCKET_PREFIX, "newsroom/payloads/item/");
@@ -118,3 +118,21 @@ assert.match(wire, /for \(const kind of siteDocumentGrants\.imageServiceReadOnly
 assert.ok(!/site\/\$\{kind\}[^\n]*s3:(Put|Delete)/.test(wire), "the function never writes a site document: the agent-policy function is their only writer");
 
 console.log("image service backend: ok");
+
+// A facts check on saved words is counted against the site's AI budget: this site's own rows only, a halt can be read and never lifted, and nothing is deleted.
+const spendGrants = imageServiceSpendGrants("tenant-1");
+assert.deepEqual(spendGrants, [
+  { actions: ["dynamodb:GetItem"], leadingKeys: ["SPEND#HALT#tenant-1", "SPEND#HALT#ALL"] },
+  { actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"], leadingKeys: ["SPEND#tenant-1#ai*", "SPEND#tenant-1#reservations"] },
+]);
+assert.ok(spendGrants.every((grant) => !grant.actions.includes("dynamodb:DeleteItem")), "no spend row is deleted");
+assert.ok(spendGrants.every((grant) => grant.leadingKeys.every((key) => key.startsWith("SPEND#"))), "only spend rows");
+assert.ok(!spendGrants.flatMap((grant) => grant.leadingKeys).some((key) => key.includes("tenant-2")), "no other site's rows");
+
+// A site with no tenant is counted under its ledger name, publication:<owner> (policy_location.ledger_site_for): the same rights keyed by that name, and the agent policy of the bare owner is the only site document its function reads for the budget.
+assert.match(wire, /imageServiceSpendGrants\(`publication:\$\{followUps\.brandId\}`\)/, "an untenanted site's spend rows are keyed by its ledger name");
+assert.deepEqual(imageServiceSpendGrants("publication:anth-us"), [
+  { actions: ["dynamodb:GetItem"], leadingKeys: ["SPEND#HALT#publication:anth-us", "SPEND#HALT#ALL"] },
+  { actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"], leadingKeys: ["SPEND#publication:anth-us#ai*", "SPEND#publication:anth-us#reservations"] },
+]);
+assert.equal(imageServiceBudgetPolicyObjectPattern("anth-us"), "tenants/anth-us/site/agents/*");

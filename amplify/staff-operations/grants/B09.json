@@ -1,0 +1,26 @@
+{
+  "item": "B09",
+  "grants": [
+    {
+      "line": 27,
+      "door": "admin",
+      "action": "s3:GetObject",
+      "resources": ["corpus-files-read"],
+      "operations": ["corpora.compare", "corpora.catalog", "corpora.download", "corpora.upload_links", "corpora.put_inline"]
+    },
+    {
+      "line": 27,
+      "door": "admin",
+      "action": "s3:PutObject",
+      "resources": ["corpus-files-write"],
+      "operations": ["corpora.upload_links", "corpora.put_inline"]
+    },
+    {
+      "line": 28,
+      "door": "admin",
+      "action": "s3:ListBucket",
+      "resources": ["corpus-listing"],
+      "operations": ["corpora.list", "corpora.compare", "corpora.catalog", "corpora.download", "corpora.upload_links", "corpora.put_inline"]
+    }
+  ]
+}

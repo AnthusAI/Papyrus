@@ -2,18 +2,14 @@ from __future__ import annotations
 
 import copy
 import json
-from datetime import datetime, timezone
-from decimal import Decimal
 from types import SimpleNamespace
 
 import boto3
 import pytest
 
-from papyrus_content import spend_ledger
 from papyrus_content.door_ops import b01
 from papyrus_content.door_ops.door import STAFF_DOOR, run_door
 from papyrus_content.door_ops.door_fakes import RUNNER_IDENTITY, SITE, AccountWithAMonitoringTable, DoorWorld, MonitorRows, door_event, person, set_shared_stack
-from papyrus_content.spend_ledger_test import FakeLedgerTable
 from papyrus_content.tenant_context import build_event_tenant_context
 
 EDITOR_PERSON = person("edie", "editor")
@@ -21,7 +17,6 @@ ADMIN_PERSON = person("ada", "admin")
 NOBODY = person("nora")
 SKIP = {"monitorId": "ttab", "procedureKey": "ruling-analysis", "sourceId": "1-A", "reason": "Done by hand"}
 READING = {"publicationId": SITE}
-START = {"publicationId": SITE, "agent": "finish", "storyId": "story-1"}
 CHANGED_BY_A_SKIP = {"status", "reason", "skippedBy", "skippedAt", "skippedProvenance"}
 
 
@@ -84,7 +79,7 @@ def test_a_row_that_does_not_wait_is_refused_with_the_reason(rows, status, words
 
 
 @pytest.mark.parametrize("operation, fields", [("trigger.skip", SKIP), ("catch_up.listeners", READING), ("catch_up.quiet_window", {**READING, "agent": "finish", "subject": "story-1"}),
-                                               ("catch_up.start", START)])
+                                               ("job.start", {"kind": "catch-up"})])
 @pytest.mark.parametrize("identity", [NOBODY, RUNNER_IDENTITY])
 def test_an_account_with_no_group_and_an_aws_role_are_refused(rows, operation, fields, identity):
     answer = ask(operation, fields, identity)
@@ -166,55 +161,6 @@ def test_a_pending_quiet_window_is_read_from_the_sites_own_group_by_a_follow_up_
     monkeypatch.setattr(b01, "site_schedules", schedules)
     assert ask("catch_up.quiet_window", {**READING, "agent": "finish", "subject": "story-1"})["result"] == {"dueAt": "2026-12-25T15:36:00Z"}
     assert group == f"papyrus-{SITE}-agent-schedules" and asked[0][0] == SITE and asked[0][1].startswith("follow-up-")
-
-
-def test_starting_is_refused_in_plain_words_until_the_door_may_start_agents(rows):
-    answer = ask("catch_up.start", START)
-    assert answer["error"] == "not_available" and answer["message"].startswith("Sending is not available on your sign-in yet") and "--auth iam" in answer["message"]
-
-
-class Starter:
-    def __init__(self, *, paid=True, spent="0", budget="5", per_run=None, wakes=1, readable=True):
-        self.sent, self.table = [], FakeLedgerTable()
-        if Decimal(spent):
-            spend_ledger.record_run(self.table, tenant_id="alpha", responsibility=None, run_id="run-1", period="month", cost_usd=spent, calls=1, unpriced_calls=0,
-                                    moment=datetime.now(timezone.utc))
-        agents = {"finish": {"budgetUsdPerRun": per_run}} if per_run is not None else {}
-        document = {"site": {"budget": {"amountUsd": budget, "period": "month"}}, "agents": agents}
-        decision = SimpleNamespace(paid=paid, responsibility="finish", state=SimpleNamespace(document=document))
-
-        def decide(_wake):
-            if not readable:
-                raise RuntimeError("throttled")
-            return decision
-
-        self.starter = b01.CatchUpStarter(lambda agent, story: [{"wakeKey": f"{agent}|{story}|{number}", "tenantId": "alpha"} for number in range(wakes)], decide, self.table, self.sent.append)
-
-
-@pytest.mark.parametrize("starter, code, words", [
-    (Starter(spent="5"), "budget_reached", "$5.00 spent of $5.00"),
-    (Starter(spent="4.50", per_run=1), "budget_reached", "would be exceeded"),
-    (Starter(spent="3.50", per_run=1, wakes=2), "budget_reached", "expected to cost $2.00"),
-    (Starter(readable=False), "spend_unreadable", "could not be read"),
-])
-def test_a_paid_start_the_budget_does_not_cover_is_refused_and_no_wake_is_sent(rows, monkeypatch, starter, code, words):
-    monkeypatch.setattr(b01, "connected_starter", lambda call: starter.starter)
-    answer = ask("catch_up.start", START)
-    assert answer["error"] == code and words in answer["message"] and answer["message"] and starter.sent == []
-
-
-@pytest.mark.parametrize("starter", [Starter(spent="3", per_run=1), Starter(spent="5", paid=False)])
-def test_a_start_within_the_budget_and_free_work_are_sent(rows, monkeypatch, starter):
-    monkeypatch.setattr(b01, "connected_starter", lambda call: starter.starter)
-    assert ask("catch_up.start", START)["result"] == {"started": ["finish|story-1|0"]} and len(starter.sent) == 1
-
-
-def test_what_earlier_runs_cost_is_expected_when_the_owner_gave_no_figure(rows):
-    table = FakeLedgerTable()
-    spend_ledger.record_run(table, tenant_id="alpha", responsibility="finish", run_id="run-1", period="month", cost_usd="0.40", calls=1, unpriced_calls=0,
-                            moment=datetime.now(timezone.utc), add_to_history=True)
-    decision = SimpleNamespace(responsibility="finish", state=SimpleNamespace(document={}))
-    assert abs(b01.expected_cost_of_one_run(table, "alpha", decision) - Decimal("0.40")) < Decimal("0.0001")
 
 
 def test_the_audit_record_holds_who_asked_and_no_value_of_the_input(rows):

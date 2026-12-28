@@ -102,6 +102,29 @@ def requeue(client, record: dict[str, Any], *, run_key: str | None, reason: str,
     return True
 
 
+def taken_over(read_at_start: dict[str, Any] | None, latest: dict[str, Any] | None) -> bool:
+    """Whether someone else wrote the request while a run worked on it: the row is not as the run read it (its state, the time it was touched, the text it was written for).
+    Only a run writes its own request, so a change means a person or an import settled the translation meanwhile, and what the run made is not to replace it."""
+    if read_at_start is None or latest is None:
+        return False
+    return any(latest.get(name) != read_at_start.get(name) for name in ("state", "updatedAt", "runKey", "sourceContentHash"))
+
+
+#: The longest a run may take, ``automations.MAX_TIMEOUT_SECONDS`` (840), and the 120 s grace. Written out here because the dispatcher's small bundle must not import ``automations``.
+SECONDS_A_RUN_MAY_TAKE_WITH_GRACE = 840 + 120
+
+
+def never_reported(record: dict[str, Any] | None, now: float) -> bool:
+    """A request left ``started`` by a run that never reported back: it has not been touched for longer than the longest a run may take (the automation's own deadline, as
+    ``automation_gate`` counts a run in flight) plus the grace. A run that is working puts its request back or ends it within that time, so nothing is working on this one."""
+    from ..automation_gate import _epoch
+
+    if record is None or record.get("state") != "started":
+        return False
+    started = _epoch(record.get("updatedAt") or record.get("requestedAt"))
+    return started is not None and now - started > SECONDS_A_RUN_MAY_TAKE_WITH_GRACE
+
+
 def wanted(client) -> list[dict[str, Any]]:
     """The requests whose run has not started, oldest first, read from the state index (never the whole table)."""
     return sorted(client.list_by_index("localizationRequestsByState", "wanted"), key=lambda row: str(row.get("requestedAt") or ""))

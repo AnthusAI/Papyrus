@@ -584,6 +584,14 @@ def resolve(assessment: dict[str, Any], stored: list[dict[str, Any]], facts: dic
                     row["hint"] = "the records show this is done; the next write to the Story records it on the checklist"
                 elif row["evidence"] == NOT_DONE and row["state"] == STALE:
                     row["hint"] = "the records do not show it for the current version either"
+        if row["key"] == "fact_check" and row["state"] == DONE and item is not None and facts["stage"] != "published":
+            from .story_citation_check import DONE as CHECKED, citation_check_evidence
+
+            found, reason = citation_check_evidence(facts["metadata"], facts["body"])
+            if found != CHECKED:   # the publish gate's own test: a check recorded for other text does not stand, tweak versions or not
+                row["state"] = STALE
+                row["freshness"] = f"STALE: {reason}"
+                row["hint"] = reason
         if row["key"] == "copy_edit" and row.get("detail") and row["state"] in (NOT_DONE, STALE):
             row["hint"] = row["detail"]
         if row["key"] == "related_content":
@@ -724,18 +732,6 @@ def print_reminder(client, lineage: str, read_check_run=None) -> dict[str, Any] 
     assessment = reminder_assessment(client, lineage, read_check_run, sync_checklist=True, skip_early_cover=True)
     print_next_lines(assessment)
     return assessment
-
-
-def next_payload(assessment: dict[str, Any] | None) -> dict[str, Any] | None:
-    if assessment is None:
-        return None
-    return {"next": assessment["next"], "skipped": assessment["skipped"]}
-
-
-def warn_skipped(assessment: dict[str, Any]) -> None:
-    """One stderr line naming each skipped step, for a move to a later stage."""
-    for row in assessment["skipped"]:
-        print(f"warning: step '{row['key']}' ({row['title']}) was skipped; the Story moved anyway.", file=sys.stderr)
 
 
 def print_next_lines(assessment: dict[str, Any] | None) -> None:

@@ -33,7 +33,7 @@ Feature: Each site's automatic acceptance shows its bar, the votes behind it and
     Then an editor of "anth-us"'s site is served a status with 2 accepted in all and 1 in the last run
     And the status counts from the time of the first run
 
-  Scenario: A site with no votes says there is no wait to learn and what the first step is
+  Scenario: A site with no votes says it has no wait to learn and says what the first step is
     Given the sliding scale first ran on "anth-us" 10 days ago
     When the router runs its automatic acceptance
     Then an editor of "anth-us"'s site is served an active status with 0 votes, a bar of 98%, 0 accepted and 0 older pending

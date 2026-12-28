@@ -6,11 +6,11 @@ from datetime import date
 
 import pytest
 
-from papyrus_content.projection.engine import project_all, project_stale_listings
+from papyrus_content.projection.engine import project, project_all, project_stale_listings
 from papyrus_content.projection.story_stars import MemoryStarStore
 from papyrus_content.projection.story_stars_task import run_story_stars_task
 from procedures.newsroom.tests.standard_frontend_content_support import cards, cms_site, featured, item, settings
-from procedures.newsroom.tests.standard_frontend_support import written_keys
+from procedures.newsroom.tests.standard_frontend_support import edit_item, written_keys
 
 BAND = '::band{size="bare"}\n'
 PAGES = [
@@ -244,6 +244,40 @@ def test_a_story_published_after_it_was_rated_is_ranked_without_a_rating_event(s
     reproject(site)
     assert store.stars == {**store.stars}, "a second projection finds every Story known"
     assert store.writes == 1 and store.reads == reads + 1
+
+
+def test_publishing_an_update_corrects_a_rating_whose_task_was_lost(site):
+    rate(site, "three", 4)
+    rate(site, "four", 4)
+    reproject(site)
+    assert listing(site)[:2] == ["four", "three"]
+    rate(site, "three", 5)
+    reproject(site)
+    assert listing(site)[:2] == ["four", "three"], "the lost task left the stored rating at four"
+    report = edit_item(site, "item-posts-three", body="A corrected sentence.\n")
+    assert report.ok, report.errors
+    assert site.context.source.star_store.stars["item-posts-three"] == 5
+    assert listing(site)[:2] == ["three", "four"]
+
+
+def test_a_corrected_rating_replaces_the_listings_already_planned_for_the_same_site_index(site):
+    rate(site, "three", 4)
+    rate(site, "four", 4)
+    reproject(site)
+    rate(site, "three", 5)
+    source, projector = site.context.source, site.projector
+    listed = source.site_index()
+    planned = projector.listing_inputs(listed)["latest/index.html"]
+    corrected = source.with_current_stars(listed, "item-posts-three")
+    assert projector.listing_inputs(corrected)["latest/index.html"] != planned
+
+
+def test_publishing_an_update_with_an_unchanged_rating_writes_nothing_to_the_store(site):
+    rate(site, "three", 5)
+    reproject(site)
+    writes = site.context.source.star_store.writes
+    assert project(site.context, "item-posts-three").ok
+    assert site.context.source.star_store.writes == writes
 
 
 def test_the_markdown_twin_lists_stories_in_the_page_order_and_carries_no_star(site):

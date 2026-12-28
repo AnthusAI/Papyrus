@@ -164,26 +164,27 @@ def resolve_guidelines(store: GuidelineStore, kind: str, section: str | None = N
         raise GuidelineError("resolver_not_available", f"{kind} guidelines are resolved by their own resolver, not this one.")
     answer: dict[str, Any] = {"kind": kind, "section": section, **({"language": language} if language else {}), **({"channel": channel} if channel else {}),
                               "found": False, "document": {}, "fieldSources": {}, "layers": [], "warnings": []}
-    base = store.read(kind)
+    from papyrus_content.concurrent_reads import read_side_by_side
+
+    tags = language_overlay_tags(language) if language else ()
+    reads = [(None, {"layer": PUBLICATION}, lambda: store.read(kind))]
+    if section:
+        reads.append((SECTION, {"layer": SECTION}, lambda: store.read(kind, section)))
+    reads += [(LANGUAGE, {"layer": LANGUAGE, "language": tag}, lambda tag=tag: store.read(kind, None, language=tag)) for tag in tags]
+    if section:
+        reads += [(SECTION_LANGUAGE, {"layer": SECTION_LANGUAGE, "language": tag}, lambda tag=tag: store.read(kind, section, language=tag)) for tag in tags]
+    found_layers = read_side_by_side([read for _, _, read in reads])
+    base = found_layers[0]
     layers = [_layer(PUBLICATION, base)] if base else []
     overlays: list[tuple[dict | None, dict]] = []
     rule_layers: list[tuple[list[dict], dict]] = [(base.get("rules") or [], {"layer": PUBLICATION, "version": base["reference"]["versionNumber"]})] if base else []
 
-    def take(scope: str, found: dict | None, entry: dict) -> None:
+    for (scope, entry, _), found in zip(reads[1:], found_layers[1:]):
         if found is None:
-            return
+            continue
         layers.append(_layer(scope, found, entry.get("language")))
         overlays.append((found["document"], {**entry, "version": found["reference"]["versionNumber"]}))
         rule_layers.append((found.get("rules") or [], {**entry, "version": found["reference"]["versionNumber"]}))
-
-    if section:
-        take(SECTION, store.read(kind, section), {"layer": SECTION})
-    tags = language_overlay_tags(language) if language else ()
-    for tag in tags:
-        take(LANGUAGE, store.read(kind, None, language=tag), {"layer": LANGUAGE, "language": tag})
-    if section:
-        for tag in tags:
-            take(SECTION_LANGUAGE, store.read(kind, section, language=tag), {"layer": SECTION_LANGUAGE, "language": tag})
     if base is None and not overlays:
         answer["warnings"].append({"code": f"{kind}_guidelines_missing", "message": f"This publication has no {kind} guidelines yet. Nothing was applied."})
         return answer

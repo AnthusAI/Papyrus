@@ -430,7 +430,9 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
             failure.hints = _refusal_hints(error, verb, parsed.arguments, principal)
         raise failure from None
     except ValueError as error:
-        if site_is_unsettled(staff) and "papyrus login" in str(error):
+        from .cli_user_auth import AuthError
+
+        if (site_is_unsettled(staff) or isinstance(error, AuthError)) and "papyrus login" in str(error):
             raise _not_signed_in(error, verb) from None
         raise
     except GraphQLRequestError as error:

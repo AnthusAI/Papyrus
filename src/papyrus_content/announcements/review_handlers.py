@@ -143,7 +143,7 @@ def record_manual(client: Any, arguments: dict, caller: Caller, policy: AgentPol
 
 
 def correct(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, judge: Any = None, story: Any = None, environ: Mapping[str, str] | None = None,
-            removers: Callable[[Mapping[str, Any]], Any] | None = None) -> Outcome:
+            removers: Callable[[Mapping[str, Any]], Any] | None = None, budget: Any = None) -> Outcome:
     """Correct a Delivery that went: the words are checked as a new Delivery's are, then the next generation is written (``Deliveries.supersede``). Writes nothing when the
     words fail or the Delivery may not be corrected, and says why in plain words. Sends nothing: the new Delivery goes through the worker under its own review.
 
@@ -176,9 +176,17 @@ def correct(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
 
         return fact_check.llm_judge(openai_llm(model=DEFAULT_LLM_MODEL), model=DEFAULT_LLM_MODEL)
 
+    from .recheck_budget import BudgetStopped, CountedJudge, budget_from_environment, run_id_of
+
+    counted = budget or (None if judge is not None else budget_from_environment(client, environment))   # a judge given by the caller is a stand-in that makes no paid call
+    counting_judge = made_judge if counted is None else CountedJudge(counted, run_id_of(str(old["id"]), int(old["version"]), counted.clock()), made_judge)
     try:
         facts = story or (lambda: corrections.story_of(client, old["announcementId"], addresses=story_address.from_environment(environment)))
-        checks = corrections.check_words(old, arguments["text"], story=facts, site_origin=origin, judge=made_judge)
+        try:
+            checks = corrections.check_words(old, arguments["text"], story=facts, site_origin=origin, judge=counting_judge)
+        finally:
+            if counted is not None:
+                counting_judge.settle()
         by = caller.subject or "papyrus-cli"
         words = corrections.words(old, arguments["text"], story=facts, site_origin=origin)
         written = corrections.correct(deliveries, old, words, checks, by=by, drafted_by=by if caller.kind == "person" else "machine")
@@ -186,10 +194,67 @@ def correct(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
             Withdrawals(deliveries, Announcements(client, deliveries), removers).delete_superseded(old, by=by)
     except corrections.ChecksFailed as failed:
         raise ImageOperationError("checks_failed", str(failed), details={"checks": failed.checks}) from failed
-    except RecordError as refused:
+    except (RecordError, BudgetStopped) as refused:
         raise ImageOperationError("constraint_conflict", str(refused)) from refused
     return Outcome({"id": written["id"], "generation": int(written["generation"]), "supersedes": written["supersedes"], "state": written["state"], "approval": written["approval"],
                     "checks": [{"name": check["name"], "passed": check["passed"]} for check in checks]}, _publication(client))
+
+def rechecker_for(client: Any, deliveries: Any, *, environ: Mapping[str, str] | None = None, judge: Any = None, story: Any = None, budget: Any = None) -> Callable[..., Any]:
+    """What runs the facts check on the newest words of one X Delivery (``recheck.recheck``), where the function's own model key and ``SITE_ORIGIN`` are. The Story, the origin and the judge are made only when
+    a check needs them, so a Delivery on another channel never asks for a model key."""
+    from . import corrections, recheck, recheck_budget
+
+    environment = os.environ if environ is None else environ
+
+    def origin() -> str:
+        value = (environment.get("SITE_ORIGIN") or "").strip()
+        if not value:
+            raise ImageOperationError("service_unavailable", "Set SITE_ORIGIN to the site's public address (for example https://news.example) so the post's link can be checked.")
+        return value
+
+    def made_judge() -> Any:
+        if judge is not None:
+            return judge
+        from papyrus_content import fact_check
+        from papyrus_content.model_defaults import DEFAULT_LLM_MODEL
+        from papyrus_content.multi_search_research import openai_llm
+
+        return fact_check.llm_judge(openai_llm(model=DEFAULT_LLM_MODEL), model=DEFAULT_LLM_MODEL)
+
+    def run(row: Mapping[str, Any], text: str, *, by: str, now: str | None = None) -> Any:
+        facts = story or (lambda: corrections.story_of(client, row["announcementId"], addresses=story_address.from_environment(environment)))
+        counted = budget or recheck_budget.budget_from_environment(client, environment)
+        return recheck.recheck(deliveries, row, text, story=facts, site_origin=origin, judge=made_judge, budget=counted, by=by, now=now)
+
+    return run
+
+
+def recheck_delivery(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None, files: Any = None, judge: Any = None, story: Any = None,
+                     environ: Mapping[str, str] | None = None, timers: Any = None, budget: Any = None) -> Outcome:
+    """Run the facts check on the newest words of an X Delivery. A pass takes a Delivery that a failed check blocked back to ready under the review it has; a failure says which sentence of this
+    version the Story does not support. It makes the one model call a draft's check makes, and sends nothing."""
+    from . import corrections
+    from .delivery_versions import Versions
+    from .deliveries import Deliveries
+    from .recheck_budget import BudgetStopped
+    from .records import RecordError
+
+    deliveries = Deliveries(client, files, timers)
+    row = deliveries.get(arguments["delivery"])
+    if row is None:
+        raise ImageOperationError("not_found", f"No Delivery {arguments['delivery']!r} on this site.")
+    try:
+        text = Versions(deliveries).text(row)
+        if not text:
+            raise ImageOperationError("constraint_conflict", f"{row['id']} has no words to check.")
+        done = rechecker_for(client, deliveries, environ=environ, judge=judge, story=story, budget=budget)(row, text, by=caller.subject or "papyrus-cli")
+    except (corrections.CannotCheck, BudgetStopped) as refused:
+        raise ImageOperationError("constraint_conflict", str(refused)) from refused
+    except RecordError as refused:
+        raise ImageOperationError("constraint_conflict", str(refused)) from refused
+    return Outcome({"id": done.row["id"], "version": done.version, "state": done.row["state"], "passed": not done.problems, "unblocked": done.unblocked, "problems": done.problems,
+                    "checks": [{"name": check["name"], "passed": check["passed"]} for check in done.checks if check["name"] in ("length", "markup", "rules", "facts", "repeats")]}, _publication(client))
+
 
 def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, removers: Callable[[Mapping[str, Any]], Any] | None = None,
              environ: Mapping[str, str] | None = None, timers: Any = None) -> Outcome:
@@ -205,6 +270,8 @@ def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySt
     if row is None:
         raise ImageOperationError("not_found", f"No Delivery {arguments['delivery']!r} on this site.")
     by = caller.subject or "papyrus-cli"
+    if removers is None and row.get("state") == "sent" and row.get("channel") == "x":
+        return _withdraw_by_the_runner(client, deliveries, row, by, environ)
     try:
         written = Withdrawals(deliveries, announcements, removers or (lambda row: None)).withdraw(row["id"], by=by)
     except ChannelUnavailable as unavailable:
@@ -213,6 +280,31 @@ def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySt
         raise ImageOperationError("constraint_conflict", str(refused)) from refused
     state = (announcements.get(row["announcementId"]) or {}).get("state")
     return Outcome({"id": written["id"], "state": written["state"], "withdrawnBy": by, "cost": written.get("cost"), "announcementState": state}, _publication(client))
+
+
+def _withdraw_by_the_runner(client: Any, deliveries: Any, row: Mapping[str, Any], by: str, environ: Mapping[str, str] | None) -> Outcome:
+    """A post that went on X is deleted by the site's runner, which holds the X channel; this lane records the request and says where it stands. Asked again, it reads the answer."""
+    from . import withdraw_wake
+    from .decisions import Announcements
+    from .withdrawals import sent_event
+
+    if sent_event(row) is None:
+        raise ImageOperationError("constraint_conflict", f"{row['id']} was posted by a person by hand, so it is deleted by hand where it was posted; it stays sent.")
+    environment = os.environ if environ is None else environ
+    problem = withdraw_wake.wiring_problem(environment)
+    if problem:
+        raise ImageOperationError("service_unavailable", f"{row['id']} is a post on x; deleting it needs the site's runner, which holds the X channel, and {problem}.")
+    earlier_failure = withdraw_wake.reason_of_last_failure(row) if withdraw_wake.status_of(row) == withdraw_wake.FAILED else ""
+    requested = withdraw_wake.request_withdrawal(deliveries, row, by=by, environ=environment)
+    if withdraw_wake.status_of(requested) == withdraw_wake.FAILED:
+        raise ImageOperationError("service_unavailable", withdraw_wake.reason_of_last_failure(requested))
+    waiting = withdraw_wake.status_of(row) == withdraw_wake.PENDING
+    note = ("The request is still waiting for the site's runner; ask again to read how it ended." if waiting else
+            "The site's runner deletes the post and records who asked. Ask again to read how it ended; a refusal by X is written on the Delivery and flagged for a person.")
+    if earlier_failure:
+        note = f"The last request failed ({earlier_failure}); this one was sent again. " + note
+    state = (Announcements(client, deliveries).get(row["announcementId"]) or {}).get("state")
+    return Outcome({"id": row["id"], "state": "withdrawal_requested", "withdrawnBy": by, "cost": None, "announcementState": state, "note": note}, _publication(client))
 
 
 def release(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, timers: Any = None) -> Outcome:
@@ -272,7 +364,7 @@ def lists_assemble(client: Any, arguments: dict, caller: Caller, policy: AgentPo
 
 
 REVIEW_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_release": release, "announcements_review_show": review_show, "announcements_review_set": review_set, "announcements_delivery_review_set": delivery_review_set,
-                                                 "announcements_record_manual": record_manual, "announcements_correct": correct, "announcements_withdraw": withdraw,
+                                                 "announcements_record_manual": record_manual, "announcements_correct": correct, "announcements_recheck": recheck_delivery, "announcements_withdraw": withdraw,
                                                  "announcements_lists_assemble": lists_assemble}
 
 
@@ -304,6 +396,7 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
         return handler
 
     extras = {record_manual: {"files": files}, correct: {"files": files, "judge": judge, "story": story, "environ": environ, "removers": removers},
+              recheck_delivery: {"files": files, "judge": judge, "story": story, "environ": environ},
               withdraw: {"files": files, "removers": removers, "environ": environ}, lists_assemble: {"files": files, "environ": environ}}
     return {name: wrap(partial(function, **extras[function]) if function in extras else function, name) for name, function in REVIEW_HANDLERS.items()}
 
@@ -311,7 +404,7 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
 #: What the announcements write door (``announcementsWrite``) serves: a person's decision about one Delivery, and the edits of its words (PPY-e7a232). The person's own credential may not write Delivery records,
 #: so the door checks who is asking and the image service function writes with its own role.
 DOOR_WRITE_OPERATIONS = ("announcements_delivery_review_set", "announcements_release", "announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_unlock", "announcements_thread_start", "announcements_thread_save", "announcements_schedule",
-                         "announcements_withdraw", "announcements_retry", "announcements_record_manual", "announcements_correct", "announcements_lists_assemble",
+                         "announcements_withdraw", "announcements_retry", "announcements_recheck", "announcements_record_manual", "announcements_correct", "announcements_lists_assemble",
                          "announcements_resume_deliveries", "announcements_issue_remove", "announcements_issue_restore", "announcements_issue_rewrite", "announcements_issue_approve")
 WRITE_DOOR = "announcementsWrite"
 PERSON_SESSION = "person-session"   # ``door`` value: the caller's client holds a person's own token, whatever lane the host runs in
@@ -362,20 +455,22 @@ def resume_deliveries(client: Any, arguments: dict, caller: Caller, policy: Any 
 
 def door_write_handlers(client: Any, files: Any = None, timers: Any = None, environ: Mapping[str, str] | None = None, settings: Callable[[Any], dict] | None = None,
                         account: Callable[[Any], str | None] | None = None, issue_persist: Callable[..., None] | None = None,
-                        lists: Callable[[Any], tuple[str, Any]] | None = None) -> dict[str, Handler]:
+                        lists: Callable[[Any], tuple[str, Any]] | None = None, check_budget: Any = None) -> dict[str, Handler]:
     """The door's handlers over the service function's own client. None of them reads the agent policy, so no policy store is opened; a Delivery's words are its own
     attachments (``deliveries.AttachmentFiles``), uploaded through presigned slots. ``timers`` are the site's follow-up timers for its Deliveries
     (``delivery_timers.DeliveryTimers``): a review change, a release, an edit or an unlock that moves a Delivery's due time moves its timer, so it is sent at its time."""
+    from .deliveries import Deliveries
     from .edit_handlers import DOOR_EDIT_OPERATIONS, EDIT_HANDLERS
 
     handlers: dict[str, Handler] = {name: (lambda function: lambda arguments, caller: function(client, arguments, caller, None, timers=timers))(REVIEW_HANDLERS[name])
                                     for name in ("announcements_delivery_review_set", "announcements_release")}
     # A person stops a Delivery that has not gone (Today's "going out unless you stop it"). The door holds no X channel, so a post that went is refused in words, never half done.
-    handlers["announcements_withdraw"] = lambda arguments, caller: withdraw(client, arguments, caller, None, files, timers=timers)
+    handlers["announcements_withdraw"] = lambda arguments, caller: withdraw(client, arguments, caller, None, files, timers=timers, environ=environ)
     handlers["announcements_record_manual"] = lambda arguments, caller: record_manual(client, arguments, caller, None, files)
     # A correction's words are checked here, where the function's own model key and ``SITE_ORIGIN`` are (``environ``); the old post is not deleted (the door holds no X channel): the deliver side does it before it sends the new one.
-    handlers["announcements_correct"] = lambda arguments, caller: correct(client, arguments, caller, None, files, environ=environ)
+    handlers["announcements_correct"] = lambda arguments, caller: correct(client, arguments, caller, None, files, environ=environ, budget=check_budget)
     handlers["announcements_retry"] = lambda arguments, caller: retry_delivery(client, arguments, caller, None, files, timers)
+    handlers["announcements_recheck"] = lambda arguments, caller: recheck_delivery(client, arguments, caller, None, files, environ=environ, timers=timers, budget=check_budget)
     handlers["announcements_resume_deliveries"] = lambda arguments, caller: resume_deliveries(client, arguments, caller, None, files, timers)
     # The assembler's run for one list, on demand: it reads the Stories and writes the draft issue with this function's own role, on this function's SITE_ORIGIN and SITE_URLS_JSON.
     handlers["announcements_lists_assemble"] = lambda arguments, caller: lists_assemble(client, arguments, caller, None, files, timers, environ, lists, settings)
@@ -389,6 +484,8 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
         function = partial(EDIT_HANDLERS[name], settings=settings) if name == "announcements_schedule" else EDIT_HANDLERS[name]   # the post spacing a schedule reads is the site's settings
         if name == "announcements_thread_start":
             function = partial(EDIT_HANDLERS[name], environ=environ, account=account)   # the Story's link is made on this function's own SITE_ORIGIN and SITE_URLS_JSON
+        elif name == "announcements_draft":
+            function = partial(EDIT_HANDLERS[name], rechecker=rechecker_for(client, Deliveries(client, files, timers), environ=environ, budget=check_budget))   # the facts check runs on the words a person or an agent saves
         elif name == "announcements_thread_save":
             function = partial(EDIT_HANDLERS[name], environ=environ)   # the link a saved thread must carry is the Story's address on the same origin
         handlers[name] = (lambda function: lambda arguments, caller: function(client, arguments, caller, None, files, timers=timers))(function)

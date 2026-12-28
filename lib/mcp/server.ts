@@ -25,11 +25,23 @@ export function isStorageOrigin(value: unknown): value is string {
     return url.protocol === "https:" && url.origin === value && /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\.s3\.[a-z0-9-]+\.amazonaws\.com(\.cn)?$/.test(url.hostname);
   } catch { return false; }
 }
+/** A failure of the tools function itself, worded for the caller: the transport shows its message and logs it, where any other error stays a bare internal error. */
+export class ToolsServiceFailure extends Error { name = "ToolsServiceFailure"; }
+function parsedFunctionError(text: string): string {
+  try {
+    const body = JSON.parse(text) as { errorType?: unknown; errorMessage?: unknown };
+    return [body.errorType, body.errorMessage].filter(part => typeof part === 'string').join(': ').slice(0, 200);
+  } catch { return ''; }
+}
 async function invokeDomain(arn: string, request: DomainRequest): Promise<unknown> {
   const { LambdaClient, InvokeCommand } = await import('@aws-sdk/client-lambda');
   const response = await new LambdaClient({ region: arn.split(':')[3] }).send(new InvokeCommand({ FunctionName: arn, InvocationType: 'RequestResponse', Payload: Buffer.from(JSON.stringify(request)) }));
-  if (response.FunctionError || !response.Payload) throw new Error('MCP tools service failed');
-  return JSON.parse(Buffer.from(response.Payload).toString('utf8'));
+  const text = response.Payload ? Buffer.from(response.Payload).toString('utf8') : '';
+  if (response.FunctionError || !response.Payload) {
+    const detail = parsedFunctionError(text);
+    throw new ToolsServiceFailure(`The tools function did not answer: ${response.FunctionError ?? 'it returned no payload'}${detail ? ` (${detail})` : ''}.`);
+  }
+  try { return JSON.parse(text); } catch { throw new ToolsServiceFailure('The tools function answered with something that is not JSON.'); }
 }
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 

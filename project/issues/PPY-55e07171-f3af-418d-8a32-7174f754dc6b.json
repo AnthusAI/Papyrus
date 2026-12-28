@@ -1,0 +1,34 @@
+{
+  "id": "PPY-55e07171-f3af-418d-8a32-7174f754dc6b",
+  "title": "Remove the newer-field retries from the Python authoring client",
+  "description": "graphql_authoring.py retries reads and writes without 25 newer fields (NEWER_REFERENCE_FIELDS, MEDIUM_REFERENCE_FIELDS), re-sends a refused write without headStageKey, and reads a missing model as an empty list; the same pattern is in command_runner.py, story_reporting.py, references_thumbnails.py, references_transcripts.py and parity/_staff_door_client.py. Remove once all five sites are on one release and the clear refusal exists. One site first. Then extend the no-fallbacks guard test to the Python client.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "labels": [
+    "cleanup"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "0f305d76-3380-487d-8d6c-05048e956042",
+      "author": "unknown",
+      "text": "Python half done on 2026-12-26, after all five sites reached 6.61.0: the newer-field read retry, the medium-field write retry, the head stage key probe and resend, the schedule field probe, the vote-neighbours retry in references show and safe_list_records are deleted. Every field they covered is in schema.ts. Spec: features_backend/platform/no-fallbacks-older-site.feature.",
+      "created_at": "2026-12-26T20:36:15.094356Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-26T18:18:51.957761Z",
+  "updated_at": "2026-12-26T20:36:15.106299Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}

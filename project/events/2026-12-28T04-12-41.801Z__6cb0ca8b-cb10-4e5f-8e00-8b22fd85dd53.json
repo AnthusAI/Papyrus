@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "6cb0ca8b-cb10-4e5f-8e00-8b22fd85dd53",
+  "issue_id": "PPY-4e41ced9-23c9-47c0-95bd-36ed03b394ab",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-28T04:12:41.801Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "The first site to use it, after the stories above are released.\n\n- Replace the site's warm gray `mark` look with a yellow highlighter using the new settings. Show Ryan day and night, and a phrase that wraps, before it ships. The site's checks for contrast and shape (`features/highlights.feature`) are updated with it.\n- Bump the site's Papyrus version in its next routine release.\n- With Ryan, highlight a phrase in one real article twice: once by asking an agent, once by selecting it in the newsroom.\n- Check the live English, Spanish and Chinese pages, the newsroom preview, and that the article did not move on the index page.\n- Record what Ryan wants changed as new issues under this epic.",
+        "to": "The first site to use it. **Repository:** AnthusAI/Machines-on-Machines, after a Papyrus release that holds the issues this one waits on.\n\n- Bump Papyrus as in \"Bump the Papyrus pin in a site\" in AGENTS.md, in a routine release.\n- Replace the warm gray `mark` rules in `web/css-src/site-theme.src.css` with the new properties. Keep the engine's fill unless Ryan picks another. The site draws nothing of its own any more, so `highlightCss` stays on.\n- The site's design system says never to add another hue. Ryan asked for a yellow highlighter, so the highlighter is the one named exception. In the same pull request change: a `highlight` and `on-highlight` token pair (day and night) in `design/system/tokens.json` and the generated CSS, that rule and the Highlights line in `design/system/README.md`, `design/system/components/Highlight/README.md`, `docs/highlights.md`, and the wording and checks of `features/highlights.feature` that name the \"human\" fill.\n- **Show Ryan before it ships:** day and night, a phrase that wraps, and a link inside.\n- With Ryan, highlight a phrase in one real article twice: once by asking an agent, once by selecting it in the newsroom.\n- Check the live English, Spanish and Chinese pages, the newsroom preview, and that the article did not move on the index page.\n- Record what Ryan wants changed as new issues under this epic."
+      }
+    }
+  }
+}

@@ -181,3 +181,48 @@ def test_the_aws_lane_on_the_command_line_runs_the_function_it_always_ran(monkey
     hosted = SiteWithAStaffDoor()
     run(EDITOR_PERSON, hosted)
     assert len(hosted.door_calls) == 1
+
+
+class SiteWithManyReferencesThatReadsPagesAndIndexes(SiteWithAStaffDoor):
+    """The reads a bounded run may make: a page of References at a time, and the preview attachments of one Reference. A whole-table listing is an error."""
+
+    def __init__(self, count, previewed=()):
+        super().__init__(count, previewed=previewed)
+        self.page_reads, self.index_reads = [], []
+
+    def list_records(self, model, *, fields, page_size):
+        raise AssertionError(f"A run with --limit listed every {model} row.")
+
+    def iter_record_pages(self, model, *, page_size, fields=None):
+        assert model == "Reference"
+        for start in range(0, len(self.references), page_size):
+            self.page_reads.append(page_size)
+            yield self.references[start:start + page_size]
+
+    def list_by_index(self, index_name, key_value, **options):
+        self.index_reads.append((index_name, key_value))
+        return [{"role": "preview", "referenceVersionKey": key_value}] if key_value.removeprefix("reference#") in self.previewed else []
+
+
+def test_a_one_item_dry_run_on_a_large_site_reads_one_small_page_and_asks_the_door_once():
+    site = SiteWithManyReferencesThatReadsPagesAndIndexes(5000)
+    answer = run(EDITOR_PERSON, site, limit=1, dryRun=True)
+    assert site.page_reads == [25] and site.index_reads == [("referenceAttachmentsByReferenceVersionAndSortKey", "reference#ref-1")]
+    assert [call["input"] for call in site.door_calls] == [{"referenceId": "ref-1", "dryRun": "true"}]
+    assert answer["text"] == "references\tenrich-images\tconsidered=1\talreadyHave=0\twithImage=1\twithoutImage=0\tfailed=0\twritten=0\tdry-run\n"
+    assert site.titles == [] and site.card_refreshes == []
+
+
+def test_a_limit_skips_the_references_that_have_a_preview_and_still_stops_at_the_limit():
+    previewed = tuple(f"ref-{number}" for number in range(1, 31))
+    site = SiteWithManyReferencesThatReadsPagesAndIndexes(5000, previewed=previewed)
+    answer = run(EDITOR_PERSON, site, limit=2, dryRun=True)
+    assert [call["input"]["referenceId"] for call in site.door_calls] == ["ref-31", "ref-32"]
+    assert site.page_reads == [25, 25] and len(site.index_reads) == 32
+    assert "considered=32\talreadyHave=30\twithImage=2" in answer["text"]
+
+
+def test_a_refresh_with_a_limit_asks_no_index_because_it_asks_for_every_preview_again():
+    site = SiteWithManyReferencesThatReadsPagesAndIndexes(100, previewed=("ref-1",))
+    run(EDITOR_PERSON, site, limit=2, refresh=True, dryRun=True)
+    assert site.index_reads == [] and [call["input"]["referenceId"] for call in site.door_calls] == ["ref-1", "ref-2"]

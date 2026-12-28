@@ -24,9 +24,12 @@ COPY infra/knowledge-run/bake_models.py /tmp/bake_models.py
 RUN python /tmp/bake_models.py && rm /tmp/bake_models.py
 
 # Papyrus is the release from PyPI (it carries the data files the run needs), not a source tree.
-ARG PAPYRUS_VERSION=5.42.0
-ARG PAPYRUS_SPEC=
-RUN pip install -c /tmp/constraints.txt "${PAPYRUS_SPEC:-papyrus-newsroom[markus]==${PAPYRUS_VERSION}}" && rm -rf /root/.cache
+ARG PAPYRUS_VERSION
+RUN test -n "${PAPYRUS_VERSION}" || { echo "Pass PAPYRUS_VERSION: the image carries the Papyrus release the state machine commands come from" >&2; exit 1; }
+RUN pip install -c /tmp/constraints.txt "papyrus-newsroom[markus]==${PAPYRUS_VERSION}" && rm -rf /root/.cache
+
+# The build fails when the release lacks the command the state machine runs for every stage.
+RUN papyrus knowledge runs run-cloud-stage --help > /dev/null
 
 # The optional trend-drafts step that runs after the knowledge run (docs/knowledge-cloud-run.md).
 COPY infra/knowledge-run/trend_drafts.py /opt/papyrus-jobs/trend_drafts.py

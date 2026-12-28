@@ -51,12 +51,6 @@ def read_settings(client: Any, files=None) -> GenerationSettings:
     return settings_from(document)
 
 
-def spend_fields_of(document: dict | None) -> dict:
-    generation = (document or {}).get("generation")
-    generation = generation if isinstance(generation, dict) else {}
-    return {name: generation.get(name) for name in SPEND_FIELDS}
-
-
 def check_generation(value: Any, add) -> None:
     """Problems with a ``generation`` field, reported through ``add(path, message)``."""
     if not isinstance(value, dict):

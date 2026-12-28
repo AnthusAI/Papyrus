@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "9db9cf58-772b-4ec6-bd88-69119307a33b",
+  "issue_id": "PPY-20120830-002b-4716-ba49-bbbedbf89ca5",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T14:03:00.619Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Generate the auto-accept schedules from the stored monitor list",
+    "description": "The papyrus-monitoring template names each monitor in its own auto-accept schedule (five added Dec 24), which is why the pilot-identifier baseline for infra/monitoring/papyrus-monitoring.yaml was raised from 4 to 6. Generate these schedules from the stored monitor list (the roster) so the shared template names no site's monitor, then lower the baseline again. Coordinator agreed 2026-12-26.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-5e1d47",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "story-wait-thread"
+    }
+  }
+}

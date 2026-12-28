@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "event_id": "21b0e8f1-aefc-414a-97cf-28843bf1bef3",
+  "issue_id": "PPY-355d88d2-50b1-4735-a224-7850d1cb62b3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T15:59:34.789Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Run the Python tests that no runner collected or that only ran by selection",
+    "description": "Four test files sat outside pytest's test paths and nothing named them (content-actions rules_migration_deploy_test.py and story_command_test.py, scripts/parity_integrate_test.py, scripts/curation-review/flow_test.py); one had gone stale. Three staff sign-in test files and reference_neighbours_test.py ran only when a feature step asked pytest for one case by name. Name all eight in the gate. Acceptance: every case in them runs on each gate run.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+    "labels": [
+      "cleanup"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2"
+    }
+  }
+}

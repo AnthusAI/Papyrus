@@ -288,3 +288,13 @@ def test_an_admin_default_gate_still_applies_to_a_moved_verb(monkeypatch):
     gated = merged.handlers[move.handler_name]
     with pytest.raises(ToolForbidden, match="admin group"):
         gated(types.SimpleNamespace(site_admin=False, client=None), PERSON)
+
+
+def test_a_moved_verbs_help_does_not_send_people_to_aws_credentials():
+    from papyrus_content.command_registry import EDITORIAL, GRAMMAR
+    from papyrus_content.parity.adapter import COMMAND_LINE_ONLY_SENTENCES
+
+    moved = [verb for verb in GRAMMAR if verb.lane == EDITORIAL and verb.words.startswith("system config ")]
+    assert moved
+    for verb in moved:
+        assert not any(sentence in verb.help for sentence in COMMAND_LINE_ONLY_SENTENCES), verb.words

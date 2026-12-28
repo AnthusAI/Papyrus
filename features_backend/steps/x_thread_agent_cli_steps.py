@@ -110,7 +110,9 @@ def _reads_and_rewords(context):
     document = dict(result(context))
     posts = [dict(post) for post in document["posts"]]
     assert posts, document
-    posts.insert(0, {"text": "A box can keep a secret.", "kind": "lead", "picture": None})   # a started thread has only the link post: the agent writes the lead before it
+    from x_article_thread_steps import BODY
+
+    posts.insert(0, {"text": "A box can keep a secret.", "kind": "lead", "picture": thread.illustrations(BODY)[0].picture()})   # a started thread has only the link post: the agent writes the lead before it
     context.read_version = int(document.get("version") or document.get("headVersion") or 1)
     context.edited_thread = json.dumps({"posts": posts})
 
@@ -246,11 +248,10 @@ def _save(context, posts):
     context.saved = dict(context.agent_cli)
 
 
-@when('the agent replaces every post with a lead, the cover, a figure and the link last, and saves it as "{agent}"')
+@when('the agent replaces every post with a lead that carries the cover, a figure and the link last, and saves it as "{agent}"')
 def _replaces(context, agent):
     link = context.document["link"]
-    posts = [{"text": LEAD, "kind": "lead", "picture": None},
-             {"text": "The companies now want to write the rules.", "kind": "illustration", "picture": {**COVER, "caption": ""}},
+    posts = [{"text": LEAD, "kind": "lead", "picture": {**COVER, "caption": ""}},
              {"text": "Two doors out of the box.", "kind": "illustration", "picture": {**FIGURES[0], "caption": ""}},
              {"text": f"Read the full story: {link}", "kind": "link", "picture": None}]
     context.agent_posts = posts
@@ -345,14 +346,14 @@ def _legacy_save(context):
 
 @when('the agent saves its posts again with the old link "{url}" in the last post')
 def _saves_old_link(context, url):
-    _save(context, [{"text": LEAD, "kind": "lead", "picture": None}, {"text": f"Read the full story: {tagged(url)}", "kind": "link", "picture": None}])
+    _save(context, [{"text": LEAD, "kind": "lead", "picture": {**COVER, "caption": ""}}, {"text": f"Read the full story: {tagged(url)}", "kind": "link", "picture": None}])
 
 
 @when("the agent saves a thread whose lead carries the link, whose figure has no alt text and is used twice, and whose last post has no link")
 def _saves_broken(context):
     link = context.document["link"]
     blind = {**FIGURES[1], "alt": "", "caption": ""}
-    _save(context, [{"text": f"{LEAD} {link}", "kind": "lead", "picture": None}, {"text": "A cliff.", "kind": "illustration", "picture": blind},
+    _save(context, [{"text": f"{LEAD} {link}", "kind": "lead", "picture": {**COVER, "caption": ""}}, {"text": "A cliff.", "kind": "illustration", "picture": blind},
                     {"text": "The cliff again.", "kind": "illustration", "picture": blind}, {"text": "Read the full story.", "kind": "link", "picture": None}])
 
 

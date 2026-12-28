@@ -303,6 +303,20 @@ def needs_approval(context, approval):
     assert _issue_row(context)["approval"] == approval, _issue_row(context)
 
 
+@then('the run says it updated "{story}" in the issue of "{list_id}"')
+def run_updated(context, story, list_id):
+    (found,) = [item for item in context.asm_answers[-1]["lists"] if item["list"] == list_id]
+    assert found["refreshed"] == [story] and "updated 1" in context.asm_answers[-1]["summary"], context.asm_answers[-1]
+
+
+@then('the slot of "{story}" reads "{words}" and no longer reads "{old_words}"')
+def slot_rewritten(context, story, words, old_words):
+    row = _issue_row(context)
+    slot = next(slot for slot in Assembly(context.deliveries).slots(row["id"]) if slot["story"] == story)
+    block = context.deliveries.text(row).split("\n\n")[slot["block"] - 1]
+    assert words in block and old_words not in block and slot["owner"] == "machine", block
+
+
 @then('the slot of "{story}" ends with its cover "{address}"')
 def slot_ends_with_cover(context, story, address):
     row = _issue_row(context)

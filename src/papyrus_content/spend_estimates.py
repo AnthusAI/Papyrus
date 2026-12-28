@@ -16,6 +16,7 @@ TAVILY_CREDIT = "tavily_credit"          # Tavily's pay-as-you-go credit: a basi
 TAVILY_RESEARCH = "tavily_research"      # one deep research task, near the 250 credits its largest model may use
 WEB_SEARCH = "web_search"                # one search through any other provider
 PICTURE = "picture"                      # one generated picture
+KNOWLEDGE_RUN = "knowledge_run"          # the model calls of one knowledge run, all its stages together
 
 ESTIMATED_USD = {
     PROCEDURE_RUN: Decimal("0.10"),
@@ -26,6 +27,7 @@ ESTIMATED_USD = {
     TAVILY_RESEARCH: Decimal("2.00"),
     WEB_SEARCH: Decimal("0.02"),
     PICTURE: Decimal("0.25"),
+    KNOWLEDGE_RUN: Decimal("0.50"),
 }
 
 

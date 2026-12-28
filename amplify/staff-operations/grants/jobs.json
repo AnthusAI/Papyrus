@@ -1,0 +1,7 @@
+{
+  "item": "jobs",
+  "grants": [
+    { "line": 6, "door": "staff", "action": "appsync:GraphQL", "resources": ["site-api:Query/getProcedureRun", "site-api:Query/listProcedureRunsByProcedureAndRequestedAt", "site-api:Mutation/createProcedureRun", "site-api:Mutation/updateProcedureRun"], "operations": ["job.start", "job.get", "job.list", "job.cancel"] },
+    { "line": 7, "door": "staff", "action": "sqs:SendMessage", "resources": ["wake-queue"], "operations": ["job.start"] }
+  ]
+}

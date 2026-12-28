@@ -127,6 +127,16 @@ Feature: Published Stories rank by the editors' private stars, decayed by age
     Then the "latest" listing starts with three
     And the store holds the rating once and a second projection reads it without reading the Items again
 
+  Scenario: Updating a Story corrects a rating the site never heard about
+    The site keeps its own copy of the ratings, and the task that refreshes it after a rating can be lost. An update that republishes the Story reads its
+    rating again, so an updated Story takes the place its present stars earn.
+    Given the editors rated "three" 4 stars and "four" 4 stars
+    And the site is projected again
+    And an editor rates "three" 5 stars and the story-stars task is lost
+    When the Story "three" is updated and published
+    Then the "latest" listing starts with three
+    And the store holds 5 stars for "three"
+
   Scenario: A large site's first render remembers its ratings in several small writes
     Given a rating store that refuses an update over DynamoDB's size limit
     When a thousand Stories nobody has seen before are remembered at once

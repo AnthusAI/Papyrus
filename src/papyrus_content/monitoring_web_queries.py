@@ -19,8 +19,9 @@ from pathlib import Path
 from typing import Callable
 
 from .monitoring_web_publications import DISTINCTIVE_ENTRY, ROUTER_PUBLICATION, WEB_PUBLICATIONS, monitor_id
+from .model_defaults import HOUSE_LLM_MODEL
 
-MODEL = "gpt-6-luna"
+MODEL = HOUSE_LLM_MODEL
 ACTOR = "papyrus monitors draft-web-queries"
 RETIRED_LEGACY = "Replaced by one query per section and one for the site (Ryan, 2026-11-02)."
 RETIRED_ORPHAN = "Its section is no longer enabled."
@@ -205,7 +206,7 @@ def propose(publication_id: str, publications: dict, table, ask: Callable[[str],
     pack = (resolve or resolve_editorial_context)(client_factory(endpoint, None), endpoint=endpoint, publication_key=publication["corpusKey"],
                                                   optional_publication_doctrine=True)
     texts = doctrine(pack)
-    sections = enabled_sections(client_factory(endpoint, tenant).safe_list_records("NewsroomSection"))
+    sections = enabled_sections(client_factory(endpoint, tenant).list_records("NewsroomSection"))
     scopes = [*scopes_for(publication["site"], sections), site_scope(texts)]
     existing = DynamoStore(table).list_queries(monitor_id(publication_id))
     plan = plan_changes(existing, scopes, retire_editor=retire_editor)

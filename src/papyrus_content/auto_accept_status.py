@@ -64,9 +64,11 @@ def status_row_fields(result: Mapping[str, Any], prior: Mapping[str, Any] | None
     return {
         "publicationId": result["publicationId"], "checkedAt": checked_at, "since": result.get("since"), "votes": result["votes"], "bar": result["threshold"],
         "startBar": result["startBar"], "floorBar": result["floorBar"], "halfLifeVotes": result["halfLifeVotes"], "latencyQuantile": result["latencyQuantile"],
-        "delaySeconds": result["delaySeconds"], "latencySamples": result["latencySamples"], "candidates": result["candidates"], "accepted": result["accepted"],
+        "delaySeconds": result["delaySeconds"], "delayLearned": result.get("delayLearned", True), "latencySamples": result["latencySamples"], "candidates": result["candidates"], "accepted": result["accepted"],
         "acceptedTotal": int(prior.get("acceptedTotal") or 0) + int(result["accepted"]), "trackedSince": prior.get("trackedSince") or checked_at,
         "olderPending": result["olderPending"], "unclassifiedVotes": result["unclassifiedVotes"], "reason": result.get("reason"),
+        "held": bool(result.get("held")), "holdReason": result.get("holdReason"), "holdLiftedBy": result.get("holdLiftedBy"),
+        "agreementAtBar": result.get("agreementAtBar"), "votesAtBar": result.get("votesAtBar"), "minimumAgreement": result.get("minimumAgreement"),
     }
 
 
@@ -81,11 +83,13 @@ def describe(row: Mapping[str, Any]) -> str:
     else:
         move = f"it has settled near its floor of {_percent(step['floor'])} and goes no lower"
     wait = ("No editor has voted yet, so there is no wait to learn." if row.get("delaySeconds") is None else
-            f"A Reference waits {_span(float(row['delaySeconds']))} before it is accepted, the {float(row['latencyQuantile']):.0%} quantile of how long editors take to vote.")
+            f"A Reference waits {_span(float(row['delaySeconds']))} before it is accepted, the {float(row['latencyQuantile']):.0%} quantile of how long editors take to vote on newly arrived References.")
     counted = f"{int(row['acceptedTotal'])} accepted automatically since {row['trackedSince']} ({int(row['accepted'])} in the last run)"
     left = f"{int(row['olderPending'])} pending from before {row['since']} left to editors"
     unclassified = f"{int(row['unclassifiedVotes'])} votes with no recorded decider left out of the count"
-    return f"{votes} {noun}, bar {_percent(bar)}; {move}. {wait} {counted}; {left}; {unclassified}."
+    agreement = (f" Held: {row['holdReason'][len('held: '):]}." if row.get("held") and row.get("holdReason") else
+                 f" The hold for low editor agreement was lifted by {row['holdLiftedBy']}." if row.get("holdLiftedBy") else "")
+    return f"{votes} {noun}, bar {_percent(bar)}; {move}. {wait}{agreement} {counted}; {left}; {unclassified}."
 
 
 def status_view(monitor_id: str, publication: Mapping[str, Any], row: Mapping[str, Any] | None, *, rule_monitor: bool) -> dict[str, Any]:
@@ -103,7 +107,7 @@ def status_view(monitor_id: str, publication: Mapping[str, Any], row: Mapping[st
     if not row or row.get("publicationId") != publication.get("publicationId"):
         return {**base, "state": "waiting", "summary": "The sliding scale has not run yet. Its first run records when it started, and only References arriving after that are candidates."}
     fields = {key: row.get(key) for key in (
-        "checkedAt", "since", "votes", "bar", "startBar", "floorBar", "halfLifeVotes", "latencyQuantile", "delaySeconds", "latencySamples", "candidates",
+        "checkedAt", "since", "votes", "bar", "startBar", "floorBar", "halfLifeVotes", "latencyQuantile", "delaySeconds", "delayLearned", "latencySamples", "candidates",
         "accepted", "acceptedTotal", "trackedSince", "olderPending", "unclassifiedVotes", "reason")}
     return {**base, "state": "active", **fields, "next": next_step(int(row["votes"]), start_bar=float(row["startBar"]), floor_bar=float(row["floorBar"]),
                                                                     half_life_votes=float(row["halfLifeVotes"])), "summary": describe(row)}

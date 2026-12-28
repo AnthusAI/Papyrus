@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "event_id": "5a639940-e0cf-49e8-8c42-c53891fe9eeb",
+  "issue_id": "PPY-dc96763f-88dc-4504-a217-f738fa766dbd",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T14:22:00.899Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A newsletter draft keeps a Story's old headline, summary and cover after the Story changes",
+    "description": "The assembler writes a Story's entry once, when it enters the draft issue. A later rating, headline, summary or cover change is ignored as 'already in the issue'. The 26 December 2026 daily of Machines on Machines went out without the cover of Story 075b3ec4 (rated 3 when it entered, 4 before the send) and with its old headline. Fix: a refill writes a machine-written entry again when its Story changed; a person's entries and approved issues keep their words.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": [
+      "newsletter"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-6"
+    }
+  }
+}

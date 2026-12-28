@@ -143,7 +143,7 @@ class PolicyGate:
         from ..engine_follow_ups import engine_follow_up_of
 
         if engine_follow_up_of(request):
-            return self._decide_engine_follow_up()
+            return self.decide_by_the_sites_pause(paid=False)
         automation_id = (request.get("trigger") or {}).get("automationId")
         if not automation_id:
             return RunDecision(False, reason_code=NOT_ADOPTED, reason="This run names no automation, so no responsibility is adopted for it.")
@@ -165,10 +165,10 @@ class PolicyGate:
         code = PAUSED if decision.reason_code == "paused" else RUNG_OFF
         return RunDecision(False, responsibility, decision.rung, decision.policy_version, code, decision.reason)
 
-    def _decide_engine_follow_up(self) -> RunDecision:
-        """One of the engine's own follow-ups (engine_follow_ups.py): no agent is adopted for it and no rung applies; only the site's pause stops it.
+    def decide_by_the_sites_pause(self, *, paid: bool) -> RunDecision:
+        """Work no agent is adopted for, so no rung applies and only the site's pause stops it: one of the engine's own follow-ups (engine_follow_ups.py), or a job (``JobGate``).
 
-        It is free work: it locks and hands a Delivery over, or records a review's deadline, and calls no model. It says ``paid=False`` so the spend brake never holds it at the AI
+        A follow-up is free work: it locks and hands a Delivery over, or records a review's deadline, and calls no model. It says ``paid=False`` so the spend brake never holds it at the AI
         budget (a registered definition is what usually says it, and the engine has none): held there, a scheduled send waits for the next cycle and its Delivery sits Overdue."""
         try:
             state = self._policy.read(self._tenant_id)
@@ -177,4 +177,17 @@ class PolicyGate:
         site = state.document.get("site", {})
         if site.get("paused"):
             return RunDecision(False, reason_code=PAUSED, reason=f"The site is paused: {site.get('pausedReason')}")
-        return RunDecision(True, state=state, paid=False)
+        return RunDecision(True, state=state, paid=paid)
+
+
+class JobGate:
+    """The gate for a job a person started through the staff door (``job_kinds``). It reads the site's policy for its pause and its budget. Whether the job is paid is its registered
+    kind's to say, never the wake's."""
+
+    def __init__(self, policy: Gate, *, paid: bool):
+        self._policy, self._paid = policy, paid
+
+    def decide(self, request: dict) -> RunDecision:
+        if not isinstance(self._policy, PolicyGate):
+            return self._policy.decide(request)
+        return self._policy.decide_by_the_sites_pause(paid=self._paid)

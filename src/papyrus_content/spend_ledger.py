@@ -18,7 +18,7 @@ at the set estimate of its kind (``spend_estimates.py``), and the total of a cyc
 while the total still says what was read, so of two jobs that both see room for one, one write fails, reads again and finds no room. The reservation is a row of
 its own, so the end of the job finds it whatever cycle it was made in::
 
-    pk = SPEND#<tenant>#reservations                  sk = RESERVED#<run id>   state (held or settled), microUsd, cycleStart, period, reservedAt
+    pk = SPEND#<tenant>#reservations                  sk = RESERVED#<run id>   state (held or settled), microUsd, cycleStart, period, reservedAt, heldUntil
 
 ``record_run`` replaces the reservation with the real cost in the same transaction that counts the run. A job that ended without a cost gives its reservation back
 (``release_reservation``), and one that ended or died without saying what it spent is charged it (``charge_reservation``). A reservation nobody closed is given back
@@ -248,9 +248,11 @@ def _settle_row(table: Any, tenant_id: str, held: Reservation, moment: datetime)
                                                      ":reservedAt": held.reserved_at, ":ttl": int((moment + SETTLED_RESERVATION_LIFETIME).timestamp())}}}
 
 
-def reserve(table: Any, *, tenant_id: str, run_id: str, period: str, estimate_usd: Any, budget_usd: Any, moment: datetime) -> Spent | None:
+def reserve(table: Any, *, tenant_id: str, run_id: str, period: str, estimate_usd: Any, budget_usd: Any, moment: datetime,
+            held_until: datetime | None = None) -> Spent | None:
     """Set ``estimate_usd`` aside for a job, only while the site's cycle has room for it. None when it is set aside (or already was, for this run); otherwise
-    what the cycle holds, which has no room. The write holds only if the total is still what was read, so two jobs can never both take the last of a budget."""
+    what the cycle holds, which has no room. The write holds only if the total is still what was read, so two jobs can never both take the last of a budget.
+    ``held_until`` keeps a long job's money from being given back as stale before that moment."""
     if not tenant_id or not run_id:
         raise SpendError("Money is set aside for a site and a run.")
     start, amount, budget = cycle_start(period, moment), micro_usd(estimate_usd), micro_usd(budget_usd)
@@ -268,7 +270,8 @@ def reserve(table: Any, *, tenant_id: str, run_id: str, period: str, estimate_us
         total["Update"]["ConditionExpression"] = " AND ".join(unchanged)
         total["Update"]["ExpressionAttributeValues"].update({f":seen_{field}": row[field] for field in ("microUsd", "reservedMicroUsd") if field in row})
         reservation = {"Put": {"TableName": table.name, "Item": {**_reservation_key(tenant_id, run_id), "state": HELD, "microUsd": amount, "cycleStart": start.isoformat(), "period": period,
-                                                                 "reservedAt": stamp, "ttl": int((moment + RESERVATION_LIFETIME).timestamp())},
+                                                                 "reservedAt": stamp, "ttl": int((moment + RESERVATION_LIFETIME).timestamp()),
+                                                                 **({"heldUntil": held_until.astimezone(timezone.utc).isoformat()} if held_until else {})},
                                "ConditionExpression": "attribute_not_exists(pk) OR #state <> :held", "ExpressionAttributeNames": {"#state": "state"},
                                "ExpressionAttributeValues": {":held": HELD}}}
         if _transact(table, [reservation, total]) is None:
@@ -301,7 +304,8 @@ def charge_reservation(table: Any, *, tenant_id: str, run_id: str, moment: datet
 
 
 def release_stale_reservations(table: Any, *, tenant_id: str, set_aside_before: datetime, moment: datetime) -> list[str]:
-    """Give back every reservation of the site made before ``set_aside_before`` that nobody closed, and return their runs. Whoever closes one first ends it."""
+    """Give back every reservation of the site made before ``set_aside_before`` that nobody closed, and return their runs. Whoever closes one first ends it. One that
+    names the moment it is held until is kept until that moment has passed."""
     question = {"KeyConditionExpression": "pk = :pk AND begins_with(sk, :prefix)", "FilterExpression": "#state = :held AND reservedAt < :before",
                 "ExpressionAttributeNames": {"#state": "state"}, "ConsistentRead": True,
                 "ExpressionAttributeValues": {":pk": f"{KEY_PREFIX}{tenant_id}#{RESERVATIONS}", ":prefix": RESERVATION_SORT_PREFIX, ":held": HELD,
@@ -309,7 +313,7 @@ def release_stale_reservations(table: Any, *, tenant_id: str, set_aside_before: 
     stale: list[Reservation] = []
     while True:
         page = table.query(**question)
-        stale.extend(_reservation_of(row) for row in page.get("Items") or [])
+        stale.extend(_reservation_of(row) for row in page.get("Items") or [] if not row.get("heldUntil") or datetime.fromisoformat(row["heldUntil"]) < moment)
         if not page.get("LastEvaluatedKey"):
             break
         question["ExclusiveStartKey"] = page["LastEvaluatedKey"]

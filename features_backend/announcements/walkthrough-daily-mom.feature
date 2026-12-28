@@ -12,7 +12,7 @@ Feature: Walkthrough: the daily Machines on Machines summary, a day at a time
   Scenario: Nobody acts, and the day's summary goes at its time
     When the Story "agents-that-lie" goes live with 3 stars at "2026-11-17T15:00:00Z"
     And the Story "tide-tables" goes live with 5 stars at "2026-11-17T20:00:00Z"
-    Then the issue "roundup:daily:2026-11-18" holds "agents-that-lie, tide-tables"
+    Then the issue "roundup:daily:2026-11-18" holds "tide-tables, agents-that-lie"
     And the issue "roundup:daily:2026-11-18" has no Story on the board
     When the clock moves on to "2026-11-18T12:05:00Z"
     Then the issue "roundup:daily:2026-11-18" was approved by "system" at its lock time
@@ -32,7 +32,7 @@ Feature: Walkthrough: the daily Machines on Machines summary, a day at a time
     And the clock moves on to "2026-11-18T12:05:00Z"
     Then nobody was mailed
     When the Story "tide-tables" goes live with 5 stars at "2026-11-18T20:00:00Z"
-    Then the issue "roundup:daily:2026-11-19" holds "agents-that-lie, tide-tables"
+    Then the issue "roundup:daily:2026-11-19" holds "tide-tables, agents-that-lie"
     When the clock moves on to "2026-11-19T12:05:00Z"
     Then the readers "ann, bo" were each mailed "The daily from Machines News, November 19" and nothing else
 

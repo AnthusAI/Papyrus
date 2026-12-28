@@ -45,10 +45,10 @@ class EmailMimeIntakeTests(unittest.TestCase):
         """iPhone Mail puts Content-Type before From/Subject; TS partPattern used to yield empty body."""
         raw = "\r\n".join(
             [
-                "Return-Path: <rap@endymion.com>",
+                "Return-Path: <reader@example.com>",
                 "Content-Type: text/plain; charset=us-ascii",
                 "Content-Transfer-Encoding: 7bit",
-                "From: Ryan Porter <rap@endymion.com>",
+                "From: Example Reader <reader@example.com>",
                 "Subject: arXiv test",
                 "To: submissions@p.apyr.us",
                 "",

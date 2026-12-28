@@ -420,3 +420,48 @@ def test_a_result_that_names_a_responsibility_but_no_rung_never_skips_the_gate()
         st.finish_stage_run(world.client, world.invoked[0]["trigger"], {"runStatus": "completed", "output": {"version": LINEAGE}, "responsibility": "improve"},
                             reader=MonitoringReader(world.table), writer=MonitoringWriter(world.table), invoke=world.invoked.append, now=NOW)
     assert world.stage() == "reporting"
+
+
+FACT_CHECK_BOT = "distinctive.ruling.fact-check"
+
+
+def converted_record():
+    """The Stage Bot record after its definition took over: the same record and name, enabled, with the stage trigger's config cleared so only the definition's listener starts it."""
+    return stage_automation(FACT_CHECK_BOT, trigger=json.dumps({"kind": "event", "config": {}}))
+
+
+def test_a_converted_stage_bot_is_started_by_the_change_feed_and_never_by_the_old_path():
+    from papyrus_content import agent_listeners, item_change_feed as feed
+
+    world = World(converted_record())
+    assert world.deliver() == [] and world.invoked == [] and world.table.puts == []
+    index = {"changes": {"Item/stage_entered": [{"agent": FACT_CHECK_BOT, "responsibility": "check", "procedure": PROCEDURE, "filter": {"stage": "reporting"}}]}}
+    changed = feed.Change(feed.STAGE_ENTERED, "ruling-1-v1", "ruling-1", "ruling-1-v1", "stage_entered.reporting", "person", None, NOW, {"stage": "reporting", "from": "idea", "actorKind": "person"})
+    site = feed.Site(publication_id="distinctive", appsync_endpoint="https://example.test/graphql", tenant_id="tenant-1")
+    wakes = feed.wakes_for(changed, index, site)
+    assert [wake["trigger"]["automationId"] for wake in wakes] == [FACT_CHECK_BOT]
+    assert agent_listeners.listening(index, "Item", "stage_entered", {"stage": "review", "change": "stage_entered"}) == []
+
+
+def test_a_stage_bot_that_still_names_its_stage_is_started_by_the_old_path_only():
+    world = World(stage_automation(FACT_CHECK_BOT, next_stage=None))
+    assert [outcome["status"] for outcome in world.deliver()] == ["started"]
+
+
+def feed_trigger():
+    return {"kind": "event", "event": "item.stage_entered", "automationId": FACT_CHECK_BOT, "story": LINEAGE, "version": "ruling-1-v1"}
+
+
+
+def test_a_definition_backed_run_that_holds_the_story_raises_one_flag():
+    world = World(converted_record())
+    result = {"runStatus": "completed", "output": {"hold": True, "reason": "A citation is missing"}}
+    first = st.flag_held_run(world.client, feed_trigger(), result)
+    again = st.flag_held_run(world.client, feed_trigger(), result)
+    assert first is not None and first["id"] == again["id"] and "A citation is missing" in first["reason"]
+
+
+def test_a_run_that_returns_no_version_or_does_not_hold_raises_no_flag():
+    world = World(converted_record())
+    assert st.flag_held_run(world.client, feed_trigger(), {"runStatus": "completed", "output": {}}) is None
+    assert st.flag_held_run(world.client, feed_trigger(), {"runStatus": "failed", "output": {"hold": True}}) is None

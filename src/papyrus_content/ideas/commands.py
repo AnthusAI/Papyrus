@@ -416,10 +416,3 @@ def select_command(flags: list[str]) -> None:
 
 COMMANDS = {"select": select_command, "digest": digest_command, "synthesize": synthesize_command, "trends": trends_command, "monitor-stories": monitor_stories_command, "migrate-proposals": migrate_proposals_command, "labels": labels_command}
 
-
-def ideas_command(command: str, flags: list[str]) -> None:
-    handler = COMMANDS.get(command)
-    if handler is None:
-        print(USAGE, file=sys.stderr)
-        raise ValueError(f"Unsupported papyrus ideas command: {command}")
-    handler(flags)

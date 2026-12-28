@@ -1,10 +1,10 @@
 @backend @reference-automatic-acceptance
 Feature: A confident prediction nobody voted on is accepted automatically, on a bar that slides down as editors curate
   A monitor delivers each Reference as pending, with the Cyclotron's verdict: a label and how sure it is. Editors Accept or Reject, but
-  not everything gets a vote. Every hour the automatic acceptance looks at each publication's pending References and accepts one by
+  not everything gets a vote. Twice a day the automatic acceptance looks at each publication's pending References and accepts one by
   itself when three things are true. The Cyclotron's verdict is the publication's positive label. The Cyclotron is at least as sure as
   the bar. And nobody voted for as long as the editors normally take, learned from this publication's own vote latency (the 90th
-  percentile by default), which is zero while no editor has voted. That wait is measured from the moment a Reference first became visible in
+  percentile by default), which is a fixed week until editors have cast 20 votes on References that arrived after the scale went live (an older backlog's catch-up votes never set it). That wait is measured from the moment a Reference first became visible in
   the curation queue (the time of its first prediction, written once), never from when it was created, so a backlog that editors reach late does
   not stretch it. A Reference that is not in the queue yet, with no prediction, is not a candidate; it is counted in the log line, never measured from its
   creation. The bar is a sliding scale driven by how much the editors have
@@ -30,6 +30,13 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     And the log line for "anth-us" says the sliding scale started at the time of this run, with 1 older pending
     And the since row for "anth-us" holds the time of the first run
 
+  Scenario: A run accepts at most 50 and leaves the rest for the next run
+    Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days
+    And the sliding scale first ran on "anth-us" 10 days ago
+    And 60 pending References delivered 5 days ago that the Cyclotron judged relevant with 95% confidence
+    When the router runs its automatic acceptance
+    Then the log line for "anth-us" says status "ran", 40 votes, bar 0.94, candidates 50 and accepted 50
+
   Scenario: A Reference arriving after the first run, above the bar, is accepted after the wait
     Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days
     And the sliding scale first ran on "anth-us" 10 days ago
@@ -52,6 +59,26 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     Then the since row for "anth-us" holds the time of the first run
     And the log line for "anth-us" says the sliding scale started at the time of this run, with 0 older pending
 
+  Scenario: A dry run previews the would-be accepts, lowest confidence first, and writes nothing
+    Given the sliding scale first ran on "anth-us" 10 days ago
+    And the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days
+    And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 99% confidence
+    And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 95% confidence
+    When the operator dry-runs the automatic acceptance for "anth-us"
+    Then the dry run lists 2 examples with the lowest confidence first
+    And the Reference stays pending
+
+  Scenario: The preview of a monitor's pass reads what the router's pass reads and chooses the same References
+    Given the publication's autoAccept setting is {"startBar": 0.9, "floorBar": 0.85, "agreementOverride": {"by": "ada@example.test", "reason": "preview scenario"}}
+    And the sliding scale first ran on "anth-us" 10 days ago
+    And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 93% confidence
+    And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 95% confidence
+    And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 70% confidence
+    When the operator previews the monitor's pass for "anth-us"
+    Then the preview lists 2 examples and nothing was written
+    When the router runs its automatic acceptance
+    Then the References the router's pass accepted are the ones the preview listed
+
   Scenario: A dry run writes no since row
     Given the sliding scale has not run on "anth-us" yet
     And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 99% confidence
@@ -59,8 +86,8 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     Then the dry run reports it would record the time of the run as since and accept 0
     And there is no since row for "anth-us"
 
-  Scenario: With no votes, only a very confident verdict is accepted, and a site with no editor latency waits zero
-    Given a pending Reference delivered 1 day ago that the Cyclotron judged relevant with 99% confidence
+  Scenario: With no votes, only a very confident verdict is accepted, with no wait to learn
+    Given a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 99% confidence
     When the router runs its automatic acceptance
     Then the Reference is accepted by "auto:cyclotron"
     And the log line for "anth-us" says status "ran", 0 votes, bar 0.98, candidates 1 and accepted 1
@@ -108,6 +135,21 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     When the operator dry-runs the automatic acceptance for "anth-us"
     Then the log line has no learned delay
     And the log line counts 40 agent votes not timed
+
+  Scenario: Votes on a backlog that reached the queue before the scale went live do not set the wait
+    Given the editors accepted 40 References that reached the queue 20 days ago, each within 30 days, on a site whose scale went live 10 days ago
+    When the operator dry-runs the automatic acceptance for "anth-us"
+    Then the log line has no learned delay
+    And the log line counts 40 backlog votes not timed
+
+  Scenario: A few timed votes already set the wait, and the votes still slide the bar
+    Given the sliding scale first ran on "anth-us" 10 days ago
+    And the editors accepted 19 References that reached the queue 9 days ago, each within 1 days
+    And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 99% confidence
+    And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 99% confidence
+    When the router runs its automatic acceptance
+    Then the log line has a learned delay of 1 days from 19 samples
+    And the log line for "anth-us" says status "ran", 19 votes, bar 0.96, candidates 2 and accepted 2
 
   Scenario: A Reference that reached the queue more recently than the editors' usual time stays pending however old it is
     Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days of reaching the queue, though created 20 days before
@@ -205,6 +247,45 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     And the autoAccept setting {"enabled": "yes"} is refused
     And the autoAccept setting {"precision": 0.9} is refused
     And the autoAccept setting {"maximum": 10} is refused
+
+  Scenario: A site where editors agree with the Cyclotron too seldom at the bar accepts nothing
+    Given the publication has no agreement override
+    And the editors accepted 30 References the Cyclotron was 99% sure were relevant, each within 2 days
+    And the editors rejected 20 References the Cyclotron was 99% sure were relevant, each within 2 days
+    And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 99% confidence
+    When the router runs its automatic acceptance
+    Then the Reference stays pending
+    And the log line says the site is held because "30 of 50 votes (60%)"
+
+  Scenario: A site with too few editor votes at the bar to know their agreement accepts nothing
+    Given the publication has no agreement override
+    And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 99% confidence
+    When the router runs its automatic acceptance
+    Then the Reference stays pending
+    And the log line says the site is held because "0 votes at or above the bar"
+
+  Scenario: A site where editors agree 90% of the time at the bar accepts
+    Given the publication has no agreement override
+    And the editors accepted 45 References the Cyclotron was 99% sure were relevant, each within 2 days
+    And the editors rejected 5 References the Cyclotron was 99% sure were relevant, each within 2 days
+    And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 99% confidence
+    When the router runs its automatic acceptance
+    Then the Reference is accepted by "auto:cyclotron"
+    And the log line says the site is not held
+
+  Scenario: An admin's choice lifts the hold, and the Reference's reason says who and why
+    Given an admin lifted the hold for low agreement as "ada@example.test" because "Ryan asked for it on 2026-12-26"
+    And the editors accepted 30 References the Cyclotron was 99% sure were relevant, each within 2 days
+    And the editors rejected 20 References the Cyclotron was 99% sure were relevant, each within 2 days
+    And a pending Reference delivered 8 days ago that the Cyclotron judged relevant with 99% confidence
+    When the router runs its automatic acceptance
+    Then the Reference is accepted by "auto:cyclotron"
+    And the log line says the hold was lifted by "ada@example.test"
+    And its reason says the hold was lifted by "ada@example.test" because "Ryan asked for it on 2026-12-26"
+
+  Scenario: A hold needs both who and why to be lifted
+    Then the autoAccept setting {"agreementOverride": {"by": "ada@example.test"}} is refused
+    And the autoAccept setting {"minimumAgreement": 0} is refused
 
   Scenario: Every site uses the same rule
     Then the sites "anth-us", "threat-intelligence" and "machines-on-machines" with no autoAccept setting all slide on the same curve
