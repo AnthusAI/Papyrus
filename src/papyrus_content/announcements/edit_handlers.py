@@ -588,8 +588,11 @@ def schedule(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySt
         raise _refused(refused) from refused
     words = f"{written['id']} will go out at {written['releaseAt']}" + (f" (it was {row['releaseAt']})" if row.get("releaseAt") else "") + "."
     if state == BLOCKED and written["state"] != BLOCKED:
-        late_issue.answer_flag(client, row, by=acting, new_release=written["releaseAt"])
         words += " It was blocked for being late; the new time answers that, so it is ready again and its review still decides whether it goes."
+        try:
+            late_issue.answer_flag(client, row, by=acting, new_release=written["releaseAt"])
+        except Exception as error:   # the issue is already ready at its new time: a flag that could not be answered must not make the move look failed
+            words += f" Its lateness flag was left open, because it could not be answered ({type(error).__name__}: {error}); acknowledge it by hand."
     if conflicts:
         words += " Post spacing: " + " ".join(conflicts)
     elif minutes:

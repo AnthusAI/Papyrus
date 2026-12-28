@@ -540,6 +540,21 @@ def test_a_new_time_answers_the_flag_the_lateness_guard_raised(world):
     assert answered["state"] == "answered" and answered["answer"]["decision"] == "acknowledge"
 
 
+def test_a_flag_that_cannot_be_answered_is_left_open_in_words_and_the_new_time_still_stands(world, monkeypatch):
+    from papyrus_content.list_cadence import late_issue
+
+    def refused(*_, **__):
+        raise PermissionError("not authorized to updateReviewRequest")
+
+    monkeypatch.setattr(late_issue, "answer_flag", refused)
+    delivery = world.thread()
+    world.deliveries.block(world.row(delivery), late_issue.BLOCKED_REASON, by="guard", now=NOW)
+    answer = world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-15T14:00:00Z"})
+    assert answer["ok"], answer
+    assert "flag was left open" in answer["result"]["words"] and "not authorized" in answer["result"]["words"]
+    assert world.row(delivery)["state"] == "ready" and world.row(delivery)["releaseAt"] == "2026-12-15T14:00:00Z"
+
+
 @pytest.mark.parametrize("reason", ["postal address missing", "paused", "check failed"])
 def test_a_new_time_leaves_a_delivery_blocked_for_another_reason_blocked(world, reason):
     delivery = world.thread()
