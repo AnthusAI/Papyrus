@@ -72,10 +72,11 @@ class _GuardedTransport:
             except Exception as error:
                 reason = str(error) if isinstance(error, LinkGuardRejected) else "the published URL and share image could not be verified"
                 raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: {reason}") from error
+            if verified.image is None:
+                raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: the Story's page declares no share image, so the post would go out with no picture and no link preview. Add a picture to the Story (a cover or an illustration in its body), publish it, and the post is checked again. Nothing was sent.")
             # These fields are only attached to this handoff, never written to a Delivery.
-            # A Story with no picture of its own is posted with no image (a plain link card): nothing is attached and none is required.
-            row = {**row, "shareImage": dict(verified.image) if verified.image is not None else None,
-                   "shareImageRequired": verified.image is not None and self.require_image(), "shareTitle": verified.title, "shareDescription": verified.description}
+            row = {**row, "shareImage": dict(verified.image),
+                   "shareImageRequired": self.require_image(), "shareTitle": verified.title, "shareDescription": verified.description}
         elif self.require_image():
             raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: no share-image guard is configured")
         self.before_submit(row)
@@ -88,6 +89,8 @@ class _GuardedTransport:
             posts = thread.posts_of(row, text)
         except thread.ThreadMismatch as mismatch:
             raise HandoffBlocked(str(mismatch)) from mismatch
+        if not posts[0].picture:
+            raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: the lead post has no picture and the Story's link is in the last post, so the lead would go out as bare text. Give the lead post one of the Story's illustrations (threads save-revision), or add a picture to the Story first. Nothing was sent.")
         if not self.transport.supports_threads():
             raise HandoffBlocked("thread: the installed Caducus release cannot post a thread, so nothing was sent")
         if self.thread_preflight is not None:

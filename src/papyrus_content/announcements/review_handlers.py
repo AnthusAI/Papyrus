@@ -277,6 +277,8 @@ def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySt
     if row is None:
         raise ImageOperationError("not_found", f"No Delivery {arguments['delivery']!r} on this site.")
     by = caller.subject or "papyrus-cli"
+    if removers is None and row.get("state") == "sent" and row.get("channel") == "x":
+        return _withdraw_by_the_runner(client, deliveries, row, by, environ)
     try:
         written = Withdrawals(deliveries, announcements, removers or (lambda row: None)).withdraw(row["id"], by=by)
     except ChannelUnavailable as unavailable:
@@ -285,6 +287,31 @@ def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySt
         raise ImageOperationError("constraint_conflict", str(refused)) from refused
     state = (announcements.get(row["announcementId"]) or {}).get("state")
     return Outcome({"id": written["id"], "state": written["state"], "withdrawnBy": by, "cost": written.get("cost"), "announcementState": state}, _publication(client))
+
+
+def _withdraw_by_the_runner(client: Any, deliveries: Any, row: Mapping[str, Any], by: str, environ: Mapping[str, str] | None) -> Outcome:
+    """A post that went on X is deleted by the site's runner, which holds the X channel; this lane records the request and says where it stands. Asked again, it reads the answer."""
+    from . import withdraw_wake
+    from .decisions import Announcements
+    from .withdrawals import sent_event
+
+    if sent_event(row) is None:
+        raise ImageOperationError("constraint_conflict", f"{row['id']} was posted by a person by hand, so it is deleted by hand where it was posted; it stays sent.")
+    environment = os.environ if environ is None else environ
+    problem = withdraw_wake.wiring_problem(environment)
+    if problem:
+        raise ImageOperationError("service_unavailable", f"{row['id']} is a post on x; deleting it needs the site's runner, which holds the X channel, and {problem}.")
+    earlier_failure = withdraw_wake.reason_of_last_failure(row) if withdraw_wake.status_of(row) == withdraw_wake.FAILED else ""
+    requested = withdraw_wake.request_withdrawal(deliveries, row, by=by, environ=environment)
+    if withdraw_wake.status_of(requested) == withdraw_wake.FAILED:
+        raise ImageOperationError("service_unavailable", withdraw_wake.reason_of_last_failure(requested))
+    waiting = withdraw_wake.status_of(row) == withdraw_wake.PENDING
+    note = ("The request is still waiting for the site's runner; ask again to read how it ended." if waiting else
+            "The site's runner deletes the post and records who asked. Ask again to read how it ended; a refusal by X is written on the Delivery and flagged for a person.")
+    if earlier_failure:
+        note = f"The last request failed ({earlier_failure}); this one was sent again. " + note
+    state = (Announcements(client, deliveries).get(row["announcementId"]) or {}).get("state")
+    return Outcome({"id": row["id"], "state": "withdrawal_requested", "withdrawnBy": by, "cost": None, "announcementState": state, "note": note}, _publication(client))
 
 
 def release(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, timers: Any = None) -> Outcome:
@@ -449,7 +476,7 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
     handlers: dict[str, Handler] = {name: (lambda function: lambda arguments, caller: function(client, arguments, caller, None, timers=timers))(REVIEW_HANDLERS[name])
                                     for name in ("announcements_delivery_review_set", "announcements_release")}
     # A person stops a Delivery that has not gone (Today's "going out unless you stop it"). The door holds no X channel, so a post that went is refused in words, never half done.
-    handlers["announcements_withdraw"] = lambda arguments, caller: withdraw(client, arguments, caller, None, files, timers=timers)
+    handlers["announcements_withdraw"] = lambda arguments, caller: withdraw(client, arguments, caller, None, files, timers=timers, environ=environ)
     handlers["announcements_record_manual"] = lambda arguments, caller: record_manual(client, arguments, caller, None, files)
     # A correction's words are checked here, where the function's own model key and ``SITE_ORIGIN`` are (``environ``); the old post is not deleted (the door holds no X channel): the deliver side does it before it sends the new one.
     handlers["announcements_correct"] = lambda arguments, caller: correct(client, arguments, caller, None, files, environ=environ, budget=check_budget)

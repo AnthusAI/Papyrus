@@ -2265,7 +2265,7 @@ export type AnnouncementsWithdrawInput = {
 
 export type AnnouncementsWithdrawResult = {
   id: string;
-  /** The Delivery's state afterwards: withdrawn. */
+  /** The Delivery's state afterwards: withdrawn, or withdrawal_requested while the site's runner deletes a post that went on X. */
   state: string;
   /** Who withdrew it. */
   withdrawnBy: string;
@@ -2273,6 +2273,8 @@ export type AnnouncementsWithdrawResult = {
   cost?: string | null;
   /** The Announcement's state afterwards: withdrawn once every Delivery is, cancelled when none had gone. */
   announcementState: string;
+  /** Said when the post that went on X is being deleted by the site's runner: what happens next, or why the last request failed. */
+  note?: string;
 };
 
 /** Where a Story was announced: each Announcement that announces it, with one line for each live Delivery. */

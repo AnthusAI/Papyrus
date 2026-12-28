@@ -24,8 +24,8 @@ Feature: A thread a person wrote with the article is announced on X as an illust
     Then the X Delivery reads "Dry run: not sent"
     And the thread has these posts in order
       | kind         | picture              | alt text                       |
-      | lead         |                      |                                |
-      | illustration | assets/a/one.png     | A box with a secret inside     |
+      | lead         | assets/a/one.png     | A box with a secret inside     |
+      | summary      |                      |                                |
       | summary      |                      |                                |
       | illustration | assets/a/two.png     | Two boxes joined by an arrow   |
       | illustration | assets/a/three.png   | Three layers                   |

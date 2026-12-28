@@ -16,7 +16,7 @@ import humanus  # noqa: E402
 
 from papyrus_content.guidelines import GuidelineStore, validate_document  # noqa: E402
 from papyrus_content.guidelines.fakes import FakeBackend, FakeFiles  # noqa: E402
-from papyrus_content.localize.checks import reconsider_name_findings  # noqa: E402
+from papyrus_content.localize.checks import reconsider_glossary_findings, reconsider_name_findings  # noqa: E402
 from papyrus_content.translation_glossary import Glossary, resolve_glossary, starter_glossary  # noqa: E402
 
 
@@ -27,6 +27,7 @@ def _faithfulness(glossary: Glossary, source: str, target: str) -> list[dict]:
                "pack": humanus.builtin_pack("translation-faithfulness"),
                "options": {"lanes": {"classifier": False, "judge": False}}}
     findings = humanus.check(request, decision_model=None)["findings"]
+    findings = reconsider_glossary_findings(findings, source=source, target=target)
     return reconsider_name_findings(findings, target=target, target_language=glossary.language, glossary=glossary)
 
 

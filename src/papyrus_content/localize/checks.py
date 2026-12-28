@@ -68,7 +68,7 @@ class Finding:
 
 
 # Papyrus's own rules on top of Humanus's name findings (reconsider_name_findings). A change to them re-checks stored results.
-NAME_RULES_VERSION = "1"
+NAME_RULES_VERSION = "2"
 NAME_POLICIES = frozenset({"names", "names-adapted"})
 
 #: Initialisms that languages write their own way (TV is televisión and 电视, UN is ONU and 联合国, ID is identificación and 身份): Humanus's ``names`` check reads
@@ -101,6 +101,59 @@ def reconsider_name_findings(raw_findings: Iterable[Mapping[str, Any]], *, targe
                                 "right; if not, the name was lost. The glossary lists the approved forms."))
         reconsidered.append(raw)
     return reconsidered
+
+
+NAME_CONNECTORS = frozenset({"of", "for", "the", "and", "on", "in", "to", "de", "del", "la", "el", "y", "et", "und", "der", "van", "von", "&"})
+NAME_WORD = re.compile(r"[^\W_][\w'’-]*(?:\.[^\W_][\w'’-]*)*|&")
+
+
+def _name_words(text: str) -> list[tuple[str, int, int]]:
+    return [(match.group(), match.start(), match.end()) for match in NAME_WORD.finditer(text)]
+
+
+def _capitalised(word: str) -> bool:
+    return word[:1].isupper()
+
+
+def names_around(source: str, start: int, end: int) -> list[str]:
+    """The proper names of the source text that contain the span ``start:end``, longest first: a run of capitalised words that may hold short connecting words
+    ("Centre for the Governance of AI"), trimmed so it neither starts nor ends on a connecting word, and longer than the span itself."""
+    words = _name_words(source)
+    inside = [index for index, (_, word_start, word_end) in enumerate(words) if word_start < end and start < word_end]
+    if not inside:
+        return []
+    first, last = inside[0], inside[-1]
+    while first > 0 and (_capitalised(words[first - 1][0]) or words[first - 1][0] in NAME_CONNECTORS):
+        first -= 1
+    while last + 1 < len(words) and (_capitalised(words[last + 1][0]) or words[last + 1][0] in NAME_CONNECTORS):
+        last += 1
+    names: list[str] = []
+    for low in range(first, inside[0] + 1):
+        for high in range(last, inside[-1] - 1, -1):
+            if words[low][0] in NAME_CONNECTORS or words[high][0] in NAME_CONNECTORS:
+                continue
+            if not (_capitalised(words[low][0]) and _capitalised(words[high][0])):
+                continue
+            name = source[words[low][1]:words[high][2]]
+            if len(name) > end - start and name not in names:
+                names.append(name)
+    return sorted(names, key=len, reverse=True)
+
+
+def reconsider_glossary_findings(raw_findings: Iterable[Mapping[str, Any]], *, source: str, target: str) -> list[dict[str, Any]]:
+    """A glossary finding is dropped when the term it names stands inside a proper name of the source ("AI" in "Centre for the Governance of AI") and the translation
+    keeps that whole name as written: a name kept in its own language is not the term, so the glossary has nothing to say about it. Every other finding passes through."""
+    kept: list[dict[str, Any]] = []
+    for raw in raw_findings:
+        span = (raw.get("source") or {}).get("span") or {}
+        if raw.get("policyId") != "glossary" or span.get("start") is None or span.get("end") is None:
+            kept.append(raw)
+            continue
+        target_unit = raw.get("excerptText") or raw.get("excerpt") or target
+        if any(name in target_unit for name in names_around(source, span["start"], span["end"])):
+            continue
+        kept.append(raw)
+    return kept
 
 
 def _contains_phrase(text: str, forms: Iterable[str], reader, case_sensitive: bool = True) -> bool:
@@ -224,7 +277,7 @@ class BlockChecker:
         judge = result["lanes"].get("judge") or {}
         if judge.get("status") != "ran":
             raise JudgeUnavailable(f"the bilingual judge did not run: {judge.get('reason') or judge.get('status')}")
-        return [self._finding(f, "faithfulness") for f in self._reconsider_names(result["findings"], target)], result["lanes"]
+        return [self._finding(f, "faithfulness") for f in self._reconsider_names(result["findings"], source, target)], result["lanes"]
 
     def parity(self, source: str, target: str) -> tuple[list[Finding], dict[str, Any]]:
         """The parity rules alone (numbers, links, citations, code, directives, structure and the glossary) of ``target`` against ``source``, with no
@@ -234,10 +287,11 @@ class BlockChecker:
                    "glossary": self.glossary.humanus(self.glossary.entries_in([source], self.source_language)),
                    "pack": self.faithfulness_pack, "options": {"lanes": {"rules": False, "classifier": False, "parity": True, "judge": False}}}
         result = humanus.check(request, decision_model=None)
-        return [self._finding(f, "faithfulness") for f in self._reconsider_names(result["findings"], target)], result["lanes"]
+        return [self._finding(f, "faithfulness") for f in self._reconsider_names(result["findings"], source, target)], result["lanes"]
 
-    def _reconsider_names(self, raw_findings: Sequence[Mapping[str, Any]], target: str) -> list[dict[str, Any]]:
-        return reconsider_name_findings(raw_findings, target=target, target_language=self.target_language, glossary=self.glossary)
+    def _reconsider_names(self, raw_findings: Sequence[Mapping[str, Any]], source: str, target: str) -> list[dict[str, Any]]:
+        glossary_checked = reconsider_glossary_findings(raw_findings, source=source, target=target)
+        return reconsider_name_findings(glossary_checked, target=target, target_language=self.target_language, glossary=self.glossary)
 
     def faithfulness_document(self, source: str, target: str) -> tuple[list[Finding], dict[str, Any]]:
         """The whole translated body against the whole source with the parity rules only (the judge has read every block already): the

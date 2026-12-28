@@ -74,7 +74,7 @@ export type AutomationLink = {
   routerEnabled?: boolean;
 };
 
-export type AutomationNotice = "monitoring_not_configured" | "monitoring_unavailable" | "other_publication" | "publication_not_routed" | "not yet supported";
+export type AutomationNotice = "monitoring_not_configured" | "monitoring_unavailable" | "other_publication" | "publication_not_routed" | "not yet supported" | "runs_started_by_hand_unavailable";
 
 export type AutomationRecord = {
   id: string;
@@ -246,6 +246,7 @@ const NOTICE_WORDS: Record<string, string> = {
   other_publication: "This automation belongs to another publication, so its runs are not shown here.",
   publication_not_routed: "This publication is not one of the router's outputs, so there are no runs to show.",
   "not yet supported": "Only monitor and schedule automations run today. This one is stored but nothing starts it.",
+  runs_started_by_hand_unavailable: "Runs started by hand couldn't be loaded right now, so this history may be missing some.",
 };
 
 export const OUTSIDE_NOTICE = "The procedure's other runs could not be read right now.";
