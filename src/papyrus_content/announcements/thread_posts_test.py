@@ -53,7 +53,7 @@ THREE = picture("three", "Three layers")
 
 
 def drafted() -> list[thread.Post]:
-    return [thread.Post(thread.LEAD, "A system can keep a secret from itself."), thread.Post(thread.ILLUSTRATION, "A box can hold a secret.", dict(ONE)),
+    return [thread.Post(thread.LEAD, "A system can keep a secret from itself.", dict(THREE)), thread.Post(thread.ILLUSTRATION, "A box can hold a secret.", dict(ONE)),
             thread.Post(thread.ILLUSTRATION, "Information flows along channels.", dict(TWO)), thread.Post(thread.LINK_POST, f"The full essay:\n\n{LINK}")]
 
 
@@ -98,7 +98,7 @@ def test_a_thread_version_records_each_posts_kind_and_picture_and_its_words_are_
     row = world.row(delivery)
     entry = dt.head_entry(row)
     assert [post["kind"] for post in entry["posts"]] == ["lead", "illustration", "illustration", "link"]
-    assert entry["posts"][1]["picture"] == ONE and entry["posts"][0]["picture"] is None
+    assert entry["posts"][1]["picture"] == ONE and entry["posts"][0]["picture"] == THREE
     assert world.deliveries.text(row) == thread.join_posts([post.text for post in drafted()])
     assert [post.record() for post in world.versions.thread_posts(row)] == [post.record() for post in drafted()]
     assert thread.is_thread(row)
@@ -137,7 +137,7 @@ def test_posts_can_be_added_removed_and_reordered(world):
     save(world, delivery, added)
     assert [post.kind for post in world.versions.thread_posts(world.row(delivery))] == ["lead", "illustration", "illustration", "summary", "link"]
     save(world, delivery, [added[0], added[2], added[1], added[3], added[4]])
-    assert [post.picture["source"] for post in world.versions.thread_posts(world.row(delivery)) if post.picture] == ["assets/a/two.png", "assets/a/one.png"]
+    assert [post.picture["source"] for post in world.versions.thread_posts(world.row(delivery)) if post.picture] == ["assets/a/three.png", "assets/a/two.png", "assets/a/one.png"]
     save(world, delivery, [added[0], added[1], added[4]])
     assert len(world.versions.thread_posts(world.row(delivery))) == 3 and world.row(delivery)["version"] == 4
 
@@ -145,17 +145,14 @@ def test_posts_can_be_added_removed_and_reordered(world):
 def test_a_picture_can_be_attached_replaced_and_removed(world):
     delivery = world.thread()
     posts = drafted()
-    posts[0] = thread.Post(thread.LEAD, posts[0].text, dict(THREE))   # attach to the lead
-    save(world, delivery, posts)
-    assert world.versions.thread_posts(world.row(delivery))[0].picture["source"] == "assets/a/three.png"
     posts[1] = thread.Post(posts[1].kind, posts[1].text, {**THREE, "source": "assets/a/two.png", "alt": "Two boxes joined by an arrow"})   # replace one.png with two.png...
     posts[2] = thread.Post(posts[2].kind, posts[2].text, None)                                                                              # ...and take it off the other post
     save(world, delivery, posts)
     shown = world.versions.thread_posts(world.row(delivery))
     assert shown[1].picture["source"] == "assets/a/two.png" and shown[2].picture is None
-    posts[0] = thread.Post(thread.LEAD, posts[0].text, None)
+    posts[1] = thread.Post(posts[1].kind, posts[1].text, None)
     save(world, delivery, posts)
-    assert world.versions.thread_posts(world.row(delivery))[0].picture is None
+    assert world.versions.thread_posts(world.row(delivery))[1].picture is None
 
 
 def test_the_dark_picture_comes_from_the_story_and_a_dark_file_names_the_light_illustration(world):
@@ -188,6 +185,14 @@ def test_a_link_anywhere_but_the_last_post_is_refused(world):
     refused(world, delivery, posts, "must carry the Story's link once; it has 0")
     posts[3] = thread.Post(thread.LINK_POST, "The full essay:\n\nhttps://elsewhere.example/other")
     refused(world, delivery, posts, "not the Story's canonical link")
+
+
+def test_a_lead_post_with_no_picture_is_refused_because_it_would_go_out_as_bare_text(world):
+    delivery = world.thread()
+    posts = drafted()
+    assert posts[0].picture
+    posts[0] = thread.Post(posts[0].kind, posts[0].text, None)
+    refused(world, delivery, posts, thread.LEAD_WITHOUT_PICTURE)
 
 
 def test_a_picture_that_is_not_one_of_the_storys_illustrations_is_refused(world):
@@ -303,14 +308,14 @@ def test_show_thread_prints_the_posts_and_the_illustrations_to_pick_from_as_yaml
     document = yaml.safe_load(result["yaml"])
     assert document["delivery"] == delivery and [post["kind"] for post in document["posts"]] == ["lead", "illustration", "illustration", "link"]
     assert document["posts"][3]["text"] == f"The full essay:\n\n{LINK}" and document["posts"][1]["picture"]["sourceDark"] == "assets/a/one.dark.png"
-    assert [(item["source"], item["usedByPost"]) for item in document["illustrations"]] == [("assets/a/one.png", 2), ("assets/a/two.png", 3), ("assets/a/three.png", None)]
+    assert [(item["source"], item["usedByPost"]) for item in document["illustrations"]] == [("assets/a/one.png", 2), ("assets/a/two.png", 3), ("assets/a/three.png", 1)]
     assert "|" in result["yaml"] and "\\n" not in result["yaml"], "a post's words are a block, not an escaped line"
 
 
 def test_show_thread_reads_an_older_version(world):
     delivery = world.thread()
     posts = drafted()
-    posts[0] = thread.Post(thread.LEAD, "A new lead.")
+    posts[0] = thread.Post(thread.LEAD, "A new lead.", dict(THREE))
     save(world, delivery, posts)
     older = world.run("announcements_thread_show", {"delivery": delivery, "version": 1})["result"]
     assert older["version"] == 1 and older["headVersion"] == 2 and older["posts"][0]["text"] == "A system can keep a secret from itself."
@@ -333,7 +338,7 @@ def test_show_edit_save_round_trip_through_the_one_door(world):
 def test_a_save_that_names_a_stale_version_is_refused_naming_the_one_that_replaced_it(world):
     delivery = world.thread()
     posts = drafted()
-    posts[0] = thread.Post(thread.LEAD, "Another lead.")
+    posts[0] = thread.Post(thread.LEAD, "Another lead.", dict(THREE))
     save(world, delivery, posts)
     refusal = world.run("announcements_thread_save", {"delivery": delivery, "replaces": 1, "posts": [post.record() for post in drafted()]})
     assert not refusal["ok"] and refusal["error"]["code"] == "stale_version" and "version 2" in refusal["error"]["message"]
@@ -409,7 +414,7 @@ def test_the_preview_numbers_the_posts_and_shows_weights_pictures_checks_and_the
     assert posts[1]["picture"]["alt"] == "A box with a secret inside" and posts[1]["weight"] == 24 and posts[1]["limit"] == 280
     assert all(check["passed"] for post in posts for check in post["checks"]) and {"length", "words", "picture"} == {check["name"] for check in posts[0]["checks"]}
     assert {check["name"] for check in result["thread"]["checks"]} == {"count", "link", "duplicates", "alt"} and result["passed"] is True
-    assert result["thread"]["estimate"]["total"] == "0.255" and "0.255" in result["thread"]["estimateWords"]   # 3 x 0.015 + 0.2 + 2 x 0.005
+    assert result["thread"]["estimate"]["total"] == "0.260" and "0.260" in result["thread"]["estimateWords"]   # 3 x 0.015 + 0.2 + 2 x 0.005
 
 
 def test_the_preview_says_when_the_upload_price_is_missing(monkeypatch):
