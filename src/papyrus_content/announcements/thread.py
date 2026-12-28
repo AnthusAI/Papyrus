@@ -317,6 +317,9 @@ def _offered(available: Sequence[Illustration]) -> str:
     return "; its illustrations are " + ", ".join(picture.src for picture in available) if available else "; it has none"
 
 
+LEAD_WITHOUT_PICTURE = ("The lead post has no picture, and only the last post carries the Story's link, so the lead would go out as bare text; give it one of the Story's illustrations (add a picture to the Story first when it has none)")
+
+
 def analyze(posts: Sequence[Post], *, link: str | None = None, available: Sequence[Illustration] | None = None) -> dict[str, Any]:
     """Every rule of a thread, kept apart so a preview can show each where it belongs: ``posts`` is one dict for each post, of the problems of its ``length``, its ``words`` and its ``picture`` and ``thread``
     is the rules of the whole (the count, a link anywhere but last, a picture used twice, alt text). ``link`` is the Story's canonical link the last post must carry, when it is known;
@@ -342,6 +345,8 @@ def analyze(posts: Sequence[Post], *, link: str | None = None, available: Sequen
             whole["link"].append(f"Post {number} has a link; only the last post carries the Story's link")
         if post.kind == LINK_POST and index != last:
             found_here["words"].append(f"Post {number} is of kind link, which only the last post is")
+        if index == 0 and not post.picture:
+            found_here["picture"].append(LEAD_WITHOUT_PICTURE)
         if post.picture:
             source, alt = post.picture.get("source"), post.picture.get("alt") or ""
             if not source:

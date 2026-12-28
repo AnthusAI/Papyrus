@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "9074c812-781f-4257-8eea-08c5a025800c",
+  "issue_id": "PPY-0c2d62ca-4f4a-46c2-88b3-18c6f82cac86",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-28T03:54:31.756Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A highlight carries over to each translation without changing its words",
+    "description": "As a reader of the Spanish or Chinese edition, I want the same point highlighted, so that every edition guides a skimming reader the same way.\n\n## Today\n\nA block is identified by a hash of its source text (`src/papyrus_content/localize/blocks.py`), so adding a highlight makes the paragraph new and it is translated again. That can change approved words and spends money.\n\n## Behavior\n\n- **Story not yet translated:** the translator sees the highlight and must return the same number of highlights around the matching phrases. A count that differs is a finding, like a lost link.\n- **Highlight added or removed later:** the existing translation is kept. A model is asked only which words of the translated paragraph match, and the shared placement rules add the marks. If anything other than the marks would change, it is refused. This holds for paragraphs a person corrected.\n- **No clear match:** the translation is left without that highlight and the editor sees which phrase in which language needs a hand. The edition is not held back.\n- An editor can add, move or remove a highlight in a translation with the same command and button. A person's choice there is kept on later runs.\n- The new version of a translation follows the site's normal publishing setting.\n\n```gherkin\nFeature: Highlights in translations\n  Background:\n    Given a published Story with Spanish and Chinese editions\n\n  Scenario Outline: A highlight added later\n    When an editor highlights \"less than $5\" in the English Story and publishes it\n    Then the <language> edition gets a version with the matching phrase highlighted\n    And every word of that edition is the same as before\n    Examples:\n      | language |\n      | Spanish  |\n      | Chinese  |\n\n  Scenario: A paragraph a person corrected\n    Given an editor corrected the Spanish paragraph by hand\n    When its English paragraph gets a highlight\n    Then the corrected words are kept and the matching phrase is highlighted\n\n  Scenario: No clear match\n    Given a Chinese paragraph that expresses the phrase in two separate places\n    When the English phrase is highlighted\n    Then the Chinese edition keeps its text with no highlight there\n    And the editor is told the phrase and the language\n\n  Scenario: A highlight removed\n    Given a phrase highlighted in all three editions\n    When it is removed from the English Story and published\n    Then it is removed from both translations\n\n  Scenario: A new translation\n    Given an English Story with two highlights and no French edition\n    When the French edition is made\n    Then it has two highlights on the matching phrases\n```",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-aa4162f7-4f72-4f63-ab5f-de8a317466e1",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-6",
+      "name": "Claude"
+    }
+  }
+}
