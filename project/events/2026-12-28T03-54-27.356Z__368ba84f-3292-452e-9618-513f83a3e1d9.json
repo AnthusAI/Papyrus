@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "368ba84f-3292-452e-9618-513f83a3e1d9",
+  "issue_id": "PPY-ced8a3b1-625d-4ad2-aa7c-b4390c3003e8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-28T03:54:27.356Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "The newsroom preview drops the words inside a highlight",
+    "description": "`Robots cost ==less than $5== an hour.` previews as `Robots cost  an hour.` The live page is right; the preview, which is what an editor checks, loses the words.\n\n## Reproduced 2026-12-28\n\n`markus ast` gives a `highlight` inline node with `children`. The TypeScript side has no such type:\n\n- `lib/markus-ir.ts`: `MarkusInline` lacks `highlight`.\n- `lib/markus-projection.ts` `inlineText`: the default case returns an empty string (run: `Robots cost  an hour.`).\n- `lib/editorial-preview.ts` `inlineLeaves`: the default case is opaque (run: same loss), so positions after a highlight are also off for editorial findings.\n- `components/markus-ir-preview.tsx` `renderInlines` and `renderMarkedInlines`: no case (read, not run in a browser).\n\n## Fix\n\nAdd the node type and handle it in each place. An unknown inline node with children must show its words, so the next new node cannot vanish the same way.\n\n```gherkin\nFeature: The newsroom preview shows highlighted words\n  Scenario: A highlighted phrase is in the preview\n    Given a Story whose body is \"Robots cost ==less than $5== an hour.\"\n    When an editor opens the Story in the article editor\n    Then the preview reads \"Robots cost less than $5 an hour.\"\n    And \"less than $5\" is drawn as a highlight\n\n  Scenario: An editorial finding after a highlight stays on its own words\n    Given a Story whose paragraph has a highlight and, after it, a phrase an editorial check flags\n    When the check has run\n    Then the finding in the preview marks the flagged phrase and no other words\n\n  Scenario: An inline node the preview does not know keeps its words\n    Given a saved body that holds an inline node of an unknown type around the words \"still here\"\n    When an editor opens the Story in the article editor\n    Then the preview shows \"still here\"\n```",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-aa4162f7-4f72-4f63-ab5f-de8a317466e1",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-6",
+      "name": "Claude"
+    }
+  }
+}

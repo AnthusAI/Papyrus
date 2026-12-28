@@ -1,0 +1,30 @@
+{
+  "id": "PPY-25669b9b-3a06-4b07-91c6-bee27e293679",
+  "title": "Highlights come out right in newsletters, speech and the Markdown copy",
+  "description": "As a reader or editor, I want the equals signs to never leak out and highlighted words to never go missing, wherever a Story's text is reused.\n\n## Build it like this\n\n- **Newsletter HTML** (`src/papyrus_content/email_render/`): `EmailTheme` gains optional `highlight_fill` and `highlight_text`, default `#fff2a8` and the theme's `text`, accepted the same way as the other optional colors. `style_map` gains `\"mark\": \"background-color:FILL;color:TEXT;font-weight:bold;padding:0 2px;\"`. In both dark-mode blocks of `email_render/render.py` (`_LEGACY_DARK` and `_branded_dark`) add `.em-card mark, .em-card mark a { background-color: FILL !important; color: TEXT !important; }`, or a link inside turns pale on the light fill.\n- **Newsletter plain text:** the words already survive with no marks. Test only.\n- **Alexa:** `amplify/plugins/alexa/content/markus-source.ts` has its own inline parser. Add `==` beside `**` and `~~`, giving a `highlight` node. `a == b` with spaces inside must stay text. The speech side is in PPY-ced8a3.\n- **The `.md` copy of a page** keeps `==phrase==`, because it is the source. Test only.\n- **Humanus:** it treats `==` as ordinary characters (run on 0.43.0), so a rule that matches a phrase across a mark can miss it. The fix belongs in Humanus: file an issue there and link it. Do not strip the marks in Papyrus before a check, because findings are placed by source position.\n\nOut of scope: the fact-check worklist is in PPY-7a9892. `plain_text` in `home_page_components.py` renders forum messages, not Stories. Story excerpts come from rendered HTML and are already clean.\n\n```gherkin\nFeature: Highlighted words survive wherever a Story is reused\n  Scenario: Newsletter\n    Given a Story with a highlight in a newsletter issue\n    Then the phrase has the mail theme's highlight fill and readable text in the HTML mail\n    And the plain-text mail has the words with no equals signs\n\n  Scenario: Read aloud\n    Given a Story with a highlight\n    When Alexa reads it\n    Then the phrase is spoken once and no equals sign is spoken\n\n  Scenario: The Markdown copy\n    Given a published Story with a highlight\n    Then its .md copy still has \"==\" around the phrase\n```",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-aa4162f7-4f72-4f63-ab5f-de8a317466e1",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-ced8a3b1-625d-4ad2-aa7c-b4390c3003e8",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-28T03:54:32.475784Z",
+  "updated_at": "2026-12-28T04:25:54.157508Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-6",
+    "name": "Claude"
+  }
+}

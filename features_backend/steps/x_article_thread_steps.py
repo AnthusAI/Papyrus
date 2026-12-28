@@ -55,16 +55,17 @@ Layers matter here.
 """
 LEAD = "A system can keep a secret from itself."
 POINTS = ["A box can hold a secret inside.", "Information flows along channels.", "Layers matter here."]
+TEXT_ONLY = -1
 SUMMARY = "Information flows along channels."
 CLOSING = "The full essay is here:"
 
 
 def thread_answer(*, summary_after=None, leave_out_last=False):
-    entries = [{"illustration": number, "text": text} for number, text in enumerate(POINTS)]
+    entries = [{"illustration": number if number else TEXT_ONLY, "text": text} for number, text in enumerate(POINTS)]
     if leave_out_last:
         entries = entries[:2]
     if summary_after is not None:
-        entries.insert(summary_after + 1, {"illustration": -1, "text": SUMMARY})
+        entries.insert(summary_after + 1, {"illustration": TEXT_ONLY, "text": SUMMARY})
     return {"lead": LEAD, "entries": entries, "closing": CLOSING}
 
 
@@ -166,9 +167,9 @@ def hand_write(context, answer, *, lineage=None, stars=5, story_type="article", 
         context.unpublished = context.lineage
     link = post.tagged_link(getattr(context, "origin", ORIGIN) + load_story(context.backend, context.lineage, addresses=site_addresses(context)).path)
     pictures = thread.illustrations(body)
-    posts = [{"text": answer["lead"], "kind": "lead", "picture": None}]
+    posts = [{"text": answer["lead"], "kind": "lead", "picture": pictures[0].picture()}]
     for entry in answer["entries"]:
-        if entry["illustration"] == -1:
+        if entry["illustration"] == TEXT_ONLY:
             posts.append({"text": entry["text"], "kind": "summary", "picture": None})
         else:
             posts.append({"text": entry["text"], "kind": "illustration", "picture": pictures[entry["illustration"]].picture()})

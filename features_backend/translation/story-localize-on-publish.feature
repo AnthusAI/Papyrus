@@ -77,6 +77,13 @@ Feature: A published Story is translated and published by the site's own runner
     When the dispatcher sees the started run end saved
     Then the other language is started
 
+  Scenario: Overlapping batches at the limit start one run in all
+    Given the site turned on translate on publish with the automation "mom.story-localize" and publishing clean translations
+    And the automation allows one run at a time
+    And "story-a" was published and its translations requested
+    When two dispatcher batches see the same requests
+    Then one language is started and the other is still wanted
+
   Scenario: The dispatcher's own put-back does not wake it
     Given the site turned on translate on publish with the automation "mom.story-localize" and publishing clean translations
     And the automation allows one run at a time

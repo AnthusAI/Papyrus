@@ -25,6 +25,12 @@
    "lane": "cli",
    "tracked": "PPY-cc018d"
   },
+  "system content list-claims-naming-a-translation": {
+   "category": "delete",
+   "reason": "A one-off read that lists the public id claims recorded with a translation's lineage, which work item D03 removes together with the backfill once those claims are gone.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
   "system content convert-bodies": {
    "category": "delete",
    "reason": "A one-off backfill or migration that work item D03 removes once decision DC3 confirms it ran on every site.",

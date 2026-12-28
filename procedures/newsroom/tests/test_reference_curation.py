@@ -686,7 +686,7 @@ def test_a_delivery_starts_curation_without_waiting_for_it_and_the_started_reque
     result = route(table, delivery, started)
     assert result["counts"]["delivered"] == 2 and result["counts"]["proceduresStarted"] == 2 and len(started) == 2
     request = started[0]
-    assert request["procedureKey"] == "papyrus.reference.curate" and request["openaiKeyParameter"] == KEY_PARAMETER
+    assert request["procedureKey"] == "papyrus.reference.curate" and "openaiKeyParameter" not in request
     reference_id = request["input"]["reference_id"]
     assert reference_id in delivery.references.values()
     client = MemoryClient([reference(sourceUri=ARTICLE_URL, id=reference_id, lineageId=reference_id)])

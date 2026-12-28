@@ -770,7 +770,7 @@ def stories_correct_translation(flags: list[str]) -> None:
 
 
 def stories_import_translation(flags: list[str]) -> None:
-    """papyrus stories import-translation --story LINEAGE --language TAG --body-file FILE [--front-matter-file FILE] --written-by NAME [--drafting-by-ai] --reason TEXT [--dry-run] [--json]
+    """papyrus stories import-translation --story LINEAGE --language TAG --body-file FILE [--front-matter-file FILE] --written-by NAME [--drafting-by-ai] --reason TEXT [--dry-run] [--json] [--include-text]
 
     Attaches finished copy, written separately by people or other agents, as the translation of a published Story. It saves the copy as the next version of
     ``<story>--<language>`` the way the translation procedure saves one (unpublished, paired with the English version it translates, the original's
@@ -790,7 +790,7 @@ def stories_import_translation(flags: list[str]) -> None:
     The Story must be published, in a language the site writes in, and not itself a translation. The command also writes the Story's translation request
     finished, so ``papyrus stories localizations create --all`` counts the language up to date. It never publishes: use ``papyrus stories publish --id VERSION_ID``.
 
-    Writes by default; --dry-run prints the alignment and the findings and writes nothing. See docs/story-translation-procedure.md, "Finished copy"."""
+    Writes by default; --dry-run prints the findings and writes nothing. The answer is a short summary; --include-text adds every block's English and copy side by side. See docs/story-translation-procedure.md, "Finished copy"."""
     from .localize.import_copy import import_translation
 
     options = parse_options(flags)
@@ -803,6 +803,7 @@ def stories_import_translation(flags: list[str]) -> None:
     drafting_by_ai = parse_boolean_option(options.get("drafting-by-ai"), default=False, label="--drafting-by-ai")
     dry_run = parse_boolean_option(options.get("dry-run"), default=False, label="--dry-run")
     as_json = parse_boolean_option(options.get("json"), default=False, label="--json")
+    include_text = parse_boolean_option(options.get("include-text"), default=False, label="--include-text")
 
     def read(path: str, flag: str) -> str:
         if not Path(path).is_file():
@@ -817,12 +818,15 @@ def stories_import_translation(flags: list[str]) -> None:
                               reason=reason, drafting_by_ai=drafting_by_ai, apply=not dry_run)
     record = done.record
     if as_json:
-        print(json.dumps({"dryRun": dry_run, "lineage": done.lineage, "language": done.language, "blocks": done.pairs, "findings": done.findings,
-                          "unresolved": done.unresolved, "reason": done.reason, "replaces": done.replaces,
-                          "unchanged": done.unchanged, "versionId": record["id"] if record else None, "published": False}, ensure_ascii=False))
+        answer = {"dryRun": dry_run, "lineage": done.lineage, "language": done.language, "blockCount": len(done.pairs), "findings": done.findings,
+                  "unresolved": done.unresolved, "reason": done.reason, "replaces": done.replaces,
+                  "unchanged": done.unchanged, "versionId": record["id"] if record else None, "published": False}
+        if include_text:
+            answer["blocks"] = done.pairs
+        print(json.dumps(answer, ensure_ascii=False))
         return
     row = lambda *cells: print("\t".join(["stories", "import-translation", done.lineage, *cells]))  # noqa: E731
-    for pair in done.pairs:
+    for pair in done.pairs if include_text else []:
         row(f"block {pair['block']}", pair["kind"], "aligned", pair["english"].replace("\n", " ")[:80], "->", pair["copy"].replace("\n", " ")[:80])
     for finding in done.findings:
         row(f"block {finding['block']}" if finding["block"] else "body", finding["kind"], f"{finding['severity']} {finding['category']}", finding["policy"],

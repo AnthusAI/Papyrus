@@ -98,7 +98,7 @@
    "site_api_only": 42
   },
   "reached_aws": 1,
-  "site_api_only": 17
+  "site_api_only": 18
  },
  "verbs": {
   "announcements save-linkedin-app-keys": {
@@ -2744,6 +2744,14 @@
    },
    "outcome": "could_not_run_offline",
    "site_requests": 0
+  },
+  "system content list-claims-naming-a-translation": {
+   "example": "papyrus system content list-claims-naming-a-translation --json",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "delete",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 1
   },
   "system content migrate-board-stages": {
    "cause": "raised_an_error",

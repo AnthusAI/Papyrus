@@ -279,13 +279,15 @@ def _language_lineage(client: Any, group: str, original: str, public_id: str, gi
 
 
 def _by_public_id(client: Any, reference: StoryReference) -> ResolvedStory:
+    from .public_id_claims import original_lineage_of_claim
+
     assert reference.public_id is not None
     claim = _claim(client, reference.public_id)
     if claim is None:
         raise StoryReferenceError(f"No Story has the public id {reference.public_id} (from {reference.given!r}). Tried: the claim of that public id on this site, "
                                   f"then nothing else, because a lineage id is never eight hex characters. {BACKFILL_NOTE}", field="story")
     group = _bare(claim.get("languageGroupId")) or _bare(claim.get("itemLineageId"))
-    original = _bare(claim.get("itemLineageId")) or group
+    original = original_lineage_of_claim(claim) or group
     if not group:
         raise StoryReferenceError(f"The claim of public id {reference.public_id} names no Story; ask an operator to check it.", field="story")
     lineage, language = _language_lineage(client, group, original, reference.public_id, reference.given, named=reference.language, prefix=reference.prefix)

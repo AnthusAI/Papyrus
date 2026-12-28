@@ -519,8 +519,7 @@ def automation_for_site(context):
 def run_it_now(context):
     context.invoke = mock.Mock(side_effect=AssertionError("a function was invoked directly"))
     patch(context, context.boto3, "client", lambda name: context.invoke)
-    automations.run_now(automations.read_record(fx.automation_row()), reader=MonitoringReader(context.run_now_table),
-                        writer=MonitoringWriter(context.run_now_table), invoke=context.sender, actor="an editor", now=run_now_tests.NOW,
+    automations.run_now(automations.read_record(fx.automation_row()), reader=MonitoringReader(context.run_now_table), invoke=context.sender, actor="an editor", now=run_now_tests.NOW,
                         supplied_input=run_now_tests.INPUT)
 
 
