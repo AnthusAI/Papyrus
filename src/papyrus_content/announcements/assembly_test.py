@@ -17,3 +17,13 @@ def test_only_the_machine_after_a_persons_approval_leaves_the_approved_version_t
     assert delivery_lock.last_approved_assembly({**row, "versions": [*versions[:2], {"number": 3, "owner": "human"}]}) is None
     assert delivery_lock.last_approved_assembly({**row, "approvedBy": "system"}) is None
     assert delivery_lock.last_approved_assembly({**row, "approvedVersion": 3}) is None
+
+
+def test_a_version_that_is_locked_or_approved_keeps_what_the_assembly_knew_about_it():
+    from papyrus_content.announcements import delivery_text as dt
+
+    facts = {"stories": {"https://a.example/x": "x"}, "leftOut": {"y": "too big"}, "closing": "More"}
+    row = {"version": 4, "lockedVersion": 1, "approvedVersion": 2, "versions": [{"number": number, "by": "assembler", **facts} for number in (1, 2, 3, 4)]}
+    kept = dt.with_next_version(row, {"number": 5, "by": "assembler", **facts})
+    assert [version["number"] for version in kept if "stories" in version] == [1, 2, 5]
+    assert kept[2] == {"number": 3, "by": "assembler"}

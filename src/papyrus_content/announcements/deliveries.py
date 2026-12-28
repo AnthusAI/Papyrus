@@ -477,7 +477,7 @@ class Deliveries:
         changes: dict[str, Any] = {"version": version, "state": DRAFTED}
         carried = delivery_text.head_entry(row)
         if carried:   # the Story changed and the words did not: the new version shares its predecessor's file until it is drafted again
-            changes["versions"] = [*delivery_text.versions_of(row), {**carried, "number": version, "replaces": int(row["version"]), "by": by, "at": now or now_iso(), "carried": True}]
+            changes["versions"] = delivery_text.with_next_version(row, {**carried, "number": version, "replaces": int(row["version"]), "by": by, "at": now or now_iso(), "carried": True})
         if row.get("lockedAt"):   # a lock on words the Story has outgrown is lifted: nothing locked goes out unapproved against a Story that changed
             changes.update(lockedAt=None, lockedVersion=None)
         if row.get("approval") == NONE:

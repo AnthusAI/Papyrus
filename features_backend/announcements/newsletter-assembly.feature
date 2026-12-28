@@ -132,6 +132,53 @@ Feature: A newsletter is assembled: slots fill as Stories qualify, editors curat
     When the assembler refills the issue
     Then the refill added nothing and wrote no new version
 
+  Scenario: A newer Story takes the place of an older one with the same rating when the issue's email is full
+    Given these Stories qualify
+      | story       | title       | stars | blurb                                                      |
+      | tide-tables | Tide tables | 5     | [{title}]({url}) The tables are out, and they are long.    |
+      | deep-time   | Deep time   | 4     | [{title}]({url}) Rocks, over a very long time.             |
+    And the assembler refills the issue
+    And the issue's email has room for exactly the first 2 of these Stories
+    When these Stories qualify
+      | story       | title       | stars | blurb                                                      |
+      | tide-tables | Tide tables | 5     | [{title}]({url}) The tables are out, and they are long.    |
+      | slow-water  | Slow water  | 4     | [{title}]({url}) Water, slowly.                            |
+      | deep-time   | Deep time   | 4     | [{title}]({url}) Rocks, over a very long time.             |
+    And the assembler refills the issue
+    Then the refill added "slow-water"
+    And the refill trimmed "deep-time"
+    And the refill left out "deep-time" because it is the issue's email is full
+    And the issue holds the slots "tide-tables, slow-water" in that order
+    When the assembler refills the issue
+    Then the refill added nothing and wrote no new version
+
+  Scenario: An older Story never takes the place of a newer one with the same rating
+    Given these Stories qualify
+      | story       | title       | stars | blurb                                                      |
+      | tide-tables | Tide tables | 5     | [{title}]({url}) The tables are out, and they are long.    |
+      | slow-water  | Slow water  | 4     | [{title}]({url}) Water, slowly, and in some detail.        |
+    And the assembler refills the issue
+    And the issue's email has room for exactly the first 2 of these Stories
+    When these Stories qualify
+      | story       | title       | stars | blurb                                                      |
+      | tide-tables | Tide tables | 5     | [{title}]({url}) The tables are out, and they are long.    |
+      | slow-water  | Slow water  | 4     | [{title}]({url}) Water, slowly, and in some detail.        |
+      | deep-time   | Deep time   | 4     | [{title}]({url}) Rocks.                                    |
+    And the assembler refills the issue
+    Then the refill left out "deep-time" because it is the issue's email is full
+    And the issue holds the slots "tide-tables, slow-water" in that order
+
+  Scenario: Only the newest version of an issue keeps its lists of Stories
+    Given these Stories qualify
+      | story       | title       | stars | blurb                                                      |
+      | tide-tables | Tide tables | 5     | [{title}]({url}) The tables are out, and they are long.    |
+      | slow-water  | Slow water  | 4     | [{title}]({url}) Water, slowly, and in some detail.        |
+    And the assembler refills the issue
+    And the words for "slow-water" become "[Fast water](https://machines.example/slow-water) Water, quickly."
+    When the assembler refills the issue
+    Then only the newest version of the issue keeps its lists of Stories
+    And the issue holds the slots "tide-tables, slow-water" in that order
+
   Scenario: A slot a person pinned is never trimmed, even when only people's slots would be left
     Given these Stories qualify
       | story       | title       | stars | blurb                                                      |
