@@ -831,6 +831,10 @@ def run_wake(event, context):
         from .images import round_wake
 
         return round_wake.run_wake(request, event, context)
+    if isinstance(request.get("withdrawPost"), dict):   # a sent X post to delete for a lane that holds no X channel (announcements/withdraw_wake.py): the Delivery is the record
+        from .announcements import withdraw_wake
+
+        return withdraw_wake.run_wake(request, event, context)
     table = open_table()
     trigger = request.get("trigger") if isinstance(request.get("trigger"), dict) else None
     client = None   # a run that spent anything had a client; a wake refused before one existed has no spend to record
