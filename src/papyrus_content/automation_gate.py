@@ -56,6 +56,7 @@ class Gate:
     automation_id: str | None = None
     timeout_seconds: int | None = None
     unreadable: bool = False
+    ungoverned: bool = False
 
     @property
     def status(self) -> str | None:
@@ -63,6 +64,12 @@ class Gate:
 
 
 START_AS_BEFORE = Gate("start")
+
+
+def ungoverned_gate(monitor_id: str, publication_id: str, procedure_key: str) -> Gate:
+    """No Automation record names this monitor, publication and procedure, so nothing says who owns the start or what limits it: the item waits as a deferred one
+    and one flag says so, and it starts by itself once a record exists. Nothing starts as before."""
+    return Gate("defer", f"no automation record governs the trigger {procedure_key} of monitor {monitor_id} for {publication_id}", ungoverned=True)
 
 
 def unreadable_gate(error: BaseException) -> Gate:

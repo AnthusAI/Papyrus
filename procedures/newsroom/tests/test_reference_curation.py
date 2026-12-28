@@ -683,7 +683,7 @@ def test_a_delivery_starts_curation_without_waiting_for_it_and_the_started_reque
 
     trigger = {"procedureKey": "papyrus.reference.curate", "input": {"reference_id": "{referenceId}"}}
     table, delivery, started = triggered_table(procedureTriggers=[trigger]), Delivery(), []
-    result = route(table, delivery, started)
+    result = route(table, delivery, started, procedure_keys=("papyrus.reference.curate",))
     assert result["counts"]["delivered"] == 2 and result["counts"]["proceduresStarted"] == 2 and len(started) == 2
     request = started[0]
     assert request["procedureKey"] == "papyrus.reference.curate" and "openaiKeyParameter" not in request
