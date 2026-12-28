@@ -30,8 +30,6 @@ from .records import (
 )
 
 SAVED, PREFERRED, UNCHANGED, DROPPED = "saved", "preferred", "unchanged", "dropped"
-#: The fields of a version's log line that an assembly keeps beside its words (``assembly.py``): each later version carries them forward, whoever saves it, so a person's ordinary save never loses them.
-CARRIED = ("stories", "removed", "leftOut", "closing")
 EDITABLE_STATES = (DRAFTED, READY, BLOCKED)
 
 
@@ -203,7 +201,7 @@ class Versions:
             head_text = self.deliveries.text(row) if head else ""
             number = int(row["version"]) + (1 if head else 0)   # a draft with no words yet is at version 1 and its first words are that version
             made = compose(row, head, head_text or "", number)
-            made = replace(made, entry_extra={**{name: head[name] for name in CARRIED if head and name in head}, **made.entry_extra})   # what an assembly keeps beside the words rides along every save
+            made = replace(made, entry_extra={**{name: head[name] for name in dt.ASSEMBLY_FACTS if head and name in head}, **made.entry_extra})   # what an assembly keeps beside the words rides along every save
             text = made.text if made.text is not None else dt.join_blocks(made.texts)
             if not text.strip() and made.may_be_empty and head is None:
                 return Saved(row, None, UNCHANGED, "Nothing changed: the draft has no words yet.")
@@ -222,7 +220,7 @@ class Versions:
             entry = dt.version_entry(number, name, described, image_key=made.image_key, by=by, owner=owner, at=now, replaces=int(row["version"]) if head else None, texts=blocks, flags=flags,
                                      preferred=True if mode == PREFERRED else None, **{**dict(made.entry_extra), **({thread.POSTS: structure} if structure else {})})
             changes: dict[str, Any] = {"version": number, "textKey": described["key"], "contentHash": entry["contentHash"], "imageKey": made.image_key,
-                                       "versions": [*dt.versions_of(row), entry],
+                                       "versions": dt.with_next_version(row, entry),
                                        "checks": [dict(check) for check in [*checks, *(_kept_plan(row, checks) if not structure else [])]] or None, **dict(made.row_changes)}
             if mode == PREFERRED:
                 changes["preferredVersion"] = number
