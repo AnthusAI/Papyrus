@@ -798,7 +798,7 @@ Social announcements.
 | `papyrus announcements schedule <delivery> --at VALUE [--zone VALUE] [--agent VALUE]` | Move a Delivery's release to a time. | editorial | MCP and CLI |
 | `papyrus announcements examples create <delivery> [--scope this_one|channel|kind|publication] [--reason VALUE]` | Say how far a person's edit should teach later drafts. | editorial | MCP and CLI |
 | `papyrus announcements set-preferred-version <delivery> --replaces N --text VALUE [--scope this_one|channel|kind|publication] [--reason VALUE]` | Save how a sent Delivery should have read. | editorial | MCP and CLI |
-| `papyrus announcements release <delivery>` | Release a Delivery now. | editorial | MCP and CLI |
+| `papyrus announcements release <delivery> [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Release a Delivery now. | editorial | MCP and CLI |
 | `papyrus announcements retry <delivery>` | Try a failed Delivery again. | editorial | MCP and CLI |
 | `papyrus announcements recheck <delivery>` | Run the facts check on a Delivery's newest words. | editorial | MCP and CLI |
 | `papyrus announcements withdraw <delivery>` | Withdraw a Delivery. | editorial | MCP and CLI |

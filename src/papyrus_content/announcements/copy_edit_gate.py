@@ -15,9 +15,20 @@ from .post import LINK
 
 ANNOUNCEMENT_SCOPE = "announcements"
 VIOLATION = "violation"
+COPY_EDIT_BLOCKED_CODE = "copy edit found problems"
+COPY_EDIT_RELEASED = "released over its copy edit by"
 CHECK_COULD_NOT_RUN = "The copy edit could not run, so the words were not checked and nothing was sent"
 
 PostChecker = Callable[[Sequence[str], str | None, str | None], list[str]]
+
+
+def held_by_copy_edit(row: Mapping[str, Any]) -> bool:
+    return row.get("state") == "blocked" and str(row.get("blockedReason") or "").startswith(COPY_EDIT_BLOCKED_CODE)
+
+
+def released_over_copy_edit(row: Mapping[str, Any]) -> bool:
+    """A person read the words the copy edit held and let this version go: only that version, so any edit afterwards is checked again."""
+    return str(row.get("approvalPolicy") or "").startswith(COPY_EDIT_RELEASED) and row.get("approvedVersion") == row.get("version")
 
 
 def words_without_links(text: str) -> str:

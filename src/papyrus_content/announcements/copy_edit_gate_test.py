@@ -72,3 +72,86 @@ def test_words_that_pass_the_copy_edit_go_on_to_the_link_guard_and_the_channel()
     seen = []
     guarded(transport, lambda row, posts: seen.append(posts) or []).submit({"id": "d1"}, LINKED_TEXT, "event-1")
     assert seen == [[LINKED_TEXT]] and len(transport.submitted) == 1
+
+
+def link_post_thread_transport(verified_title, link_post_words):
+    from . import thread
+
+    posts = [thread.Post("lead", "Lead.", {"source": "a.png"}), thread.Post(thread.LINK_POST, link_post_words + tagged_link(CANONICAL), None)]
+    transport = RecordingTransport()
+    transport.supports_threads = lambda: True
+    share = VerifiedShare(canonical_url=CANONICAL, image={"url": "x"}, title=verified_title)
+    guard = _GuardedTransport(transport, guard=lambda row, text: share, require_image=lambda: False, before_submit=lambda row: None)
+    return guard, posts
+
+
+def test_a_link_post_with_an_old_title_is_not_sent(monkeypatch):
+    from . import thread
+
+    guard, posts = link_post_thread_transport("The New Title", "The Old Title: ")
+    monkeypatch.setattr(thread, "posts_of", lambda row, text: posts)
+    monkeypatch.setattr(thread, "is_thread", lambda row: True)
+    with pytest.raises(HandoffBlocked) as blocked:
+        guard.submit({"id": "d1"}, "ignored", "event-1")
+    assert "The New Title" in str(blocked.value) and "Nothing was sent" in str(blocked.value)
+
+
+def test_a_link_post_with_the_current_title_or_none_passes_the_title_check(monkeypatch):
+    from . import thread
+
+    for words in ("The New Title: ", ""):
+        guard, posts = link_post_thread_transport("The New Title", words)
+        guard._link_post_title_is_current(posts[-1], SHARE.__class__(canonical_url=CANONICAL, image=None, title="The New Title"))
+
+
+def test_a_person_may_release_a_post_the_copy_edit_held_and_only_that_version_skips_the_check():
+    from .copy_edit_gate import COPY_EDIT_RELEASED, held_by_copy_edit, released_over_copy_edit
+
+    held = {"state": "blocked", "blockedReason": f"{COPY_EDIT_BLOCKED_CODE}: Post 1: broken"}
+    assert held_by_copy_edit(held)
+    released = {"state": "ready", "approvalPolicy": f"{COPY_EDIT_RELEASED} ellie", "approvedVersion": 3, "version": 3}
+    assert released_over_copy_edit(released)
+    assert not released_over_copy_edit({**released, "version": 4})
+    assert not released_over_copy_edit({**released, "approvalPolicy": "set for this Delivery by ellie"})
+
+
+class StubDeliveries:
+    changes = []
+
+    def __init__(self, client, timers=None):
+        pass
+
+    def get(self, delivery):
+        return {"id": delivery, "state": "blocked", "blockedReason": f"{COPY_EDIT_BLOCKED_CODE}: Post 1: broken", "textKey": "k", "version": 2}
+
+    def is_approved(self, row):
+        return False
+
+    def change_approval(self, row, approval, *, by, now=None):
+        StubDeliveries.changes.append((approval, by))
+        return {"id": row["id"]}
+
+
+def release_with(monkeypatch, caller, arguments):
+    from papyrus_content.images import handlers
+    from . import deliveries, review_handlers
+
+    monkeypatch.setattr(deliveries, "Deliveries", StubDeliveries)
+    monkeypatch.setattr(review_handlers, "_publication", lambda client: "pub")
+    StubDeliveries.changes = []
+    return review_handlers.release(object(), {"delivery": "d1", **arguments}, caller, policy=None)
+
+
+def test_an_agent_cannot_release_a_post_the_copy_edit_held_without_a_persons_quote(monkeypatch):
+    from papyrus_content.images.handlers import Caller, ImageOperationError
+
+    with pytest.raises(ImageOperationError):
+        release_with(monkeypatch, Caller(kind="agent", subject="announce-agent"), {})
+    assert StubDeliveries.changes == []
+
+
+def test_a_person_releases_a_held_post_and_the_release_names_them(monkeypatch):
+    from papyrus_content.images.handlers import Caller
+
+    release_with(monkeypatch, Caller(kind="person", subject="ellie"), {})
+    assert StubDeliveries.changes == [("none", "ellie")]

@@ -21,6 +21,7 @@ from typing import Any, Callable, Mapping
 
 from . import budget as budget_module
 from . import thread
+from .copy_edit_gate import COPY_EDIT_BLOCKED_CODE, released_over_copy_edit, words_without_links
 from .attempts import AccountWorker, HandoffBlocked, NotReleasable, send_unless_taken
 from .deliveries import Deliveries
 from .records import BLOCKED, BUDGET_REACHED_CODE, PAUSED_CODE, RELEASE, RecordError, now_iso
@@ -33,7 +34,7 @@ from . import blocked_drafts
 from .link_guard import LINK_BLOCKED_CODE, LinkGuardRejected, VerifiedShare
 
 
-COPY_EDIT_BLOCKED_CODE = "copy edit found problems"
+STALE_TITLE_BLOCKED_CODE = "link post title is out of date"
 
 
 class _GuardedTransport:
@@ -51,7 +52,7 @@ class _GuardedTransport:
     def _copy_edit_gate(self, row: Mapping[str, Any], text: str) -> None:
         """Every post about to be handed over, each post of a thread on its own, goes through the copy edit again here, so words that were never checked (hand-written, saved by command or
         connector) or were changed after their check cannot go. A problem, or a check that could not run, blocks the Delivery and nothing is sent."""
-        if self.copy_edit is None:
+        if self.copy_edit is None or released_over_copy_edit(row):
             return
         try:
             posts = [post.text for post in thread.posts_of(row, text)] if thread.is_thread(row) else [text]
@@ -98,7 +99,15 @@ class _GuardedTransport:
         except Exception as error:
             reason = str(error) if isinstance(error, LinkGuardRejected) else "the published URL and the illustrations could not be verified"
             raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: {reason}") from error
+        self._link_post_title_is_current(posts[-1], verified)
         return {**row, "threadMedia": [dict(media) for media in verified.media]}
+
+    @staticmethod
+    def _link_post_title_is_current(link_post: thread.Post, verified: VerifiedShare) -> None:
+        """A link post that has words carries the Story's title as it is now: the Story's title may have changed since the post was written. Nothing is sent until the post names the current title."""
+        words = words_without_links(link_post.text).rstrip(":").strip()
+        if words and verified.title and words != verified.title:
+            raise HandoffBlocked(f"{STALE_TITLE_BLOCKED_CODE}: the link post says \"{words}\" but the Story is now titled \"{verified.title}\". Change the link post to the current title, or to the link alone. Nothing was sent.")
 
     def delivery(self, event_id: str) -> Any:
         return self.transport.delivery(event_id)

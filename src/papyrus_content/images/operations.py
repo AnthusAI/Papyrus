@@ -1138,9 +1138,13 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
     ),
     Operation(
         "announcements_release", ("release",), "Release a Delivery: hand it to its channel now.", "write",
-        obj({"delivery": text("The Delivery's id.")}, ("delivery",)), record({"id": text()}, ("id",)), ("not_found",), (Example({"delivery": "announcement-1#x#handle#g1"}, {"id": "announcement-1#x#handle#g1"}),),
+        obj({"delivery": text("The Delivery's id."),
+             "onInstructionOf": text("For an agent only, and only for a Delivery the copy edit held: the person whose signed-in admin session it runs in, on whose instruction it acts."),
+             "quote": text("For an agent only: that person's own words about this post."), "agent": text("For an agent only: its name, recorded as the one who entered the release.")}, ("delivery",)),
+        record({"id": text()}, ("id",)), ("not_found", "human_required"), (Example({"delivery": "announcement-1#x#handle#g1"}, {"id": "announcement-1#x#handle#g1"}),),
         group="announcements", positional=("delivery",), agent_rung="publish_auto",
-        notes="Under none the policy released it, so an agent at publish_auto may. Under soft or hard an unattended agent is told human_required; a person or an agent in a signed-in session may always release it. "
+        notes="A Delivery the copy edit held (its words broke a site writing rule, or could not be checked) goes only on a person's own decision: a person releases it, recorded as theirs; an agent must give onInstructionOf and the person's own quote about this post, recorded with it; otherwise human_required. "
+              "Only that version goes: any edit afterwards is checked again. Under none the policy released it, so an agent at publish_auto may. Under soft or hard an unattended agent is told human_required; a person or an agent in a signed-in session may always release it. "
               "Releasing approves the version that would go, as the caller; the announce agent wakes for that approval and sends it through the channel. Releasing one already approved changes nothing.",
     ),
     Operation(

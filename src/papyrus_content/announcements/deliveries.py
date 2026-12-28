@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from typing import Any, Iterator, Mapping, Protocol, Sequence
 
 from . import delivery_text
+from .copy_edit_gate import COPY_EDIT_RELEASED, held_by_copy_edit
 from .delivery_text import content_hash  # noqa: F401  (re-exported: the one hash of the words and the picture that go out together)
 from .records import (
     APPROVALS, ATTEMPT_SENT, AUTOMATIC, BEFORE_SEND_STATES, BLOCKED, CHECK_FAILED_CODE, DELIVERY_MODEL, DELIVERY_STATES, DRAFTED, DRY_RUN, EMAIL, FAILED, LIVE_STATES, MANUAL, MODES, NONE, READY, SENT, SOFT, STARTED, UNKNOWN, SUPERSEDED, SYSTEM,
@@ -440,10 +441,10 @@ class Deliveries:
         if approval not in APPROVALS:
             raise RecordError(f"approval is one of {', '.join(APPROVALS)}; not {approval!r}.")
         blocked_for_check = row.get("state") == BLOCKED and row.get("blockedReason") == CHECK_FAILED_CODE
-        if approval == NONE and blocked_for_check and row.get("textKey"):
-            # A person read the words the checks refused and lets them go: that answer is what moves a blocked draft on (``block_draft``).
+        if approval == NONE and (blocked_for_check or held_by_copy_edit(row)) and row.get("textKey"):
+            # A person read the words the checks refused and lets them go: that answer is what moves a blocked draft on (``block_draft``). The row records who, and the words of the person an agent acted for.
             now = now or now_iso()
-            changes = {"state": READY, "blockedReason": None, "approval": approval, "approvalPolicy": f"{CHOSEN_FOR_THIS} {by}",
+            changes = {"state": READY, "blockedReason": None, "approval": approval, "approvalPolicy": f"{COPY_EDIT_RELEASED if held_by_copy_edit(row) else CHOSEN_FOR_THIS} {by}",
                        "approvedVersion": int(row["version"]), "approvedBy": by, "approvedAt": now}
             return self._change(row, changes, by=by, note=f"approved version {row['version']} over its failed checks, and unblocked", now=now)
         if row.get("state") not in BEFORE_SEND_STATES:
