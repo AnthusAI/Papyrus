@@ -86,7 +86,7 @@ def _(context):
 
 @when("the send step hands the announcement to the channel")
 def _(context):
-    share = VerifiedShare(canonical_url=CANONICAL, image=None)
+    share = VerifiedShare(canonical_url=CANONICAL, image={"url": "https://example.test/cover.png"})
     transport = _GuardedTransport(context.channel, guard=lambda row, text: share, require_image=lambda: False, before_submit=lambda row: None, copy_edit=context.copy_edit)
     try:
         transport.submit(context.row, context.words, "event-1")

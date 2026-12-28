@@ -8,7 +8,7 @@ from .post import tagged_link
 from .x_runner import COPY_EDIT_BLOCKED_CODE, HandoffBlocked, _GuardedTransport
 
 CANONICAL = "https://example.test/articles/abcd1234/a-story/"
-SHARE = VerifiedShare(canonical_url=CANONICAL, image=None, title="A story") if "title" in VerifiedShare.__dataclass_fields__ else None
+SHARE = VerifiedShare(canonical_url=CANONICAL, image={"url": "https://example.test/cover.png"}, title="A story")
 LINKED_TEXT = "A post about a study.\n\n" + tagged_link(CANONICAL)
 
 
