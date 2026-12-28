@@ -5,7 +5,6 @@ import { Ban, ChevronDown, ChevronUp, Circle, CircleCheck, CircleHelp, ListCheck
 import { CopyEditFlags } from "./copy-edit-flags";
 import { addStoryChecklistNote, loadStoryChecklistSteps, saveStoryChecklistStep } from "./story-checklist-client";
 import {
-  MANUAL_STEP_KEYS,
   VISIBLE_STEP_NOTES,
   noteProblem,
   STORY_STEP_STATE_PRESENTATION,
@@ -60,11 +59,11 @@ export function StoryChecklistPanel({ lineageId, storyIssueId, claims = [], onCh
   const toggleStep = (stepKey: string) => setOpenSteps(current => { const next = new Set(current); if (!next.delete(stepKey)) next.add(stepKey); return next; });
   const tick = (step: StoryStepRecord) => {
     if (isTicked(step.state)) void save(step, "open", {});
-    else if (MANUAL_STEP_KEYS.includes(step.stepKey)) { openStep(step.stepKey); choose(step.stepKey, "done"); }
+    else if (step.manual === true) { openStep(step.stepKey); choose(step.stepKey, "done"); }
     else void save(step, "done", {});
   };
   const save = async (step: StoryStepRecord, state: StoryStepState, input: { reason?: string; note?: string }) => {
-    const found = stepChangeProblem(step.stepKey, state, input);
+    const found = stepChangeProblem(step.manual, state, input);
     if (found) { setProblem({ stepKey: step.stepKey, message: found }); return; }
     setSavingKey(step.stepKey); setProblem(null);
     try {
@@ -120,7 +119,7 @@ export function StoryChecklistPanel({ lineageId, storyIssueId, claims = [], onCh
               {open === null ? <div className="story-checklist-buttons">
                 {step.state === "open"
                   ? CHOICES.map(({ state, label, icon: Icon }) => <button key={state} type="button" className="story-checklist-button" data-step-action={state} disabled={busy}
-                      onClick={() => state === "done" && !MANUAL_STEP_KEYS.includes(step.stepKey) ? void save(step, "done", {}) : choose(step.stepKey, state)}><Icon aria-hidden size={14} />{label}</button>)
+                      onClick={() => state === "done" && step.manual !== true ? void save(step, "done", {}) : choose(step.stepKey, state)}><Icon aria-hidden size={14} />{label}</button>)
                   : <button type="button" className="story-checklist-button" data-step-action="open" disabled={busy} onClick={() => void save(step, "open", {})}><RotateCcw aria-hidden size={14} />Reopen</button>}
                 <button type="button" className="story-checklist-button" data-step-action="note" disabled={busy} onClick={() => choose(step.stepKey, "note")}><MessageSquarePlus aria-hidden size={14} />Add note</button>
               </div> : <div className="story-checklist-form">
