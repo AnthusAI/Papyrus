@@ -71,7 +71,7 @@ def drain(client, *, reader, writer, invoke, site_endpoint: str | None, now: str
             outcome["status"] = "claimed elsewhere"
             continue
         try:
-            started = run_now(automation, reader=reader, writer=writer, invoke=invoke, actor=ACTOR, supplied_input=_row_input(row),
+            started = run_now(automation, reader=reader, invoke=invoke, actor=ACTOR, supplied_input=_row_input(row),
                               site_endpoint=site_endpoint, now=stamp)
         except AutomationDeferred as error:   # no room: put it back, and leave the rest waiting too
             client.update_record_if(desired_state.MODEL, {"id": row["id"], "state": "wanted", "reason": str(error)[:1000], "updatedAt": stamp},
