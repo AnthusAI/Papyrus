@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "049281dd-29e4-4021-8f52-6e01a94b8feb",
+  "issue_id": "PPY-4e41ced9-23c9-47c0-95bd-36ed03b394ab",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-28T03:54:33.938Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Try highlighting on Machines on Machines",
+    "description": "The first site to use it, after the stories above are released.\n\n- Replace the site's warm gray `mark` look with a yellow highlighter using the new settings. Show Ryan day and night, and a phrase that wraps, before it ships. The site's checks for contrast and shape (`features/highlights.feature`) are updated with it.\n- Bump the site's Papyrus version in its next routine release.\n- With Ryan, highlight a phrase in one real article twice: once by asking an agent, once by selecting it in the newsroom.\n- Check the live English, Spanish and Chinese pages, the newsroom preview, and that the article did not move on the index page.\n- Record what Ryan wants changed as new issues under this epic.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-aa4162f7-4f72-4f63-ab5f-de8a317466e1",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-6",
+      "name": "Claude"
+    }
+  }
+}
