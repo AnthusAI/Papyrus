@@ -297,10 +297,11 @@ def release(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     row = deliveries.get(arguments["delivery"])
     if row is None:
         raise ImageOperationError("not_found", f"No Delivery {arguments['delivery']!r} on this site.")
-    if deliveries.is_approved(row):
-        return Outcome({"id": row["id"]}, _publication(client))
     instruction = ""
-    if held_by_copy_edit(row):
+    held = held_by_copy_edit(row)
+    if deliveries.is_approved(row) and not held:
+        return Outcome({"id": row["id"]}, _publication(client))
+    if held:
         caller, instruction = _on_a_persons_instruction(client, caller, arguments)
     try:
         changed = deliveries.change_approval(row, NONE, by=f"{caller.subject} {instruction}".strip() if instruction else (caller.subject or "an editor"))

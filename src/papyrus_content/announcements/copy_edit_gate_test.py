@@ -49,14 +49,31 @@ def test_every_post_of_a_thread_is_checked_on_its_own_and_numbered():
 
 
 def test_a_check_that_cannot_run_is_a_problem_and_never_a_pass():
-    edit = CopyEdit(store=object(), services=object(), check=lambda *a, **k: {})
+    pauses = []
+    edit = CopyEdit(store=object(), services=object(), check=lambda *a, **k: {}, sleep=pauses.append)
 
     def cannot_run(section, language):
         raise RuntimeError("editorial checks are off")
 
     edit._pack_and_context = cannot_run
     problems = edit.problems_or_held(["words"])
+    assert len(pauses) == 2
     assert len(problems) == 1 and problems[0].startswith(CHECK_COULD_NOT_RUN) and "editorial checks are off" in problems[0]
+
+
+def test_a_check_that_is_briefly_down_is_tried_again_before_anything_is_held():
+    outcomes = [RuntimeError("model busy"), {"findings": []}]
+
+    def check(arguments, services, prepared=None):
+        outcome = outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    pauses = []
+    edit = CopyEdit(store=object(), services=object(), check=check, sleep=pauses.append)
+    edit._pack_and_context = lambda section, language: ({}, {"language": "en"}, {})
+    assert edit.problems_or_held(["words"]) == [] and len(pauses) == 1
 
 
 def test_words_with_a_problem_are_not_handed_to_the_channel():
@@ -122,10 +139,10 @@ class StubDeliveries:
         pass
 
     def get(self, delivery):
-        return {"id": delivery, "state": "blocked", "blockedReason": f"{COPY_EDIT_BLOCKED_CODE}: Post 1: broken", "textKey": "k", "version": 2}
+        return {"id": delivery, "state": "blocked", "blockedReason": f"{COPY_EDIT_BLOCKED_CODE}: Post 1: broken", "textKey": "k", "version": 2, "approvedVersion": 2}
 
     def is_approved(self, row):
-        return False
+        return True
 
     def change_approval(self, row, approval, *, by, now=None):
         StubDeliveries.changes.append((approval, by))

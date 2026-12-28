@@ -75,7 +75,7 @@ def _(context):
 
 @given("an announcement and a copy edit that cannot run")
 def _(context):
-    edit = CopyEdit(store=object(), services=object(), check=lambda *a, **k: {})
+    edit = CopyEdit(store=object(), services=object(), check=lambda *a, **k: {}, sleep=lambda seconds: None)
 
     def cannot_run(section, language):
         raise RuntimeError("editorial checks are off")

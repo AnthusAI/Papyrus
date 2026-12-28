@@ -9,12 +9,15 @@ about to be handed over (each post of a thread, hand-written words, words saved 
 """
 from __future__ import annotations
 
+import time
 from typing import Any, Callable, Mapping, Sequence
 
 from .post import LINK
 
 ANNOUNCEMENT_SCOPE = "announcements"
 VIOLATION = "violation"
+CHECK_TRIES = 3
+SECONDS_BETWEEN_TRIES = 2.0
 COPY_EDIT_BLOCKED_CODE = "copy edit found problems"
 COPY_EDIT_RELEASED = "released over its copy edit by"
 CHECK_COULD_NOT_RUN = "The copy edit could not run, so the words were not checked and nothing was sent"
@@ -49,7 +52,9 @@ def problems_of(result: Mapping[str, Any], *, post_number: int | None = None) ->
 class CopyEdit:
     """The copy edit over one site's editorial store. ``services`` and ``store`` are the editorial check's own (``editorial_checks.Services``); a spec passes fakes."""
 
-    def __init__(self, store: Any, services: Any = None, check: Callable[..., dict[str, Any]] | None = None):
+    def __init__(self, store: Any, services: Any = None, check: Callable[..., dict[str, Any]] | None = None, *, tries: int = CHECK_TRIES,
+                 seconds_between_tries: float = SECONDS_BETWEEN_TRIES, sleep: Callable[[float], None] = time.sleep):
+        self.tries, self.seconds_between_tries, self.sleep = tries, seconds_between_tries, sleep
         from ..editorial_checks import Services, check_editorial
 
         self.store = store
@@ -78,10 +83,16 @@ class CopyEdit:
         return found
 
     def problems_or_held(self, posts: Sequence[str], section: str | None = None, language: str | None = None) -> list[str]:
-        try:
-            return self.problems(posts, section, language)
-        except Exception as error:
-            return [f"{CHECK_COULD_NOT_RUN} ({type(error).__name__}: {error})"]
+        """The problems, or one problem saying the check could not run. A model or a store that is briefly down is tried again after a pause before the announcement is held; nothing is ever passed unchecked."""
+        error: Exception | None = None
+        for attempt in range(self.tries):
+            if attempt:
+                self.sleep(self.seconds_between_tries * attempt)
+            try:
+                return self.problems(posts, section, language)
+            except Exception as failure:
+                error = failure
+        return [f"{CHECK_COULD_NOT_RUN} ({type(error).__name__}: {error})"]
 
 
 def section_and_language_of_delivery(client: Any, row: Mapping[str, Any]) -> tuple[str | None, str | None]:
