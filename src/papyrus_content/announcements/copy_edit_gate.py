@@ -9,11 +9,13 @@ about to be handed over (each post of a thread, hand-written words, words saved 
 """
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any, Callable, Mapping, Sequence
 
 from .post import LINK
 
+LOGGER = logging.getLogger(__name__)
 ANNOUNCEMENT_SCOPE = "announcements"
 VIOLATION = "violation"
 CHECK_TRIES = 3
@@ -39,6 +41,10 @@ def words_without_links(text: str) -> str:
 
 
 LANE_DID_NOT_COMPLETE = ("unavailable", "failed", "partial", "skipped")
+
+
+class NoAnnouncementRules(RuntimeError):
+    """The site has no enabled policy under the announcements scope: either its rules were never added, or they were read for the wrong site. Nothing may be passed on the publication's rules alone."""
 
 
 class CheckDidNotComplete(RuntimeError):
@@ -77,6 +83,7 @@ class CopyEdit:
     def __init__(self, store: Any, services: Any = None, check: Callable[..., dict[str, Any]] | None = None, *, tries: int = CHECK_TRIES,
                  seconds_between_tries: float = SECONDS_BETWEEN_TRIES, sleep: Callable[[float], None] = time.sleep, prepare: Callable[[], None] | None = None):
         self.prepare = prepare
+        self.last_applied: dict[str, Any] = {}
         self.tries, self.seconds_between_tries, self.sleep = tries, seconds_between_tries, sleep
         from ..editorial_checks import Services, check_editorial
 
@@ -98,6 +105,11 @@ class CopyEdit:
         if self.prepare is not None:
             self.prepare()
         prepared = self._pack_and_context(section, language)
+        rules = [record for record in self.store.list_policies() if record.get("scope") == ANNOUNCEMENT_SCOPE and record.get("enabled", True)]
+        site = getattr(self.store, "_tenant_id", None) or "this site"
+        if not rules:
+            raise NoAnnouncementRules(f"no announcement rules were found for {site}: add the site's announcement policies (papyrus guidelines add-policies --scope announcements) before announcements can go")
+        self.last_applied = {"rulesApplied": len(rules), "rulesFromSite": site, "posts": len(posts)}
         found: list[str] = []
         for number, text in enumerate(posts, 1):
             words = words_without_links(text)
@@ -117,7 +129,12 @@ class CopyEdit:
             if attempt:
                 self.sleep(self.seconds_between_tries * attempt)
             try:
-                return self.problems(posts, section, language)
+                problems = self.problems(posts, section, language)
+                LOGGER.info("announcement copy edit", extra={"event": "announcement_copy_edit", **self.last_applied, "problems": len(problems)})
+                return problems
+            except NoAnnouncementRules as failure:
+                error = failure
+                break
             except Exception as failure:
                 error = failure
         return [f"{CHECK_COULD_NOT_RUN} ({type(error).__name__}: {error})"]

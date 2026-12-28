@@ -30,6 +30,11 @@ class ChannelThatRemembers:
         self.received.append(text)
 
 
+class StoreWithRules:
+    def list_policies(self):
+        return [{"scope": "announcements", "enabled": True}]
+
+
 def violation(message):
     return {"findings": [{"status": "violation", "message": message, "excerpt": ""}]}
 
@@ -38,7 +43,7 @@ def copy_edit_that_flags(context, flagged_words):
     def check(arguments, services, prepared=None):
         return violation("Do not close on a saying.") if flagged_words in arguments["body"] else {"findings": []}
 
-    edit = CopyEdit(store=object(), services=object(), check=check)
+    edit = CopyEdit(store=StoreWithRules(), services=object(), check=check)
     edit._pack_and_context = lambda section, language: ({}, {"language": "en"}, {})
     return lambda row, posts: edit.problems_or_held(posts)
 
@@ -75,7 +80,7 @@ def _(context):
 
 @given("an announcement and a copy edit that cannot run")
 def _(context):
-    edit = CopyEdit(store=object(), services=object(), check=lambda *a, **k: {}, sleep=lambda seconds: None)
+    edit = CopyEdit(store=StoreWithRules(), services=object(), check=lambda *a, **k: {}, sleep=lambda seconds: None)
 
     def cannot_run(section, language):
         raise RuntimeError("editorial checks are off")

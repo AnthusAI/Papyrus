@@ -35,6 +35,32 @@ def test_the_link_is_not_part_of_the_words_that_are_checked():
     assert words_without_links(LINKED_TEXT) == "A post about a study."
 
 
+class StoreWithRules:
+    def __init__(self, scopes):
+        self.scopes = scopes
+        self._tenant_id = "alpha"
+
+    def list_policies(self):
+        return [{"scope": scope, "enabled": True} for scope in self.scopes]
+
+
+def edit_over(scopes, check=lambda *a, **k: {"findings": []}):
+    edit = CopyEdit(store=StoreWithRules(scopes), services=object(), check=check, sleep=lambda seconds: None)
+    edit._pack_and_context = lambda section, language: ({}, {"language": "en"}, {})
+    return edit
+
+
+def test_a_site_with_no_announcement_rules_holds_the_post_and_says_so():
+    problems = edit_over(["publication"]).problems_or_held(["words"])
+    assert len(problems) == 1 and "no announcement rules were found for alpha" in problems[0]
+
+
+def test_each_check_records_how_many_announcement_rules_were_applied_and_for_which_site():
+    edit = edit_over(["announcements", "announcements", "publication"])
+    assert edit.problems_or_held(["one", "two"]) == []
+    assert edit.last_applied == {"rulesApplied": 2, "rulesFromSite": "alpha", "posts": 2}
+
+
 def test_every_post_of_a_thread_is_checked_on_its_own_and_numbered():
     checked = []
 
@@ -42,8 +68,7 @@ def test_every_post_of_a_thread_is_checked_on_its_own_and_numbered():
         checked.append(arguments["body"])
         return {"findings": [{"status": "violation", "message": "Broken."}] if "bad" in arguments["body"] else []}
 
-    edit = CopyEdit(store=object(), services=object(), check=check)
-    edit._pack_and_context = lambda section, language: ({}, {"language": "en"}, {})
+    edit = edit_over(["announcements"], check)
     assert edit.problems(["good one", "a bad one"], "news") == ["Post 2: Broken."]
     assert checked == ["good one", "a bad one"]
 
@@ -71,7 +96,7 @@ def test_a_check_that_is_briefly_down_is_tried_again_before_anything_is_held():
         return outcome
 
     pauses = []
-    edit = CopyEdit(store=object(), services=object(), check=check, sleep=pauses.append)
+    edit = CopyEdit(store=StoreWithRules(["announcements"]), services=object(), check=check, sleep=pauses.append)
     edit._pack_and_context = lambda section, language: ({}, {"language": "en"}, {})
     assert edit.problems_or_held(["words"]) == [] and len(pauses) == 1
 
@@ -176,7 +201,7 @@ def test_a_person_releases_a_held_post_and_the_release_names_them(monkeypatch):
 
 def test_a_judgment_lane_that_did_not_finish_means_the_words_were_not_checked_and_the_post_is_held():
     result = {"findings": [], "lanes": {"rules": {"status": "ran"}, "classifier": {"status": "unavailable", "reason": "no model key"}}}
-    edit = CopyEdit(store=object(), services=object(), check=lambda *a, **k: result, sleep=lambda seconds: None)
+    edit = CopyEdit(store=StoreWithRules(["announcements"]), services=object(), check=lambda *a, **k: result, sleep=lambda seconds: None)
     edit._pack_and_context = lambda section, language: ({}, {"language": "en"}, {})
     problems = edit.problems_or_held(["words"])
     assert len(problems) == 1 and problems[0].startswith(CHECK_COULD_NOT_RUN) and "classifier lane unavailable" in problems[0]
@@ -184,7 +209,7 @@ def test_a_judgment_lane_that_did_not_finish_means_the_words_were_not_checked_an
 
 def test_lanes_that_ran_or_were_turned_off_by_the_site_are_not_a_problem():
     result = {"findings": [], "lanes": {"rules": {"status": "ran"}, "classifier": {"status": "disabled"}}}
-    edit = CopyEdit(store=object(), services=object(), check=lambda *a, **k: result)
+    edit = CopyEdit(store=StoreWithRules(["announcements"]), services=object(), check=lambda *a, **k: result)
     edit._pack_and_context = lambda section, language: ({}, {"language": "en"}, {})
     assert edit.problems(["words"]) == []
 
@@ -193,6 +218,6 @@ def test_a_decision_model_key_that_cannot_be_read_holds_the_words():
     def no_key():
         raise RuntimeError("the shared key could not be read")
 
-    edit = CopyEdit(store=object(), services=object(), check=lambda *a, **k: {"findings": []}, sleep=lambda seconds: None, prepare=no_key)
+    edit = CopyEdit(store=StoreWithRules(["announcements"]), services=object(), check=lambda *a, **k: {"findings": []}, sleep=lambda seconds: None, prepare=no_key)
     problems = edit.problems_or_held(["words"])
     assert len(problems) == 1 and "the shared key could not be read" in problems[0]
