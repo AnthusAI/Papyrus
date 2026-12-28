@@ -519,3 +519,21 @@ def test_when_several_lists_fail_the_run_names_each_and_the_lists_that_could_be_
 
     assert "alpha: alpha could not be read" in str(raised.value) and "beta: beta could not be read" in str(raised.value)
     assert _slots(site, KEY) == ["tide-tables"]
+
+
+def test_a_story_in_the_issue_with_no_picture_raises_one_flag_that_says_why_and_a_story_with_one_raises_none():
+    from dataclasses import replace
+
+    from papyrus_content.announcements.attempts import flag_id
+    from papyrus_content.review_requests import ReviewError, get_review
+
+    picture = '![x](https://machines.example/assets/responsive/assets/a/cover-1366.png "1366x768")'
+    site = Site(qualified=[replace(story("tide-tables", 3), picture=picture), replace(story("slow-water", 5), picture_problem="the Story has no cover picture")])
+    site.run()
+    row = issue(site)
+    flag = get_review(site.deliveries.client, flag_id(row["id"], "no picture: slow-water"))
+    assert "Slow Water has no picture: the Story has no cover picture" in flag["reason"]
+    with pytest.raises(ReviewError):
+        get_review(site.deliveries.client, flag_id(row["id"], "no picture: tide-tables"))
+    site.run()
+    assert get_review(site.deliveries.client, flag_id(row["id"], "no picture: slow-water"))["reason"] == flag["reason"]

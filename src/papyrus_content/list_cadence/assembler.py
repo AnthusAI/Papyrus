@@ -48,7 +48,7 @@ from .period import next_period_start, period_start
 from .read_ahead import WORKERS, ReadAhead, in_batches
 from .periods import carry_forward, read_history, window_start
 from papyrus_content.newsletter.slot_links import picture_address
-from .roundup_picture import PICTURE_STARS, picture_of
+from .roundup_picture import email_copy_of, picture_result
 from .settings import PERIODIC
 from .store import ListState
 from .story_issue import issue_title, make_issue
@@ -84,7 +84,8 @@ class Qualified:
     url: str
     source: str
     qualified_at: str
-    picture: str = ""   # the Story's cover as the block's last line (``roundup_picture.picture_of``), or "" when it has none the site can serve
+    picture: str = ""   # the Story's cover as the block's last line (``roundup_picture.picture_result``), or "" when it has none the site can serve
+    picture_problem: str = ""   # when ``picture`` is "": why, in words
 
     @property
     def lineage(self) -> str:
@@ -143,16 +144,16 @@ class ListRun:
 
 
 def blurb_of(story: Qualified) -> str:
-    """One block (a Delivery's blocks are split at a blank line): the Story's title as a link to its own page, its dek and its first paragraph, and for a Story of ``PICTURE_STARS`` and up
-    with a cover, the cover as the last line (``roundup_picture``)."""
+    """One block (a Delivery's blocks are split at a blank line): the Story's title as a link to its own page, its dek and its first paragraph, and, for a Story with a
+    cover, the cover as the last line (``roundup_picture``), whatever the Story's rating."""
     words = " ".join(part for part in (story.dek.strip(), story.paragraph.strip()) if part)
     block = f"[{markus_text(story.title)}]({story.url})" + (f" {words}" if words else "")
-    return f"{block}\n{story.picture}" if story.picture and story.candidate.stars >= PICTURE_STARS else block
+    return f"{block}\n{story.picture}" if story.picture else block
 
 
 def pick_of(story: Qualified) -> Pick:
     blurb = blurb_of(story)
-    return Pick(story=story.lineage, url=story.url, blurb=blurb, stars=story.candidate.stars, source=story.source, picture=picture_address(blurb), shows_picture=story.candidate.stars >= PICTURE_STARS)
+    return Pick(story=story.lineage, url=story.url, blurb=blurb, stars=story.candidate.stars, source=story.source, picture=picture_address(blurb), shows_picture=True)
 
 
 def best_rated_newest_first(qualified: Sequence[Qualified]) -> list[Qualified]:
@@ -240,6 +241,8 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
                                already_sent=_already_sent(services, list_id, key, held, picks) if history.last_sent_at else (), fits=fits, closing=closing,
                                trim=not services.announcements.deliveries.is_approved(delivery), dry_run=dry_run)
         done.append(_dry_result(list_id, key, delivery, filled) if dry_run else _result(services, list_id, key, delivery, filled, by=by, now=now))
+        if not dry_run:
+            _flag_stories_without_picture(services, delivery["id"], qualified, filled)
         done[-1].cancelled = cancelled
         if page_url is not None:
             _write_landing_page(services, entry, key, assembly, delivery["id"], filled, qualified, now)
@@ -377,6 +380,7 @@ def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id:
     delivery = issue_story.sync(deliveries, documents, delivery["id"], by=by, now=now, lineage=lineage)
     if delivery.get("state") == records.DRAFTED and delivery.get("textKey"):
         delivery = deliveries.mark_ready(delivery, by=by, now=now)
+    _flag_stories_without_picture(services, delivery["id"], qualified, filled)
     version = int(filled.saved.row["version"]) if filled.wrote else None
     return ListRun(list_id, issue=key, delivery=delivery["id"], added=filled.added, left_out=filled.left_out, removed=filled.removed, refreshed=filled.refreshed, version=version, code=FILLED_CODE if filled.wrote else NOTHING_NEW_CODE)
 
@@ -393,6 +397,21 @@ def _dry_result(list_id: str, key: str, delivery: Mapping[str, Any], filled: Fil
     if filled.too_big_for_people:
         note += " The issue is still over its size limit with only the slots a person wrote or pinned, so those need a person's edit."
     return ListRun(list_id, issue=key, delivery=delivery["id"], added=filled.added, left_out=filled.left_out, removed=filled.removed, refreshed=filled.refreshed, would_trim=filled.trimmed, would_keep=filled.kept, note=note, code="dry_run")
+
+
+def _flag_stories_without_picture(services: Services, delivery_id: str, qualified: Sequence[Qualified], filled: Filled) -> None:
+    """One flag for each Story of the issue that has no picture and the reason, raised when the issue is filled, so a person sees it before the send and not in the reader's inbox."""
+    from papyrus_content.announcements.attempts import FLAG_RAISER, FLAG_SUBJECT, flag_id
+    from papyrus_content.review_requests import raise_review
+
+    left_out = filled.left_out or {}
+    for story in qualified:
+        if story.picture or story.lineage in left_out:
+            continue
+        raise_review(
+            services.announcements.deliveries.client, subject={"type": FLAG_SUBJECT, "id": delivery_id}, mode="flag", raised_by=FLAG_RAISER, request_id=flag_id(delivery_id, "no picture: " + story.lineage),
+            reason=f"The entry for {story.title} has no picture: {story.picture_problem}.",
+            ask=f"{story.url}: give the Story a cover picture the site can make renditions of, then refill the issue; the issue goes without the picture if nobody does.")
 
 
 def _result(services: Services, list_id: str, key: str, delivery: Mapping[str, Any], filled: Filled, *, by: str, now: str) -> ListRun:
@@ -445,7 +464,7 @@ def run_writes(done: Sequence[ListRun]) -> list[dict[str, Any]]:
 
 
 def qualified_stories(rows: Iterable[Mapping[str, Any]], since: str | None, *, candidate_of: Callable[[str], Candidate | None], facts_of: Callable[[str], Any],
-                      origin: str, picture_of: Callable[..., str] = picture_of) -> Iterator[Qualified]:
+                      origin: str, picture_result: Callable[..., Any] = picture_result, convert: Callable[..., Any] | None = None) -> Iterator[Qualified]:
     """The Stories that qualified after ``since``. ``rows`` are the published head rows newest first by their last update; a row not updated after ``since`` ends the read, because
     a Story's going live and its rating both update its row. Each Story is read as it is now. A Story whose record gives no time for either is left out: nothing says when it qualified."""
     bound = records.utc(since) if since else None
@@ -469,11 +488,10 @@ def qualified_stories(rows: Iterable[Mapping[str, Any]], since: str | None, *, c
             continue
         found.append((candidate, facts, at))
     # Each cover's rendition set is a request to the site's own host: they are all asked for together, so a week's covers take one round trip's time, not one each.
-    wanted = [index for index, (candidate, facts, _) in enumerate(found) if candidate.stars >= PICTURE_STARS and getattr(facts, "cover", "")]
     with ThreadPoolExecutor(max_workers=PICTURE_WORKERS) as pool:
-        lines = dict(zip(wanted, pool.map(lambda index: picture_of(found[index][1].cover, found[index][1].cover_alt, found[index][1].title, base), wanted)))
-    for index, (candidate, facts, at) in enumerate(found):
-        yield Qualified(candidate, facts.title, facts.dek, first_paragraph(facts.body), base + facts.path, facts.body, at, lines.get(index, ""))
+        results = list(pool.map(lambda item: picture_result(getattr(item[1], "cover", ""), getattr(item[1], "cover_alt", ""), item[1].title, base, convert=convert), found))
+    for (candidate, facts, at), result in zip(found, results):
+        yield Qualified(candidate, facts.title, facts.dek, first_paragraph(facts.body), base + facts.path, facts.body, at, result.line, result.problem)
 
 
 def _until_bound(rows: Iterable[Mapping[str, Any]], bound: str | None) -> Iterator[Mapping[str, Any]]:
@@ -538,7 +556,7 @@ def services_for(client: Any, environ: Mapping[str, str], *, settings: Any, tena
                 pending.append(pool.submit(ahead.warm, [str(row.get("lineageId") or row["id"]) for row in batch]))
             for done in pending:
                 done.result()
-        yield from qualified_stories(rows, since, candidate_of=lambda lineage: read_candidate(ahead, lineage, types), facts_of=facts_of, origin=origin)
+        yield from qualified_stories(rows, since, candidate_of=lambda lineage: read_candidate(ahead, lineage, types), facts_of=facts_of, origin=origin, convert=picture_converter(environ))
 
     def groups_of(lineages: Sequence[str]) -> dict[str, str]:
         ahead.warm(lineages, relations=True)
@@ -556,6 +574,19 @@ def services_for(client: Any, environ: Mapping[str, str], *, settings: Any, tena
                     groups=groups_of, retired=lambda lineages: [lineage for lineage in held(lineages) if facts_of(lineage).retired],
                     sent_twins=lambda list_id, key, groups: issue_story.sent_twins(ahead, Announcements(client, deliveries), list_id, key, groups),
                     already_sent=lambda list_id, key, lineages: issue_story.already_sent(ahead, Announcements(client, deliveries), list_id, key, lineages))
+
+
+def picture_converter(environ: Mapping[str, str]) -> Callable[..., Any] | None:
+    """The converter that makes an email JPEG of a WebP-only cover and keeps it in the site's store, or None when the run was not given the site's bucket."""
+    bucket = (environ.get(BUCKET_ENVIRONMENT) or "").strip()
+    if not bucket:
+        return None
+    from pathlib import Path
+
+    from papyrus_content.renditions import PrefixedRenditionStore, S3RenditionStore, base_path_from_static_directory
+
+    static = (environ.get("PAPYRUS_SITE_STATIC_DIR") or "").strip()
+    return email_copy_of(PrefixedRenditionStore(S3RenditionStore(bucket), base_path_from_static_directory(Path(static) if static else None)))
 
 
 def worth_reading(rows: Iterable[Mapping[str, Any]], since: str | None, tenant: str | None) -> Iterator[Mapping[str, Any]]:
