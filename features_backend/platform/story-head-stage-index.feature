@@ -99,6 +99,19 @@ Feature: A story has exactly one row in the stage head index
     And it lists the head row of each story it would change
     And it wrote nothing
 
+  Scenario: The backfill dry run names the published Stories the rating agent would judge once they are in the index
+    The rating agent reads the published part of the index each day and makes one model call for each Story there that nobody has rated.
+    A site with many old published Stories outside the index should know that number before the backfill is written.
+    Given a site with stories written before the head stage key existed:
+      | story   | versions | stage     |
+      | Rivers  | 3        | reporting |
+      | Tunnels | 2        | published |
+      | Canals  | 1        | published |
+    And a person rated version 1 of "Canals" 4 stars
+    When an operator runs the head-index backfill without --apply
+    Then it names "Tunnels" as the one Story the rating agent would judge
+    And it wrote nothing
+
   Scenario: The backfill refuses a site whose Stories carry a tenant when the run names none
     Given a site with stories written before the head stage key existed:
       | story   | versions | stage     |

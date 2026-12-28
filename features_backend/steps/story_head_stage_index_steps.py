@@ -346,6 +346,19 @@ def step_backfill_refused_for_no_tenant(context, tenant):
     assert f"carry the tenant {tenant}" in str(context.error) and "this run names no tenant" in str(context.error), str(context.error)
 
 
+@given('a person rated version {number:d} of "{title}" {stars:d} stars')
+def step_a_person_rated_the_version(context, number, title, stars):
+    version_row(context, title, number)["starRating"] = stars
+
+
+@then('it names "{title}" as the one Story the rating agent would judge')
+def step_names_the_story_the_rating_agent_would_judge(context, title):
+    named = [line.split("\t")[3] for line in context.output if line.startswith("stories\thead-index\trating-agent-would-judge\t")]
+    lineage_of_the_story = {str(row.get("lineageId") or row["id"]) for row in rows_of(context, title)}
+    assert len(named) == 1 and set(named) == lineage_of_the_story, (named, context.output)
+    assert any(line.endswith("rating agent would judge on its next run\t1") for line in context.output), context.output
+
+
 @when("an operator runs the head-index backfill without --apply")
 def step_backfill_dry(context):
     run_backfill(context, apply=False)

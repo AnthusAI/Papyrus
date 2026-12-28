@@ -78,10 +78,8 @@ def report_repair_of_rows_of_tenant_stories(client, tenant_id: str, *, apply: bo
     if only_steps:
         print("  index keys of the tenant's own rows were not looked at (--only-steps)")
     else:
-        print(f"  rows of the tenant whose index keys get the tenant in front: {len(payload['keysGivenTheTenant'])}")
-        print(f"  of those, published Stories with no star rating that the rating agent may then judge: {len(payload['storiesTheRatingAgentMayThenJudge'])}")
-        for lineage in payload["storiesTheRatingAgentMayThenJudge"]:
-            print(f"    {lineage}")
+        print(f"  rows of the tenant whose type and status key or section and status key gets the tenant in front: {len(payload['keysGivenTheTenant'])}")
+    print(f"  head stage keys are not looked at by this command; check them with: PAPYRUS_TENANT_ID={tenant_id} papyrus stories backfill-head-index --dry-run")
     for reason, count in payload["stepsWithNoTenantLeftAlone"].items():
         print(f"  checklist steps with no tenant left alone because {reason}: {count}")
     for kind, count in payload["otherRowsWithNoTenantByType"].items():

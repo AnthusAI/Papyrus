@@ -39,7 +39,7 @@ class HeadIndexPlan:
     rows: int = 0
     stories: int = 0
     already_right: int = 0
-    sets: list[dict[str, Any]] = field(default_factory=list)       # {lineageId, id, stage, key, updatedAt, previous}
+    sets: list[dict[str, Any]] = field(default_factory=list)       # {lineageId, id, stage, key, updatedAt, previous, ratingAgentWouldJudge}
     removals: list[dict[str, Any]] = field(default_factory=list)   # {lineageId, id, updatedAt, previous}
     muddled: list[dict[str, Any]] = field(default_factory=list)    # {lineageId, rows: [(id, versionState)]}
     headless: list[str] = field(default_factory=list)              # lineages whose every row is superseded
@@ -59,6 +59,19 @@ def head_of(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
     if not pool:
         return None
     return max(pool, key=lambda row: (str(row.get("versionCreatedAt") or ""), int(row.get("versionNumber") or 0), str(row.get("id"))))
+
+
+def rating_agent_would_judge(head: dict[str, Any]) -> bool:
+    """A head that joins the published partition of the index is read by the rating agent on its next daily run, which makes one model call for each
+    Story there that nobody has rated, that has no suggestion waiting and that is not a translation (``rating_agent.why_not_eligible``; the same test
+    is written out here because this module is bundled where the agent's own module is not)."""
+    from .content_item_lifecycle import is_story_item_type
+    from .item_language import translation_original
+    from .item_stars import item_stars
+
+    is_a_published_story = head.get("stage") == "published" and is_story_item_type(head.get("type"))
+    is_a_translation = bool(head.get("sourceLineageId") or translation_original(dict(head), head.get("tenantId")))
+    return is_a_published_story and not is_a_translation and item_stars(head) is None and head.get("starSuggestion") is None
 
 
 def plan_head_index(rows: Iterable[dict[str, Any]], *, tenant_id: str | None = None) -> HeadIndexPlan:
@@ -87,7 +100,7 @@ def plan_head_index(rows: Iterable[dict[str, Any]], *, tenant_id: str | None = N
         changed = False
         if stored_key(head) != wanted_stored:
             plan.sets.append({"lineageId": lineage_id, "id": head["id"], "stage": head.get("stage"), "key": wanted,
-                              "updatedAt": head.get("updatedAt"), "previous": stored_key(head)})
+                              "updatedAt": head.get("updatedAt"), "previous": stored_key(head), "ratingAgentWouldJudge": rating_agent_would_judge(head)})
             changed = True
         for row in live:
             if row["id"] != head["id"] and stored_key(row):
@@ -170,6 +183,10 @@ def run_head_index(client: Any, *, apply: bool, stages: Iterable[str] | None = N
             echo(_change_line("set", change, "would write"))
         for change in plan.removals:
             echo(_change_line("remove", change, "would write"))
+    for change in plan.sets:
+        if change.get("ratingAgentWouldJudge"):
+            echo("\t".join(["stories", "head-index", "rating-agent-would-judge", change["lineageId"], change["id"]]))
+    echo(f"stories\thead-index\tpublished Stories among the heads to set that the rating agent would judge on its next run\t{sum(1 for change in plan.sets if change.get('ratingAgentWouldJudge'))}")
     summary = "\t".join(f"{name} {value}" for name, value in plan.counts().items())
     echo(f"stories\thead-index\t{'write' if apply else 'dry run'}\t{summary}")
     return plan
