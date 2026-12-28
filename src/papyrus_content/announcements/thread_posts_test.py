@@ -494,6 +494,28 @@ def test_a_delivery_that_has_gone_is_not_scheduled(world):
     assert not answer["ok"] and "has gone" in answer["error"]["message"] and world.row(delivery)["releaseAt"] == LATER
 
 
+def test_a_new_time_makes_an_issue_blocked_for_lateness_ready_again_under_the_same_review(world):
+    from papyrus_content.list_cadence.late_issue import BLOCKED_REASON
+
+    delivery = world.thread()
+    review_before = world.row(delivery)["approval"]
+    world.deliveries.block(world.row(delivery), BLOCKED_REASON, by="guard", now=NOW)
+    answer = world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-15T14:00:00Z"})
+    row = world.row(delivery)
+    assert answer["ok"], answer
+    assert row["state"] == "ready" and not row.get("blockedReason") and row["releaseAt"] == "2026-12-15T14:00:00Z" and row["approval"] == review_before
+    assert "ready again" in answer["result"]["words"]
+
+
+def test_a_new_time_leaves_a_delivery_blocked_for_another_reason_blocked(world):
+    delivery = world.thread()
+    world.deliveries.block(world.row(delivery), "postal address missing", by="worker", now=NOW)
+    answer = world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-15T14:00:00Z"})
+    row = world.row(delivery)
+    assert answer["ok"] and row["state"] == "blocked" and row["blockedReason"] == "postal address missing"
+    assert "ready again" not in answer["result"]["words"]
+
+
 def test_a_post_closer_than_the_accounts_spacing_is_reported_in_words_and_the_move_is_still_made(world):
     other = world.thread("other", account="mom", release="2026-12-15T14:30:00Z")
     delivery = world.thread("this", account="mom")

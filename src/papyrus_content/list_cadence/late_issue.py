@@ -2,7 +2,7 @@
 
 An issue is a promise about a moment ("Monday at 4 AM"). When the machine was down, or the issue sat waiting for a person, and the moment is long gone, sending it on the next sweep
 would put last week's issue in a reader's inbox at an hour nobody chose. So an issue of a roundup list that is more than ``MAXIMUM_LATENESS`` past its time is blocked, one flag asks a
-person, and it waits. A person who still wants it to go moves its time (``announcements schedule``) and resumes it; approving it again also sets a new time.
+person, and it waits. A person who still wants it to go moves its time (``announcements schedule``), which also makes it ready again; approving it again does the same.
 
 A wait the machine chose itself (quiet hours, post spacing) is not lateness: the time counted from is the end of that wait. A wait for the landing page is not a chosen wait.
 """
@@ -53,7 +53,7 @@ def guard(deliveries: Any, *, lists: Callable[[], Mapping[str, Any]]) -> Callabl
         raise_review(
             deliveries.client, subject={"type": FLAG_SUBJECT, "id": row["announcementId"]}, mode="flag", raised_by=BY, request_id="late-issue-" + str(row["id"]),
             reason=f"This issue was due {due.isoformat() if due else 'earlier'} and had not gone by {utc(now)}, so it did not go by itself.",
-            ask=f"{row['id']}: if the issue should still go, move its time with `papyrus announcements schedule` and then `papyrus announcements resume`; otherwise cancel it.",
+            ask=f"{row['id']}: if the issue should still go, move its time with `papyrus announcements schedule`, which also makes it ready again; otherwise cancel it.",
         )
         return True
 
