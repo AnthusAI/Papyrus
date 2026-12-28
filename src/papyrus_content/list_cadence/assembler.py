@@ -64,6 +64,7 @@ APPROVED_WAITS = "the issue is approved for its time and unchanged, so the inser
 EARLIER_GOING = "the issue before it is going out now, so the next one starts at the next wake"
 NO_TIME = "its page has no recorded time of going live or of being rated, so nobody can say it qualified after the last issue"
 NOT_DRAFT = "the issue has gone past the point where it can be filled"
+NO_STORY_SURVIVED = "no Story qualified for this issue, so it has no words and no landing page words, and it is not sent unless a Story arrives before its lock time"
 NO_ISSUE_CODE, NOTHING_NEW_CODE, FILLED_CODE = "no_items_reached_bar", "nothing_new", "filled"
 
 
@@ -195,11 +196,9 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
     assembly = Assembly(services.announcements.deliveries)
     moment = datetime.fromisoformat(records.utc(now).replace("Z", "+00:00"))
     done: list[ListRun] = []
-    for list_id, entry in sorted(services.state().document["lists"].items()):
-        if only is not None and list_id != only:
-            continue
-        if entry["cadence"] not in PERIODIC:
-            continue   # an every-item list has no issue: the announce agent writes its messages
+    failures: list[tuple[str, Exception]] = []
+
+    def assemble_list(list_id: str, entry: Mapping[str, Any]) -> None:
         rung = effective_rung(entry, policy_rung(list_id))
         history = read_history(services.announcements.deliveries, services.account_id, list_id)
         since = window_start(entry, history, moment)
@@ -208,28 +207,28 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
         key = records.roundup_key(list_id, local_period(entry, send_at))
         if rung not in APPROVAL_OF_RUNG:
             done.append(ListRun(list_id, issue=key, would_add=[story.lineage for story in qualified], note=BELOW_DRAFT, code="rung_below_draft"))
-            continue
+            return
         announcement = services.announcements.by_dedupe_key(key)
         if dry_run and announcement is None:
             done.append(ListRun(list_id, issue=key, would_add=[story.lineage for story in qualified], note="Dry run: the period has no issue yet, so nothing is compared.", code="dry_run"))
-            continue
+            return
         going = _earlier_issue_going(services.announcements.deliveries, history, moment)
         if going and entry.get("workingDocument") == "story":
             qualified = []   # the period's Story is made now and is empty until the issue before it has gone
         elif going and announcement is None:
             done.append(ListRun(list_id, issue=key, note=EARLIER_GOING, code="earlier_issue_going"))
-            continue
+            return
         if announcement is None:
             if not qualified and entry.get("workingDocument") != "story":
                 done.append(ListRun(list_id, issue=key, note=NO_ITEMS, code=NO_ISSUE_CODE))
-                continue
+                return
             announcement = _make_issue(services, entry, key, list_id, review_rung(entry, announce_rung(list_id)), send_at, by=by, now=now)
         # An issue nobody released stays open until the list's next send time has come, so a person can still approve it late; then it is cancelled and its Stories are this issue's.
         cancelled = [] if dry_run else list(carry_forward(services.announcements, history, key, _utc(period_start(entry, next_period_start(entry, moment))), by=by, now=now))
         if entry.get("workingDocument") == "story":
             done.append(_fill_story(services, entry, key, list_id, announcement, qualified, by=by, now=now, earlier=_has_earlier_issue(history), sent_before=bool(history.last_sent_at)))
             done[-1].cancelled = cancelled
-            continue
+            return
         delivery = _issue_delivery(services.announcements, announcement, services.account_id)
         held = [slot["story"] for slot in assembly.slots(delivery["id"])]
         picks = [pick_of(story) for story in best_rated_newest_first(qualified)]
@@ -246,6 +245,20 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
             _write_landing_page(services, entry, key, assembly, delivery["id"], filled, qualified, now)
         if detail:
             done[-1].entries = issue_entries(assembly, services.announcements.deliveries, delivery["id"])
+
+    for list_id, entry in sorted(services.state().document["lists"].items()):
+        if only is not None and list_id != only:
+            continue
+        if entry["cadence"] not in PERIODIC:
+            continue   # an every-item list has no issue: the announce agent writes its messages
+        finished = len(done)
+        try:
+            assemble_list(list_id, entry)
+        except Exception as error:
+            del done[finished:]
+            failures.append((list_id, error))
+    if failures:
+        raise failures[0][1] if len(failures) == 1 else AssemblerError("; ".join(f"{list_id}: {error}" for list_id, error in failures) + " (the other lists of this run were finished first)") from failures[0][1]
     return done
 
 
@@ -275,7 +288,10 @@ def _write_landing_page(services: Services, entry: Mapping[str, Any], key: str, 
     from .roundup_email import intro_of, parse
 
     row = assembly.versions.row(delivery_id)
-    issue = parse(assembly.versions.text(row) or "")
+    words = assembly.versions.text(row) or ""
+    if not words.strip():
+        return
+    issue = parse(words)
     by_address = {item.url: item for item in issue.entries if item.url}
     in_email_stories: set[str] = set()
     in_email: list[dict[str, Any]] = []
@@ -388,6 +404,8 @@ def _result(services: Services, list_id: str, key: str, delivery: Mapping[str, A
     version = int(saved.row["version"]) if filled.wrote else None
     code = FILLED_CODE if filled.wrote else NOTHING_NEW_CODE
     note = "The issue is over its size limit with only the slots a person wrote or pinned: those need a person's edit." if filled.too_big_for_people else ""
+    if not (services.announcements.deliveries.text(delivery) or "").strip() and not filled.wrote:
+        note = NO_STORY_SURVIVED
     return ListRun(list_id, issue=key, delivery=delivery["id"], added=filled.added, left_out=filled.left_out, removed=filled.removed, refreshed=filled.refreshed, version=version, code=code, note=note)
 
 

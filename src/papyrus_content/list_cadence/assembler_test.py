@@ -461,3 +461,61 @@ def test_a_site_with_no_announce_policy_at_all_releases_issues_by_a_person():
 
     run = SimpleNamespace(policy=PolicyState(0, {"schemaVersion": 1, "site": {}, "agents": {}}))
     assert assembler.announce_rung_of(run)("weekly") == "prepare"
+
+
+def test_an_issue_whose_every_story_was_sent_before_finishes_with_no_words_and_no_landing_page_and_a_story_that_arrives_later_still_fills_it():
+    site = site_with_a_landing_page()
+    site.qualified = [story("tide-tables")]
+    site.backend.add_story("tide-tables", stars=4)
+    site.run()
+    _send(site, KEY, "2026-11-23T10:00:00Z")
+    site.services.already_sent = lambda list_id, key, lineages: issue_story.already_sent(site.backend, site.announcements, list_id, key, lineages)
+    pages_before = len(site.pages)
+
+    (done,) = site.run(now="2026-11-24T09:00:00Z")
+
+    row = next(row for row in site.deliveries.for_announcement(records.announcement_id(NEXT_KEY)))
+    assert done.code == assembler.NOTHING_NEW_CODE and done.note == assembler.NO_STORY_SURVIVED and done.left_out == {"tide-tables": "already sent in an earlier issue"}
+    assert row["state"] == "drafted" and not site.deliveries.text(row) and len(site.pages) == pages_before
+    assert assembler.declaration([done])["run_outcome"] == "nothing"
+
+    site.qualified.append(story("old-maps"))
+    site.backend.add_story("old-maps", stars=4)
+    (filled,) = site.run(now="2026-11-25T09:00:00Z")
+    assert filled.added == ["old-maps"] and len(site.pages) == pages_before + 1
+
+
+def two_lists_document():
+    only = document()["lists"]["weekly"]
+    return validate_document({"schemaVersion": 1, "lists": {"alpha": {**only, "name": "Alpha"}, "weekly": only}})
+
+
+def test_a_list_that_fails_does_not_stop_the_lists_after_it_and_the_run_still_says_it_failed():
+    site = Site(lists=two_lists_document(), qualified=[story("tide-tables")])
+
+    def rung(list_id):
+        if list_id == "alpha":
+            raise records.RecordError("alpha could not be read")
+        return "prepare"
+
+    with pytest.raises(records.RecordError, match="alpha could not be read"):
+        assembler.assemble(site.services, policy_rung=rung, now=NOW)
+
+    assert issue(site)["state"] == "ready" and _slots(site, KEY) == ["tide-tables"]
+
+
+def test_when_several_lists_fail_the_run_names_each_and_the_lists_that_could_be_done_are_done():
+    lists = two_lists_document()
+    lists["lists"]["beta"] = {**lists["lists"]["weekly"], "name": "Beta"}
+    site = Site(lists=lists, qualified=[story("tide-tables")])
+
+    def rung(list_id):
+        if list_id in ("alpha", "beta"):
+            raise records.RecordError(f"{list_id} could not be read")
+        return "prepare"
+
+    with pytest.raises(assembler.AssemblerError) as raised:
+        assembler.assemble(site.services, policy_rung=rung, now=NOW)
+
+    assert "alpha: alpha could not be read" in str(raised.value) and "beta: beta could not be read" in str(raised.value)
+    assert _slots(site, KEY) == ["tide-tables"]
