@@ -494,6 +494,77 @@ def test_a_delivery_that_has_gone_is_not_scheduled(world):
     assert not answer["ok"] and "has gone" in answer["error"]["message"] and world.row(delivery)["releaseAt"] == LATER
 
 
+APPROVAL_AND_LOCK_FIELDS = ("approval", "approvedVersion", "approvedBy", "lockedAt", "lockedVersion")
+
+
+def test_a_new_time_makes_an_issue_blocked_for_lateness_ready_again_in_one_write_with_its_approval_unchanged(world):
+    from papyrus_content.list_cadence.late_issue import BLOCKED_REASON
+
+    delivery = world.thread()
+    before = world.row(delivery)
+    world.deliveries.block(before, BLOCKED_REASON, by="guard", now=NOW)
+    answer = world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-15T14:00:00Z"})
+    row = world.row(delivery)
+    assert answer["ok"], answer
+    assert row["state"] == "ready" and row["releaseAt"] == "2026-12-15T14:00:00Z" and row["revision"] == before["revision"] + 2
+    assert not any(row.get(name) for name in ("blockedReason", "nextAttemptAt", "waitingFor"))
+    assert [row.get(name) for name in APPROVAL_AND_LOCK_FIELDS] == [before.get(name) for name in APPROVAL_AND_LOCK_FIELDS]
+    assert "ready again (it was blocked" in str(row["history"]) and "ready again" in answer["result"]["words"]
+
+
+def test_a_hard_review_still_holds_a_late_issue_that_has_a_new_time(world):
+    from papyrus_content.announcements.records import HARD
+    from papyrus_content.list_cadence.late_issue import BLOCKED_REASON
+
+    delivery = world.thread()
+    world.backend.records["Delivery"][delivery]["approval"] = HARD
+    world.deliveries.block(world.row(delivery), BLOCKED_REASON, by="guard", now=NOW)
+    assert world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-15T14:00:00Z"})["ok"]
+    assert world.row(delivery)["approval"] == HARD
+    assert world.deliveries.releasable(world.row(delivery), "2026-12-15T15:00:00Z")[0] is False
+
+
+def test_a_new_time_answers_the_flag_the_lateness_guard_raised(world):
+    from papyrus_content.list_cadence import late_issue
+    from papyrus_content.review_requests import get_review
+
+    delivery = world.thread()
+    late = "2026-12-20T14:00:00Z"
+    audience = world.row(delivery).get("audience") or ["weekly"]
+    issue = {**world.row(delivery), "audience": audience}
+    assert late_issue.guard(world.deliveries, lists=lambda: {audience[0]: {"template": "roundup"}})(issue, late)
+    flag = late_issue.late_flag_id(issue)
+    assert get_review(world.deliveries.client, flag)["state"] == "open"
+    assert world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-21T14:00:00Z"})["ok"]
+    answered = get_review(world.deliveries.client, flag)
+    assert answered["state"] == "answered" and answered["answer"]["decision"] == "acknowledge"
+
+
+def test_a_flag_that_cannot_be_answered_is_left_open_in_words_and_the_new_time_still_stands(world, monkeypatch):
+    from papyrus_content.list_cadence import late_issue
+
+    def refused(*_, **__):
+        raise PermissionError("not authorized to updateReviewRequest")
+
+    monkeypatch.setattr(late_issue, "answer_flag", refused)
+    delivery = world.thread()
+    world.deliveries.block(world.row(delivery), late_issue.BLOCKED_REASON, by="guard", now=NOW)
+    answer = world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-15T14:00:00Z"})
+    assert answer["ok"], answer
+    assert "flag was left open" in answer["result"]["words"] and "not authorized" in answer["result"]["words"]
+    assert world.row(delivery)["state"] == "ready" and world.row(delivery)["releaseAt"] == "2026-12-15T14:00:00Z"
+
+
+@pytest.mark.parametrize("reason", ["postal address missing", "paused", "check failed"])
+def test_a_new_time_leaves_a_delivery_blocked_for_another_reason_blocked(world, reason):
+    delivery = world.thread()
+    world.deliveries.block(world.row(delivery), reason, by="worker", now=NOW)
+    answer = world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-15T14:00:00Z"})
+    row = world.row(delivery)
+    assert answer["ok"] and row["state"] == "blocked" and row["blockedReason"] == reason
+    assert "ready again" not in answer["result"]["words"]
+
+
 def test_a_post_closer_than_the_accounts_spacing_is_reported_in_words_and_the_move_is_still_made(world):
     other = world.thread("other", account="mom", release="2026-12-15T14:30:00Z")
     delivery = world.thread("this", account="mom")
