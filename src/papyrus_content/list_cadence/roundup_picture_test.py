@@ -51,10 +51,14 @@ def _story(stars, picture):
     return replace(story("tides", stars=stars), picture=picture)
 
 
-def test_the_block_ends_with_the_cover_for_four_stars_and_up_and_a_three_star_story_is_text():
+@pytest.mark.parametrize("stars", [3, 4, 5])
+def test_the_block_ends_with_the_cover_whatever_the_rating(stars):
     picture = '![x](https://m.example/c.png "10x10")'
-    assert assembler.blurb_of(_story(5, picture)).endswith("\n" + picture) and assembler.blurb_of(_story(4, picture)).endswith("\n" + picture)
-    assert assembler.blurb_of(_story(3, picture)) == "[Tides](https://machines.example/tides) About tides."
+    assert assembler.blurb_of(_story(stars, picture)).endswith("\n" + picture)
+    assert assembler.pick_of(_story(stars, picture)).shows_picture
+
+
+def test_a_story_with_no_picture_is_text():
     assert assembler.blurb_of(_story(5, "")) == "[Tides](https://machines.example/tides) About tides."
 
 
@@ -91,3 +95,71 @@ def test_an_invented_link_or_another_picture_is_still_refused():
     assert len(slot_links.link_problems(block, story_url="https://m.example/t")) == 1
     assert len(slot_links.link_problems(block.replace("c.png", "d.png"), story_url="https://m.example/t", story_picture=cover)) == 1
     assert len(slot_links.link_problems(block + " https://evil.example/x", story_url="https://m.example/t", story_picture=cover)) == 1
+
+
+WEBP_ONLY = {"renditions": [item for item in META["renditions"] if item["format"] == "webp"]}
+
+
+class _MemoryStore:
+    def __init__(self, held):
+        self.held = dict(held)
+        self.written = []
+
+    def get(self, key):
+        return self.held.get(key)
+
+    def put(self, key, body, *, cache_control):
+        self.held[key] = body
+        self.written.append(key)
+
+
+def _webp_of(width, height, color=(200, 30, 30, 255)):
+    from io import BytesIO
+
+    from PIL import Image
+    written = BytesIO()
+    Image.new("RGBA", (width, height), color).save(written, format="WEBP")
+    return written.getvalue()
+
+
+def test_a_cover_with_only_webp_renditions_is_converted_once_to_a_jpeg_the_email_uses():
+    store = _MemoryStore({"assets/responsive/assets/a/cover-1366.webp": _webp_of(1366, 768)})
+    convert = roundup_picture.email_copy_of(store)
+    first = roundup_picture.picture_result("assets/a/cover.webp", "Tides", "T", ORIGIN, fetch=lambda url: WEBP_ONLY, convert=convert)
+    assert first.problem == ""
+    assert first.line == '![Tides](https://m.example/assets/responsive/assets/a/cover-email-1366.jpg "1366x768")'
+    assert store.written == ["assets/responsive/assets/a/cover-email-1366.jpg"]
+    from io import BytesIO
+
+    from PIL import Image
+    with Image.open(BytesIO(store.held[store.written[0]])) as converted:
+        assert converted.format == "JPEG" and converted.size == (1366, 768)
+    again = roundup_picture.picture_result("assets/a/cover.webp", "Tides", "T", ORIGIN, fetch=lambda url: WEBP_ONLY, convert=convert)
+    assert again == first and store.written == ["assets/responsive/assets/a/cover-email-1366.jpg"]
+
+
+def test_a_webp_only_cover_whose_picture_cannot_be_read_says_why():
+    convert = roundup_picture.email_copy_of(_MemoryStore({"assets/responsive/assets/a/cover-1366.webp": b"not a picture"}))
+    result = roundup_picture.picture_result("assets/a/cover.webp", "x", "T", ORIGIN, fetch=lambda url: WEBP_ONLY, convert=convert)
+    assert result.line == "" and "WebP or AVIF" in result.problem
+    assert "WebP or AVIF" in roundup_picture.picture_result("assets/a/cover.webp", "x", "T", ORIGIN, fetch=lambda url: WEBP_ONLY).problem
+
+
+def test_every_reason_for_no_picture_is_said_in_words():
+    assert "no cover" in roundup_picture.picture_result("", "x", "T", ORIGIN).problem
+    assert "no renditions" in roundup_picture.picture_result("assets/a/cover.png", "x", "T", ORIGIN, fetch=lambda url: None).problem
+    assert "own address" in roundup_picture.picture_result("https://other.example/c.png", "x", "T", ORIGIN).problem
+
+
+def test_a_store_that_fails_to_read_or_write_gives_no_picture_and_does_not_raise():
+    class BrokenStore(_MemoryStore):
+        def get(self, key):
+            raise TimeoutError("the store did not answer")
+
+    class RefusingStore(_MemoryStore):
+        def put(self, key, body, *, cache_control):
+            raise PermissionError("the store refused the write")
+
+    for store in (BrokenStore({}), RefusingStore({"assets/responsive/assets/a/cover-1366.webp": _webp_of(1366, 768)})):
+        result = roundup_picture.picture_result("assets/a/cover.webp", "x", "T", ORIGIN, fetch=lambda url: WEBP_ONLY, convert=roundup_picture.email_copy_of(store))
+        assert result.line == "" and "WebP or AVIF" in result.problem

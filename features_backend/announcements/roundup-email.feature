@@ -2,7 +2,7 @@ Feature: An issue of a roundup list is mailed as one issue, and can be looked at
   The assembler writes an issue as one block for each Story: the Story's title linked to its own page, then its dek and first paragraph. A list whose template is roundup sends those blocks
   as one email: a subject made from the list, the site and the issue's day, an intro, one entry for each Story and the site's footer, postal address and unsubscribe link. A person's
   lead block before the first entry is the intro. The send and the preview read the words the same way, so what the preview shows is what the send makes. An every-item alert is read as
-  before. Nothing in a preview is sent. A Story the assembler found with a cover and four or more stars ends its block with the cover (the site's own rendition, an https address on the
+  before. Nothing in a preview is sent. A Story the assembler found with a cover, whatever its rating, ends its block with the cover (the site's own rendition, an https address on the
   site's domain); the first Story of the issue shows it across the email and any other as a small picture beside its words, and a Story with no picture is its words only.
 
   Background:

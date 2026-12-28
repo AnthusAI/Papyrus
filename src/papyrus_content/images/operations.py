@@ -1226,6 +1226,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         group="announcements", positional=("delivery",), agent_rung="draft",
         notes="A signed-in person, or an agent acting for them (give agent, its name: recorded as the person via cli (NAME)); with nobody signed in it is human_required. Whether the Delivery then goes out is still the publication's review: soft at its lock time unless a person stops it, hard when a person releases it. Refused for a time that has passed, a time with no offset and no zone, and a Delivery that has gone, is going out or was stopped. Post spacing is reported, not refused: "
               "a post within the account's spacing of this one is named in words, and the spacing holds the later one back when it goes. The lock time keeps its distance from the release; a locked Delivery stays locked. "
+              "A newsletter issue that was blocked for being more than three hours late is ready again at its new time, under the same review; a Delivery blocked for another reason stays blocked. "
               "A time without an offset is read in the zone you name (there is no publication zone to default to here).",
     ),
     Operation(
