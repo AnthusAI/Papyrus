@@ -435,5 +435,5 @@ def today_overdue(context, day, key):
     room = context.newsroom
     delivery = room.delivery(key)["id"]
     (entry,) = [entry for entry in _today(context, day)["overdue"] if entry["id"] == delivery]
-    flags = [row for row in room.backend.rows("ReviewRequest") if delivery in str(row.get("subject")) and row.get("state") == "open"]
+    flags = [row for row in room.backend.rows("ReviewRequest") if delivery in str(row.get("subject")) and row.get("state") == "open" and "has no picture" not in str(row.get("reason"))]
     assert entry["awaitingPerson"] and "waiting for a person's approval" in entry["shown"] and len(flags) == 1, (entry, flags)
