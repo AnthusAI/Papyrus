@@ -1,7 +1,7 @@
 {
   "id": "PPY-4e41ced9-23c9-47c0-95bd-36ed03b394ab",
   "title": "Try highlighting on Machines on Machines",
-  "description": "The first site to use it, after the stories above are released.\n\n- Replace the site's warm gray `mark` look with a yellow highlighter using the new settings. Show Ryan day and night, and a phrase that wraps, before it ships. The site's checks for contrast and shape (`features/highlights.feature`) are updated with it.\n- Bump the site's Papyrus version in its next routine release.\n- With Ryan, highlight a phrase in one real article twice: once by asking an agent, once by selecting it in the newsroom.\n- Check the live English, Spanish and Chinese pages, the newsroom preview, and that the article did not move on the index page.\n- Record what Ryan wants changed as new issues under this epic.",
+  "description": "The first site to use it. **Repository:** AnthusAI/Machines-on-Machines, after a Papyrus release that holds the issues this one waits on.\n\n- Bump Papyrus as in \"Bump the Papyrus pin in a site\" in AGENTS.md, in a routine release.\n- Replace the warm gray `mark` rules in `web/css-src/site-theme.src.css` with the new properties. Keep the engine's fill unless Ryan picks another. The site draws nothing of its own any more, so `highlightCss` stays on.\n- The site's design system says never to add another hue. Ryan asked for a yellow highlighter, so the highlighter is the one named exception. In the same pull request change: a `highlight` and `on-highlight` token pair (day and night) in `design/system/tokens.json` and the generated CSS, that rule and the Highlights line in `design/system/README.md`, `design/system/components/Highlight/README.md`, `docs/highlights.md`, and the wording and checks of `features/highlights.feature` that name the \"human\" fill.\n- **Show Ryan before it ships:** day and night, a phrase that wraps, and a link inside.\n- With Ryan, highlight a phrase in one real article twice: once by asking an agent, once by selecting it in the newsroom.\n- Check the live English, Spanish and Chinese pages, the newsroom preview, and that the article did not move on the index page.\n- Record what Ryan wants changed as new issues under this epic.",
   "type": "task",
   "status": "open",
   "priority": 1,
@@ -33,11 +33,27 @@
     {
       "target": "PPY-0c2d62ca-4f4a-46c2-88b3-18c6f82cac86",
       "type": "blocked-by"
+    },
+    {
+      "target": "PPY-60405683-b2dc-434a-8c42-84a7db48bbc8",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-069ccae9-7f7f-4760-a058-ea257b6c0618",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-d70b90b3-6f28-4520-af8b-20d800e448b8",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-79c2ff67-ad7d-439a-95fd-7dab38a62907",
+      "type": "blocked-by"
     }
   ],
   "comments": [],
   "created_at": "2026-12-28T03:54:33.937884Z",
-  "updated_at": "2026-12-28T03:54:54.847747Z",
+  "updated_at": "2026-12-28T04:12:53.065047Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

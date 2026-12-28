@@ -1,0 +1,30 @@
+{
+  "id": "PPY-069ccae9-7f7f-4760-a058-ea257b6c0618",
+  "title": "Publishing a highlight does not make a Story look updated",
+  "description": "**Waits on Ryan:** he was asked on 2026-12-28 whether a highlight counts as an update. This is written for the recommended answer: no, but the public history shows it. A comment here will record his answer. Do not start before it.\n\n## Today (read 2026-12-28)\n\n- Index order: `recency_day` in `projection/standard/entries.py` uses `version_published_at` for any version above 1. `story_signals.py` calls the same function.\n- Updated date: the newest public event after first publication (`updated_at` in `projection/spimes.py`). A changed body makes a `revision_published` event (`public_change_kind` in `spime_publication_feed.py`).\n- X announcements go out once for each Story, so a highlight sends nothing. The feed and sitemap dates do not move either. Add a test for each, no code.\n\n## Build it like this\n\n- When a publish is `highlight_only` against the live version, write `textPublishedAt` in the published row's metadata: the live row's `textPublishedAt`, else its `versionPublishedAt`. Any other publish leaves it out. `metadata` is existing JSON, so there is no schema change. Leave `versionPublishedAt` truthful.\n- Carry it on `ItemSummary` as `text_published_at` (and in `projection/item_state.py`, written only when set). `recency_day` uses it in place of `version_published_at` when present, and `story_signals.py` passes it.\n- New public event kind `highlights_changed` in `PUBLIC_KINDS`, returned by `public_change_kind` when the two versions are equal once highlight marks are removed. `updated_at` skips it. Its label is \"Highlights changed\", with Spanish and Chinese beside the other labels in `projection/standard/spimes.py`.\n\nSpecs: `features_backend/site/highlight-does-not-update-a-story.feature`.\n\n```gherkin\nFeature: A highlight does not make a Story look updated\n  Scenario: A live Story does not jump to the top\n    Given a Story published last week and a newer Story published today\n    When a highlight is added to the older one and published\n    Then its Updated date is unchanged\n    And the index page lists the two in the same order as before\n    And no announcement is made\n\n  Scenario: The history is honest\n    When a highlight is published on a live Story\n    Then its public history has an entry \"Highlights changed\"\n\n  Scenario: A real edit before the highlight\n    Given a Story edited and republished yesterday\n    When a highlight is published today\n    Then its Updated date is still yesterday\n\n  Scenario: A real edit after the highlight\n    Given a Story whose last publish only added a highlight\n    When a changed sentence is published\n    Then its Updated date is today\n```",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-aa4162f7-4f72-4f63-ab5f-de8a317466e1",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-7a989240-6792-4f10-acc3-862c52f158ff",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-28T04:12:38.249183Z",
+  "updated_at": "2026-12-28T04:12:45.286481Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-6",
+    "name": "Claude"
+  }
+}

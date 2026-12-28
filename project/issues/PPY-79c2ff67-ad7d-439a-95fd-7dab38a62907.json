@@ -1,7 +1,7 @@
 {
   "id": "PPY-79c2ff67-ad7d-439a-95fd-7dab38a62907",
   "title": "Agents know how to highlight and when to hold back",
-  "description": "As an editor, I want any agent to know the highlight commands and the house habits, so that \"highlight the key line\" works the first time and articles do not fill up with yellow.\n\n## Behavior\n\n- `papyrus guide markus-directives` and `docs/markus-content-markup.md` describe `==phrase==`. Neither does today, although `docs/highlights.md` in the Machines on Machines repository does.\n- `papyrus guide revise-story` has a short \"Highlight a phrase\" recipe with the exact commands.\n- The habits, moved from Machines on Machines: a phrase rather than a paragraph; about one or two in a section; never point at it with words like \"the highlighted text\".\n- An agent highlights when an editor asks. It does not add highlights to a draft unasked.\n\n```gherkin\nFeature: The guides teach highlighting\n  Scenario: An agent looks up how to highlight\n    When an agent reads the revise-story guide over the hosted tools\n    Then it finds the commands to add, list and remove a highlight\n    And each command shown is one the hosted tools run\n\n  Scenario: The markup reference is complete\n    When an agent reads the markus-directives guide\n    Then it finds \"==phrase==\" with where it may and may not be used\n```",
+  "description": "As an editor, I want any agent to know the highlight commands and the house habits, so that \"highlight the key line\" works the first time and articles do not fill up with yellow.\n\n## Build it like this\n\n- `src/papyrus_content/data/guides/markus-directives.md`: a short part on `==phrase==`, with where it may and may not be used (the lists in PPY-8004bb).\n- `docs/markus-content-markup.md`: the same, with an example that holds a link.\n- `src/papyrus_content/data/guides/revise-story.md`: a \"Highlight a phrase\" recipe with the exact commands, ending with `papyrus stories publish`, since the commands save a draft.\n- The habits, from `docs/highlights.md` in the Machines on Machines repository: a phrase rather than a paragraph; about one or two in a section; never point at it with words like \"the highlighted text\".\n- An agent highlights when an editor asks. It does not add highlights to a draft unasked.\n\n```gherkin\nFeature: The guides teach highlighting\n  Scenario: An agent looks up how to highlight\n    When an agent reads the revise-story guide over the hosted tools\n    Then it finds the commands to add, list and remove a highlight\n    And each command shown is one the hosted tools run\n\n  Scenario: The markup reference is complete\n    When an agent reads the markus-directives guide\n    Then it finds \"==phrase==\" with where it may and may not be used\n```",
   "type": "story",
   "status": "open",
   "priority": 2,
@@ -17,7 +17,7 @@
   ],
   "comments": [],
   "created_at": "2026-12-28T03:54:33.211860Z",
-  "updated_at": "2026-12-28T03:54:50.131606Z",
+  "updated_at": "2026-12-28T04:12:41.270948Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
