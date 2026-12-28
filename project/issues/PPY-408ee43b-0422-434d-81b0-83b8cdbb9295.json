@@ -10,9 +10,17 @@
   "parent": "PPY-aa4162f7-4f72-4f63-ab5f-de8a317466e1",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "36c7f441-f9f0-4c4b-8546-9169f64e4117",
+      "author": "unknown",
+      "text": "Ryan chose one highlighter look per site (decision card, 2026-12-28 03:56 UTC). Several colors in one article stays optional and is not started unless Ryan asks.",
+      "created_at": "2026-12-28T03:56:54.038256Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-28T03:54:34.679879Z",
-  "updated_at": "2026-12-28T03:54:34.680650Z",
+  "updated_at": "2026-12-28T03:56:54.050640Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
