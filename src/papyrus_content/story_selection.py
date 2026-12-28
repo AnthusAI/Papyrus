@@ -193,7 +193,7 @@ def select_command(flags: list[str]) -> None:
     settings = SelectionSettings(recent_section=args.recent_section, recent_site=args.recent_site, max_new_stories=args.max_new_stories, per_days=args.per_days)
     client, _ = create_authoring_client()
     llm = openai_llm(model=args.model)
-    sections = [args.section] if args.section else [row["id"] for row in client.safe_list_records("NewsroomSection") if row.get("enabled") is not False]
+    sections = [args.section] if args.section else [row["id"] for row in client.list_records("NewsroomSection") if row.get("enabled") is not False]
     outcomes = [select_ideas(client, section, llm=llm, settings=settings, apply=not args.dry_run, again=args.again) for section in sections]
     if args.json:
         print(json.dumps(outcomes, indent=2, ensure_ascii=False))

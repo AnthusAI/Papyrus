@@ -151,7 +151,7 @@ VERBS: tuple[Verb, ...] = (
          "Attach finished copy, written by people or other agents, as the unpublished translation of a published Story: the copy is the body (--body-file on the command line), with the Story's own reader-facing texts "
          "as YAML in a leading --- block of the body or in --front-matter. --written-by names who wrote it, --reason says why it is attached, and --drafting-by-ai says bots helped write it. "
          "The copy must have the English's blocks in the same order, the same link targets, citations, credits and figure settings, or it is refused and nothing is saved. No model is called. "
-         "An error-severity faithfulness finding leaves the version's checked-against-the-original step open. It never publishes. --dry-run shows the alignment and writes nothing.",
+         "An error-severity faithfulness finding leaves the version's checked-against-the-original step open. It never publishes. --dry-run shows the findings and writes nothing. The answer is a short summary (ids, version, state, findings); --include-text adds every block's English and copy side by side.",
          ('papyrus stories import-translation story-1 --language es-419 --written-by Pat --reason "Translation" --dry-run',), positionals=(ID,), body="body"),
     Verb("stories:request-publish", "stories", "request-publish", "Publish & Lifecycle", "Request publication; it publishes where no approval is needed.",
          f"Request publication of the Story's current version in one call. Where the site needs no approval, the version is published. Where the site requires approval, the request is raised for whoever answers it (a person, or an agent in a signed-in session) and, once it is approved, the same call publishes the version. {VERSION_NOTE}",
@@ -219,7 +219,7 @@ VERBS: tuple[Verb, ...] = (
     wrapped("stories", "list-link-problems", "concept_tags_commands:stories_check_links", "Checklist & Links", "List Story links and concept tags that are not the official shape.",
             "Read only; fixing is out of scope.", "--story story-1", lane=CLI_ANY, writes=False, options=_options(text="story", switch="legacy-only json"), note=""),
     wrapped("stories", "backfill-checklists", "story_commands:stories_checklist_backfill", "Maintain", "Add the procedure checklist to Stories that lack one.",
-            "Operator backfill; --dry-run previews it.", "--dry-run", lane=OPERATOR_WRITE, writes=True, options=_options(repeated="stage", whole="page-size", switch="dry-run"), note=""),
+            "Operator backfill; --dry-run previews it. --only-note-rule creates no step and marks none done: it only records, on existing steps, whether done needs a note.", "--dry-run", lane=OPERATOR_WRITE, writes=True, options=_options(repeated="stage", whole="page-size", switch="dry-run only-note-rule"), note=""),
     wrapped("stories", "measure-text", "story_commands:stories_measure", "Checklist & Links", "Measure a Story's text: size, structure and sourcing.",
             "Plain measurements of the text from Humanus, and the change from another version. Guidance, never a limit. Read only.", "--story story-1", lane=CLI_ANY, writes=False, options=_options(text="story body body-file front-matter front-matter-file language", switch="json"), note=""),
     wrapped("stories", "write-outline", "story_writing:stories_outline", "Write & Edit", "Outline a Story with the writing model.",

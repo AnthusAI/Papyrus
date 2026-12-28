@@ -23,4 +23,5 @@ def test_the_narrow_function_runs_only_the_rubric_entry_point_with_a_short_time_
 def test_the_narrow_function_logs_to_the_routers_log_group_which_its_role_may_already_write():
     function = TEMPLATE.split("  PrimeRubricFunction:\n")[1].split("\n  RouterEnrichmentStoragePolicy:")[0]
     assert "LoggingConfig:\n        LogGroup: !Ref RouterLogGroup" in function
-    assert "PrimeRubricLog" not in TEMPLATE
+    assert "logs:" not in function and "PrimeRubricLogGroup.Arn" not in TEMPLATE
+    assert "  PrimeRubricLogGroup:\n    Type: AWS::Logs::LogGroup" in TEMPLATE

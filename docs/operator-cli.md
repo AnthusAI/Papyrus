@@ -506,7 +506,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories schedule <id> --version-id VALUE --at VALUE` | Schedule a Story to publish at a time. | editorial | MCP and CLI |
 | `papyrus stories clear-schedule <id>` | Remove a Story's schedule. | editorial | MCP and CLI |
 | `papyrus stories check-lenses <id> [--lens people|agents|search|social] [--no-network]` | Check a Story's audience lenses. | editorial | MCP and CLI |
-| `papyrus stories import-translation <id> --language VALUE --body TEXT --written-by VALUE --reason VALUE [--front-matter VALUE] [--drafting-by-ai] [--dry-run]` | Attach finished copy as a published Story's translation. | editorial | MCP and CLI |
+| `papyrus stories import-translation <id> --language VALUE --body TEXT --written-by VALUE --reason VALUE [--front-matter VALUE] [--drafting-by-ai] [--dry-run] [--include-text]` | Attach finished copy as a published Story's translation. | editorial | MCP and CLI |
 | `papyrus stories request-publish <id> --version-id VALUE` | Request publication; it publishes where no approval is needed. | editorial | MCP and CLI |
 | `papyrus stories publish <id> --version-id VALUE [--public-correction VALUE] [--public-evidence-url VALUE] [--public-evidence-label VALUE]` | Publish a Story’s current version under the site’s approval rules. | editorial | MCP and CLI |
 | `papyrus stories history suppress <id> --correction-id VALUE [--asset-sha256 VALUE]` | Withhold all snapshots preceding a dated correction. | editorial | MCP and CLI |
@@ -524,7 +524,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories export-files --story VALUE --body-file VALUE --front-matter-file VALUE [--version VALUE] [--json]` | Write a Story's stored text and front matter to two files. | cli | CLI only |
 | `papyrus stories suggest-associations [--story VALUE] [--reference VALUE] [--kinds VALUE] [--json] [--limit N]` | Suggest related content for a Story or a Reference. | cli | CLI only |
 | `papyrus stories list-link-problems [--story VALUE] [--legacy-only] [--json]` | List Story links and concept tags that are not the official shape. | editorial | MCP and CLI |
-| `papyrus stories backfill-checklists [--dry-run] [--page-size N] [--stage VALUE]` | Add the procedure checklist to Stories that lack one. | operator | CLI only |
+| `papyrus stories backfill-checklists [--dry-run] [--only-note-rule] [--page-size N] [--stage VALUE]` | Add the procedure checklist to Stories that lack one. | operator | CLI only |
 | `papyrus stories measure-text [--story VALUE] [--front-matter VALUE] [--language VALUE] [--json] [--body-file-text VALUE] [--front-matter-file-text VALUE] [--body TEXT]` | Measure a Story's text: size, structure and sourcing. | editorial | MCP and CLI |
 | `papyrus stories write-outline --story VALUE [--direction VALUE] [--model VALUE] [--dry-run]` | Outline a Story with the writing model. | operator | CLI only |
 | `papyrus stories write-draft --story VALUE [--direction VALUE] [--model VALUE] [--dry-run]` | Draft a Story's body with the writing model. | operator | CLI only |
@@ -641,6 +641,7 @@ Procedures, their runs and agents.
 | `papyrus procedures list-attention [--json]` | List the runs that need a person. | cli | CLI only |
 | `papyrus procedures acknowledge-run --run VALUE [--dry-run] [--json]` | Take one run off the attention list. | cli | CLI only |
 | `papyrus procedures skip-trigger --monitor VALUE --source VALUE --reason VALUE [--procedure VALUE] [--dry-run] [--json]` | Close a monitor's waiting item so it is never started. | editorial | MCP and CLI |
+| `papyrus procedures runs cancel <run> --reason VALUE [--on-instruction-of VALUE] [--quote VALUE]` | Cancel a job that was started and is not finished. | editorial | MCP and CLI |
 <!-- /generated:commands:procedures -->
 
 ### monitors
@@ -1104,7 +1105,7 @@ Deployments, costs and site settings.
 | `papyrus system content export-published [--out VALUE] [--tenant VALUE] [--drafts] [--clean] [--allow-empty] [--bucket VALUE] [--json]` | Export the published items as Markus files. | editorial | MCP and CLI |
 | `papyrus system content copy-backend --source-outputs VALUE --target-outputs VALUE [--source-profile VALUE] [--target-profile VALUE] [--expect-source-account VALUE] [--expect-target-account VALUE] [--s3-transfer VALUE] [--s3-workers N] [--models VALUE] [--s3-prefixes VALUE] [--s3-keys VALUE] [--key-field-defaults VALUE] [--stamp-tenant VALUE] [--manifest-dir VALUE] [--apply] [--dry-run] [--json]` | Copy one backend's content to another. | operator | CLI only |
 | `papyrus system content convert-bodies [--models VALUE] [--dry-run] [--apply] [--json]` | Convert stored bodies to the current format. | operator | CLI only |
-| `papyrus system content adopt-tenant-data --tenant VALUE [--models VALUE] [--apply] [--json]` | Adopt rows written before tenants into a tenant. | operator | CLI only |
+| `papyrus system content adopt-tenant-data --tenant VALUE [--models VALUE] [--rows-of-tenant-stories] [--only-steps] [--apply] [--json]` | Adopt rows written before tenants into a tenant. | operator | CLI only |
 | `papyrus system content backfill-tenant-id --tenant VALUE [--models VALUE] [--apply] [--json]` | Stamp the tenant id on rows written without one. | operator | CLI only |
 | `papyrus system content clear-tenant-id --ids VALUE [--model VALUE] [--apply] [--json]` | Clear the tenant id of named rows on a site that has no tenant. | operator | CLI only |
 | `papyrus system content convert-guideline-files [--apply] [--section VALUE] [--language VALUE]` | Convert the writing guidelines to guideline files, once. | operator | CLI only |
@@ -1117,6 +1118,7 @@ Deployments, costs and site settings.
 | `papyrus system content recount-newsroom-summary [--dry-run] [--json] [--output VALUE]` | Recount the newsroom summary from the records. | cli | CLI only |
 | `papyrus system content backfill-feed-fields [--dry-run] [--json]` | Write the feed keys on records that predate them. | cli | CLI only |
 | `papyrus system content backfill-public-id-claims [--dry-run] [--json]` | Claim the public id of every Story, published or not. | cli | CLI only |
+| `papyrus system content list-claims-naming-a-translation [--json]` | List public id claims that record a translation's lineage. | cli | CLI only |
 | `papyrus system content migrate-board-stages [--apply] [--json]` | Move Stories off the removed board stages (one time per site). | cli | CLI only |
 | `papyrus system content migrate-reference-links [--apply] [--json]` | Fold story-to-Reference see-also links into the Reference link. | cli | CLI only |
 | `papyrus system content record-pre-switch-addresses [--dry-run] [--json]` | Record, once, the old address of each Story at the switch to ids. | cli | CLI only |

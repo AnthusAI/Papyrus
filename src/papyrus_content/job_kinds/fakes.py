@@ -152,7 +152,9 @@ class FakeStepFunctions:
         self.state_machines = set(state_machine_arns)
         self.executions: dict[str, dict[str, Any]] = {}
         self.start_calls: list[dict[str, Any]] = []
+        self.stop_calls: list[dict[str, Any]] = []
         self.failure: Exception | None = None
+        self.stop_failure: Exception | None = None
 
     def start_execution(self, **call: Any) -> dict[str, Any]:
         self.start_calls.append(call)
@@ -173,6 +175,17 @@ class FakeStepFunctions:
         if executionArn not in self.executions:
             raise ServiceRefusal("ExecutionDoesNotExist")
         return {"executionArn": executionArn, **self.executions[executionArn]}
+
+    def stop_execution(self, **call: Any) -> dict[str, Any]:
+        self.stop_calls.append(call)
+        if self.stop_failure is not None:
+            raise self.stop_failure
+        execution = self.executions.get(call["executionArn"])
+        if execution is None:
+            raise ServiceRefusal("ExecutionDoesNotExist")
+        if execution["status"] == "RUNNING":
+            execution["status"] = "ABORTED"
+        return {}
 
     def end_all(self, status: str) -> None:
         for execution in self.executions.values():

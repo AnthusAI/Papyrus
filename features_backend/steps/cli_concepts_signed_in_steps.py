@@ -57,7 +57,6 @@ class SignedInClient(PapyrusGraphQLAuthoringClient):
     def list_records(self, model_name):
         return self.site.list_records(model_name)
 
-    safe_list_records = list_records
 
     def update_record(self, model_name, payload):   # a direct write: an editor's token has no right to it
         raise AssertionError(f"a model was written directly: {model_name} {payload}")

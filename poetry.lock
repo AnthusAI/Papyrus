@@ -2819,14 +2819,14 @@ pyreadline3 = {version = "*", markers = "sys_platform == \"win32\" and python_ve
 
 [[package]]
 name = "humanus"
-version = "0.42.0"
+version = "0.43.0"
 description = "Configurable editorial compliance checks: policy packs, deterministic rules, zero-shot decision models and rewrite suggestions."
 optional = false
 python-versions = ">=3.10"
 groups = ["main"]
 files = [
-    {file = "humanus-0.42.0-py3-none-any.whl", hash = "sha256:959d5a2ba76a5ffa3ada03ac5d199048c4578a3cee88536c172912b64679a78f"},
-    {file = "humanus-0.42.0.tar.gz", hash = "sha256:1671685c944a30a7715853ccee477067ba979322b0599da57e774bcc030ec160"},
+    {file = "humanus-0.43.0-py3-none-any.whl", hash = "sha256:6e50de7d769173c81190c11c4c688c7293b09a5a8bd4a9c3ae71c26c4ac86d1c"},
+    {file = "humanus-0.43.0.tar.gz", hash = "sha256:3afffc9d6b8a46cde824b63e8021b31ef50c217e3a37d021203807e92e1cb035"},
 ]
 
 [package.dependencies]
@@ -9190,4 +9190,4 @@ transcripts = ["youtube-transcript-api"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "ec5b04d70d3c48fbf611e6dd02594e028e55d8882df41fb3b15d294e8e6dcd55"
+content-hash = "5cbf7bf0b85376745bdc210163e9787f2d5fe2250364e1e385c6bfb936948e5c"

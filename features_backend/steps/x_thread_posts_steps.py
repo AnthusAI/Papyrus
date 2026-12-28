@@ -137,27 +137,27 @@ def _add_point(context):
     _edit(context, lambda posts: posts.insert(len(posts) - 1, {"text": "One more point the Article makes.", "kind": "summary", "picture": None}))
 
 
-@when("a person saves the thread with its first and second pictures in the other order")
+@when("a person saves the thread with its two illustration posts in the other order")
 def _reorder(context):
     def swap(posts):
-        posts[1], posts[3] = posts[3], posts[1]
+        posts[3], posts[4] = posts[4], posts[3]
     _edit(context, swap)
 
 
-@when("a person takes the first picture off its post and puts it on the lead")
+@when("a person swaps the picture of the lead with the picture of the first illustration post")
 def _move_picture(context):
     def move(posts):
-        posts[0]["picture"], posts[1]["picture"] = posts[1]["picture"], None
+        posts[0]["picture"], posts[3]["picture"] = posts[3]["picture"], posts[0]["picture"]
     _edit(context, move)
 
 
-@when("a person replaces the picture of the second post with the Article's third illustration")
+@when("a person replaces the picture of the first illustration post with the Article's third illustration")
 def _replace_picture(context):
     def replace(posts):
         used = {post["picture"]["source"] for post in posts if post["picture"]}
-        posts[1]["picture"] = {"source": "assets/a/three.png", "alt": "Three layers, seen from above"}
+        posts[3]["picture"] = {"source": "assets/a/three.png", "alt": "Three layers, seen from above"}
         assert "assets/a/three.png" in used   # it is used by a later post, so that post lets it go
-        for post in posts[2:]:
+        for post in posts[4:]:
             if post["picture"] and post["picture"]["source"] == "assets/a/three.png":
                 post["picture"] = None
     _edit(context, replace)
@@ -201,19 +201,23 @@ def _link_missing(posts):
 
 
 def _foreign_picture(posts):
-    posts[1]["picture"] = {"source": "assets/a/not-in-the-article.png", "alt": "Something that is not in the Article"}
+    posts[3]["picture"] = {"source": "assets/a/not-in-the-article.png", "alt": "Something that is not in the Article"}
 
 
 def _no_alt(posts):
-    posts[1]["picture"]["alt"] = ""
+    posts[3]["picture"]["alt"] = ""
 
 
 def _twice(posts):
-    posts[3]["picture"] = copy.deepcopy(posts[1]["picture"])
+    posts[4]["picture"] = copy.deepcopy(posts[3]["picture"])
 
 
 def _too_long(posts):
     posts[2]["text"] = "secret " * 60
+
+
+def _lead_without_picture(posts):
+    posts[0]["picture"] = None
 
 
 def _one_post(posts):
@@ -222,7 +226,7 @@ def _one_post(posts):
 
 CHANGES = {"an added text-only point before the link": lambda posts: posts.insert(len(posts) - 1, {"text": "One more point.", "kind": "summary", "picture": None}),
            "a link in the second post": _link_in_second, "no link in the last post": _link_missing, "a picture that is not one of the Article's illustrations": _foreign_picture,
-           "a picture with no alt text": _no_alt, "the same picture on two posts": _twice, "a post longer than X allows": _too_long, "only one post": _one_post}
+           "a picture with no alt text": _no_alt, "the same picture on two posts": _twice, "a post longer than X allows": _too_long, "only one post": _one_post, "a lead that has no picture": _lead_without_picture}
 
 
 @when("a person tries to save the thread with {change}")
@@ -237,6 +241,18 @@ def _save_broken(context, change):
 def _refused(context, words):
     assert not context.saved["ok"] and context.saved["error"]["code"] == "constraint_conflict", context.saved
     assert words in context.saved["error"]["message"] and context.saved["error"]["message"].endswith("Nothing was saved."), context.saved["error"]["message"]
+
+
+@given("the thread was saved before the rule with its lead stripped of its picture")
+def _saved_before_the_rule(context):
+    from papyrus_content.announcements.delivery_text import HUMAN
+    from papyrus_content.announcements.delivery_versions import Versions
+
+    row = x_row_fresh(context)
+    posts = thread_posts(context)
+    posts[0] = thread.Post(posts[0].kind, posts[0].text, None)
+    Versions(context.deliveries).save(row["id"], replaces=int(row["version"]), text=thread.words_of(posts), by="ellie", owner=HUMAN, posts=thread.structure_of(posts), now=context.now)
+    assert thread_posts(context)[0].picture is None
 
 
 @then("nothing was saved: the X Delivery is still at its version {number:d} with {count:d} versions in its log")
@@ -254,7 +270,7 @@ def _nothing_saved(context, number, count):
 def _round_trip(context):
     edited = document(context)
     edited["posts"][0]["text"] = "Can a system keep a secret from itself?"
-    edited["posts"][1]["picture"]["alt"] = "One box with a secret inside it"
+    edited["posts"][3]["picture"]["alt"] = "One box with a secret inside it"
     context.edited = edited
     context.saved = save_document(context, edited)
     assert context.saved["ok"], context.saved
@@ -271,7 +287,7 @@ def _round_trip_shown(context):
 def _round_trip_sent(context):
     (event,) = [event for event in context.x.events.values() if "thread" in event]
     assert event["thread"][0]["text"] == "Can a system keep a secret from itself?"
-    assert [item["media"]["alt"] for item in event["thread"] if item["media"]][0] == "One box with a secret inside it"
+    assert [item["media"]["alt"] for item in event["thread"] if item["media"]][1] == "One box with a secret inside it"
 
 
 @given("the X Delivery is locked at its version {number:d}")

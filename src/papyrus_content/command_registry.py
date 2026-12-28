@@ -122,7 +122,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "show", STAFF, "story_get", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "bucket": {"type": "string", "enum": ["day", "week", "none"]}}),
     _command("stories", "check-lenses", STAFF, "story_check_lenses", LINEAGE, {"lens": {"type": "string", "enum": ["people", "agents", "search", "social"]}, "noNetwork": {"type": "boolean"}}, **{**_STORY_NEW, "writes": "reads"}),
     _command("stories", "import-translation", STAFF, "story_import_translation", {**LINEAGE, "language": STRING, "body": STRING, "writtenBy": STRING, "reason": STRING},
-             {"frontMatter": STRING, "draftingByAi": {"type": "boolean"}, "dryRun": {"type": "boolean"}}, **_STORY_NEW),
+             {"frontMatter": STRING, "draftingByAi": {"type": "boolean"}, "dryRun": {"type": "boolean"}, "includeText": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "versions-list", STAFF, "story_versions_list", LINEAGE),
     _command("stories", "preview-show", STAFF, "story_preview_show", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "full": {"type": "boolean"}}),
     _command("stories", "preview-link", STAFF, "story_preview_link", LINEAGE, {"version": {"type": "integer", "minimum": 1}}, **{**_STORY_NEW, "writes": "reads"}),

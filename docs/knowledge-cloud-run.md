@@ -204,10 +204,19 @@ The projection also takes the [projection lease](site-hosting.md#projection-leas
 
 Alarms (SNS topic `papyrus-scheduled-job-knowledge-run-<publication>`, email subscription from the SSM parameter `/papyrus/<publication>/knowledge-run/alarm-email`; the address is never in the repository):
 
-- Execution failed, aborted or timed out: any of them in a 5-minute window.
+- Execution failed or timed out: either of them in a 5-minute window.
+- Execution aborted, unless the procedure runner stopped it because its job was cancelled or expired. This is an EventBridge rule, not a CloudWatch alarm, and it notifies the same topic.
 - Missed week: no successful execution in 8 days. CloudWatch cannot evaluate an alarm over more than 7 days, so a small daily Lambda (12:17 UTC) publishes the days since the last success as a metric and the alarm fires at 8 or more. If that Lambda stops, the alarm fires too.
 
-A requested stop cannot be told from a failure by this alarm. It adds the state machine's `ExecutionsFailed`, `ExecutionsAborted` and `ExecutionsTimedOut` metrics, none of which carry the stop cause (`job cancelled`, `job expired`) as a dimension, and the alarm has no EventBridge rule on execution status changes. `StopExecution` ends an execution as ABORTED, so a cancelled or expired job pages like a failed run. The smallest safe change, once the runner stops executions: drop `aborted` from the expression (keeping failed and timed out) and add a separate alarm or EventBridge rule on `Step Functions Execution Status Change` with status `ABORTED` whose detail `cause` is not one of the requested-stop causes, so an abort from anyone else still alarms. Dropping ABORTED without that replacement would silence manual stops from the console, so do not do it alone. No alarm is changed yet.
+A run that a person cancelled, or that went past its time limit, sends no failure email. The procedure runner stops it with the cause `job cancelled` or `job expired`, and the rule skips those two
+exact texts. Every other abort of the state machine notifies: a stop from the console or the CLI, any other cause, an empty cause and no cause at all. The CloudWatch alarm used to count aborted
+executions too, but the `ExecutionsAborted` metric does not carry the cause, so a cancel paged like a failure; the rule now covers every abort that alarm covered except those two. To see a
+requested stop, read the run record (`papyrus procedures runs show <run id>`) or the execution, which Step Functions shows as aborted with its cause. The missed-week alarm
+is unchanged: it still fires when nothing succeeds in 8 days. `infra/scheduled-jobs/test/requested-stop-causes.json` pins the two texts for the TypeScript and Python tests.
+
+The rule publishes with a role of its own, not a topic policy: a policy on the topic would replace the default one, which is what lets the CloudWatch alarms publish. After the first deploy with
+the rule, stop one `test-` execution from the console without a cause and check that the email arrives. EventBridge receives these events from Step Functions on a best-effort basis; the
+missed-week alarm still catches a job that stops succeeding.
 
 A new subscription must be confirmed once from the mailbox. A stack that has never run alarms for a missed week until its first success, and so does one whose [state machine was replaced](#replacing-the-state-machine).
 
@@ -235,8 +244,9 @@ papyrus procedures runs show job-knowledge-run-000001
 
 This needs the state machine to be named `papyrus-<publication>-knowledge-run`; until it is, the run ends as `not_available`. The run's execution has the name of its run id. Only
 such an execution counts against the site's AI budget: after each stage it writes the running total of its model calls to the run record, and before each stage it reads that record.
-After a cancel the remaining stages do nothing, and Step Functions still shows the execution as succeeded. When the model calls reach the run's cost limit, it stops before the next
-stage unless every stage that calls a model is already done. The scheduled run does none of this. The optional steps after `projection` do not read the cancel, and their cost is not in the
+After a cancel the next stages do nothing, and within half an hour the runner stops the execution, which Step Functions then shows as aborted. That sends no failure email. A run
+that is past its time limit is stopped too. A scheduled run is never stopped this way. When the model calls reach the run's cost limit, it stops before the next
+stage unless every stage that calls a model is already done. The scheduled run does none of this. The optional steps after `projection` do not read the cancel, so only the stop ends them, and their cost is not in the
 run's total. How the runner follows the run is in [Procedure runner](procedure-runner.md), under Jobs.
 
 Start a run with AWS credentials (the same state machine the schedule starts). Name it `manual-...`; a name starting `test-` is the only kind that honours `failStage`:
@@ -260,11 +270,11 @@ the stack is `papyrus-scheduled-job-knowledge-run-dataparade`. `infra/scheduled-
 ### Replacing the state machine
 
 A deploy that changes the state machine's name replaces the machine. The first deploy of a stack made before the names were fixed is such a deploy: the old machine is called
-`JobStateMachineE2E0FF72-<random letters>`. CloudFormation creates the new machine, points the schedule, the watchdog, the failure alarm, their roles and the `StateMachineArn` output at it,
+`JobStateMachineE2E0FF72-<random letters>`. CloudFormation creates the new machine, points the schedule, the watchdog, the failure alarm, the abort rule, their roles and the `StateMachineArn` output at it,
 and deletes the old one last. If the update fails before that, it rolls back and the old machine stays. After it:
 
 - **The old execution history is gone.** The run ledger, the state bucket and the logs stay, so `papyrus knowledge runs list` shows the same runs as before.
-- **A run in flight is lost.** AWS ends the old machine's executions at their next state change, so later stages never run, and the failure alarm no longer watches that machine.
+- **A run in flight is lost.** AWS ends the old machine's executions at their next state change, so later stages never run, and neither the failure alarm nor the abort rule watches that machine any longer.
 - **The missed-week alarm can fire although nothing is wrong.** Every day at 12:17 UTC the watchdog asks for the newest succeeded execution of the new machine. Until there is one it publishes
   999 days, and the alarm notifies at 8 or more. The next successful run brings the number down at the next 12:17, and the alarm clears within about a day of that. Leave the alarm on and do
   not start a run only to clear it. For a site with a daily run, deploy soon after 12:17: if the next run succeeds before the following 12:17, the alarm does not fire. Machines on Machines
@@ -287,10 +297,10 @@ output() { aws cloudformation describe-stacks --stack-name $STACK --query "Stack
 aws stepfunctions list-executions --state-machine-arn $(output StateMachineArn) --status-filter RUNNING --query 'executions[].name' --output json
 ```
 
-Then deploy with the image tag the stack already runs, so that the image does not change in the same step:
+Build and push an image for the current release first (`PAPYRUS_VERSION=<latest> infra/knowledge-run/build_image.sh`; an image from before the tag named its release is refused), then deploy:
 
 ```bash
-IMAGE_TAG=$(aws ecs describe-task-definition --task-definition $(output TaskDefinitionArn) --query 'taskDefinition.containerDefinitions[0].image' --output text | sed 's/.*://')
+IMAGE_TAG=<the tag build_image.sh printed>
 cd infra/scheduled-jobs && npm ci
 SITE=../amplify-app-shell/examples/$SITE_ID.site.json
 npx cdk diff -c site=$SITE -c imageTag=$IMAGE_TAG KnowledgeRun-$SITE_ID
@@ -299,7 +309,7 @@ npx cdk diff -c site=$SITE -c imageTag=$IMAGE_TAG KnowledgeRun-$SITE_ID
 output StateMachineArn
 ```
 
-The diff must mark only the state machine for replacement. Anything else in it is a change merged since the stack's last deploy: read it before you go on. The last command must print an
+The diff must mark only the state machine for replacement, besides the task definition when the image tag changes. Anything else in it is a change merged since the stack's last deploy: read it before you go on. The last command must print an
 ARN that ends in the new name. Wait for the site's next scheduled run to succeed before you deploy the next site.
 
 This stack is deployed by hand with `cdk deploy`. It is not in `infra/pipeline/stacks.json`, so the replacement needs no entry in `infra/pipeline/allowed-changes.json`.
@@ -322,7 +332,7 @@ Machines on Machines and Shipped commit theirs. Shipped has no `description` yet
 
 ### Building and pushing the image
 
-`infra/knowledge-run/build_image.sh` builds the arm64 image from `infra/knowledge-run/Dockerfile` (Papyrus and Biblicus from PyPI at `PAPYRUS_VERSION` (5.39.0 in the Dockerfile; `ideas generate-from-trends` needs 5.39.0 or later) and `BIBLICUS_VERSION`, `awscrt`, the models baked in at pinned revisions) and pushes it with the tag you give in `IMAGE_TAG` (default the git sha). `PAPYRUS_SPEC='papyrus-newsroom[markus] @ git+https://github.com/AnthusAI/Papyrus@<sha>'` builds a commit that is not released yet. The first build takes about 15 minutes, later ones one layer. To move to a newer release, change `ARG PAPYRUS_VERSION` in the Dockerfile (or build with `PAPYRUS_VERSION=<x.y.z>`), commit, and run the script again: the tag is the commit, and ECR tags are immutable. If Docker Desktop's credential helper hangs, point `DOCKER_CONFIG` at an empty directory containing `{}` and set `DOCKER_HOST=unix://$HOME/.docker/run/docker.sock`. Deploy the tag with `cdk deploy ... -c imageTag=<tag>` (a new task-definition revision; the state machine picks up the latest revision at the start of each stage, so do not deploy during a run).
+`infra/knowledge-run/build_image.sh` builds the arm64 image from `infra/knowledge-run/Dockerfile` (Papyrus from PyPI at the `PAPYRUS_VERSION` you pass, which has no default; Biblicus at `BIBLICUS_VERSION`; `awscrt`; the models baked in at pinned revisions) and pushes it as `<git sha>-p<release>`, for example `27a28b9c0d3c-p6.63.1`. The Docker build fails if that release's command line lacks `papyrus knowledge runs run-cloud-stage`, and `cdk diff` and `cdk deploy` refuse an image tag that does not name its release or names one older than `minimumPapyrusVersion` in `infra/knowledge-run/image-contract.json`. The reason: the state machine runs the commands of the commit it is deployed from inside the image, so a deploy that moves the state machine without moving the image breaks the next run (2026-12-28: Shipped's first run on the renamed machine failed on every stage because image `27a28b9c0d3c` carried Papyrus 5.42.0, whose command was `knowledge cloud-run`). Use the latest release (`pip index versions papyrus-newsroom`), and raise `minimumPapyrusVersion` in the same commit as any change to a command the state machine runs. `PAPYRUS_VERSION` and the tag are the release, never a commit. The first build takes about 15 minutes, later ones one layer. ECR tags are immutable. If Docker Desktop's credential helper hangs, point `DOCKER_CONFIG` at an empty directory containing `{}` and set `DOCKER_HOST=unix://$HOME/.docker/run/docker.sock`. Deploy the tag with `cdk deploy ... -c imageTag=<tag>` (a new task-definition revision; the state machine picks up the latest revision at the start of each stage, so do not deploy during a run).
 
 ### Testing a failure
 

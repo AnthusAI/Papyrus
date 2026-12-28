@@ -203,7 +203,7 @@ VERBS: tuple[Verb, ...] = OPERATOR_AND_SESSION_VERBS + (
                        "s3-workers": POSITIVE_COUNT, "models": TEXT, "s3-prefixes": TEXT, "s3-keys": TEXT, "key-field-defaults": TEXT, "stamp-tenant": TEXT, "manifest-dir": TEXT, "apply": SWITCH,
                        "dry-run": SWITCH, "json": SWITCH}, required=("source-outputs", "target-outputs")),
     _operator("content", "convert-bodies", "content_convert_bodies", "Convert stored bodies to the current format.", writes=True, options={"models": TEXT, "dry-run": SWITCH, "apply": SWITCH, "json": SWITCH}),
-    _operator("content", "adopt-tenant-data", "content_adopt_tenant_data", "Adopt rows written before tenants into a tenant.", writes=True, options={"tenant": TEXT, "models": TEXT, "apply": SWITCH, "json": SWITCH}, required=("tenant",)),
+    _operator("content", "adopt-tenant-data", "content_adopt_tenant_data", "Adopt rows written before tenants into a tenant.", writes=True, options={"tenant": TEXT, "models": TEXT, "rows-of-tenant-stories": SWITCH, "only-steps": SWITCH, "apply": SWITCH, "json": SWITCH}, required=("tenant",)),
     _operator("content", "backfill-tenant-id", "content_backfill_tenant_id", "Stamp the tenant id on rows written without one.", writes=True,
               options={"tenant": TEXT, "models": TEXT, "apply": SWITCH, "json": SWITCH}, required=("tenant",)),
     _operator("content", "clear-tenant-id", "content_clear_tenant_id", "Clear the tenant id of named rows on a site that has no tenant.", writes=True,
@@ -249,6 +249,9 @@ VERBS += (
     _maintenance("content", "backfill-public-id-claims", "public_id_claims:backfill_public_id_claims", "Claim the public id of every Story, published or not.",
                  f"Writes the PublicIdClaim row of each Story's public id, computed or pinned: the published Stories, then every Story that was never published (a Story claims its id when it is created; this catches the ones made before). Run on each site after the deploy that adds the PublicIdClaim table, and again after the release that claims at creation; a clash (two Stories with one public id) is reported and never overwritten, and the command exits 1. {_DRY_RUN}", "--dry-run", writes=True,
                  options=DRY_RUN_AND_JSON),
+    _maintenance("content", "list-claims-naming-a-translation", "public_id_claims:list_claims_naming_a_translation", "List public id claims that record a translation's lineage.",
+                 "Lists the PublicIdClaim rows whose recorded lineage is not the original of their language group (public id, recorded lineage, original lineage). Reads the site's claims and writes nothing.",
+                 "--json", writes=False, options={"json": SWITCH}),
     _maintenance("content", "migrate-board-stages", "board_stage_migration:migrate_board_stages", "Move Stories off the removed board stages (one time per site).",
                  "The board is now idea, reporting, review, published, held and spiked. Stories at assignment, copywriting, illustration or typesetting move to reporting, or to review when every development step "
                  "(research, outline, draft, copy edit, illustration) is closed. It lists, and does not rewrite, any story-state automation or site procedure step that names a removed stage. "

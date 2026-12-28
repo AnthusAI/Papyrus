@@ -30,7 +30,6 @@ class UnlistableSite(FakeSite):
         self.listed.append(model)
         raise AssertionError(f"a whole-table read of {model}")
 
-    safe_list_records = list_records
 
 
 def _add(context, kind, name):

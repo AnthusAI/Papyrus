@@ -86,7 +86,7 @@ Feature: Editors check a Story against the publication's editorial policies
 
   Scenario: Import a starter pack once
     When an admin imports the starter pack "ai-writing-tells"
-    Then 24 policies were created with scope "publication"
+    Then 25 policies were created with scope "publication"
     And importing "ai-writing-tells" again creates 0 policies
 
   Scenario Outline: Import a writing-standard starter pack

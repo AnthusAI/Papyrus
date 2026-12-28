@@ -340,8 +340,8 @@ def assignments_cleanup_automatic(flags: list[str]) -> None:
     client, _ = create_authoring_client()
     deletions = plan_automatic_assignment_cleanup(
         assignments=client.list_records("Assignment"),
-        assignment_events=client.safe_list_records("AssignmentEvent"),
-        semantic_relations=client.safe_list_records("SemanticRelation"),
+        assignment_events=client.list_records("AssignmentEvent"),
+        semantic_relations=client.list_records("SemanticRelation"),
     )
     for model_name in ("Assignment", "AssignmentEvent", "SemanticRelation"):
         count = sum(1 for deletion in deletions if deletion["modelName"] == model_name)

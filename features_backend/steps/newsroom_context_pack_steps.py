@@ -61,9 +61,6 @@ class FakeNewsroom:
         return row
 
     def list_records(self, model):
-        return copy.deepcopy(list(self.records[model].values()))
-
-    def safe_list_records(self, model):
         return [self._bare(model, row) for row in self.records[model].values()]
 
     def primary_language(self):
@@ -1188,6 +1185,20 @@ def step_copywriter_pack(context):
 def step_copywriter_system(context):
     system = context.pack["system"]
     assert "You are a copywriter" in system and "you never publish it" in system and "PUBLICATION-POLICY" in system
+
+
+@then("the system text says hedging is a mistake and a claim that needs a clarification is reworked")
+def step_copywriter_reworks_claims_instead_of_hedging(context):
+    system = context.pack["system"]
+    assert "Hedging is a mistake." in system
+    assert "A claim that needs a clarification is reworked until it is true as written" in system
+
+
+@then("the system text never asks the copywriter to tell readers what is unconfirmed")
+def step_copywriter_is_never_asked_to_hedge(context):
+    system = context.pack["system"]
+    assert "say plainly that they are unconfirmed" not in system
+    assert "Keep a source's qualifications" not in system
 
 
 @given("the site has a publication policy, a section policy of the same key that replaces it, and a disabled policy")

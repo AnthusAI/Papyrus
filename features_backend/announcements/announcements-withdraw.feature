@@ -77,7 +77,7 @@ Feature: Withdrawing a Delivery takes it back where it can be taken back, and sa
   Scenario: The signed-in command line cannot delete a post and says so
     Given the X Delivery was sent and Caducus posted it for $0.20
     When the person "ada" withdraws the X Delivery from the signed-in command line
-    Then the withdrawal is refused as "service_unavailable" saying "site's own x channel"
+    Then the withdrawal is refused as "service_unavailable" saying "needs the site's runner"
     And the X Delivery reads "Sent"
     And no post was deleted
 

@@ -45,6 +45,8 @@ export const IMAGE_SERVICE_FUNCTION_FIELDS = [
   "Query/fields/getSiteDocument",
   "Query/fields/getSiteDocumentVersion",
   "Mutation/fields/updateDelivery",
+  // ...and the flag that asked a person for a late newsletter issue's new time, acknowledged when they give it one.
+  "Mutation/fields/updateReviewRequest",
   // A person's correction (PPY-e7a232): the next generation of a sent Delivery is created, and the ``supersedes`` relation between the two is written (read, then created or updated).
   "Mutation/fields/createDelivery",
   "Query/fields/getSemanticRelation",
