@@ -186,8 +186,15 @@ def x_services(client: Any, environ: Mapping[str, str] | None = None, *, model: 
         llm, judge = _lazy_model()
     functions = functions or Functions(client)
     addresses = story_address.from_environment(environment)
+    rule_lane_for = None
+    if model and llm is None:
+        from .copy_edit_gate import CopyEdit
+        from papyrus_content.editorial_checks import GraphQLEditorialStore
+
+        copy_edit = CopyEdit(GraphQLEditorialStore(tenant_id=getattr(client, "tenant_id", None)))
+        rule_lane_for = lambda story: (lambda text: copy_edit.problems_or_held([text], story.section))
     return XServices(settings=functions.read, connection=functions.status, story=lambda lineage: load_story(client, lineage, addresses=addresses, live_address=live_address_from(environment)), site_origin=origin,
-                     guidelines_for=guidelines_for, llm=llm, judge=judge, model=DEFAULT_LLM_MODEL, learned=learned, guideline_layers=guideline_layers,
+                     guidelines_for=guidelines_for, llm=llm, judge=judge, rule_lane_for=rule_lane_for, model=DEFAULT_LLM_MODEL, learned=learned, guideline_layers=guideline_layers,
                      hashtags=lambda lineage: story_hashtags(client, lineage), activity=site_activity(environment, functions.status), said=said)
 
 

@@ -33,17 +33,36 @@ from . import blocked_drafts
 from .link_guard import LINK_BLOCKED_CODE, LinkGuardRejected, VerifiedShare
 
 
+COPY_EDIT_BLOCKED_CODE = "copy edit found problems"
+
+
 class _GuardedTransport:
     """Verify exactly what the locked attempt is handing over, on both send and re-submit."""
 
     def __init__(self, transport: Any, *, guard: Callable[[Mapping[str, Any], str], VerifiedShare] | None,
                  require_image: Callable[[], bool], before_submit: Callable[[Mapping[str, Any]], None],
-                 thread_preflight: Callable[[Mapping[str, Any], list[thread.Post]], None] | None = None):
+                 thread_preflight: Callable[[Mapping[str, Any], list[thread.Post]], None] | None = None,
+                 copy_edit: Callable[[Mapping[str, Any], list[str]], list[str]] | None = None):
         self.transport, self.guard = transport, guard
+        self.copy_edit = copy_edit
         self.require_image, self.before_submit = require_image, before_submit
         self.thread_preflight = thread_preflight
 
+    def _copy_edit_gate(self, row: Mapping[str, Any], text: str) -> None:
+        """Every post about to be handed over, each post of a thread on its own, goes through the copy edit again here, so words that were never checked (hand-written, saved by command or
+        connector) or were changed after their check cannot go. A problem, or a check that could not run, blocks the Delivery and nothing is sent."""
+        if self.copy_edit is None:
+            return
+        try:
+            posts = [post.text for post in thread.posts_of(row, text)] if thread.is_thread(row) else [text]
+        except thread.ThreadMismatch as mismatch:
+            raise HandoffBlocked(str(mismatch)) from mismatch
+        problems = self.copy_edit(row, posts)
+        if problems:
+            raise HandoffBlocked(f"{COPY_EDIT_BLOCKED_CODE}: " + "; ".join(problems) + ". Nothing was sent: rewrite the words, or release it yourself after reading it.")
+
     def submit(self, row: Mapping[str, Any], text: str, event_id: str) -> None:
+        self._copy_edit_gate(row, text)
         if thread.is_thread(row):
             row = self._thread_row(row, text)
         elif self.guard is not None:
@@ -156,9 +175,11 @@ class SpendControl:
 
 class XRunner:
     def __init__(self, deliveries: Deliveries, withdrawals: Withdrawals, channel: XChannel, control: SpendControl, *, by: str = "deliver",
-                 link_guard: Callable[[Mapping[str, Any], str], VerifiedShare] | None = None, site_origin: str = ""):
+                 link_guard: Callable[[Mapping[str, Any], str], VerifiedShare] | None = None, site_origin: str = "",
+                 copy_edit: Callable[[Mapping[str, Any], list[str]], list[str]] | None = None):
         self.deliveries, self.withdrawals, self.channel, self.control, self.by = deliveries, withdrawals, channel, control, by
         self.link_guard = link_guard
+        self.copy_edit = copy_edit
         self.site_origin = site_origin.strip().rstrip("/")   # what the link check ran under; recorded on a Delivery it blocks, so a later change of it is seen
 
     def send(self, delivery: str, *, now: str | None = None) -> dict[str, Any]:
@@ -188,7 +209,7 @@ class XRunner:
                 if old is not None:
                     self.withdrawals.delete_superseded(old, by=self.by, now=now)
 
-        transport = _GuardedTransport(self.channel, guard=self.link_guard, before_submit=before_submit, thread_preflight=self._thread_preflight,
+        transport = _GuardedTransport(self.channel, guard=self.link_guard, before_submit=before_submit, thread_preflight=self._thread_preflight, copy_edit=self.copy_edit,
                                       require_image=lambda: self.control.settings.read().get("requireNativeImage") is True)
         pacing = for_delivery(self.control.settings.read(), CHANNEL, row["accountId"], row, self.deliveries.client) if new_attempt else None
         return AccountWorker(self.deliveries, transport, CHANNEL, row["accountId"], posts=self.control.ledger,

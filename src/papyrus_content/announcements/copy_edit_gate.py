@@ -1,0 +1,106 @@
+"""The copy edit of an announcement's words: the same Humanus check a Story's copy edit gets, run on every post before anything is drafted as passing or handed to a channel.
+
+The words are checked with the publication's editorial policies and the policies kept under the ``announcements`` scope, which are the site's own rules for posts (data, saved with
+``papyrus guidelines add-policies``; nothing here names a rule). Every violation, from the rules lane and the judgment lane alike, is a problem. A check that cannot run is a problem too:
+an announcement is held, never sent unchecked.
+
+Two places call it. ``draft_announcement`` gets it as its ``rules`` check, so a draft that breaks a rule is written again once and then held. The send step calls it on the words that are
+about to be handed over (each post of a thread, hand-written words, words saved or edited after drafting), so nothing that was never checked, or was changed after it was, can go.
+"""
+from __future__ import annotations
+
+from typing import Any, Callable, Mapping, Sequence
+
+from .post import LINK
+
+ANNOUNCEMENT_SCOPE = "announcements"
+VIOLATION = "violation"
+CHECK_COULD_NOT_RUN = "The copy edit could not run, so the words were not checked and nothing was sent"
+
+PostChecker = Callable[[Sequence[str], str | None, str | None], list[str]]
+
+
+def words_without_links(text: str) -> str:
+    return " ".join(LINK.sub("", text).split())
+
+
+def problems_of(result: Mapping[str, Any], *, post_number: int | None = None) -> list[str]:
+    prefix = f"Post {post_number}: " if post_number is not None else ""
+    found = []
+    for finding in result.get("findings") or []:
+        if finding.get("status") != VIOLATION:
+            continue
+        quoted = f" (\"{finding['excerpt']}\")" if finding.get("excerpt") else ""
+        found.append(f"{prefix}{finding.get('message') or finding.get('policyId') or 'a writing rule is broken'}{quoted}")
+    return found
+
+
+class CopyEdit:
+    """The copy edit over one site's editorial store. ``services`` and ``store`` are the editorial check's own (``editorial_checks.Services``); a spec passes fakes."""
+
+    def __init__(self, store: Any, services: Any = None, check: Callable[..., dict[str, Any]] | None = None):
+        from ..editorial_checks import Services, check_editorial
+
+        self.store = store
+        self.services = services or Services(store=store)
+        self.check = check or check_editorial
+
+    def _pack_and_context(self, section: str | None, language: str | None) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+        from ..editorial_checks import running_settings, site_language
+        from ..editorial_model_context import editing_pack_and_context
+
+        settings = running_settings(self.store)
+        wanted = site_language(language, settings) if language else site_language(settings["languages"]["primary"], settings)
+        pack, context = editing_pack_and_context(self.store, section, settings, wanted, also_scopes=(ANNOUNCEMENT_SCOPE,))
+        return settings, pack, context
+
+    def problems(self, posts: Sequence[str], section: str | None = None, language: str | None = None) -> list[str]:
+        """Every problem the words have, post by post, in plain words. Raises when the check cannot run."""
+        prepared = self._pack_and_context(section, language)
+        found: list[str] = []
+        for number, text in enumerate(posts, 1):
+            words = words_without_links(text)
+            if not words:
+                continue
+            result = self.check({"body": words, "format": "markus", "section": section, "language": prepared[1]["language"]}, self.services, prepared=prepared)
+            found += problems_of(result, post_number=number if len(posts) > 1 else None)
+        return found
+
+    def problems_or_held(self, posts: Sequence[str], section: str | None = None, language: str | None = None) -> list[str]:
+        try:
+            return self.problems(posts, section, language)
+        except Exception as error:
+            return [f"{CHECK_COULD_NOT_RUN} ({type(error).__name__}: {error})"]
+
+
+def section_and_language_of_delivery(client: Any, row: Mapping[str, Any]) -> tuple[str | None, str | None]:
+    """The section and the language of the Story a Delivery announces (the first one, for an issue of several), read from its saved version."""
+    from . import link_reads
+    from ..editorial_languages import canonical
+    from ..item_language import item_language
+
+    for link in link_reads.stories_of_announcement(client, row["announcementId"]):
+        item = client.get_record("Item", link["objectId"]) if link.get("objectId") else None
+        if item:
+            try:
+                language = canonical(item_language(item))
+            except Exception:
+                language = None
+            return item.get("section") or None, language
+    return None, None
+
+
+def copy_edit_for(client: Any) -> Callable[[Mapping[str, Any], list[str]], list[str]]:
+    """The send step's copy edit over a site's own client: ``(delivery row, the posts' words) -> the problems``. A check that cannot run is a problem, so the Delivery is held."""
+    from ..editorial_checks import GraphQLEditorialStore
+
+    edit = CopyEdit(GraphQLEditorialStore(tenant_id=getattr(client, "tenant_id", None)))
+
+    def check(row: Mapping[str, Any], posts: list[str]) -> list[str]:
+        try:
+            section, language = section_and_language_of_delivery(client, row)
+        except Exception as error:
+            return [f"{CHECK_COULD_NOT_RUN} ({type(error).__name__}: {error})"]
+        return edit.problems_or_held(posts, section, language)
+
+    return check
