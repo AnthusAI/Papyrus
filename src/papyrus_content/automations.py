@@ -835,8 +835,11 @@ def translation_subject_of(input_values: dict[str, Any]) -> dict[str, Any]:
 
 def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, invoke, actor: str,
             supplied_input: Any = None, site_endpoint: str | None = None, now: str | None = None, dry_run: bool = False,
-            site_origin: str | None = None) -> dict[str, Any]:
+            site_origin: str | None = None, runs_started_elsewhere: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Starts a run of the automation's procedure by hand and links it to the automation's history.
+
+    ``runs_started_elsewhere`` are runs the caller knows are in flight that no monitoring row names (a wake leaves no row until the runner takes it), as ``{"status": "started", "startedAt"}``:
+    they count against the automation's limit like any run in flight.
 
     The start is a wake on the site's queue, and the run record, which names the automation and who asked, is the history: no `MANUAL#` row is written any more
     (rows written before stay readable). A start is refused, with the reason, when the automation is not a monitor automation, is disabled, has no router publication
@@ -866,7 +869,7 @@ def run_now(automation: dict[str, Any], *, reader: MonitoringReader | None, invo
         raise AutomationError("the router publication has no " + " and no ".join(unplaced) + " for the site's agent policy, so the runner would refuse the run.")
     input_values = resolve_manual_input(automation, supplied_input)
     rows = reader.trigger_rows(config["monitorId"], config["publicationId"], automation["procedureKey"]) \
-        + reader.manual_rows(config["monitorId"], automation["id"])
+        + reader.manual_rows(config["monitorId"], automation["id"]) + list(runs_started_elsewhere or [])
     stamp = now or _now()
     gate = decide({"id": automation["id"], "enabled": True, "limits": limits_of({"limits": automation["limits"]})}, rows,
                   now=datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp())
