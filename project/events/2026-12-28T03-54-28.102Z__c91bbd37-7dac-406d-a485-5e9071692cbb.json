@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "c91bbd37-7dac-406d-a485-5e9071692cbb",
+  "issue_id": "PPY-8004bb4f-8182-4543-889e-4d3607ee5a61",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-28T03:54:28.102Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "One set of rules decides where a highlight goes in a Story's text",
+    "description": "As an editor or an agent, I want to name a phrase by its words and have the marks land correctly, so that I never handle equals signs.\n\nThe commands, the editor button and the translation step all use these rules. The Python operation is the reference; the editor's TypeScript version runs against the same table of cases, so the two cannot drift.\n\n## Rules\n\n- The phrase is matched against the words a reader sees, so it can cross a link or emphasis in the source.\n- It stays inside one paragraph, list item or quote.\n- Refused with a plain reason: phrase not found; phrase found more than once with no occurrence given (the reply lists each with the words around it); a heading, code, caption, directive attribute or pull quote; an overlap with an existing highlight.\n- Closing punctuation at the edge goes outside the marks where Markus would otherwise not close them. Checked 2026-12-28: `成本==不到五美元。==这很便宜` is not recognized and prints the equals signs, while `机器人==不到五美元==很便宜` works.\n- The result is parsed again before it is returned: exactly the phrase is highlighted and every other word is unchanged, or it is refused.\n\n```gherkin\nFeature: A highlight lands on the phrase an editor names\n  Scenario: A phrase that occurs once\n    Given a Story body that says \"Robots cost less than $5 an hour.\"\n    When the phrase \"less than $5\" is highlighted\n    Then the page shows \"less than $5\" highlighted\n    And no other word of the body has changed\n\n  Scenario: A phrase that crosses a link\n    Given a Story body where \"a study found\" has \"study\" as a link\n    When the phrase \"a study found\" is highlighted\n    Then the whole phrase is highlighted and the link still works\n\n  Scenario: A phrase that occurs twice\n    Given a Story body that says \"the robot\" in two paragraphs\n    When the phrase \"the robot\" is highlighted with no occurrence named\n    Then it is refused\n    And the reply lists both places with the words around them\n\n  Scenario: A Chinese phrase that ends a sentence\n    Given a Story body in Chinese with no space after the full stop\n    When the sentence before the full stop is highlighted\n    Then the page shows it highlighted\n    And no equals sign is printed\n\n  Scenario Outline: A place that cannot hold a highlight\n    Given a Story whose phrase is in <place>\n    When the phrase is highlighted\n    Then it is refused with a sentence that names <place>\n    Examples:\n      | place        |\n      | a heading    |\n      | code         |\n      | a caption    |\n      | a pull quote |\n```",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-aa4162f7-4f72-4f63-ab5f-de8a317466e1",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-6",
+      "name": "Claude"
+    }
+  }
+}

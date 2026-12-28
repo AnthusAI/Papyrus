@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "24e9f2be-f859-4f6e-a16b-689e6ceb6be2",
+  "issue_id": "PPY-135f3428-d988-49f7-912f-60533ded9af6",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-28T03:54:29.573Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Select a phrase in the article editor and press Highlight",
+    "description": "As an editor, I want to select words in the newsroom and press a button, so that highlighting feels like using a pen.\n\n## Behavior\n\n- A Highlight button (highlighter icon and the word) sits beside Insert image in `components/newsroom-article-editor.tsx`. It is disabled until text is selected.\n- It works from a selection in the source text and from a selection in the preview. The preview can already report a selection's source position (`selectionToSource` in `lib/editorial-preview.ts`), but by whole sentences; this needs the exact phrase.\n- When the selection is inside a highlight, the button reads Remove highlight.\n- It changes the unsaved draft like typing does: one undo step, and the existing Save bar saves it.\n- Keyboard: a shortcut chosen so it does not collide with the browser or CodeMirror, shown in the button's tooltip.\n- The source view tints highlighted text so the equals signs are easy to read past.\n- Refusals (a heading, two paragraphs) show as one line by the button.\n\n```gherkin\nFeature: Highlight selected words in the article editor\n  Scenario: The button waits for a selection\n    Given an editor has a Story open with nothing selected\n    Then the Highlight button is disabled\n\n  Scenario Outline: Highlight a selected phrase\n    Given an editor has a Story open\n    When they select \"less than $5\" in <place> and press Highlight\n    Then the preview shows exactly \"less than $5\" highlighted\n    And the Story has unsaved changes\n    Examples:\n      | place           |\n      | the source text |\n      | the preview     |\n\n  Scenario: Take a highlight off\n    Given a Story with \"less than $5\" highlighted\n    When the editor selects words inside it\n    Then the button reads \"Remove highlight\"\n    And pressing it leaves the words with no highlight\n\n  Scenario: Undo\n    Given an editor has just highlighted a phrase\n    When they undo once\n    Then the body is exactly as it was before\n\n  Scenario: A selection across two paragraphs\n    Given an editor selects from one paragraph into the next\n    When they press Highlight\n    Then nothing changes\n    And a line by the button says a highlight stays within one paragraph\n\n  Scenario: An older version is read only\n    Given an editor is viewing an older version of a Story\n    Then the Highlight button is disabled\n```",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-aa4162f7-4f72-4f63-ab5f-de8a317466e1",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-6",
+      "name": "Claude"
+    }
+  }
+}
