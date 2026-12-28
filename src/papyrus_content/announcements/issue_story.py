@@ -27,7 +27,7 @@ from .. import story_reporting as sr
 from ..ids import safe_id
 from . import delivery_text as dt
 from .deliveries import Conflict, Deliveries
-from .delivery_versions import CARRIED, SAVED, UNCHANGED, Composed, Saved, StaleVersion
+from .delivery_versions import SAVED, UNCHANGED, Composed, Saved, StaleVersion
 from .records import DRAFTED, EMAIL, LIVE_STATES, READY, RecordError, now_iso, utc
 
 #: What a Delivery's version log keeps beside its words when the Delivery is rendered from an issue Story.
@@ -128,7 +128,7 @@ class StoryVersions:
                 raise StaleVersion(lineage, int(replaces), head_number, dt.replacing(row, int(replaces)))
             head = dt.head_entry(row)
             made = compose(row, head, row["_body"], head_number + 1)
-            made = replace(made, entry_extra={**{name: head[name] for name in CARRIED if head and name in head}, **made.entry_extra})
+            made = replace(made, entry_extra={**{name: head[name] for name in dt.ASSEMBLY_FACTS if head and name in head}, **made.entry_extra})
             text = dt.join_blocks(made.texts)
             front = made.row_changes.get("frontMatterYaml", row["_front"])   # an adoption names the issue's subject as the Story's title
             blocks = dt.split_blocks(text)

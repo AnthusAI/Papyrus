@@ -198,6 +198,15 @@ def words_absent(context, words):
     assert words not in text_of(context), text_of(context)
 
 
+@then("only the newest version of the issue keeps its lists of Stories")
+def only_newest_keeps_lists(context):
+    from papyrus_content.announcements import delivery_text as dt
+
+    *superseded, newest = dt.versions_of(context.deliveries.get(context.issue_id))
+    assert superseded and newest["stories"], newest
+    assert not [name for version in superseded for name in dt.ASSEMBLY_FACTS if name in version], superseded
+
+
 @step("the issue's email has room for exactly the first {count:d} of these Stories")
 def email_room(context, count):
     from papyrus_content.list_cadence import issue_size

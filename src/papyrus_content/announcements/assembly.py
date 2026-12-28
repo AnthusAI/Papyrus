@@ -9,7 +9,7 @@ pinned: a refill (a machine redraft laid over the current version, ``delivery_te
 
 **What an issue remembers beside its words.** Each version's log line carries ``stories`` (the Story page address of each slot and the Story it stands for) and ``removed`` (a record of
 each Story that left the issue: who, when, why, and whether a person excluded it or the floor removed it). The records are small facts and no words; every later version carries them
-forward, whoever saves it, so an ordinary save by an editor never loses one (``delivery_versions.CARRIED``). A Story an editor removes by deleting its block in an ordinary save is found
+forward, whoever saves it, and the version it supersedes lets them go (``delivery_text.with_next_version``), so an ordinary save by an editor never loses one (``delivery_text.ASSEMBLY_FACTS``). A Story an editor removes by deleting its block in an ordinary save is found
 the next time anyone reads the issue (its address is no longer in the words) and recorded as excluded by that editor.
 
 **The rules.**
@@ -147,16 +147,23 @@ def best_rated_first(texts: Sequence[str], flags: Sequence[dt.Flags], stories: M
     return ordered_texts, ordered_flags
 
 
-def lower_rated_to_displace(pick: Pick, texts: Sequence[str], flags: Sequence[dt.Flags], stories: Mapping[str, str], picks: Sequence[Pick], stars: Mapping[str, int],
+def worse_ranked_to_displace(pick: Pick, texts: Sequence[str], flags: Sequence[dt.Flags], stories: Mapping[str, str], picks: Sequence[Pick], stars: Mapping[str, int],
                             fits: Callable[[Sequence[str]], bool]) -> list[str]:
-    """The machine's entries rated under ``pick`` that must leave a full issue for it to fit, the worst ranked first; none when even all of them would not make the room."""
+    """The machine's entries ranked under ``pick`` (rated lower, or rated the same and later in ``picks``, which has the newest first among equals) that must leave a full issue for it to fit,
+    the worst ranked first; none when even all of them would not make the room."""
     rating = {**stars, **{other.story: other.stars for other in picks}}
+    place_among_picks = {other.story: place for place, other in enumerate(picks)}
+
+    def ranked_under_the_pick(story: str) -> bool:
+        stars_of_story = rating.get(story, pick.stars)
+        return stars_of_story < pick.stars or (stars_of_story == pick.stars and place_among_picks.get(story, -1) > place_among_picks[pick.story])
+
     remaining = dict(stories)
     displaced: list[str] = []
     ordered_texts, ordered_flags = best_rated_first(texts, flags, stories, picks, stars)
     for index in reversed(range(len(ordered_texts))):
         headed = next((url for url in remaining if entry_headed_by(ordered_texts, url) == index), None)
-        if headed is None or not written_by_machine(ordered_flags[index]) or rating.get(remaining[headed], pick.stars) >= pick.stars:
+        if headed is None or not written_by_machine(ordered_flags[index]) or not ranked_under_the_pick(remaining[headed]):
             continue
         displaced.append(remaining.pop(headed))
         del ordered_texts[index], ordered_flags[index]
@@ -233,8 +240,8 @@ class Assembly:
 
         The machine's entries stand best rated first at the end of every refill, whatever order their Stories qualified in and whenever they were rated (``best_rated_first``).
 
-        ``fits`` says whether an issue made of these blocks is within the list's size limit. Picks come best rated first; one that would pass the limit takes the room of the machine's lower rated
-        entries, the worst ranked leaving first as ``TOO_BIG``. The first pick that still does not fit is left out as ``TOO_BIG``, and so is every later one that would be added (a smaller, worse
+        ``fits`` says whether an issue made of these blocks is within the list's size limit. Picks come best rated first; one that would pass the limit takes the room of the machine's worse ranked
+        entries (rated lower, or rated the same and older), the worst ranked leaving first as ``TOO_BIG``. The first pick that still does not fit is left out as ``TOO_BIG``, and so is every later one that would be added (a smaller, worse
         Story never takes the place of a better one that did not fit). A slot a person wrote, moved or pinned always stays, and so does every slot of an issue a person approved (``trim`` off).
 
         ``closing`` says, given how many Stories were left out for size, the issue's last block (the line that points to the issue's landing page), or None for no block. It is the machine's: the version
@@ -332,7 +339,7 @@ class Assembly:
                     answer.left_out[pick.story] = REPEATS_LAST
                 else:
                     if fits is not None and (full or not fits([*texts, pick.blurb.strip()])):
-                        displaced = lower_rated_to_displace(pick, texts, kept, stories, picks, stars or {}, fits) if trim and not a_better_pick_did_not_fit else []
+                        displaced = worse_ranked_to_displace(pick, texts, kept, stories, picks, stars or {}, fits) if trim and not a_better_pick_did_not_fit else []
                         if not displaced:
                             full = a_better_pick_did_not_fit = True
                             answer.left_out[pick.story] = TOO_BIG
@@ -439,10 +446,8 @@ class Assembly:
     def _words_before(self, delivery_id: str, story: str) -> str:
         """The entry's words in the newest version of the Delivery that had it, or "" when none did."""
         row = self.versions.row(delivery_id)
-        for entry in reversed(dt.versions_of(row)):
-            url = next((address for address, name in slots_of(entry).items() if name == story), None)
-            if url is None:
-                continue
+        url = next((record["url"] for record in reversed(self.removed(delivery_id)) if record["story"] == story), None)
+        for entry in reversed(dt.versions_of(row)) if url else ():
             blocks = dt.split_blocks(self.deliveries.text_of(row, entry) or "")
             index = block_of(blocks, url)
             if index is not None:
