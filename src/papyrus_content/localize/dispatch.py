@@ -71,8 +71,9 @@ def drain(client, *, reader, writer, invoke, site_endpoint: str | None, now: str
             outcome["status"] = "claimed elsewhere"
             continue
         try:
-            started = run_now(automation, reader=reader, writer=writer, invoke=invoke, actor=ACTOR, supplied_input=_row_input(row),
-                              site_endpoint=site_endpoint, now=stamp)
+            ahead_in_flight = [{"status": "started", "startedAt": ahead.get("updatedAt") or ahead.get("requestedAt")} for ahead in desired_state.places_ahead_of(client, row)]
+            started = run_now(automation, reader=reader, invoke=invoke, actor=ACTOR, supplied_input=_row_input(row),
+                              site_endpoint=site_endpoint, now=stamp, runs_started_elsewhere=ahead_in_flight)
         except AutomationDeferred as error:   # no room: put it back, and leave the rest waiting too
             client.update_record_if(desired_state.MODEL, {"id": row["id"], "state": "wanted", "reason": str(error)[:1000], "updatedAt": stamp},
                                     {"state": {"eq": "started"}, "sourceContentHash": {"eq": row["sourceContentHash"]}})
