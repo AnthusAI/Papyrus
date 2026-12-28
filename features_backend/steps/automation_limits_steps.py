@@ -74,6 +74,12 @@ def one_open_flag(context):
     assert len(flags) == 1 and "cannot read the site's automations" in flags[0]["reason"]
 
 
+@then("one open flag says no automation record governs the trigger")
+def one_open_flag_for_an_ungoverned_trigger(context):
+    flags = [row for row in context.site.reviews.values() if row["mode"] == "flag" and row["state"] == "open"]
+    assert len(flags) == 1 and "has no automation record for a trigger" in flags[0]["reason"]
+
+
 @then("both waiting items start")
 def both_waiting_items_start(context):
     assert len(context.started) == 2 and context.counts["procedureRetried"] == 2
