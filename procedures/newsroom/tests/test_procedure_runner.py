@@ -81,10 +81,9 @@ def route(table, delivery, started, now=NOW + 60, procedure_keys=(TRIGGER["proce
                       context_receipt=lambda client, publication: {"contextHash": "h", "reason": None})
 
 
-def test_triggers_need_a_key_parameter_and_only_known_placeholders():
+def test_triggers_need_no_key_parameter_and_only_known_placeholders():
     base = {"publicationId": "distinctive", "site": "d.example", "appsyncEndpoint": ENDPOINT, "procedureTriggers": [TRIGGER], **SITE_POLICY}
-    with pytest.raises(ValueError, match="openaiKeyParameter"):
-        validate_router_config(direct_router_config(publications=[base]))
+    assert validate_router_config(direct_router_config(publications=[base]))["publications"][0]["procedureTriggers"] == [TRIGGER]
     bad = {**base, "openaiKeyParameter": KEY_PARAMETER,
            "procedureTriggers": [{"procedureKey": "k", "input": {"proceeding": "{secret}"}}]}
     with pytest.raises(ValueError, match="input proceeding"):
@@ -120,7 +119,7 @@ def test_a_new_reference_starts_its_procedure_once_with_mapped_input():
     wemby = next(request for request in started if request["trigger"]["sourceId"] == "97752244-EXA_26")
     assert wemby["input"] == {"proceeding": "97752244", "opinion_url":
                               "https://ttab-reading-room.uspto.gov/ttab-document//legal-proceeding/97752244/decision/EXA_26.pdf"}
-    assert wemby["openaiKeyParameter"] == KEY_PARAMETER and wemby["procedureKey"] == TRIGGER["procedureKey"]
+    assert "openaiKeyParameter" not in wemby and wemby["procedureKey"] == TRIGGER["procedureKey"]
     row = table.by_prefix("TRIGGER#distinctive#distinctive.ttab.ruling-analysis#97752244-EXA_26")[0]
     assert row["status"] == "started" and wemby["trigger"]["sk"] == row["sk"]
 

@@ -536,8 +536,9 @@ def test_the_retry_request_takes_where_the_site_is_from_the_publication_as_it_is
     row["request"].update(tenantId="old-tenant", siteBucket="old-bucket", appsyncEndpoint="https://old.example/graphql", openaiKeyParameter="/old",
                           procedureKey=PROCEDURE)
     request = gate.retry_request(row, gate.Gate("start"), PUBLICATION)
-    assert {key: request[key] for key in ("tenantId", "siteBucket", "appsyncEndpoint", "openaiKeyParameter")} == {
-        key: PUBLICATION[key] for key in ("tenantId", "siteBucket", "appsyncEndpoint", "openaiKeyParameter")}
+    assert {key: request[key] for key in ("tenantId", "siteBucket", "appsyncEndpoint")} == {
+        key: PUBLICATION[key] for key in ("tenantId", "siteBucket", "appsyncEndpoint")}
+    assert "openaiKeyParameter" not in request
     assert request["procedureKey"] == PROCEDURE
 
 

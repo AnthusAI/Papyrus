@@ -6,7 +6,7 @@ import pytest
 from papyrus_content import agent_wakes, item_change_feed as feed
 
 SITE = feed.Site(publication_id="sample", appsync_endpoint="https://example123456789012345678.appsync-api.us-east-1.amazonaws.com/graphql",
-                 tenant_id="alpha", site_bucket="bucket", openai_key_parameter=None)
+                 tenant_id="alpha", site_bucket="bucket")
 
 
 def story(version=3, stage="idea", **fields):
@@ -107,7 +107,7 @@ def test_a_filter_on_a_field_the_change_lacks_does_not_match():
 
 def test_the_site_is_read_from_the_environment():
     site = feed.Site.from_environment({"PAPYRUS_AGENT_PUBLICATION_ID": " sample ", "PAPYRUS_GRAPHQL_ENDPOINT": "https://x", "PAPYRUS_TENANT_ID": "alpha", "PAPYRUS_SITE_BUCKET": "b"})
-    assert (site.publication_id, site.tenant_id, site.site_bucket, site.openai_key_parameter) == ("sample", "alpha", "b", None)
+    assert (site.publication_id, site.tenant_id, site.site_bucket) == ("sample", "alpha", "b")
 
 
 NO_GATE = type("Open", (), {"person_acted": staticmethod(lambda **found: False), "release": staticmethod(lambda request, send: (send(request), {"status": "sent"})[1])})()

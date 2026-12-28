@@ -78,8 +78,8 @@ def test_a_message_that_carries_only_the_model_key_parameter_is_accepted_when_it
         reader(store).request_at_its_site({**key_only, "openaiKeyParameter": "/other/key"}, SITE)
 
 
-def test_this_release_does_not_require_a_record():
-    assert records.SITE_RECORD_REQUIRED is False
+def test_this_release_requires_a_record():
+    assert records.SITE_RECORD_REQUIRED is True
 
 
 def test_while_no_record_is_required_a_site_without_one_runs_on_its_message_with_a_warning(monkeypatch, capsys):
