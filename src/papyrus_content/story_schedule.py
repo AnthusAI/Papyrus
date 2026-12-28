@@ -350,6 +350,18 @@ class ScheduleService:
 
         return [REQUIRED_RATING_NOTE if read_required(self.client) else UNRATED_NOTE]
 
+    def checklist_notes(self, item: Mapping[str, Any]) -> list[str]:
+        """What the publish gate would refuse this version for right now, in its own words, so an editor hears it when scheduling and not at the slot. Reads only."""
+        from .story_checklist import ChecklistError, require_checklist_closed
+
+        try:
+            require_checklist_closed(self.client, dict(item))
+        except ChecklistError as error:
+            return [f"This version would not publish now: {error} Close those steps before the scheduled time or the schedule is blocked."]
+        except Exception:   # noqa: BLE001 - a note never fails a schedule
+            log.warning(json.dumps({"event": "papyrus_schedule_checklist_note_failed", "itemId": item.get("id")}), exc_info=True)
+        return []
+
     def entry(self, row: Mapping[str, Any]) -> dict[str, Any]:
         state = effective_state(row, self.now())
         found = {
@@ -407,7 +419,7 @@ class ScheduleService:
             "ok": True, "scheduled": not dry_run, "dryRun": dry_run, "itemId": row["id"], "lineageId": lineage_id, "versionNumber": row.get("versionNumber"),
             "title": _title(row), "scheduledPublishAt": at, "scheduledBy": caller.actor, "replaced": [other["id"] for other in replaced], "timeZone": zone_name, **local_view(at, zone_name),
         }
-        notes = self.rating_notes(item)
+        notes = self.rating_notes(item) + self.checklist_notes(item)
         if notes:
             result["notes"] = notes
         if dry_run:
