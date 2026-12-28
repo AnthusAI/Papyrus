@@ -55,7 +55,6 @@ from .automation_gate import (
     GRACE_SECONDS,
     IN_FLIGHT,
     NEW_REFERENCE as AUTOMATION_NEW_REFERENCE,
-    START_AS_BEFORE,
     ungoverned_gate,
     STATUS_DEFERRED,
     unreadable_gate,
