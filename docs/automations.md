@@ -246,14 +246,13 @@ Run now is refused, with the reason and without a row, when the automation is no
 disabled, has no router publication for this site, has no `openaiKeyParameter`, `tenantId` or `siteBucket` on that publication (the runner reads the site's agent policy from
 the last two and refuses a wake that does not name them), or is at its `maxConcurrent`. Otherwise it:
 
-1. writes `MANUAL#<automationId>#<timestamp>` in the monitor's partition (`MONITOR#<monitorId>`) of the monitoring table,
-   with who started it and the runner request, status `starting`;
-2. puts a wake on the site's wake queue (the runner consumes it) with the automation's `procedureKey`, the input, the router
-   publication's endpoint and key parameter, and `timeoutSeconds`; if that fails the row says `startFailed`;
-3. the runner sets the row `running` with the `runId` as soon as the run exists, and its outcome at the end.
+1. puts one wake on the site's wake queue (the runner consumes it) with the automation's `procedureKey`, the input, the router
+   publication's endpoint and key parameter, and `timeoutSeconds`. The wake key is `<automationId>|manual|<request id>` and the wake runs one at a time for the
+   automation (`serialBy: agent`); if it cannot be put on the queue the person is told, in words, and nothing started;
+2. the runner makes the run record, which names the automation and who asked.
 
-That row is the link. The history reads `TRIGGER#` rows and `MANUAL#<automationId>#` rows the same way and joins each to its
-`ProcedureRun`, so a manual run appears with its status, duration, story and cost, marked "Run now by <who>".
+No monitoring row is written. The history reads `TRIGGER#` rows (and any `MANUAL#<automationId>#` rows written before this change) and adds the runs the run
+index lists for the automation that no row claims, so a manual run appears with its status, duration, story and cost, marked "Run now by <who>".
 
 ## Started outside this automation
 

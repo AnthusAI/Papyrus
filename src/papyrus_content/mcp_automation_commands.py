@@ -349,8 +349,7 @@ class StaffAutomationCommands:
                 raise tools.NotFound(f"Procedure {tools._shown(id)} was not found.")
             table = automations.monitoring_table_from_environment()
             try:
-                return automations.run_now(automations.read_record(row), reader=automations.MonitoringReader(table) if table is not None else None,
-                                           writer=automations.MonitoringWriter(table) if table is not None else None, invoke=agent_wakes.wake_sender(),
+                return automations.run_now(automations.read_record(row), reader=automations.MonitoringReader(table) if table is not None else None, invoke=agent_wakes.wake_sender(),
                                            actor=_actor_label(principal), supplied_input=input, dry_run=dryRun)
             except automations.AutomationError as error:
                 raise tools.InvalidArgument(str(error)) from None
