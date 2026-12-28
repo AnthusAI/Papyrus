@@ -94,3 +94,19 @@ def test_a_copy_edit_step_already_done_on_the_checklist_stays_done_and_an_open_o
     opened = process.resolve(assessment, [], story)
     row = next(row for row in opened["steps"] if row["key"] == "copy_edit")
     assert row["state"] == "not_done" and "1 open flag: f-1" in row["hint"]
+
+
+def test_a_done_fact_check_is_stale_when_the_text_changed_after_it_even_if_the_versions_since_are_tweaks():
+    from papyrus_content.story_citation_check import CITATION_CHECK_METADATA_KEY, checked_text_digest
+
+    recorded_body, current_body = "The order renames AI. [@order]", "The order renames AI. [@order] It also bans it."
+    metadata = {"outline": {"versionNumber": 2}, CITATION_CHECK_METADATA_KEY: {"passed": True, "versionNumber": 16, "textDigest": checked_text_digest(recorded_body, {})}}
+    stored = [{"stepKey": "fact_check", "state": "done", "storyVersion": 16}]
+
+    def fact_check_row(body):
+        story = facts(stage="copywriting", body=body, versionNumber=20, metadata=metadata, rewrites=[], textFingerprints={})
+        return next(row for row in process.resolve(process.assess(story), stored, story)["steps"] if row["key"] == "fact_check")
+
+    changed = fact_check_row(current_body)
+    assert changed["state"] == "stale" and "text has changed" in changed["hint"]
+    assert fact_check_row(recorded_body)["state"] == "done"

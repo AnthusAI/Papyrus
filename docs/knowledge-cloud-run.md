@@ -297,10 +297,10 @@ output() { aws cloudformation describe-stacks --stack-name $STACK --query "Stack
 aws stepfunctions list-executions --state-machine-arn $(output StateMachineArn) --status-filter RUNNING --query 'executions[].name' --output json
 ```
 
-Then deploy with the image tag the stack already runs, so that the image does not change in the same step:
+Build and push an image for the current release first (`PAPYRUS_VERSION=<latest> infra/knowledge-run/build_image.sh`; an image from before the tag named its release is refused), then deploy:
 
 ```bash
-IMAGE_TAG=$(aws ecs describe-task-definition --task-definition $(output TaskDefinitionArn) --query 'taskDefinition.containerDefinitions[0].image' --output text | sed 's/.*://')
+IMAGE_TAG=<the tag build_image.sh printed>
 cd infra/scheduled-jobs && npm ci
 SITE=../amplify-app-shell/examples/$SITE_ID.site.json
 npx cdk diff -c site=$SITE -c imageTag=$IMAGE_TAG KnowledgeRun-$SITE_ID
@@ -309,7 +309,7 @@ npx cdk diff -c site=$SITE -c imageTag=$IMAGE_TAG KnowledgeRun-$SITE_ID
 output StateMachineArn
 ```
 
-The diff must mark only the state machine for replacement. Anything else in it is a change merged since the stack's last deploy: read it before you go on. The last command must print an
+The diff must mark only the state machine for replacement, besides the task definition when the image tag changes. Anything else in it is a change merged since the stack's last deploy: read it before you go on. The last command must print an
 ARN that ends in the new name. Wait for the site's next scheduled run to succeed before you deploy the next site.
 
 This stack is deployed by hand with `cdk deploy`. It is not in `infra/pipeline/stacks.json`, so the replacement needs no entry in `infra/pipeline/allowed-changes.json`.
@@ -332,7 +332,7 @@ Machines on Machines and Shipped commit theirs. Shipped has no `description` yet
 
 ### Building and pushing the image
 
-`infra/knowledge-run/build_image.sh` builds the arm64 image from `infra/knowledge-run/Dockerfile` (Papyrus and Biblicus from PyPI at `PAPYRUS_VERSION` (5.39.0 in the Dockerfile; `ideas generate-from-trends` needs 5.39.0 or later) and `BIBLICUS_VERSION`, `awscrt`, the models baked in at pinned revisions) and pushes it with the tag you give in `IMAGE_TAG` (default the git sha). `PAPYRUS_SPEC='papyrus-newsroom[markus] @ git+https://github.com/AnthusAI/Papyrus@<sha>'` builds a commit that is not released yet. The first build takes about 15 minutes, later ones one layer. To move to a newer release, change `ARG PAPYRUS_VERSION` in the Dockerfile (or build with `PAPYRUS_VERSION=<x.y.z>`), commit, and run the script again: the tag is the commit, and ECR tags are immutable. If Docker Desktop's credential helper hangs, point `DOCKER_CONFIG` at an empty directory containing `{}` and set `DOCKER_HOST=unix://$HOME/.docker/run/docker.sock`. Deploy the tag with `cdk deploy ... -c imageTag=<tag>` (a new task-definition revision; the state machine picks up the latest revision at the start of each stage, so do not deploy during a run).
+`infra/knowledge-run/build_image.sh` builds the arm64 image from `infra/knowledge-run/Dockerfile` (Papyrus from PyPI at the `PAPYRUS_VERSION` you pass, which has no default; Biblicus at `BIBLICUS_VERSION`; `awscrt`; the models baked in at pinned revisions) and pushes it as `<git sha>-p<release>`, for example `27a28b9c0d3c-p6.63.1`. The Docker build fails if that release's command line lacks `papyrus knowledge runs run-cloud-stage`, and `cdk diff` and `cdk deploy` refuse an image tag that does not name its release or names one older than `minimumPapyrusVersion` in `infra/knowledge-run/image-contract.json`. The reason: the state machine runs the commands of the commit it is deployed from inside the image, so a deploy that moves the state machine without moving the image breaks the next run (2026-12-28: Shipped's first run on the renamed machine failed on every stage because image `27a28b9c0d3c` carried Papyrus 5.42.0, whose command was `knowledge cloud-run`). Use the latest release (`pip index versions papyrus-newsroom`), and raise `minimumPapyrusVersion` in the same commit as any change to a command the state machine runs. `PAPYRUS_VERSION` and the tag are the release, never a commit. The first build takes about 15 minutes, later ones one layer. ECR tags are immutable. If Docker Desktop's credential helper hangs, point `DOCKER_CONFIG` at an empty directory containing `{}` and set `DOCKER_HOST=unix://$HOME/.docker/run/docker.sock`. Deploy the tag with `cdk deploy ... -c imageTag=<tag>` (a new task-definition revision; the state machine picks up the latest revision at the start of each stage, so do not deploy during a run).
 
 ### Testing a failure
 
