@@ -17,8 +17,8 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
   Scenario: A hand-written thread is recorded as posts and its words are derived from them
     Then version 1 of the X Delivery records these posts
       | kind         | picture            |
-      | lead         |                    |
-      | illustration | assets/a/one.png   |
+      | lead         | assets/a/one.png   |
+      | summary      |                    |
       | summary      |                    |
       | illustration | assets/a/two.png   |
       | illustration | assets/a/three.png |
@@ -35,8 +35,8 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
     When a person saves the thread without its text-only summary post
     Then the X Delivery is at version 2 and its posts are
       | kind         | picture            |
-      | lead         |                    |
-      | illustration | assets/a/one.png   |
+      | lead         | assets/a/one.png   |
+      | summary      |                    |
       | illustration | assets/a/two.png   |
       | illustration | assets/a/three.png |
       | link         |                    |
@@ -46,8 +46,8 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
     When a person saves the thread with an added text-only point before the link
     Then the X Delivery is at version 2 and its posts are
       | kind         | picture            |
-      | lead         |                    |
-      | illustration | assets/a/one.png   |
+      | lead         | assets/a/one.png   |
+      | summary      |                    |
       | summary      |                    |
       | illustration | assets/a/two.png   |
       | illustration | assets/a/three.png |
@@ -55,36 +55,36 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
       | link         |                    |
 
   Scenario: Posts are reordered and each keeps its picture
-    When a person saves the thread with its first and second pictures in the other order
+    When a person saves the thread with its two illustration posts in the other order
     Then the X Delivery is at version 2 and its posts are
       | kind         | picture            |
-      | lead         |                    |
+      | lead         | assets/a/one.png   |
+      | summary      |                    |
+      | summary      |                    |
+      | illustration | assets/a/three.png |
       | illustration | assets/a/two.png   |
+      | link         |                    |
+
+  Scenario: A picture is swapped between the lead and another post and keeps its dark version
+    When a person swaps the picture of the lead with the picture of the first illustration post
+    Then the X Delivery is at version 2 and its posts are
+      | kind         | picture            |
+      | lead         | assets/a/two.png   |
+      | summary      |                    |
       | summary      |                    |
       | illustration | assets/a/one.png   |
       | illustration | assets/a/three.png |
       | link         |                    |
+    And the dark version of the picture on the lead is "assets/a/two.dark.png"
 
-  Scenario: A picture is moved to another post and keeps its dark version
-    When a person takes the first picture off its post and puts it on the lead
+  Scenario: A picture is replaced by another of the Article's illustrations
+    When a person replaces the picture of the first illustration post with the Article's third illustration
     Then the X Delivery is at version 2 and its posts are
       | kind         | picture            |
       | lead         | assets/a/one.png   |
-      | illustration |                    |
       | summary      |                    |
-      | illustration | assets/a/two.png   |
-      | illustration | assets/a/three.png |
-      | link         |                    |
-    And the dark version of the picture on the lead is "assets/a/one.dark.png"
-
-  Scenario: A picture is replaced by another of the Article's illustrations
-    When a person replaces the picture of the second post with the Article's third illustration
-    Then the X Delivery is at version 2 and its posts are
-      | kind         | picture            |
-      | lead         |                    |
-      | illustration | assets/a/three.png |
       | summary      |                    |
-      | illustration | assets/a/two.png   |
+      | illustration | assets/a/three.png |
       | illustration |                    |
       | link         |                    |
 
@@ -92,8 +92,8 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
     When a person removes the picture of the last illustration post
     Then the X Delivery is at version 2 and its posts are
       | kind         | picture            |
-      | lead         |                    |
-      | illustration | assets/a/one.png   |
+      | lead         | assets/a/one.png   |
+      | summary      |                    |
       | summary      |                    |
       | illustration | assets/a/two.png   |
       | illustration |                    |
@@ -113,6 +113,17 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
       | the same picture on two posts                           | a picture is used once                                             |
       | a post longer than X allows                             | Post 3 is too long for X by                                        |
       | only one post                                           | A thread has at least two posts                                    |
+
+  Scenario: A thread whose lead has no picture is refused in words and nothing is saved
+    When a person tries to save the thread with a lead that has no picture
+    Then the thread save is refused saying "The lead post has no picture, and only the last post carries the Story's link, so the lead would go out as bare text; give it one of the Story's illustrations"
+    And nothing was saved: the X Delivery is still at its version 1 with 1 versions in its log
+
+  Scenario: A thread saved earlier is not handed to X when its lead has no picture
+    Given the thread was saved before the rule with its lead stripped of its picture
+    When the deliver side sends the X Delivery
+    Then the X Delivery reads "Blocked: link or share image could not be verified: the lead post has no picture and the Story's link is in the last post, so the lead would go out as bare text. Nothing was sent."
+    And nothing was handed to the X channel
 
   Scenario: show-thread, an edit and save-thread make a new version that is what goes out
     When a person edits the shown document: the lead is reworded and the alt text of the second picture is made plainer

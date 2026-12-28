@@ -75,9 +75,9 @@ Feature: A Delivery blocked because its link could not be checked is checked aga
     And another Article is published and the announce agent wakes for it
     Then the first Article's X Delivery is still blocked because the link could not be verified
 
-  Scenario: A Story with no picture of its own is posted with no image
+  Scenario: A Story with no share image of its own is not posted, because the post would carry no picture and no link preview
     Given a 5-star Article is published
     And the Article's page declares no share picture
     When the deliver side sends the X Delivery with that page
-    Then the post is handed over with no image attached
-    And no share image is required for it
+    Then nothing was handed to the X channel
+    And the X Delivery reads "Blocked: link or share image could not be verified: the Story's page declares no share image, so the post would go out with no picture and no link preview. Nothing was sent."
