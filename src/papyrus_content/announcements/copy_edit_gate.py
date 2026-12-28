@@ -38,6 +38,19 @@ def words_without_links(text: str) -> str:
     return " ".join(LINK.sub("", text).split())
 
 
+LANE_DID_NOT_COMPLETE = ("unavailable", "failed", "partial", "skipped")
+
+
+class CheckDidNotComplete(RuntimeError):
+    """A lane the check was asked to run did not finish (no model key, the model refused, the site has no mission for its judgments): the words were not fully checked."""
+
+
+def lanes_that_did_not_complete(result: Mapping[str, Any]) -> list[str]:
+    lanes = result.get("lanes") or {}
+    return [f"{name} lane {status.get('status')}" + (f" ({status['reason']})" if status.get("reason") else "")
+            for name, status in lanes.items() if isinstance(status, Mapping) and status.get("status") in LANE_DID_NOT_COMPLETE]
+
+
 def problems_of(result: Mapping[str, Any], *, post_number: int | None = None) -> list[str]:
     prefix = f"Post {post_number}: " if post_number is not None else ""
     found = []
@@ -49,11 +62,21 @@ def problems_of(result: Mapping[str, Any], *, post_number: int | None = None) ->
     return found
 
 
+def ensure_decision_model_key() -> None:
+    """The judgment lane's model key (TYPESAFE_API_KEY) in the environment Humanus reads: the process's own, else the shared SecureString the runner may read. A key that cannot be read raises, so the words are held."""
+    import os
+
+    from ..section_on_accept import decision_model_key
+
+    os.environ["TYPESAFE_API_KEY"] = decision_model_key(os.environ)
+
+
 class CopyEdit:
     """The copy edit over one site's editorial store. ``services`` and ``store`` are the editorial check's own (``editorial_checks.Services``); a spec passes fakes."""
 
     def __init__(self, store: Any, services: Any = None, check: Callable[..., dict[str, Any]] | None = None, *, tries: int = CHECK_TRIES,
-                 seconds_between_tries: float = SECONDS_BETWEEN_TRIES, sleep: Callable[[float], None] = time.sleep):
+                 seconds_between_tries: float = SECONDS_BETWEEN_TRIES, sleep: Callable[[float], None] = time.sleep, prepare: Callable[[], None] | None = None):
+        self.prepare = prepare
         self.tries, self.seconds_between_tries, self.sleep = tries, seconds_between_tries, sleep
         from ..editorial_checks import Services, check_editorial
 
@@ -72,6 +95,8 @@ class CopyEdit:
 
     def problems(self, posts: Sequence[str], section: str | None = None, language: str | None = None) -> list[str]:
         """Every problem the words have, post by post, in plain words. Raises when the check cannot run."""
+        if self.prepare is not None:
+            self.prepare()
         prepared = self._pack_and_context(section, language)
         found: list[str] = []
         for number, text in enumerate(posts, 1):
@@ -79,6 +104,9 @@ class CopyEdit:
             if not words:
                 continue
             result = self.check({"body": words, "format": "markus", "section": section, "language": prepared[1]["language"]}, self.services, prepared=prepared)
+            incomplete = lanes_that_did_not_complete(result)
+            if incomplete:
+                raise CheckDidNotComplete("; ".join(incomplete))
             found += problems_of(result, post_number=number if len(posts) > 1 else None)
         return found
 
@@ -116,7 +144,7 @@ def copy_edit_for(client: Any) -> Callable[[Mapping[str, Any], list[str]], list[
     """The send step's copy edit over a site's own client: ``(delivery row, the posts' words) -> the problems``. A check that cannot run is a problem, so the Delivery is held."""
     from ..editorial_checks import GraphQLEditorialStore
 
-    edit = CopyEdit(GraphQLEditorialStore(tenant_id=getattr(client, "tenant_id", None)))
+    edit = CopyEdit(GraphQLEditorialStore(tenant_id=getattr(client, "tenant_id", None)), prepare=ensure_decision_model_key)
 
     def check(row: Mapping[str, Any], posts: list[str]) -> list[str]:
         try:

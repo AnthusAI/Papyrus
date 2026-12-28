@@ -172,3 +172,27 @@ def test_a_person_releases_a_held_post_and_the_release_names_them(monkeypatch):
 
     release_with(monkeypatch, Caller(kind="person", subject="ellie"), {})
     assert StubDeliveries.changes == [("none", "ellie")]
+
+
+def test_a_judgment_lane_that_did_not_finish_means_the_words_were_not_checked_and_the_post_is_held():
+    result = {"findings": [], "lanes": {"rules": {"status": "ran"}, "classifier": {"status": "unavailable", "reason": "no model key"}}}
+    edit = CopyEdit(store=object(), services=object(), check=lambda *a, **k: result, sleep=lambda seconds: None)
+    edit._pack_and_context = lambda section, language: ({}, {"language": "en"}, {})
+    problems = edit.problems_or_held(["words"])
+    assert len(problems) == 1 and problems[0].startswith(CHECK_COULD_NOT_RUN) and "classifier lane unavailable" in problems[0]
+
+
+def test_lanes_that_ran_or_were_turned_off_by_the_site_are_not_a_problem():
+    result = {"findings": [], "lanes": {"rules": {"status": "ran"}, "classifier": {"status": "disabled"}}}
+    edit = CopyEdit(store=object(), services=object(), check=lambda *a, **k: result)
+    edit._pack_and_context = lambda section, language: ({}, {"language": "en"}, {})
+    assert edit.problems(["words"]) == []
+
+
+def test_a_decision_model_key_that_cannot_be_read_holds_the_words():
+    def no_key():
+        raise RuntimeError("the shared key could not be read")
+
+    edit = CopyEdit(store=object(), services=object(), check=lambda *a, **k: {"findings": []}, sleep=lambda seconds: None, prepare=no_key)
+    problems = edit.problems_or_held(["words"])
+    assert len(problems) == 1 and "the shared key could not be read" in problems[0]
