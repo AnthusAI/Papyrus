@@ -559,11 +559,12 @@ def schedule(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySt
              settings: Callable | None = None) -> Outcome:
     """Move a Delivery's release to a time (PPY-6e1170), for the signed-in person or an agent acting for them; whether it then goes out is the publication's review. Refused for a time that has passed and for a Delivery that has gone or is going out. The
     post spacing of the account is read and a post within it of this one is named in words (the move is still made: the owner's spacing holds the later post back when it goes). The
-    lock time keeps its distance from the release (an edit window's lead) and the Delivery's timer follows (``Deliveries.move_release``)."""
+    lock time keeps its distance from the release (an edit window's lead) and the Delivery's timer follows (``Deliveries.move_release``). A newsletter issue blocked only for lateness is ready again, because a new time is the answer to that block; any other block stays."""
     from . import settings as announcement_settings
     from .deliveries import Deliveries
     from .delivery_versions import EDITABLE_STATES
-    from .records import RecordError, now_iso, open_attempt_of, utc
+    from .records import BLOCKED, RecordError, now_iso, open_attempt_of, utc
+    from papyrus_content.list_cadence import late_issue
 
     acting = _acting(caller, arguments, "A Delivery is scheduled for a signed-in person: nobody is signed in, so nothing was scheduled.")
     deliveries = Deliveries(client, files, timers)
@@ -582,10 +583,16 @@ def schedule(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySt
     minutes = announcement_settings.spacing_minutes(document, row["channel"], row["accountId"])
     conflicts = _spacing_conflicts(deliveries, row, release, minutes, current) if minutes else []
     try:
-        written = deliveries.move_release(row, release, by=acting, now=current, keep_lead=True)
+        written = deliveries.move_release(row, release, by=acting, now=current, keep_lead=True, answers_block=late_issue.BLOCKED_REASON)
     except RecordError as refused:
         raise _refused(refused) from refused
     words = f"{written['id']} will go out at {written['releaseAt']}" + (f" (it was {row['releaseAt']})" if row.get("releaseAt") else "") + "."
+    if state == BLOCKED and written["state"] != BLOCKED:
+        words += " It was blocked for being late; the new time answers that, so it is ready again and its review still decides whether it goes."
+        try:
+            late_issue.answer_flag(client, row, by=acting, new_release=written["releaseAt"])
+        except Exception as error:   # the issue is already ready at its new time: a flag that could not be answered must not make the move look failed
+            words += f" Its lateness flag was left open, because it could not be answered ({type(error).__name__}: {error}); acknowledge it by hand."
     if conflicts:
         words += " Post spacing: " + " ".join(conflicts)
     elif minutes:

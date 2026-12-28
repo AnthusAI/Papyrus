@@ -120,14 +120,23 @@ test("a step is read from the sub-task Item: the newest version is the step, its
   assert.deepEqual([only.id, only.stepKey, only.state, only.actorLabel, only.note, only.storyLineageId], ["step-s1-review_search", "review_search", "done", "Ryan", "Reads well in results.", "s1"]);
 });
 
+test("a step's own stored flag says whether done needs a note: a site-defined step is read as the record says, an older record as unknown", () => {
+  const item = (key: string, checklist: Record<string, unknown>) => ({ id: `step-s1-${key}-v1`, lineageId: `step-s1-${key}`, versionNumber: 1, type: "sub-task", status: "open", title: key, parentLineageId: "s1", metadata: JSON.stringify({ checklist: { stepKey: key, stepOrder: 1, ...checklist } }) });
+  const steps = Object.fromEntries(storyStepsFromItems([item("legal_read", { manual: true }), item("tidy", { manual: false }), item("old", {})]).map(step => [step.stepKey, step.manual]));
+  assert.deepEqual(steps, { legal_read: true, tidy: false, old: null });
+  assert.match(stepChangeProblem(steps.legal_read, "done", {}) ?? "", /note/i, "a site's own manual step needs its findings note");
+  assert.equal(stepChangeProblem(steps.tidy, "done", {}), null);
+});
+
 test("the panel's rules are the backend's: a reason to skip or mark not applicable, findings for a review to be done", () => {
-  assert.match(stepChangeProblem("outline", "skipped", {}) ?? "", /why/i);
-  assert.match(stepChangeProblem("outline", "not_applicable", { reason: "  " }) ?? "", /why/i);
-  assert.equal(stepChangeProblem("outline", "skipped", { reason: "Wrote it by hand" }), null);
-  assert.match(stepChangeProblem("review_social", "done", {}) ?? "", /note/i);
-  assert.equal(stepChangeProblem("review_social", "done", { note: "Card reads well" }), null);
-  assert.equal(stepChangeProblem("outline", "done", {}), null, "a step with its own evidence needs no note");
-  assert.equal(stepChangeProblem("review_social", "open", {}), null);
+  assert.match(stepChangeProblem(false, "skipped", {}) ?? "", /why/i);
+  assert.match(stepChangeProblem(false, "not_applicable", { reason: "  " }) ?? "", /why/i);
+  assert.equal(stepChangeProblem(false, "skipped", { reason: "Wrote it by hand" }), null);
+  assert.match(stepChangeProblem(true, "done", {}) ?? "", /note/i);
+  assert.equal(stepChangeProblem(true, "done", { note: "Card reads well" }), null);
+  assert.equal(stepChangeProblem(false, "done", {}), null, "a step with its own evidence needs no note");
+  assert.equal(stepChangeProblem(null, "done", {}), null, "a step whose record carries no flag yet is left to the server, never to a list of keys");
+  assert.equal(stepChangeProblem(true, "open", {}), null);
 });
 
 test("the preview records a change the way the backend does and refuses what it refuses", () => {

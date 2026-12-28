@@ -1226,6 +1226,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         group="announcements", positional=("delivery",), agent_rung="draft",
         notes="A signed-in person, or an agent acting for them (give agent, its name: recorded as the person via cli (NAME)); with nobody signed in it is human_required. Whether the Delivery then goes out is still the publication's review: soft at its lock time unless a person stops it, hard when a person releases it. Refused for a time that has passed, a time with no offset and no zone, and a Delivery that has gone, is going out or was stopped. Post spacing is reported, not refused: "
               "a post within the account's spacing of this one is named in words, and the spacing holds the later one back when it goes. The lock time keeps its distance from the release; a locked Delivery stays locked. "
+              "A newsletter issue that was blocked for being more than three hours late is ready again at its new time, under the same review; a Delivery blocked for another reason stays blocked. "
               "A time without an offset is read in the zone you name (there is no publication zone to default to here).",
     ),
     Operation(
@@ -1285,16 +1286,19 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
     Operation(
         "announcements_withdraw", ("withdraw",), "Withdraw a Delivery: stop one that has not gone, or take back one that went where the channel can (a post on X is deleted).", "write",
         obj({"delivery": text("The Delivery's id.")}, ("delivery",)),
-        record({"id": text(), "state": text("The Delivery's state afterwards: withdrawn."), "withdrawnBy": text("Who withdrew it."), "cost": {"type": ["string", "null"], "description": "What Caducus has charged for the post in all, deletion included, when a post was deleted."},
-                "announcementState": text("The Announcement's state afterwards: withdrawn once every Delivery is, cancelled when none had gone.")}, ("id", "state", "withdrawnBy", "announcementState")),
+        record({"id": text(), "state": text("The Delivery's state afterwards: withdrawn, or withdrawal_requested while the site's runner deletes a post that went on X."), "withdrawnBy": text("Who withdrew it."), "cost": {"type": ["string", "null"], "description": "What Caducus has charged for the post in all, deletion included, when a post was deleted."},
+                "announcementState": text("The Announcement's state afterwards: withdrawn once every Delivery is, cancelled when none had gone."),
+                "note": text("Said when the post that went on X is being deleted by the site's runner: what happens next, or why the last request failed.")}, ("id", "state", "withdrawnBy", "announcementState")),
         ("not_found", "constraint_conflict", "human_required", "service_unavailable"),
         (Example({"delivery": "announcement-1#x#handle#g1"},
                  {"id": "announcement-1#x#handle#g1", "state": "withdrawn", "withdrawnBy": "Ada Admin", "cost": "0.210", "announcementState": "withdrawn"}),),
         group="announcements", positional=("delivery",), agent_rung="prepare",
         notes="A person or an agent in a signed-in session may withdraw. A Delivery that has not "
               "gone is stopped and nothing public changes. A post on X is deleted (never blocked by a pause or the budget), and the Delivery records who withdrew it and what the post cost. A "
-              "channel that cannot take its message back (a sent email, a post made by hand) is refused as constraint_conflict and the Delivery stays sent: send a correction. Deleting a post "
-              "needs the site's own X channel; the signed-in command line holds none and says service_unavailable for a post that went. A Delivery a correction replaced is not "
+              "channel that cannot take its message back (a sent email, a post made by hand) is refused as constraint_conflict and the Delivery stays sent: send a correction. A post "
+              "that went on X is deleted by the site's runner, which holds the X channel, so this command (on the command line and over the connector alike) records the request, hands it over and answers "
+              "withdrawal_requested; ask again to read how it ended: withdrawn with who withdrew it and the cost, or, if X refused, a note with the reason (also written on the Delivery and flagged for a person), "
+              "after which asking again sends the request again. A lane without the runner's wiring says service_unavailable. A Delivery a correction replaced is not "
               "withdrawn: its post is deleted with the correction.",
     ),
 )

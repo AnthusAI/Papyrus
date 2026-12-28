@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "bab664bb-9e64-4127-a5bb-eef6ab4b9b0c",
+  "issue_id": "PPY-9a61fe93-d01f-4d07-81c7-38f7609281fd",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-27T21:11:28.358Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "news-mom needs a Cyclotron block in its router before anyone turns it on",
+    "description": "The news-mom monitor and its router are switched off (router mode dry-run). Its router says decisions come from Cyclotron but holds no cyclotron block (endpoint, account, binding revision, role), so the router validator refuses it, which is correct. Before anyone turns news-mom on or out of dry-run, give its router a cyclotron block like the other monitors have. Do not loosen the validator to skip the check: a router that says decisions go to Cyclotron must have one. Found Dec 27 in a dry run of the router.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

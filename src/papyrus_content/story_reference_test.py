@@ -284,3 +284,23 @@ def test_search_given_an_address_or_public_id_returns_that_story_and_a_stray_wor
         staff.story_search(PRINCIPAL, query=f"https://elsewhere.example/articles/{ID}/")
     assert staff._story_named_by_address(PRINCIPAL, "00000000") is None   # eight hex characters no Story has: an ordinary search word
     assert staff._story_named_by_address(PRINCIPAL, "school board") is None
+
+
+def _site_whose_claim_names_the_translation():
+    client = site()
+    client.tables["PublicIdClaim"].clear()
+    claim_public_id(client, ID, LINEAGE, lineage_id=f"{LINEAGE}--es-419")
+    client.calls.clear()
+    return client
+
+
+def test_a_public_id_whose_claim_names_a_translation_still_opens_the_original_with_one_claim_read():
+    client = _site_whose_claim_names_the_translation()
+    result, arguments = run(Recorder(client), lineageId=ID)
+    assert arguments == {"lineageId": LINEAGE}
+    assert client.calls == [("get", "PublicIdClaim", ID)]
+
+
+def test_an_address_naming_one_edition_still_opens_that_edition_when_the_claim_names_a_translation():
+    staff = Recorder(_site_whose_claim_names_the_translation())
+    assert run(staff, lineageId=f"https://{HOST}/es-419/articulos/{ID}/el-sonido/")[1] == {"lineageId": f"{LINEAGE}--es-419"}

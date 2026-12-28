@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "2edf0d12-0dda-415c-bd4f-42b4cd2f399b",
+  "issue_id": "PPY-8bdb7122-a46e-4203-9f0e-e3f2a4d79637",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-28T03:54:28.839Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "An agent can list, add and remove a Story's highlights from the CLI and MCP",
+    "description": "As an editor, I want to tell my agent \"highlight this phrase\" and have it done in one step, so that the agent never resaves the whole article to add two marks.\n\n## Commands (same words on both surfaces)\n\n```\npapyrus stories highlights list STORY [--version-id V]\npapyrus stories highlights create STORY --phrase \"less than $5\" --version-id V [--occurrence 2] [--reason TEXT]\npapyrus stories highlights delete STORY --phrase \"less than $5\" --version-id V [--occurrence 2] [--reason TEXT]\n```\n\n- Declared once in a new module in `src/papyrus_content/parity/`, for the editor role on the caller's own sign-in.\n- `create` and `delete` accept `--phrase` more than once and save a single new version.\n- They save through the same path as `stories save-revision`, so stale versions, provenance and approval behave as they do today. A published Story gets a new draft version; publishing it stays a separate step.\n- `list` prints each phrase with the words around it.\n\n```gherkin\nFeature: Highlight a phrase from the command line or the hosted tools\n  Scenario Outline: Add a highlight\n    Given a signed-in editor and a draft Story that says \"Robots cost less than $5 an hour.\"\n    When they run \"stories highlights create\" for the phrase \"less than $5\" over <surface>\n    Then a new version is saved with that phrase highlighted\n    And the reply gives the new version id and the phrase in its sentence\n    Examples:\n      | surface          |\n      | the command line |\n      | the hosted tools |\n\n  Scenario: Several phrases in one version\n    Given a draft Story\n    When an editor highlights three phrases in one command\n    Then one new version holds all three\n\n  Scenario: One bad phrase stops the whole command\n    Given a draft Story\n    When an editor highlights two phrases and one is not in the text\n    Then nothing is saved\n    And the reply names the phrase that was not found\n\n  Scenario: Remove a highlight\n    Given a Story with \"less than $5\" highlighted\n    When an editor deletes that highlight\n    Then the new version has the same words with no highlight on them\n\n  Scenario: The Story changed since it was read\n    Given a Story that has a newer version than the one named\n    When an editor adds a highlight\n    Then it is refused as a stale revision and nothing is saved\n\n  Scenario: A published Story\n    Given a published Story\n    When an editor adds a highlight\n    Then the live page is unchanged until the new version is published\n```",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-aa4162f7-4f72-4f63-ab5f-de8a317466e1",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-6",
+      "name": "Claude"
+    }
+  }
+}

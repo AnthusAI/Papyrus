@@ -477,7 +477,7 @@ class Deliveries:
         changes: dict[str, Any] = {"version": version, "state": DRAFTED}
         carried = delivery_text.head_entry(row)
         if carried:   # the Story changed and the words did not: the new version shares its predecessor's file until it is drafted again
-            changes["versions"] = [*delivery_text.versions_of(row), {**carried, "number": version, "replaces": int(row["version"]), "by": by, "at": now or now_iso(), "carried": True}]
+            changes["versions"] = delivery_text.with_next_version(row, {**carried, "number": version, "replaces": int(row["version"]), "by": by, "at": now or now_iso(), "carried": True})
         if row.get("lockedAt"):   # a lock on words the Story has outgrown is lifted: nothing locked goes out unapproved against a Story that changed
             changes.update(lockedAt=None, lockedVersion=None)
         if row.get("approval") == NONE:
@@ -518,11 +518,14 @@ class Deliveries:
             changes["cost"] = cost
         return self._change(row, changes, by=by, note=f"counts from Caducus: {counts_text(counts)}", now=now)
 
-    def move_release(self, row: Mapping[str, Any], release_at: str, *, by: str, now: str | None = None, keep_lead: bool = False) -> dict[str, Any]:
+    def move_release(self, row: Mapping[str, Any], release_at: str, *, by: str, now: str | None = None, keep_lead: bool = False, answers_block: str | None = None) -> dict[str, Any]:
         """A new release time. The lock time follows when it was equal to the old release time (no separate lock).
 
         ``keep_lead`` is for a Delivery whose lock comes before its release (an edit window's lock lead): the lock keeps its distance from the release, or comes at the release when that
-        would be in the past, and a Delivery that is already locked stays locked."""
+        would be in the past, and a Delivery that is already locked stays locked.
+
+        ``answers_block`` names the one blocked reason a new time is the answer to: a Delivery blocked for exactly that reason is ready again in the same write, with its approval as it was. Any
+        other block stays."""
         release = utc(release_at)
         changes: dict[str, Any] = {"releaseAt": release}
         if row.get("lockAt") == row.get("releaseAt"):
@@ -531,7 +534,11 @@ class Deliveries:
             lead = datetime.fromisoformat(str(row["releaseAt"]).replace("Z", "+00:00")) - datetime.fromisoformat(str(row["lockAt"]).replace("Z", "+00:00"))
             earlier = utc(datetime.fromisoformat(release.replace("Z", "+00:00")) - lead)
             changes["lockAt"] = earlier if earlier > utc(now or now_iso()) else release
-        return self._change(row, changes, by=by, note=f"release moved to {release}", now=now)
+        note = f"release moved to {release}"
+        if answers_block is not None and row.get("state") == BLOCKED and row.get("blockedReason") == answers_block:
+            changes.update(state=READY, blockedReason=None, nextAttemptAt=None, waitingFor=None)
+            note += f"; ready again (it was blocked: {answers_block})"
+        return self._change(row, changes, by=by, note=note, now=now)
 
     # --- release ----------------------------------------------------------------------------------------------------------------------------------
 

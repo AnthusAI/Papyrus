@@ -679,6 +679,14 @@ def test_the_save_answer_says_so_when_the_scheduled_version_would_not_publish(mo
     assert note is not None and "Fri 13 Nov 2026, 09:00 EST" in note and "Copy edit (copy_edit)." in note and "blocked" in note
 
 
+def test_scheduling_a_story_the_gate_would_refuse_says_so_at_once_in_the_gates_words(monkeypatch: pytest.MonkeyPatch) -> None:
+    client, _scheduler, _clock, service, newest = setup()
+    client.update_record("Item", {"id": newest, "starRating": 4})
+    monkeypatch.setattr("papyrus_content.story_checklist.require_checklist_closed", refused_by_the_gate("Fact check (fact_check): the text has changed since."))
+    notes = service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)["notes"]
+    assert len(notes) == 1 and notes[0].startswith("This version would not publish now: ") and "Fact check (fact_check)" in notes[0]
+
+
 def test_the_publication_zone_comes_with_every_answer_and_from_the_settings_read() -> None:
     _client, _scheduler, _clock, service, _newest = setup()
     assert run_operation("schedule_settings", {}, service, SAM) == {"ok": True, "enabled": True, "timeZone": ZONE, "now": "2026-11-10T15:00:00Z"}

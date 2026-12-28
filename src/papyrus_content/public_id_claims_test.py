@@ -150,3 +150,26 @@ def test_the_summary_takes_its_own_languages_pre_switch_page():
     row = {**_published("el-sonido", "es-419", "the-sound"), "metadata": {"legacyPaths": {"en": "articles/the-sound/index.html", "es-419": "es/articles/el-sonido/index.html"}}}
     assert summary_from_row(row).legacy_key == "es/articles/el-sonido/index.html"
     assert summary_from_row(_published("fresh")).legacy_key is None
+
+
+def test_a_translations_publish_claims_the_original_lineage_and_the_listing_finds_old_rows_that_name_a_translation():
+    from .public_id_claims import CLAIM_MODEL, claim_for_publish, claims_naming_a_translation, claim_id
+    from .story_public_id import computed_public_id
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "procedures" / "newsroom" / "tests"))
+    from fake_client import FakeAuthoringClient
+
+    original = "content-item-the-sound-1a2b3c4d"
+    translation_row = {"lineageId": f"{original}--es-419", "languageGroupId": original, "language": "es-419"}
+    client = FakeAuthoringClient()
+    claimed = claim_for_publish(client, translation_row, {}, None)
+    stored = client.get_record(CLAIM_MODEL, claim_id(client, claimed.public_id))
+    assert stored["itemLineageId"] == original
+
+    old_public_id = computed_public_id("content-item-other-9f8e7d6c")
+    client.create_record_if_absent(CLAIM_MODEL, {"id": claim_id(client, old_public_id), "publicId": old_public_id, "languageGroupId": "content-item-other-9f8e7d6c",
+                                                 "itemLineageId": "content-item-other-9f8e7d6c--zh-Hans"})
+    client.list_tenant_rows = lambda model, fields: list(client.tables[model].values())
+    assert claims_naming_a_translation(client) == [{"publicId": old_public_id, "recordedLineage": "content-item-other-9f8e7d6c--zh-Hans", "originalLineage": "content-item-other-9f8e7d6c"}]

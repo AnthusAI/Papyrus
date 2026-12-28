@@ -62,6 +62,13 @@ def _claim_row(client, public_id: str, group: str, lineage_id: str | None, now: 
     return row
 
 
+def original_lineage_of_claim(claim: dict[str, Any]) -> str:
+    """The lineage of the original edition a claim stands for: the language group's own lineage. Older claims recorded the lineage of whichever edition
+    claimed the id first, which can be a translation, so the lineage the claim names is only the answer when the claim names no group."""
+    group = str(claim.get("languageGroupId") or "").split("#")[-1]
+    return group or str(claim.get("itemLineageId") or "").split("#")[-1]
+
+
 def claim_public_id(client, public_id: str, group: str, *, lineage_id: str | None = None, now: str | None = None) -> dict[str, Any]:
     """Make ``group`` the owner of ``public_id``: a conditional create, or nothing when the same group already owns it. Raises PublicIdTaken when another does.
     Returns the claim row (the one just created, or the owner's as read)."""
@@ -94,9 +101,8 @@ def claim_for_publish(client, item: dict, metadata: dict, previous_published: di
     A pinned id that is malformed is refused here too (``PublicIdError``)."""
     pinned = checked_override(metadata.get(PUBLIC_ID_KEY))
     group = item_language_group(item).split("#")[-1]
-    lineage = item.get("lineageId") or item.get("id")
     public_id = public_id_for(group, pinned)
-    claim = claim_public_id(client, public_id, group, lineage_id=lineage, now=now)
+    claim = claim_public_id(client, public_id, group, lineage_id=group, now=now)
     if previous_published is not None:
         try:
             before = story_public_id(previous_published, getattr(client, "tenant_id", None))
@@ -206,7 +212,7 @@ def run_backfill(client, *, apply: bool) -> dict[str, Any]:
             report["clashes"].append({"publicId": public_id, "story": row.get("itemLineageId") or row.get("id"), "owner": planned_owner[public_id]})
         elif apply:
             try:
-                claim_public_id(client, public_id, group, lineage_id=row.get("itemLineageId"))
+                claim_public_id(client, public_id, group, lineage_id=group)
                 report["claimed"] += 1
             except PublicIdTaken as taken:
                 report["clashes"].append({"publicId": public_id, "story": row.get("itemLineageId") or row.get("id"), "owner": taken.owner_group})
@@ -294,3 +300,36 @@ def run_record_pre_switch(client, projector, *, apply: bool) -> dict[str, Any]:
 def projector_language(projector) -> str:
     standard = getattr(projector, "standard", None)
     return getattr(getattr(standard, "identity", None), "language", None) or "en"
+
+
+def claims_naming_a_translation(client) -> list[dict[str, Any]]:
+    """Every claim whose recorded lineage is not the original of its language group. Reads the claims of the site and writes nothing."""
+    from .request_meter import sweep
+
+    with sweep("public-id-claims-naming-a-translation"):
+        claims = client.list_tenant_rows(CLAIM_MODEL, PUBLIC_ID_CLAIM_FIELDS_TO_COMPARE)
+    found = []
+    for claim in claims:
+        recorded = str(claim.get("itemLineageId") or "").split("#")[-1]
+        original = original_lineage_of_claim(claim)
+        if recorded and original and recorded != original:
+            found.append({"publicId": claim.get("publicId"), "recordedLineage": recorded, "originalLineage": original})
+    return sorted(found, key=lambda row: str(row["publicId"]))
+
+
+PUBLIC_ID_CLAIM_FIELDS_TO_COMPARE = "id tenantId publicId languageGroupId itemLineageId"
+
+
+def list_claims_naming_a_translation(flags: list[str]) -> None:
+    """``papyrus system content list-claims-naming-a-translation [--json]``: list the public id claims that record a translation's lineage instead of the original's. Writes nothing."""
+    from .graphql_authoring import create_authoring_client
+
+    options = parse_options(flags)
+    client, _ = create_authoring_client()
+    found = claims_naming_a_translation(client)
+    if options.get("json"):
+        print(json.dumps({"count": len(found), "claims": found}))
+        return
+    print(f"public-id-claims\tnaming-a-translation\t{len(found)} claims")
+    for row in found:
+        print(f"public-id-claims\tnaming-a-translation\t{row['publicId']}\trecorded {row['recordedLineage']}\toriginal {row['originalLineage']}")

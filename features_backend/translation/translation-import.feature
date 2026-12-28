@@ -93,12 +93,19 @@ Feature: Finished copy written by a person or another agent is attached as a Sto
     Then the import is saved
     And the output prints a finding that is not an error
 
-  Scenario: A dry run prints the alignment and the findings and writes nothing
+  Scenario: A dry run prints the findings, and the alignment when asked, and writes nothing
     Given the copy says "70 %" where it says "68 %"
-    When "Ana Writer" previews importing the copy as the "es-419" translation of "story-waymo"
+    When "Ana Writer" previews importing the copy as the "es-419" translation of "story-waymo" with the text of every block
     Then the preview shows the title, the dek and every body block paired with its English block
     And the preview names the number finding
     And no version of "story-waymo--es-419" is saved and no request is written
+
+  Scenario: The import answers with a short summary and gives the text of every block only when asked
+    When "Ana Writer" imports the copy as the "es-419" translation of "story-waymo" because "Beijing draft" and asks for the answer as JSON
+    Then the JSON answer names the lineage, the language, the version, the findings and that nothing is published
+    And the JSON answer counts 5 blocks and holds no block text
+    When "Ana Writer" imports the copy as the "es-419" translation of "story-waymo" because "Beijing draft" and asks for the answer as JSON with the text of every block
+    Then the JSON answer holds 5 blocks, each pairing the English with the copy
 
   Scenario: A copy with an extra paragraph cannot be aligned, and the refusal says where
     Given the copy has the extra paragraph "Un párrafo que el inglés no tiene." after its first paragraph
