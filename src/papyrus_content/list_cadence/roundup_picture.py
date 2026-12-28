@@ -81,7 +81,7 @@ def email_copy_of(store: PictureStore) -> Convert:
     def convert(directory_and_stem: str, modern: Mapping[str, Any]) -> Mapping[str, Any] | None:
         from io import BytesIO
 
-        from PIL import Image, UnidentifiedImageError
+        from PIL import Image
 
         key = f"{directory_and_stem}-email-{modern['width']}.jpg"
         description = {"format": "jpg", "href": key, "width": modern["width"], "height": modern["height"]}
@@ -98,7 +98,7 @@ def email_copy_of(store: PictureStore) -> Convert:
             written = BytesIO()
             flattened.save(written, format="JPEG", quality=EMAIL_COPY_QUALITY)
             store.put(key, written.getvalue(), cache_control=EMAIL_COPY_CACHE_CONTROL)
-        except (OSError, UnidentifiedImageError, ValueError):
+        except Exception:   # noqa: BLE001 - a picture that cannot be made is a Story without one and a flag, never an issue that is not filled
             return None
         return description
 

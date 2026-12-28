@@ -149,3 +149,17 @@ def test_every_reason_for_no_picture_is_said_in_words():
     assert "no cover" in roundup_picture.picture_result("", "x", "T", ORIGIN).problem
     assert "no renditions" in roundup_picture.picture_result("assets/a/cover.png", "x", "T", ORIGIN, fetch=lambda url: None).problem
     assert "own address" in roundup_picture.picture_result("https://other.example/c.png", "x", "T", ORIGIN).problem
+
+
+def test_a_store_that_fails_to_read_or_write_gives_no_picture_and_does_not_raise():
+    class BrokenStore(_MemoryStore):
+        def get(self, key):
+            raise TimeoutError("the store did not answer")
+
+    class RefusingStore(_MemoryStore):
+        def put(self, key, body, *, cache_control):
+            raise PermissionError("the store refused the write")
+
+    for store in (BrokenStore({}), RefusingStore({"assets/responsive/assets/a/cover-1366.webp": _webp_of(1366, 768)})):
+        result = roundup_picture.picture_result("assets/a/cover.webp", "x", "T", ORIGIN, fetch=lambda url: WEBP_ONLY, convert=roundup_picture.email_copy_of(store))
+        assert result.line == "" and "WebP or AVIF" in result.problem
