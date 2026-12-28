@@ -449,7 +449,9 @@ def test_import_translation_attaches_the_copy_as_the_signed_in_session_and_never
 
     monkeypatch.setattr(import_copy, "import_translation", imported)
     answer = staff(Site()).story_import_translation(EDITOR, lineageId="story-1", language="es-419", body="Texto.", writtenBy="Pat", reason="Translation")
-    assert answer["versionId"] == "story-1--es-419-v1" and answer["published"] is False and answer["blocks"] == [{"block": 1}]
+    assert answer["versionId"] == "story-1--es-419-v1" and answer["published"] is False and answer["blockCount"] == 1 and "blocks" not in answer
+    full = staff(Site()).story_import_translation(EDITOR, lineageId="story-1", language="es-419", body="Texto.", writtenBy="Pat", reason="Translation", includeText=True)
+    assert full["blocks"] == [{"block": 1}]
     assert seen["applied_by"] == "agent:someone" and seen["apply"] is True and seen["story"] == "story-1" and seen["drafting_by_ai"] is False
 
     def refused(client, **kwargs):
