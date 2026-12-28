@@ -46,7 +46,13 @@ def start_through_the_real_command_line(arguments: list[str], environment: dict)
         dispatched.append((verb.words, list(argv)))
         return 0
 
-    with mock.patch.dict("os.environ", environment, clear=False), mock.patch.object(grammar_cli, "_call_function", record_dispatch):
+    def record_run_command(principal, verb, arguments, *, staff):
+        dispatched.append((verb.words, sorted(arguments)))
+        return {}
+
+    with mock.patch.dict("os.environ", environment, clear=False), mock.patch.object(grammar_cli, "_call_function", record_dispatch), \
+            mock.patch("papyrus_content.command_runner.run_command", record_run_command), \
+            mock.patch("papyrus_content.graphql_authoring.create_authoring_client", lambda *args, **kwargs: (mock.MagicMock(), {})):
         return grammar_cli.run(arguments), dispatched
 
 

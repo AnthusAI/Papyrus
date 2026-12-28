@@ -462,7 +462,7 @@ def typed_extraction(run: Run) -> dict:
     run.sh(*publish)  # the dry run: its plan is in the task log
     run.sh(*publish, "--apply")  # front-matter entities first, so the extractor resolves to accepted entities
     run.sh(
-        "papyrus", "knowledge", "concepts", "write-registry", *backend_options(run),
+        "papyrus", "knowledge", "concepts", "write-registry",
         "--out", str(run_dir / "registry.json"), "--vocabulary", str(run.config_dir / "vocabulary.yml"),
     )
     usage = run_dir / "typed-usage.json"
