@@ -1,0 +1,4 @@
+{
+  "PAPYRUS_GRAPHQL_AUTH": "iam",
+  "PAPYRUS_PROVENANCE": "{\"actorKind\":\"agent\",\"executionMode\":\"autonomous\",\"agentVendor\":\"Papyrus\",\"agentProduct\":\"scheduled-knowledge-run\",\"modelName\":\"none\",\"modelVersionStatus\":\"unavailable\"}"
+}

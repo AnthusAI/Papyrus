@@ -77,23 +77,28 @@ export function knowledgePipeline(config: KnowledgeRunConfig, trendDrafts?: Tren
 }
 
 /**
- * What every `papyrus` command of a stage declares about itself, because the command line refuses to run without a declared actor.
- * A scheduled run is neither a person nor an interactive agent, so it declares an autonomous agent that uses no model of its own.
+ * What the `papyrus` command line reads before it runs a stage command: the lane (every stage command is an operator command, run with the
+ * task role's AWS credentials) and the declared actor it refuses to run without. A scheduled run is neither a person nor an interactive agent,
+ * so it declares an autonomous agent that uses no model of its own. infra/knowledge-run/command-line-environment.json pins these values
+ * and knowledge_cloud/startup_test.py runs every stage command through the real command line with them.
  */
-export const KNOWLEDGE_RUN_PROVENANCE = JSON.stringify({
-  actorKind: "agent",
-  executionMode: "autonomous",
-  agentVendor: "Papyrus",
-  agentProduct: "scheduled-knowledge-run",
-  modelName: "none",
-  modelVersionStatus: "unavailable",
-});
+export const KNOWLEDGE_COMMAND_LINE_ENVIRONMENT: Record<string, string> = {
+  PAPYRUS_GRAPHQL_AUTH: "iam",
+  PAPYRUS_PROVENANCE: JSON.stringify({
+    actorKind: "agent",
+    executionMode: "autonomous",
+    agentVendor: "Papyrus",
+    agentProduct: "scheduled-knowledge-run",
+    modelName: "none",
+    modelVersionStatus: "unavailable",
+  }),
+};
 
 /** Container environment from config. Computed variables win over the free-form `environment` map. */
 export function knowledgeEnvironment(config: KnowledgeRunConfig, settingsArchive?: string): Record<string, string> {
   return {
     ...config.environment,
-    PAPYRUS_PROVENANCE: KNOWLEDGE_RUN_PROVENANCE,
+    ...KNOWLEDGE_COMMAND_LINE_ENVIRONMENT,
     PAPYRUS_PROJECTION_LOCK_TABLE: PROJECTION_LOCK_TABLE_NAME,
     PAPYRUS_PROJECTION_LOCK_WAIT_SECONDS: String(config.lockWaitSeconds),
     KNOWLEDGE_PUBLICATION: config.publication,
