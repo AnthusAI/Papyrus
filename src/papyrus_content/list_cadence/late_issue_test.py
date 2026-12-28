@@ -86,6 +86,12 @@ def test_a_row_that_is_not_waiting_to_go_is_left_alone():
 def test_blocking_raises_one_flag_that_names_what_a_person_can_do():
     from papyrus_content.review_requests import get_review
 
-    deliveries, _ = run(row_of(), timedelta(days=1))
-    flag = get_review(deliveries.client, "late-issue-d1")
-    assert "announcements schedule" in flag["ask"]
+    row = row_of(id="announcement-1#email#handle#g1")
+    deliveries, _ = run(row, timedelta(days=1))
+    flag = get_review(deliveries.client, late_issue.late_flag_id(row))
+    assert flag["subject"] == {"type": "announcement", "id": "a1"}
+    assert flag["state"] == "open" and "announcements schedule" in flag["ask"] and "announcements resume" not in flag["ask"]
+
+
+def test_an_issue_late_again_at_its_new_time_asks_again():
+    assert late_issue.late_flag_id(row_of()) != late_issue.late_flag_id(row_of(releaseAt="2026-12-29T09:00:00Z"))

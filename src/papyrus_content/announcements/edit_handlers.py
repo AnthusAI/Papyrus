@@ -564,7 +564,7 @@ def schedule(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySt
     from .deliveries import Deliveries
     from .delivery_versions import EDITABLE_STATES
     from .records import BLOCKED, RecordError, now_iso, open_attempt_of, utc
-    from papyrus_content.list_cadence.late_issue import BLOCKED_REASON as BLOCKED_FOR_LATENESS
+    from papyrus_content.list_cadence import late_issue
 
     acting = _acting(caller, arguments, "A Delivery is scheduled for a signed-in person: nobody is signed in, so nothing was scheduled.")
     deliveries = Deliveries(client, files, timers)
@@ -583,14 +583,12 @@ def schedule(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySt
     minutes = announcement_settings.spacing_minutes(document, row["channel"], row["accountId"])
     conflicts = _spacing_conflicts(deliveries, row, release, minutes, current) if minutes else []
     try:
-        written = deliveries.move_release(row, release, by=acting, now=current, keep_lead=True)
-        was_blocked_for_lateness = written.get("state") == BLOCKED and written.get("blockedReason") == BLOCKED_FOR_LATENESS
-        if was_blocked_for_lateness:
-            written = deliveries.resume(written, by=acting, now=current)
+        written = deliveries.move_release(row, release, by=acting, now=current, keep_lead=True, answers_block=late_issue.BLOCKED_REASON)
     except RecordError as refused:
         raise _refused(refused) from refused
     words = f"{written['id']} will go out at {written['releaseAt']}" + (f" (it was {row['releaseAt']})" if row.get("releaseAt") else "") + "."
-    if was_blocked_for_lateness:
+    if state == BLOCKED and written["state"] != BLOCKED:
+        late_issue.answer_flag(client, row, by=acting, new_release=written["releaseAt"])
         words += " It was blocked for being late; the new time answers that, so it is ready again and its review still decides whether it goes."
     if conflicts:
         words += " Post spacing: " + " ".join(conflicts)

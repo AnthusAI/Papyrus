@@ -494,25 +494,59 @@ def test_a_delivery_that_has_gone_is_not_scheduled(world):
     assert not answer["ok"] and "has gone" in answer["error"]["message"] and world.row(delivery)["releaseAt"] == LATER
 
 
-def test_a_new_time_makes_an_issue_blocked_for_lateness_ready_again_under_the_same_review(world):
+APPROVAL_AND_LOCK_FIELDS = ("approval", "approvedVersion", "approvedBy", "lockedAt", "lockedVersion")
+
+
+def test_a_new_time_makes_an_issue_blocked_for_lateness_ready_again_in_one_write_with_its_approval_unchanged(world):
     from papyrus_content.list_cadence.late_issue import BLOCKED_REASON
 
     delivery = world.thread()
-    review_before = world.row(delivery)["approval"]
-    world.deliveries.block(world.row(delivery), BLOCKED_REASON, by="guard", now=NOW)
+    before = world.row(delivery)
+    world.deliveries.block(before, BLOCKED_REASON, by="guard", now=NOW)
     answer = world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-15T14:00:00Z"})
     row = world.row(delivery)
     assert answer["ok"], answer
-    assert row["state"] == "ready" and not row.get("blockedReason") and row["releaseAt"] == "2026-12-15T14:00:00Z" and row["approval"] == review_before
-    assert "ready again" in answer["result"]["words"]
+    assert row["state"] == "ready" and row["releaseAt"] == "2026-12-15T14:00:00Z" and row["revision"] == before["revision"] + 2
+    assert not any(row.get(name) for name in ("blockedReason", "nextAttemptAt", "waitingFor"))
+    assert [row.get(name) for name in APPROVAL_AND_LOCK_FIELDS] == [before.get(name) for name in APPROVAL_AND_LOCK_FIELDS]
+    assert "ready again (it was blocked" in str(row["history"]) and "ready again" in answer["result"]["words"]
 
 
-def test_a_new_time_leaves_a_delivery_blocked_for_another_reason_blocked(world):
+def test_a_hard_review_still_holds_a_late_issue_that_has_a_new_time(world):
+    from papyrus_content.announcements.records import HARD
+    from papyrus_content.list_cadence.late_issue import BLOCKED_REASON
+
     delivery = world.thread()
-    world.deliveries.block(world.row(delivery), "postal address missing", by="worker", now=NOW)
+    world.backend.records["Delivery"][delivery]["approval"] = HARD
+    world.deliveries.block(world.row(delivery), BLOCKED_REASON, by="guard", now=NOW)
+    assert world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-15T14:00:00Z"})["ok"]
+    assert world.row(delivery)["approval"] == HARD
+    assert world.deliveries.releasable(world.row(delivery), "2026-12-15T15:00:00Z")[0] is False
+
+
+def test_a_new_time_answers_the_flag_the_lateness_guard_raised(world):
+    from papyrus_content.list_cadence import late_issue
+    from papyrus_content.review_requests import get_review
+
+    delivery = world.thread()
+    late = "2026-12-20T14:00:00Z"
+    audience = world.row(delivery).get("audience") or ["weekly"]
+    issue = {**world.row(delivery), "audience": audience}
+    assert late_issue.guard(world.deliveries, lists=lambda: {audience[0]: {"template": "roundup"}})(issue, late)
+    flag = late_issue.late_flag_id(issue)
+    assert get_review(world.deliveries.client, flag)["state"] == "open"
+    assert world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-21T14:00:00Z"})["ok"]
+    answered = get_review(world.deliveries.client, flag)
+    assert answered["state"] == "answered" and answered["answer"]["decision"] == "acknowledge"
+
+
+@pytest.mark.parametrize("reason", ["postal address missing", "paused", "check failed"])
+def test_a_new_time_leaves_a_delivery_blocked_for_another_reason_blocked(world, reason):
+    delivery = world.thread()
+    world.deliveries.block(world.row(delivery), reason, by="worker", now=NOW)
     answer = world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-15T14:00:00Z"})
     row = world.row(delivery)
-    assert answer["ok"] and row["state"] == "blocked" and row["blockedReason"] == "postal address missing"
+    assert answer["ok"] and row["state"] == "blocked" and row["blockedReason"] == reason
     assert "ready again" not in answer["result"]["words"]
 
 
