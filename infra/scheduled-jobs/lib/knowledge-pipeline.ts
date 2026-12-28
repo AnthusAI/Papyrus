@@ -76,10 +76,24 @@ export function knowledgePipeline(config: KnowledgeRunConfig, trendDrafts?: Tren
   };
 }
 
+/**
+ * What every `papyrus` command of a stage declares about itself, because the command line refuses to run without a declared actor.
+ * A scheduled run is neither a person nor an interactive agent, so it declares an autonomous agent that uses no model of its own.
+ */
+export const KNOWLEDGE_RUN_PROVENANCE = JSON.stringify({
+  actorKind: "agent",
+  executionMode: "autonomous",
+  agentVendor: "Papyrus",
+  agentProduct: "scheduled-knowledge-run",
+  modelName: "none",
+  modelVersionStatus: "unavailable",
+});
+
 /** Container environment from config. Computed variables win over the free-form `environment` map. */
 export function knowledgeEnvironment(config: KnowledgeRunConfig, settingsArchive?: string): Record<string, string> {
   return {
     ...config.environment,
+    PAPYRUS_PROVENANCE: KNOWLEDGE_RUN_PROVENANCE,
     PAPYRUS_PROJECTION_LOCK_TABLE: PROJECTION_LOCK_TABLE_NAME,
     PAPYRUS_PROJECTION_LOCK_WAIT_SECONDS: String(config.lockWaitSeconds),
     KNOWLEDGE_PUBLICATION: config.publication,
