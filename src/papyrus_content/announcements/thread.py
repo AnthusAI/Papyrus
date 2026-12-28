@@ -317,7 +317,7 @@ def _offered(available: Sequence[Illustration]) -> str:
     return "; its illustrations are " + ", ".join(picture.src for picture in available) if available else "; it has none"
 
 
-LEAD_WITHOUT_PICTURE = ("The lead post has no picture, and only the last post carries the Story's link, so the lead would go out as bare text; give it one of the Story's illustrations")
+LEAD_WITHOUT_PICTURE = ("The lead post has no picture, and only the last post carries the Story's link, so the lead would go out as bare text; give it one of the Story's illustrations (add a picture to the Story first when it has none)")
 
 
 def analyze(posts: Sequence[Post], *, link: str | None = None, available: Sequence[Illustration] | None = None) -> dict[str, Any]:

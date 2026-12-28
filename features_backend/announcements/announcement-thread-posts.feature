@@ -116,13 +116,13 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
 
   Scenario: A thread whose lead has no picture is refused in words and nothing is saved
     When a person tries to save the thread with a lead that has no picture
-    Then the thread save is refused saying "The lead post has no picture, and only the last post carries the Story's link, so the lead would go out as bare text; give it one of the Story's illustrations"
+    Then the thread save is refused saying "The lead post has no picture, and only the last post carries the Story's link, so the lead would go out as bare text; give it one of the Story's illustrations (add a picture to the Story first when it has none)"
     And nothing was saved: the X Delivery is still at its version 1 with 1 versions in its log
 
   Scenario: A thread saved earlier is not handed to X when its lead has no picture
     Given the thread was saved before the rule with its lead stripped of its picture
     When the deliver side sends the X Delivery
-    Then the X Delivery reads "Blocked: link or share image could not be verified: the lead post has no picture and the Story's link is in the last post, so the lead would go out as bare text. Nothing was sent."
+    Then the X Delivery reads "Blocked: link or share image could not be verified: the lead post has no picture and the Story's link is in the last post, so the lead would go out as bare text. Give the lead post one of the Story's illustrations (threads save-revision), or add a picture to the Story first. Nothing was sent."
     And nothing was handed to the X channel
 
   Scenario: show-thread, an edit and save-thread make a new version that is what goes out

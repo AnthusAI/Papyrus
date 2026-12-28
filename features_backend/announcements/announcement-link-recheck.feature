@@ -80,4 +80,4 @@ Feature: A Delivery blocked because its link could not be checked is checked aga
     And the Article's page declares no share picture
     When the deliver side sends the X Delivery with that page
     Then nothing was handed to the X channel
-    And the X Delivery reads "Blocked: link or share image could not be verified: the Story's page declares no share image, so the post would go out with no picture and no link preview. Nothing was sent."
+    And the X Delivery reads "Blocked: link or share image could not be verified: the Story's page declares no share image, so the post would go out with no picture and no link preview. Add a picture to the Story (a cover or an illustration in its body), publish it, and the post is checked again. Nothing was sent."
