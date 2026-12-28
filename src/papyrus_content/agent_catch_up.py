@@ -169,7 +169,7 @@ def catch_up_command(argv: list[str], stdout: TextIO | None = None, client_facto
         subject = resolve_story_reference(client, reference).lineage_id if reference is not None else values["--subject"]
         story = resolve_story(client, subject)
         site = feed.Site(publication_id=publication["publicationId"], appsync_endpoint=publication["appsyncEndpoint"], tenant_id=tenant_id,
-                         site_bucket=policy_location(publication).get("siteBucket"), openai_key_parameter=publication.get("openaiKeyParameter"))
+                         site_bucket=policy_location(publication).get("siteBucket"))
         index = ListenerIndex((site_store_factory or _site_store_for)(client), tenant_id).document()
         steps = read_steps(client, story.get("lineageId") or story["id"])
         result = catch_up(client=client, story=story, steps=steps, agent=values["--agent"], index=index, site=site,
