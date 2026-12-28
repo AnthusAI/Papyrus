@@ -8,6 +8,7 @@ import { Match, Template } from "aws-cdk-lib/assertions";
 import * as iam from "aws-cdk-lib/aws-iam";
 import { wakeQueueNames } from "../amplify/agents/wake-queue";
 import { parseSiteConfig } from "../infra/amplify-app-shell/lib/site-config";
+import { assertImageTagMeetsContract } from "../infra/scheduled-jobs/lib/image-tag";
 import { KnowledgeRunStack, knowledgeRunLedgerTableNameParameter, knowledgeRunStackName, knowledgeRunStateMachineName } from "../infra/scheduled-jobs/lib/knowledge-pipeline";
 import { KNOWLEDGE_STAGE_NAMES, resolveKnowledgeRunConfig } from "../infra/scheduled-jobs/lib/knowledge-run-config";
 import { PROJECTION_LOCK_PARAMETER_NAME, PROJECTION_LOCK_TABLE_NAME, ProjectionLockStack } from "../infra/scheduled-jobs/lib/projection-lock-stack";
@@ -799,5 +800,14 @@ for (const siteId of Object.keys(siteExpectations)) {
   assert.throws(() => resolveWith("ok", null), /needs the directory of the site file/);
   fs.rmSync(base, { recursive: true, force: true });
 }
+
+const imageContract = JSON.parse(fs.readFileSync(path.resolve(here, "../infra/knowledge-run/image-contract.json"), "utf8"));
+assertImageTagMeetsContract("27a28b9c0d3c-p6.63.1", imageContract.minimumPapyrusVersion);
+assertImageTagMeetsContract("placeholder", imageContract.minimumPapyrusVersion);
+assert.throws(() => assertImageTagMeetsContract("27a28b9c0d3c", imageContract.minimumPapyrusVersion), /does not name its Papyrus release/);
+assert.throws(() => assertImageTagMeetsContract("27a28b9c0d3c-p5.42.0", imageContract.minimumPapyrusVersion), /older than/);
+assert.throws(() => assertImageTagMeetsContract("27a28b9c0d3c-p6.63.1.dev1", imageContract.minimumPapyrusVersion), /does not name its Papyrus release/);
+assertImageTagMeetsContract("0123456789ab-p6.0.0", "6.0.0");
+assert.throws(() => assertImageTagMeetsContract("0123456789ab-p6.9.9", "6.10.0"), /older than/);
 
 console.log("scheduled job synth: ok");
