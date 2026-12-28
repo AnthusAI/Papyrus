@@ -742,7 +742,7 @@ def test_run_now_of_a_site_wide_agent_starts_the_run_from_the_deploys_site_and_w
     for name, value in SITE_ENVIRONMENT.items():
         monkeypatch.setenv(name, value)
     started = []
-    result = au.run_now(hygiene_record(), reader=None, writer=None, invoke=started.append, actor="operator")
+    result = au.run_now(hygiene_record(), reader=None, invoke=started.append, actor="operator")
     [request] = started
     assert result["started"] is True
     assert (request["publicationId"], request["tenantId"], request["siteBucket"]) == ("anth-us", "anth-us", "anth-us-bucket")
@@ -754,7 +754,7 @@ def test_run_now_of_a_site_wide_agent_still_sends_the_sites_model_key_parameter_
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("PAPYRUS_OPENAI_KEY_PARAMETER", "/amplify/shared/app/OPENAI_API_KEY")
     started = []
-    au.run_now(hygiene_record(), reader=None, writer=None, invoke=started.append, actor="operator")
+    au.run_now(hygiene_record(), reader=None, invoke=started.append, actor="operator")
     assert started[0]["openaiKeyParameter"] == "/amplify/shared/app/OPENAI_API_KEY"
 
 
@@ -763,12 +763,12 @@ def test_run_now_of_a_site_wide_agent_says_what_the_deploy_does_not_name(monkeyp
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("PAPYRUS_AGENT_PUBLICATION_ID", "anth-us")
     with pytest.raises(AutomationError, match="does not name appsyncEndpoint, siteBucket"):
-        au.run_now(hygiene_record(), reader=None, writer=None, invoke=lambda request: None, actor="operator")
+        au.run_now(hygiene_record(), reader=None, invoke=lambda request: None, actor="operator")
 
 
 def test_run_now_of_a_switched_off_site_wide_agent_is_refused():
     with pytest.raises(AutomationError, match="disabled"):
-        au.run_now(hygiene_record(enabled=False), reader=None, writer=None, invoke=lambda request: None, actor="operator")
+        au.run_now(hygiene_record(enabled=False), reader=None, invoke=lambda request: None, actor="operator")
 
 
 def scheduled_agent_row(enabled, config):

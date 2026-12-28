@@ -200,6 +200,9 @@ _HELP: dict[str, str] = {
     "concepts localize-labels": "Name one Concept in other languages (--concept with --language), or --needed for the Concepts that pages are waiting for. A clean label is current; a held one raises a review request.",
     "concepts list-labels": "Show every name of one Concept in every language: role, text, origin, state.",
     "corpus query": "Query the shared knowledge engine: ranked records around a query text (--query), anchors (--anchor KIND:ID) or an input file (--input FILE, or - for standard input). It prints one JSON object; with no query it still succeeds, with an empty one.",
+    "runs start": "Run the site's knowledge run once, now, besides its weekly run. For the site's admin; an agent names the person who instructed it and quotes them. It is paid: its model calls "
+                  "count against the site's AI budget, and it does not start when the budget has no room. One run is under way at a time. --dry-run says what it would set aside and whether the "
+                  "budget has room, and starts nothing.",
     "runs undo": "Undo one knowledge run (--run-id). It is a dry run unless --apply is given.",
     "runs restore": "Restore what an undone knowledge run changed (--run-id). It is a dry run unless --apply is given.",
 }
@@ -208,6 +211,7 @@ _HELP: dict[str, str] = {
 _FLAGS: dict[str, tuple] = {
     "runs run-cloud-stage": (_options(text="stage"), ("stage",)),
     "runs list": (_options(text="site region table", positive="last", switch="json"), ("site",)),
+    "runs start": (_options(switch="dry-run json"), ()),
     "runs undo": (_options(text="run-id live-out amplify-outputs", switch="apply json"), ("run-id",)),
     "runs restore": (_options(text="run-id amplify-outputs", switch="apply json"), ("run-id",)),
     "runs publish": (_options(text="identity trends entities corpus-id corpus-key actor-name monitor-records monitor-ledger reference-documents category-set stop-words vocabulary amplify-outputs",
@@ -278,6 +282,7 @@ _FLAGS: dict[str, tuple] = {
 VERBS += _rows((
     ("runs", "run-cloud-stage", "Operate", _SNAPSHOT + "knowledge_cloud_run", "Run one stage of the scheduled cloud knowledge run.", False, True),
     ("runs", "list", "Operate", _SNAPSHOT + "knowledge_runs", "List the knowledge runs and their results.", False, False),
+    ("runs", "start", "Operate", "parity.J01_knowledge_run:knowledge_runs_start", "Start the site's knowledge run once, now.", False, True),
     ("runs", "undo", "Operate", _SNAPSHOT + "knowledge_run_undo", "Undo one knowledge run (a dry run unless --apply).", False, True),
     ("runs", "restore", "Operate", _SNAPSHOT + "knowledge_run_restore", "Restore what an undone knowledge run changed (a dry run unless --apply).", False, True),
     ("runs", "publish", "Operate", _SNAPSHOT + "knowledge_publish_run", "Import a workstation run's clusters and Concepts.", False, True),

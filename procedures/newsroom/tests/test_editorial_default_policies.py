@@ -100,18 +100,37 @@ def test_a_saved_version_is_checked_and_the_result_is_stored_with_it():
     assert all({"id", "policyId", "status"} <= set(finding) for finding in run["findings"])
 
 
+class DecisionModelThatAnswersEveryQuestion:
+    async def ask(self, state, questions, model):
+        from humanus.classifier_lane import DecisionAnswers
+        return DecisionAnswers({name: {"noul": 0.9} for name in questions}, 1)
+
+
 def test_identical_content_is_checked_once():
     body = "Great question! Let's delve into this game-changing landscape."
     store = CheckingStore([{"id": "story-v1", "lineageId": "story", "versionNumber": 1, "language": "en", "section": "news", "contentHash": "h", "bodyMarkus": body},
                            {"id": "story-v2", "lineageId": "story", "versionNumber": 2, "language": "en", "section": "news", "contentHash": "h", "bodyMarkus": body}])
     editorial.ensure_default_policies(store)
-    first = editorial.Services(store=store, decision_model=None, generator=None)
+    first = editorial.Services(store=store, decision_model=DecisionModelThatAnswersEveryQuestion(), generator=None)
     editorial.check_item_version({"itemId": "story-v1"}, first)
     assert first.last_check_request is not None
-    again = editorial.Services(store=store, decision_model=None, generator=None)
+    again = editorial.Services(store=store, decision_model=DecisionModelThatAnswersEveryQuestion(), generator=None)
     summary = editorial.check_item_version({"itemId": "story-v2"}, again)
     assert again.last_check_request is None and summary["skipped"] == "unchanged"
     assert store.runs["story-v2"]["findings"] == store.runs["story-v1"]["findings"] and store.runs["story-v2"]["versionNumber"] == 2
+
+
+def test_a_check_whose_judgment_questions_went_unanswered_does_not_stand_in_for_a_new_one():
+    body = "Great question! Let's delve into this game-changing landscape."
+    store = CheckingStore([{"id": "story-v1", "lineageId": "story", "versionNumber": 1, "language": "en", "section": "news", "contentHash": "h", "bodyMarkus": body},
+                           {"id": "story-v2", "lineageId": "story", "versionNumber": 2, "language": "en", "section": "news", "contentHash": "h", "bodyMarkus": body}])
+    editorial.ensure_default_policies(store)
+    editorial.check_item_version({"itemId": "story-v1"}, editorial.Services(store=store, decision_model=None, generator=None))
+    assert store.runs["story-v1"]["lanes"]["classifier"]["status"] == "unavailable"
+    with_answers = editorial.Services(store=store, decision_model=DecisionModelThatAnswersEveryQuestion(), generator=None)
+    summary = editorial.check_item_version({"itemId": "story-v2"}, with_answers)
+    assert with_answers.last_check_request is not None and summary["reused"] is False
+    assert store.runs["story-v2"]["lanes"]["classifier"]["status"] == "ran"
 
 
 def test_checks_turned_off_are_a_skip_not_an_error():

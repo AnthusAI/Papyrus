@@ -10,6 +10,9 @@ import { ScheduledContainerJob, type PipelineDefinition } from "./scheduled-cont
 
 export const KNOWLEDGE_JOB_ID = "knowledge-run";
 
+/** What the procedure runner gives as the cause when it stops a cancelled or expired job (`requested-stop-causes.json`). */
+export const KNOWLEDGE_RUN_REQUESTED_STOP_CAUSES = ["job cancelled", "job expired"];
+
 export const TREND_DRAFTS_STAGE = "trend-drafts";
 /** The job script baked into the image (infra/knowledge-run/trend_drafts.py). It never exits non-zero. */
 export const TREND_DRAFTS_COMMAND = ["python", "/opt/papyrus-jobs/trend_drafts.py"];
@@ -271,6 +274,7 @@ export class KnowledgeRunStack extends Stack {
       ledgerTableEnvVar: "KNOWLEDGE_LEDGER_TABLE",
       taskPolicyStatements: knowledgeTaskStatements(config, settings),
       alarmEmailParameter: config.alarmEmailParameter,
+      requestedStopCauses: KNOWLEDGE_RUN_REQUESTED_STOP_CAUSES,
     });
     this.job.addOutputs(this);
     new ssm.StringParameter(this, "LedgerTableNameParameter", {

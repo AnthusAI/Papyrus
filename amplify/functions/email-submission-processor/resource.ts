@@ -45,7 +45,7 @@ export const emailSubmissionProcessor = defineFunction(
           functionDir: "email-submission-processor",
           modules: ["papyrus_newsroom", "papyrus_content", "papyrus_knowledge_query"],
           // The same list as requirements.txt: the handler needs only these, not the newsroom CLI's dependency tree (which put the bundle past Lambda's size limit).
-          requirements: ["PyYAML>=6.0.2,<7", "requests>=2.32.3,<3", "humanus[jev]>=0.42.0,<0.43"],
+          requirements: ["PyYAML>=6.0.2,<7", "requests>=2.32.3,<3", "humanus[jev]>=0.43.0,<0.44"],
           noDeps: true,
           corpora: true,
           checkoutExtras: copyCheckoutCorpora,

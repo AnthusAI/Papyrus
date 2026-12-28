@@ -29,6 +29,8 @@ Every key that is the same for all tenants is made tenant-specific, and every ta
 - [Every table can list one tenant's rows without reading the others](tenant-listing-index.feature)
 - [Every reader of a language group strips the tenant prefix](language-group-tenant-prefix.feature)
 - [Every automation carries its site's tenant](automation-tenant-id.feature)
+- [A client that names no tenant cannot write a bare index key on a tenant's row](no-bare-index-key-on-a-tenant-row.feature)
+- [Repair checklist steps and index keys of Stories that name a tenant](repair-rows-of-tenant-stories.feature)
 - [The tenantId backfill reads every row when the store times out on a page](backfill-store-timeout.feature)
 
 ## Publishing as a tenant

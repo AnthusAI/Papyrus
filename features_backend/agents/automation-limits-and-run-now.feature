@@ -149,8 +149,8 @@ Feature: Automations are enforced, costed and can be run by hand
     Given the site has the TTAB automation
     When an operator runs the automation now with an input
     Then the runner is started with the automation's procedure, that input and the automation's timeout
-    And a row links the run to the automation and says who started it
-    And the automation's history lists that run as started by hand
+    And no monitoring row is written, and the start is a wake that runs one at a time for the automation
+    And once the runner has made its run record, the automation's history lists that run as started by hand
 
   Scenario: Run now needs the input of the run when the record's input names an item
     Given the site has the TTAB automation

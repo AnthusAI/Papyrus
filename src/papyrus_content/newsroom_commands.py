@@ -60,7 +60,7 @@ def newsroom_recount_summary(flags: list[str]) -> None:
                 "`poetry run papyrus system messages repair-status`."
             ) from error
         raise
-    model_attachments = client.safe_list_records("ModelAttachment")
+    model_attachments = client.list_records("ModelAttachment")
     semantic_relations = client.list_records("SemanticRelation")
     assignments = client.list_records("Assignment")
     assignment_events = client.list_records("AssignmentEvent")

@@ -122,6 +122,10 @@ def block_records(texts: Sequence[str], flags: Sequence[Flags]) -> list[dict[str
     return [flag.as_record(text) for text, flag in zip(texts, flags)]
 
 
+#: What an assembly (``assembly.py``) keeps beside an issue's words: each later version carries it forward from the newest, whoever saves it, so a person's ordinary save never loses it.
+ASSEMBLY_FACTS = ("stories", "removed", "leftOut", "closing")
+
+
 def version_entry(number: int, file: str, described: Mapping[str, str], *, image_key: str | None, by: str, owner: str, at: str, replaces: int | None,
                   texts: Sequence[str], flags: Sequence[Flags], **extra: Any) -> dict[str, Any]:
     """One line of a Delivery's version log. ``file`` names the S3 file (a carried version shares its predecessor's); ``key`` and ``sha256`` are that file's."""
@@ -133,6 +137,15 @@ def version_entry(number: int, file: str, described: Mapping[str, str], *, image
 def versions_of(row: Mapping[str, Any]) -> list[dict[str, Any]]:
     """The Delivery's version log, oldest first."""
     return json_list(row.get("versions"))
+
+
+def with_next_version(row: Mapping[str, Any], entry: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The version log with ``entry`` added. What an assembly keeps beside the words (``ASSEMBLY_FACTS``) stays on the newest version and on one that is locked or approved, and leaves the superseded ones: the log is one
+    field of one database row, and a week of a long newsletter's Story lists in every version filled that row, so nothing more could be saved."""
+    may_still_go = {int(row[name]) for name in ("lockedVersion", "approvedVersion") if row.get(name) is not None}
+    earlier = [version if int(version["number"]) in may_still_go else {name: value for name, value in version.items() if name not in ASSEMBLY_FACTS}
+               for version in versions_of(row)]
+    return [*earlier, dict(entry)]
 
 
 def candidates_of(row: Mapping[str, Any]) -> list[dict[str, Any]]:
