@@ -21,7 +21,8 @@ def test_an_unexplained_traceback_is_a_refusal():
 
 
 def test_it_starts_the_ten_stage_commands_and_every_command_the_stage_fixtures_pin():
-    commands = check.commands_of_every_stage()
+    commands = check.commands_of_every_stage({"shipped_commands.json": [["git", "init"], ["papyrus", "knowledge", "concepts", "write-registry", "--out", "<work>/registry.json"]]})
     assert [command[5] for command in commands[:10]] == list(check.STAGE_NAMES)
     assert any(command[:4] == ["papyrus", "knowledge", "concepts", "write-registry"] for command in commands)
     assert not any("<work>" in word for command in commands for word in command)
+    assert not any(command[0] == "git" for command in commands)

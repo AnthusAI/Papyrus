@@ -5,8 +5,8 @@
 
 Nothing can be written: the container has no network, so a command that gets past the command line's own checks stops at its first call out.
 A command passes when it fails for a reason other than the command line refusing it: no declared actor, not the operator lane, an unknown
-command or flag. The lines come from the stage fixtures (src/papyrus_content/knowledge_cloud/testdata) that the stage tests pin, and the
-container commands of the ten stages come from the stack's own list.
+command or flag. The command lines are the ones the image's own stage code runs: its test fixtures (papyrus_content/knowledge_cloud/testdata, read out of the
+image) pin them, so the check never judges an image by a newer or older checkout's idea of its commands. The ten container commands are the stack's.
 """
 from __future__ import annotations
 
@@ -17,7 +17,12 @@ from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 COMMAND_LINE_ENVIRONMENT = REPOSITORY_ROOT / "infra" / "knowledge-run" / "command-line-environment.json"
-STAGE_COMMAND_FIXTURES = [REPOSITORY_ROOT / "src" / "papyrus_content" / "knowledge_cloud" / "testdata" / name for name in ("shipped_commands.json", "shipped_commands_monitor.json")]
+STAGE_COMMAND_FIXTURE_NAMES = ("shipped_commands.json", "shipped_commands_monitor.json")
+READ_FIXTURES_IN_IMAGE = (
+    "import importlib.util, json, pathlib; "
+    "root = pathlib.Path(importlib.util.find_spec('papyrus_content').origin).parent / 'knowledge_cloud' / 'testdata'; "
+    "print(json.dumps({name: json.loads((root / name).read_text()) for name in %r}))"
+)
 STAGE_NAMES = ("corpus-sync", "topic-model", "typed-extraction", "publish-run", "ai-review", "publish-relations", "snapshot", "archive", "wiki-sync", "projection")
 WORK_DIRECTORY_IN_CONTAINER = "/tmp/startup-check"
 ENVIRONMENT_OF_A_STAGE_COMMAND = {"PAPYRUS_ALLOW_CROSS_ROOT": "1", "PAPYRUS_PROJECTION_LEASE_PURPOSE": "cloud-run projection", "AWS_EC2_METADATA_DISABLED": "true"}
@@ -44,11 +49,21 @@ def verdict_of(output: str) -> str | None:
     return None
 
 
-def commands_of_every_stage() -> list[list[str]]:
+def fixtures_of_the_image(image: str) -> dict[str, list[list[str]]]:
+    result = subprocess.run(
+        ["docker", "run", "--rm", "--platform", "linux/arm64", "--network", "none", image, "python", "-c", READ_FIXTURES_IN_IMAGE % (STAGE_COMMAND_FIXTURE_NAMES,)],
+        capture_output=True, text=True, timeout=300, check=False,
+    )
+    if result.returncode != 0:
+        raise SystemExit(f"could not read the stage command fixtures out of the image:\n{result.stdout}{result.stderr}")
+    return json.loads(result.stdout.strip().splitlines()[-1])
+
+
+def commands_of_every_stage(fixtures: dict[str, list[list[str]]]) -> list[list[str]]:
     commands = [["papyrus", "knowledge", "runs", "run-cloud-stage", "--stage", name] for name in STAGE_NAMES]
     seen: set[str] = set()
-    for fixture in STAGE_COMMAND_FIXTURES:
-        for call in json.loads(fixture.read_text()):
+    for calls in fixtures.values():
+        for call in calls:
             if call[0] != "papyrus":
                 continue
             call = [word.replace("<work>", WORK_DIRECTORY_IN_CONTAINER) for word in call]
@@ -75,12 +90,13 @@ def main(arguments: list[str]) -> int:
         return 2
     image = arguments[0]
     refused = 0
-    for command in commands_of_every_stage():
+    commands = commands_of_every_stage(fixtures_of_the_image(image))
+    for command in commands:
         reason = verdict_of(start_in_image(image, command))
         shown = " ".join(command[1:5])
         print(f"{'REFUSED' if reason else 'started'}  {shown}" + (f"  ({reason})" if reason else ""))
         refused += 1 if reason else 0
-    print(f"{refused} of {len(commands_of_every_stage())} commands refused at startup")
+    print(f"{refused} of {len(commands)} commands refused at startup")
     return 1 if refused else 0
 
 
