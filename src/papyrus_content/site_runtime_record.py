@@ -30,7 +30,7 @@ MESSAGE_PROVIDER_KEY = "providerKeyParameter"  # the one of them an image round 
 BACKEND_OUTPUT = "agentRuntime"                # amplify/agents/runtime-output.ts: what the backend adds to amplify_outputs.json for this record
 SECONDS_A_RECORD_IS_KEPT = 60
 MISSING_RECORD_WARNING = "site_record_missing"
-SITE_RECORD_REQUIRED = False                   # release 2 of the rollout (docs/procedure-runner.md, "The two releases") makes this True, once every site has its record
+SITE_RECORD_REQUIRED = True                    # release 2 of the rollout (docs/procedure-runner.md, "The two releases"): a site with no record runs nothing
 
 
 class SiteRecordError(ValueError):

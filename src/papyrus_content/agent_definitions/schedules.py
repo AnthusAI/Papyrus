@@ -98,8 +98,6 @@ def wake_request(record: dict, schedule: dict, publication: dict, *, list_id: st
         "trigger": {"kind": "schedule", "automationId": automation_id, **({"monitorId": record["trigger"]["config"]["monitorId"]} if record["trigger"]["config"].get("monitorId") else {}),
                     "title": f"{record['procedureKey']}: scheduled run of {what}"[:200],
                     "summary": f"Scheduled run of {what} ({cron_words})"[:500]}}
-    if publication.get("openaiKeyParameter"):
-        request["openaiKeyParameter"] = publication["openaiKeyParameter"]
     for field in ("deployApp", "deployBranch"):
         if publication.get(field):
             request[field] = publication[field]
