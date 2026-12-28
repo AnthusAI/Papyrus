@@ -197,7 +197,7 @@ def test_a_router_publication_that_names_no_tenant_or_bucket_gets_them_from_the_
         [entry] = schedules.desired_entries([{"id": "hygiene"}], schedules.names_for("anth-us"), publication_for=lambda _record: router_entry,
                                             deploy_site=DEPLOY_SITE, **QUEUE_AND_ROLE).values()
     request = agent_wakes.request_from_event({"Records": [{"eventSource": "aws:sqs", "body": entry["Target"]["Input"].replace(schedules.SCHEDULED_TIME, "2026-12-26T11:00:00Z")}]})
-    assert (request["tenantId"], request["siteBucket"], request["openaiKeyParameter"]) == ("anth-us", "anth-us-bucket", "/amplify/shared/app/OPENAI_API_KEY")
+    assert (request["tenantId"], request["siteBucket"]) == ("anth-us", "anth-us-bucket") and "openaiKeyParameter" not in request
 
 
 def test_a_deploy_that_knows_no_bucket_still_refuses_the_tick_and_says_who_lacked_it():

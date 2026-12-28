@@ -231,7 +231,7 @@ def retry_request(row: dict, gate: Gate, publication: dict) -> dict:
     waited must reach it (PPY-c33768: eight rulings deferred before Distinctive Mark's router config named its tenant were all refused
     `no_site_policy` when they were retried, though the config was right by then)."""
     request = {key: value for key, value in plain_numbers(row["request"]).items() if key not in SITE_FIELDS}
-    request.update({key: publication[key] for key in ("appsyncEndpoint", "openaiKeyParameter") if publication.get(key)})
+    request.update({key: publication[key] for key in ("appsyncEndpoint",) if publication.get(key)})
     request.update(policy_location(publication), wakeKey=wake_key_of(row))
     request.pop("settle", None)
     if gate.automation_id:
