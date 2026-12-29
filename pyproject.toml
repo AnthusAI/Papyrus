@@ -92,7 +92,7 @@ kanbus = ">=0.18.3"
 ruff = ">=0.15"
 moto = {version = ">=5,<6", extras = ["dynamodb"]}
 # The notifications plugin's Lambdas install this exact version (amplify/plugins/notifications/function/requirements.txt); tests run against the same one.
-caducus = {version = "==0.8.0", extras = ["notify"]}
+caducus = {version = "==0.8.1", extras = ["notify"]}
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]
