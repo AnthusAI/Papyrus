@@ -30,6 +30,7 @@ from .state import StateStore
 
 IDENTITY_THRESHOLD = "0.5"
 TREND_WEEKS = "26"
+MIN_TOPIC_DOCUMENTS = 7  # the topic model's default UMAP step needs more documents than its five components plus one
 ENTITY_HREF = "/wiki/{slug}/"
 DELETION_FLAG = "--allow-deletions"
 ARCHIVE_DIRECTORY = "_data/knowledge/history"
@@ -388,6 +389,8 @@ def corpus_sync(run: Run) -> dict:
             "--reference-documents-bucket", run.config.reference_documents_bucket,
             "--reference-documents-extractor", run.config.reference_documents_extractor, "--reference-documents-out", str(run.reference_documents),
         ]
+    if run.config.corpus_types:  # a site whose published items are not all article or page (Shipped's releases) names the types that are its documents
+        export += ["--types", ",".join(run.config.corpus_types)]
     run.sh(*export)
     documents = len(list((run.corpus / "raw" / "papyrus").glob("*.md")))
     records = monitor_record_count(run)
@@ -427,6 +430,11 @@ def topic_model(run: Run) -> dict:
         return idle
     run.pull(corpus=True, run=True)
     state = run.read_state()
+    if 0 < state.get("documents", MIN_TOPIC_DOCUMENTS) < MIN_TOPIC_DOCUMENTS:
+        raise StageFailed(
+            f"The corpus has only {state['documents']} documents; the topic model needs at least {MIN_TOPIC_DOCUMENTS}. Check which item types the site's documents are "
+            "(`knowledgeRun.environment.KNOWLEDGE_CORPUS_TYPES`, default article and page) before the model is blamed."
+        )
     extraction = state["extraction"]
     previous = previous_run_id(run.corpus)
     run_dir = run.run_dir

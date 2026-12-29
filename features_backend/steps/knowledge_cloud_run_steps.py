@@ -452,6 +452,24 @@ def step_monitor_sources(context, sources, weeks):
     start(context, context.execution, context.extra)
 
 
+@given('the site names the corpus types "{types}"')
+def step_corpus_types(context, types):
+    context.extra = {"KNOWLEDGE_CORPUS_TYPES": types}
+    start(context, context.execution, context.extra)
+
+
+@given("the corpus has {count:d} documents")
+def step_corpus_size(context, count):
+    context.run_.write_state(extraction="ext1", documents=count, records=0, empty=False)
+    context.run_.push(run=True)
+
+
+@then('the failure says "{text}"')
+def step_failure_says(context, text):
+    errors = [str(row.get("error", "")) for row in context.run_.ledger.rows()]
+    assert any(text in error for error in errors), errors
+
+
 @given('the site sets the Reference documents bucket "{bucket}" with the extractor "{extractor}"')
 def step_reference_documents(context, bucket, extractor):
     context.extra = {"KNOWLEDGE_REFERENCE_DOCUMENTS_BUCKET": bucket, "KNOWLEDGE_REFERENCE_DOCUMENTS_EXTRACTOR": extractor}

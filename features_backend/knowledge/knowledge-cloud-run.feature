@@ -226,6 +226,22 @@ Feature: The scheduled cloud knowledge run
     Then the stage succeeded
     And the commands include "--monitor-sources routed --monitor-weeks 26"
 
+  Scenario: A site names the item types that are its documents
+    Given the site names the corpus types "article, page, release"
+    When the stage "corpus-sync" runs
+    Then the stage succeeded
+    And the commands include "--types article,page,release"
+
+  Scenario: A site that names no corpus types leaves the export's own default
+    When the stage "corpus-sync" runs
+    Then no command was given "--types"
+
+  Scenario: A corpus too small for the topic model fails the stage with the reason
+    Given the corpus has 4 documents
+    When the stage "topic-model" runs
+    Then the stage failed
+    And the failure says "needs at least 7"
+
   Scenario: A site that sets no Reference documents bucket exports its own items only
     When the stages "corpus-sync", "topic-model", "typed-extraction", "publish-run", "snapshot" run
     Then no command was given "--reference-documents"
