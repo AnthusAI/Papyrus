@@ -1,8 +1,7 @@
 """Periods of a periodic list: when the period an issue covers began, and when the next one starts (counted on the list's own local calendar).
 
-A reader may hold any of a site's lists, the daily and the weekly together (Ryan, 2026-12-14), so each list is its own audience. A periodic Delivery goes to the
-members at the start of its period (``period_start``, passed as the event's ``audienceAsOf``), so a reader who has since left still gets the summary they were due, and a
-reader who joined after the period started does not get that period's summary.
+A reader may hold any of a site's lists, the daily and the weekly together (Ryan, 2026-12-14), so each list is its own audience. A periodic Delivery goes to the members when its attempt is handed over, so a reader who joined
+during the period gets the issue that goes out next (``CaducusEmail.audience_as_of``); ``period_start`` still says which stories an issue covers.
 """
 from __future__ import annotations
 
