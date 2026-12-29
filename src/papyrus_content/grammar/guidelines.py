@@ -111,8 +111,8 @@ VERBS += (
             "", lane=CLI_ANY, writes=True, options={}, note=""),
     wrapped("guidelines", "add-policies", _EDITORIAL + "editorial_policies_add", "Policies", "Create or version policies from a policy pack file.",
             "Create or version policies (with classifier questions) from a policy-pack-v1 file (--file, JSON or YAML). --dry-run prints the plan and writes nothing. --publication refuses unless the site's "
-            "publication key is that one. --actor says who ran it, recorded in each policy's source.",
-            "--file pack.yml --dry-run", lane=CLI_ANY, writes=True, options=_options(text="file publication actor", switch="dry-run"), required=("file",), note=""),
+            "publication key is that one. --actor says who ran it, recorded in each policy's source. --scope says where the policies apply: the whole publication (the default), or a scope such as announcements, whose policies check X and LinkedIn posts only.",
+            "--file pack.yml --dry-run", lane=CLI_ANY, writes=True, options=_options(text="file publication actor scope", switch="dry-run"), required=("file",), note=""),
     wrapped("guidelines", "export-policies", _EDITORIAL + "editorial_policies_export", "Policies", "Write the site's policies as a policy pack file.",
             "Write the site's publication policies as a policy-pack-v1 file (--file, ending .json, .yml or .yaml). --language is the pack's language (the policies written for exactly it, or * for the neutral ones; "
             "the default is the site's primary language). --pack-id names the pack (site-policies by default), --pack-version its version (the highest policy version by default), and --publication refuses unless "
