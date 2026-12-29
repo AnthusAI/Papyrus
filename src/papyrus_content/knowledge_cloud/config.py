@@ -91,6 +91,7 @@ class CloudRunConfig:
     reference_documents_extractor: str
     reference_documents_accepted: bool  # the corpus's accepted References, whatever monitor delivered them, are the documents (text: the curation text); needs no bucket
     excluded_source_hosts: tuple[str, ...]
+    corpus_types: tuple[str, ...]  # the item types whose published items are the corpus's documents; empty: the export's own default (article, page)
     openai_parameter: str
     decision_parameter: str  # the SSM parameter that holds the Jev (TypeSafe) key
     settings_archive: str | None  # s3://bucket/key of the zip of the site's committed run settings (infra/scheduled-jobs); None: the site commits none
@@ -158,6 +159,7 @@ class CloudRunConfig:
             reference_documents_extractor=(environment.get("KNOWLEDGE_REFERENCE_DOCUMENTS_EXTRACTOR") or "").strip() or "markitdown",
             reference_documents_accepted=(environment.get("KNOWLEDGE_REFERENCE_DOCUMENTS_ACCEPTED") or "").strip().lower() == "true",
             excluded_source_hosts=normalize_hosts(environment.get("KNOWLEDGE_EXCLUDED_SOURCE_HOSTS")),
+            corpus_types=tuple(dict.fromkeys(part.strip() for part in (environment.get("KNOWLEDGE_CORPUS_TYPES") or "").split(",") if part.strip())),
             openai_parameter=(environment.get("KNOWLEDGE_OPENAI_KEY_PARAMETER") or f"/papyrus/{publication}/openai-api-key").strip(),
             decision_parameter=(environment.get("KNOWLEDGE_DECISION_KEY_PARAMETER") or "/papyrus/shared/typesafe-api-key").strip(),
             settings_archive=(environment.get("KNOWLEDGE_SETTINGS_ARCHIVE") or "").strip() or None,

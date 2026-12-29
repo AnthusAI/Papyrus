@@ -388,6 +388,8 @@ def corpus_sync(run: Run) -> dict:
             "--reference-documents-bucket", run.config.reference_documents_bucket,
             "--reference-documents-extractor", run.config.reference_documents_extractor, "--reference-documents-out", str(run.reference_documents),
         ]
+    if run.config.corpus_types:  # a site whose published items are not all article or page (Shipped's releases) names the types that are its documents
+        export += ["--types", ",".join(run.config.corpus_types)]
     run.sh(*export)
     documents = len(list((run.corpus / "raw" / "papyrus").glob("*.md")))
     records = monitor_record_count(run)
