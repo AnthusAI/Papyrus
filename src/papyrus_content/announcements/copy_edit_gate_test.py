@@ -139,7 +139,6 @@ def test_a_link_post_with_an_old_title_is_not_sent(monkeypatch):
 
 
 def test_a_link_post_with_the_current_title_or_none_passes_the_title_check(monkeypatch):
-    from . import thread
 
     for words in ("The New Title: ", ""):
         guard, posts = link_post_thread_transport("The New Title", words)
@@ -175,7 +174,6 @@ class StubDeliveries:
 
 
 def release_with(monkeypatch, caller, arguments):
-    from papyrus_content.images import handlers
     from . import deliveries, review_handlers
 
     monkeypatch.setattr(deliveries, "Deliveries", StubDeliveries)
