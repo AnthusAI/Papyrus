@@ -5,7 +5,6 @@ import contextlib
 import io
 import json
 import os
-import re
 import shlex
 import sys
 import tempfile
@@ -285,7 +284,6 @@ def _site_records(context):
 
 
 def _save(context, environment: dict[str, str]) -> None:
-    import shlex
 
     from fake_client import FakeAuthoringClient
     from stories_bridge import SiteOverFake, save_revision_from_files

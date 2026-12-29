@@ -20,9 +20,8 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ideas_fixtures import CORPUS, NOW, FakeClient, FakeModel, operator_view, reference  # noqa: E402
+from ideas_fixtures import NOW, FakeClient, FakeModel, operator_view, reference  # noqa: E402
 from papyrus import cli as papyrus_cli  # noqa: E402
-from papyrus_content import proposals_commands  # noqa: E402
 from papyrus_content.link_exploration import Exploration  # noqa: E402
 from papyrus_content.ideas import commands, monitor_stories as stories  # noqa: E402
 from papyrus_content.ideas.store import JsonStore  # noqa: E402

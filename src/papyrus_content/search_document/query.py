@@ -5,7 +5,7 @@ import base64
 import hashlib
 import json
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 
 from papyrus_knowledge_query.reference_search import query_terms

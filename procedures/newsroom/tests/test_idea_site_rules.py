@@ -15,7 +15,7 @@ from papyrus_content import monitoring_stories  # noqa: E402
 from papyrus_content.ideas import monitor_stories as stories, pack_stories, point_check  # noqa: E402
 from papyrus_content.ideas.rules import DEFAULT, IdeaRules, rules_of, validate_idea_rules  # noqa: E402
 from test_idea_more_than_summary import LinkedClient, Model, editor_accepted, run_stories, story  # noqa: E402
-from test_idea_pack_stories import ADDS as PACK_ADDS, acceptance_pack, backend, joined, run as run_pack, sentence, summarised, transport_of  # noqa: E402
+from test_idea_pack_stories import ADDS as PACK_ADDS, acceptance_pack, backend, joined, sentence, summarised, transport_of  # noqa: E402
 from test_monitor_stories import world  # noqa: E402
 
 

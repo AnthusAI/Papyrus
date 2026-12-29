@@ -24,7 +24,6 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
-from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from .fact_check import UNSPACED_SCRIPT, SourceText, fold, letters_and_digits_with_single_spaces, quote_pieces

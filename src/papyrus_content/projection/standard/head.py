@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import html
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from ...authors import absolute_author_url, normalize_authors
 from .config import StandardSettings

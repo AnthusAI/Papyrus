@@ -8,7 +8,6 @@ TESTS = Path(__file__).resolve().parents[2] / "procedures" / "newsroom" / "tests
 sys.path.insert(0, str(TESTS))
 import test_editor_review as tr  # noqa: E402
 import test_story_triggers as t  # noqa: E402
-from papyrus_content import editor_review as er  # noqa: E402
 
 BOT = "anthus.editor-review"
 

@@ -4,7 +4,6 @@ import sys
 import pytest
 
 from .. import analysis_commands, command_registry
-from ..command_registry import BY_PATH
 from ..command_runner import InvalidArgument, Principal, StaffReads, run_command
 from .audit import audit_captured
 from .roles import EDITOR

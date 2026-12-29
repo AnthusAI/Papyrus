@@ -4,7 +4,7 @@ from importlib import resources
 import pytest
 
 from .command_grammar import CommandLineError
-from .command_registry import GRAMMAR, JOBS
+from .command_registry import JOBS
 from .grammar_help import guide_topic, guide_topics, render_help
 
 

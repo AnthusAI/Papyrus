@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from .command_runner import InvalidArgument, NotFound, Principal, StaffReads, ToolForbidden
+from .command_runner import InvalidArgument, Principal, StaffReads, ToolForbidden
 from .reference_pdf_attachment import UPLOAD_ID_PREFIX, maximum_pdf_bytes
 
 EDITOR = Principal("staff", "sub-1")

@@ -8,7 +8,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from papyrus_content.assignments_workflow import build_research_proposal_catalog_items
-from papyrus_content.env import PAPYRUS_ROOT, resolve_corpora_file
+from papyrus_content.env import resolve_corpora_file
 from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
 from papyrus_content.records import apply_record_changes, build_record_changes
 from papyrus_content.steering import default_corpus_key, load_steering_config, require_corpus_config

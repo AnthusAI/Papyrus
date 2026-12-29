@@ -1,4 +1,3 @@
-import pytest
 
 from papyrus_content.agent_gate import ALLOWED, BLOCKED, HUMAN_REQUIRED, GateRun, decide
 from papyrus_content.agent_gate.gate import WOULD_DO

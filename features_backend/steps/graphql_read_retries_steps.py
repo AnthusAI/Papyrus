@@ -130,7 +130,6 @@ def step_write_fails(context, text):
 
 
 def _store(context, script):
-    import urllib.error
     from unittest import mock
 
     context.store_asked = 0

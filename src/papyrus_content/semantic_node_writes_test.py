@@ -10,7 +10,6 @@ from papyrus_content.semantic_node_writes import (
     DERIVED_FIELDS,
     IDENTITY_FIELDS,
     acceptance_patch,
-    create_only_record,
     derived_fields_patch,
     is_identity_field,
 )

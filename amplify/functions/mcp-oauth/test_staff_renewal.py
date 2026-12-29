@@ -9,7 +9,6 @@ import threading
 import pytest
 
 import grants as g
-from staff_provider import StaffProvider
 from staff_upstream import DirectoryUnavailable, ProviderAmbiguous, ProviderNotConsumed, StaffUpstream
 from test_staff_provider import CLIENT, ISS, PROVIDER, jwks, sign
 

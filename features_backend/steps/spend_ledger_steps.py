@@ -13,7 +13,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content import spend_ledger  # noqa: E402
-from papyrus_content.procedure_runner import record_spend, spend_of  # noqa: E402
+from papyrus_content.procedure_runner import spend_of  # noqa: E402
 from papyrus_content.agent_policy.resolve import PolicyState  # noqa: E402
 from papyrus_content.spend_ledger_test import FakeLedgerTable  # noqa: E402
 

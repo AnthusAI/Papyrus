@@ -256,7 +256,6 @@ def _translated_row(lineage: str, **row) -> dict:
 
 @then("the new-story alert for the translation is ignored as a translation")
 def step_alert(context):
-    from unittest import mock
 
     from papyrus_content.list_cadence import story_wake
 

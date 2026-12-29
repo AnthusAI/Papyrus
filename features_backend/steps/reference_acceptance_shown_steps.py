@@ -7,7 +7,7 @@ from papyrus_content import auto_accept
 from papyrus_content.catalog import reference_record
 from papyrus_content.command_runner import run_command
 from papyrus_content.mcp_reference_curation_test import EDITOR, Site, staff as show_staff
-from papyrus_content.reference_vote import RULE, acceptance_of, is_person_vote
+from papyrus_content.reference_vote import LINKED_ACTOR, RULE, acceptance_of, is_person_vote
 from papyrus_content.story_reference_list_test import reference as listed_reference, site as list_site
 
 AT = "2026-12-05T10:00:00Z"
@@ -107,7 +107,7 @@ def accept_by(path):
     elif path == "a monitor's fixed rule on delivery":
         auto_accept.accept_by_rule(backend, backend.row, monitor_id="hn", rule={"match": "every item"}, now=AT, record_summary=False)
     elif path == "a link to a Story or concept":
-        auto_accept.accept_reference_automatically(backend, backend.row, reason="Linked.", evidence={}, now=AT, actor=auto_accept.LINKED_ACTOR, actor_kind=RULE)
+        auto_accept.accept_reference_automatically(backend, backend.row, reason="Linked.", evidence={}, now=AT, actor=LINKED_ACTOR, actor_kind=RULE)
     elif path == "a trusted import":
         return reference_record({"item_id": "item-1", "title": "T", "curation_status": "accepted"},
                                 {"corpusId": "corpus", "importRunId": "run", "now": AT, "actor": "biblicus-import"})["expected"]

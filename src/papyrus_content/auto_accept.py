@@ -42,7 +42,7 @@ from .auto_accept_status import bar_for as status_bar_for, status_row_fields, st
 from .reference_prediction_queue import has_real_prediction
 from .ideas.digest import parse_time, relations_of, relevance_of
 from .reference_feed_keys import feed_state_key, medium_key_patch, public_key_patch, topic_scope_patch
-from .reference_vote import AUTO_ACTOR, CYCLOTRON, LINKED_ACTOR, RULE, RULE_ACTOR, is_person_vote, tally_votes, vote_fields
+from .reference_vote import AUTO_ACTOR, CYCLOTRON, RULE, RULE_ACTOR, is_person_vote, tally_votes, vote_fields
 
 RULE_ACTOR_KIND = RULE
 ACTOR_LABEL = "Cyclotron (automatic)"

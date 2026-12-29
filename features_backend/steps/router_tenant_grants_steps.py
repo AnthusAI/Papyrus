@@ -20,7 +20,6 @@ def granted():
 
 def run_with_sinks(function, *args, **kwargs):
     """The filing sink and the editorial gate are doubles in the router task tests; use the same ones here."""
-    from papyrus_content.ideas import gate as gate_module
     from fake_idea_store import FakeIdeaStore
     from test_idea_items import FakeGate
 

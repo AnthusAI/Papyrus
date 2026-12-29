@@ -162,7 +162,7 @@ def ensure_publish_approval(client, item: dict[str, Any], *, approved_by: str | 
         client, prefix, raise_request=raise_request, details=details,
         pending_words=f"{lead} Review request {{request}} is already waiting: {approve}",
         raised_words=f"{lead} Review request {{request}} was filed: {approve}",
-        rejected_words=f"A person did not approve publishing this version (review request {{request}}). Change the text to ask again.",
+        rejected_words="A person did not approve publishing this version (review request {request}). Change the text to ask again.",
     )
 
 

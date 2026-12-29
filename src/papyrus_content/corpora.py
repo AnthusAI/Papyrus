@@ -8,11 +8,11 @@ from typing import Any
 from urllib.parse import urlparse
 
 from .catalog import catalog_items
-from .env import PAPYRUS_ROOT, graphql_endpoint, storage_bucket_from_amplify_outputs
+from .env import storage_bucket_from_amplify_outputs
 from .ids import knowledge_corpus_id
 from .options import parse_boolean_option
 from .reference_policy import normalize_reference_curation_status
-from .source_readiness import SOURCE_READINESS_STATES, text_storage_path_for_reference
+from .source_readiness import text_storage_path_for_reference
 
 
 def build_corpus_status(

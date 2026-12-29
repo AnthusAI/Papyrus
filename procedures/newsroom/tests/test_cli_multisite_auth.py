@@ -1,6 +1,5 @@
 """Several Papyrus sites signed in at once; discovery by site name; doctor. No real login, network or keychain."""
 import json
-import os
 import stat
 import urllib.error
 import urllib.request
@@ -14,7 +13,7 @@ from papyrus_content.cli_user_auth import (
     AuthConfig, AuthError, OAuthError, SiteSession, command, config_for_endpoint, discover, load_registry,
     normalize_site, registered_site, save_selection, selected_headers, selection_path,
 )
-from procedures.newsroom.tests.test_cli_user_auth import MemoryStore, Provider, token
+from procedures.newsroom.tests.test_cli_user_auth import MemoryStore, Provider
 
 
 def site(host, **changes):

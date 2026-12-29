@@ -16,7 +16,6 @@ from PIL import Image  # noqa: E402
 
 from papyrus_content.projection.engine import ProjectionContext, project, project_all  # noqa: E402
 from papyrus_content.projection.source import PublishedContentSource  # noqa: E402
-from papyrus_content.projection.writers import LocalDirectoryWriter  # noqa: E402
 from papyrus_content.renditions import DirectoryRenditionStore, make_renditions, meta_key, settings_from_mapping  # noqa: E402
 from papyrus_content.renditions_commands import run_renditions  # noqa: E402
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient  # noqa: E402
@@ -32,8 +31,6 @@ from procedures.newsroom.tests.renditions_fixtures import (  # noqa: E402
     GATSBY_IMAGE_SETTINGS,
     LEGACY_IMAGE_SETTINGS,
     NOTE_MEDIA_KEY,
-    SMALL_IMAGE_PATH,
-    WIDE_IMAGE_PATH,
     FakeFunctionClient,
     FakeMediaBucket,
     fixture_media,

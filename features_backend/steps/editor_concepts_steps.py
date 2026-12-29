@@ -8,7 +8,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "procedures" / "newsroom" / "tests"))
 
 import test_idea_signal_inputs as ts  # noqa: E402
-import test_monitoring_vectors as tv  # noqa: E402
 from papyrus_content.ideas.signal_inputs import load_signal_inputs  # noqa: E402
 from papyrus_knowledge_query import vector_index  # noqa: E402
 from ideas_fixtures import NOW  # noqa: E402

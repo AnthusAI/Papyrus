@@ -4,12 +4,10 @@ import contextlib
 import copy
 import io
 import json
-import os
 import shlex
 import sys
 import tempfile
 from pathlib import Path
-from unittest import mock
 
 from behave import given, then, when
 

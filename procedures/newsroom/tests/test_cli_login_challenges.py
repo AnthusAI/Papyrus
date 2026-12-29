@@ -7,7 +7,7 @@ import urllib.error
 import uuid
 from io import BytesIO
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from cli_login.broker import handler as broker_handler
@@ -228,7 +228,6 @@ def test_a_failed_enrollment_stores_no_session(tmp_path, monkeypatch):
     monkeypatch.setenv("PAPYRUS_CLI_STATE_DIR", str(tmp_path))
     stored = []
     session = cli_user_auth.SiteSession(config(), store=None, enroll_opener=Opener(error=refusal(403, "login_not_enrollable")))
-    from cli_login import remote
     tokens = {"access_token": "a", "id_token": "b"}
 
     def fake_remote_login(target, store_token_set, *, enroll=None, **options):

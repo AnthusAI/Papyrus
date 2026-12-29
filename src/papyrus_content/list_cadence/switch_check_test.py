@@ -5,7 +5,6 @@ import json
 
 import pytest
 
-from papyrus_content import story_reporting as sr
 from papyrus_content.announcements import issue_story, records
 from papyrus_content.announcements.assembly import Assembly
 from papyrus_content.announcements.decisions import Announcements

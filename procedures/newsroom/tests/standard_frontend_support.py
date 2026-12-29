@@ -14,7 +14,6 @@ from papyrus_content.env import PAPYRUS_ROOT
 from papyrus_content.projection.engine import ProjectionContext, project_all
 from papyrus_content.projection.source import PublishedContentSource
 from papyrus_content.projection.standard.projector import StandardMarkusProjector
-from papyrus_content.projection.writers import LocalDirectoryWriter
 from papyrus_content.publishing import ItemFields, publish_item, save_item
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient
 from procedures.newsroom.tests.projection_fixtures import ACTOR, NOW, RecordingWriter, tree_digests

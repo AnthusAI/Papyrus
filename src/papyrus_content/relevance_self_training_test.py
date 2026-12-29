@@ -1,14 +1,12 @@
 """Human-only self-training, shadow agreement, the cost cap and the off switch, on a scripted model."""
 import json
-from pathlib import Path
 from unittest import mock
 
-import pytest
 
 from features_backend.steps.cyclotron_relevance_sweep_steps import (CORPUS_ID, DOCTRINE, LocalBucket, Model,
                                                                      SweepClient, configure, reference)
 from papyrus_content.relevance_decisions import current_relevance_decision
-from papyrus_content.relevance_sweep import _current, run_decide_relevance
+from papyrus_content.relevance_sweep import run_decide_relevance
 
 
 def prepared_context(tmp_path, *, pending=3, relevance_overrides=None):

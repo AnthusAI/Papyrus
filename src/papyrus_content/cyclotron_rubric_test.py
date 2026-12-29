@@ -1,6 +1,5 @@
 from papyrus_content.cyclotron_machine_answers import CriteriaPending, OperationNotAvailable
-from papyrus_content.cyclotron_rubric import (FAILED, LEARNED, NO_RUBRIC, NOT_AVAILABLE, SENT, SWITCH_ENVIRONMENT_VARIABLE, UNCHANGED, doctrine_from_context,
-                                              prime_rubric_for_publication, priming_is_switched_on, prime_rubric_request_body,
+from papyrus_content.cyclotron_rubric import (FAILED, LEARNED, NO_RUBRIC, NOT_AVAILABLE, SENT, SWITCH_ENVIRONMENT_VARIABLE, UNCHANGED, prime_rubric_for_publication, priming_is_switched_on, prime_rubric_request_body,
                                               text_fingerprint)
 
 PUBLICATION = {"publicationId": "example-site", "output": "example-site-relevance"}

@@ -53,11 +53,17 @@ class TriggerTable(FakeTable):
             item[(ExpressionAttributeNames or {}).get(name, name)] = ExpressionAttributeValues[value]
 
 
-class SiteWithNoAutomations:
-    """A site's AppSync client that can list Automation records, and has none."""
+
+class SiteWithTheTtabAutomation:
+    """A site's AppSync client whose Automation records govern the named procedures' triggers of the distinctive publication on the ttab monitor."""
+
+    def __init__(self, procedure_keys=(TRIGGER["procedureKey"],)):
+        self.procedure_keys = procedure_keys
 
     def list_records(self, model):
-        return []
+        return [{"id": "distinctive.ttab" if index == 0 else f"distinctive.ttab.{index}", "enabled": True, "procedureKey": key,
+                 "trigger": json.dumps({"kind": "monitor", "config": {"monitorId": "ttab", "publicationId": "distinctive"}}),
+                 "limits": json.dumps({"timeoutSeconds": 840, "maxConcurrent": 5})} for index, key in enumerate(self.procedure_keys)]
 
 
 def triggered_table(**publication):
@@ -69,9 +75,9 @@ def triggered_table(**publication):
     return table
 
 
-def route(table, delivery, started, now=NOW + 60):
+def route(table, delivery, started, now=NOW + 60, procedure_keys=(TRIGGER["procedureKey"],)):
     return run_router(RouterStore(table), "ttab", now=now, cyclotron=None, deliver=delivery,
-                      appsync=lambda endpoint, tenant=None: SiteWithNoAutomations(), start_procedure=started.append,
+                      appsync=lambda endpoint, tenant=None: SiteWithTheTtabAutomation(procedure_keys), start_procedure=started.append,
                       context_receipt=lambda client, publication: {"contextHash": "h", "reason": None})
 
 
@@ -103,7 +109,7 @@ def test_a_new_reference_starts_its_procedure_once_with_mapped_input():
 
     first = route(table, delivery, started)
     router = Router(RouterStore(table), validate_router_config(table.items[("MONITOR#ttab", "CONFIG#router")]),
-                    monitor_id="ttab", now=NOW + 120, run_id="run-2", cyclotron=None, appsync=lambda e, tenant=None: SiteWithNoAutomations(),
+                    monitor_id="ttab", now=NOW + 120, run_id="run-2", cyclotron=None, appsync=lambda e, tenant=None: SiteWithTheTtabAutomation(),
                     start_procedure=started.append)
     disc = DynamoStore._clean(table.by_prefix("DISC#97752244-EXA_26#")[0])
     router.start_procedures(router.publications["distinctive"], disc, {"referenceId": "reference-again"})
@@ -138,7 +144,7 @@ def test_a_failed_start_is_recorded_and_never_fails_the_delivery():
         raise RuntimeError("lambda throttled")
 
     result = run_router(RouterStore(table), "ttab", now=NOW + 60, cyclotron=None, deliver=delivery,
-                        appsync=lambda endpoint, tenant=None: SiteWithNoAutomations(), start_procedure=unavailable,
+                        appsync=lambda endpoint, tenant=None: SiteWithTheTtabAutomation(), start_procedure=unavailable,
                         context_receipt=lambda client, publication: {"contextHash": "h", "reason": None})
 
     assert result["counts"]["delivered"] == 2 and result["counts"]["procedureStartFailed"] == 2

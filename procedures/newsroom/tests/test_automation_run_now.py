@@ -5,7 +5,7 @@ import pytest
 
 import automation_fixture as fx
 from papyrus_content import automation_view, automations as au
-from papyrus_content.automations import AutomationError, MonitoringReader, MonitoringWriter
+from papyrus_content.automations import AutomationError, MonitoringReader
 
 NOW = "2026-10-24T09:00:00.000000Z"
 INPUT = {"proceeding": "97752299", "opinion_url": "https://example.test/a.pdf"}

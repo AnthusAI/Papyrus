@@ -1,5 +1,3 @@
-import contextlib
-import io
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,13 +8,12 @@ from behave import given, then, when
 TESTS = Path(__file__).resolve().parents[2] / "procedures" / "newsroom" / "tests"
 sys.path.insert(0, str(TESTS))
 import automation_fixture as fx  # noqa: E402
-from fake_client import FakeAuthoringClient  # noqa: E402
 from papyrus_content.agent_policy import PersonStart
 from papyrus_content import automation_view, automations as au, procedure_runner as pr  # noqa: E402
-from test_automation_gate import AUTOMATION, PROCEDURE, SiteClient, automation as automation_row, sweep, trigger_rows  # noqa: E402
+from test_automation_gate import PROCEDURE, SiteClient, automation as automation_row, sweep, trigger_rows  # noqa: E402
 from test_monitoring_ttab import NOW  # noqa: E402
 from test_procedure_runner import NewsroomClient, triggered_table  # noqa: E402
-from test_automation_run_now import ACCOUNT, INPUT, NOW as RUN_NOW, WritableTable, lambda_event  # noqa: E402
+from test_automation_run_now import ACCOUNT, INPUT, NOW as RUN_NOW, WritableTable  # noqa: E402
 
 import pytest  # noqa: E402
 
@@ -72,6 +69,12 @@ def sweep_again_later(context):
 def one_open_flag(context):
     flags = [row for row in context.site.reviews.values() if row["mode"] == "flag" and row["state"] == "open"]
     assert len(flags) == 1 and "cannot read the site's automations" in flags[0]["reason"]
+
+
+@then("one open flag says no automation record governs the trigger")
+def one_open_flag_for_an_ungoverned_trigger(context):
+    flags = [row for row in context.site.reviews.values() if row["mode"] == "flag" and row["state"] == "open"]
+    assert len(flags) == 1 and "has no automation record for a trigger" in flags[0]["reason"]
 
 
 @then("both waiting items start")

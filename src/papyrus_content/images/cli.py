@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any, Callable, Mapping, TextIO
 
-from papyrus_content.actor_identity import ACTOR_KIND_VARIABLE, actor_kind
+from papyrus_content.actor_identity import actor_kind
 
 from .cli_generated import COMMANDS
 from .handlers import Caller, Handler, Outcome, error_envelope, execute

@@ -233,8 +233,8 @@ def pr_body(old: str, new: str, notes: list[str], unlisted: int, staged: dict[st
             "",
             *[f"- `{model}`: {added} added, {removed} removed" for model, (added, removed) in staged.items()],
             "",
-            f"Do not merge this as it stands. Bump to each release in between (`git tag` in AnthusAI/Papyrus lists them) and deploy after each, "
-            f"so no deploy adds more than one index to a table.",
+            "Do not merge this as it stands. Bump to each release in between (`git tag` in AnthusAI/Papyrus lists them) and deploy after each, "
+            "so no deploy adds more than one index to a table.",
             "",
         ]
     else:

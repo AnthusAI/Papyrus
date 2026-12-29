@@ -20,7 +20,7 @@ import yaml
 from ..content_item_lifecycle import CONTENT_ITEM_STAGES, SUB_TASK_ITEM_TYPE, without_sub_tasks
 from ..ids import hash_short
 from ..machine_writes import machine_write
-from ..publishing import ItemFields, item_id_for, save_item, utc_now_iso
+from ..publishing import ItemFields, save_item, utc_now_iso
 from ..record_helpers import slugify
 from ..section_ids import match_section
 from ..story_types import type_for_new_story

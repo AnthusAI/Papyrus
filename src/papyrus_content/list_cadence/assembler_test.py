@@ -379,7 +379,7 @@ def test_a_refill_repoints_a_persons_or_pinned_slot_at_the_same_storys_current_p
     site.run()
     text = site.deliveries.text(issue(site))
     assert f"[My words]({new}) A person wrote this." in text
-    assert f"/posts/e5f6a7b8/renamed-water" in text and f"{old})" not in text
+    assert "/posts/e5f6a7b8/renamed-water" in text and f"{old})" not in text
 
 
 def test_a_link_a_person_pointed_somewhere_else_is_not_repointed():

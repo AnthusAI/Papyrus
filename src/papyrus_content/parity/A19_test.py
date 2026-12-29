@@ -6,7 +6,7 @@ from .. import command_registry
 from ..command_registry import BY_PATH
 from ..command_runner import InvalidArgument, Principal, StaffReads, ToolForbidden, run_command
 from .audit import audit_captured
-from .roles import ADMIN, EDITOR
+from .roles import EDITOR
 
 EDITOR_PERSON = Principal("staff", "ed@example.test")
 EDITOR_AGENT = Principal("staff", "agent-1", is_agent=True, delegated_by="ed@example.test")

@@ -1,7 +1,6 @@
 """Credential-free steps for the signed-in `papyrus procedures` and `papyrus knowledge corpus query`, through the real CLI dispatcher."""
 import json
 import shlex
-import sys
 import tempfile
 from pathlib import Path
 from unittest.mock import patch

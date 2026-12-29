@@ -14,7 +14,7 @@ import hashlib
 import json
 from calendar import monthrange
 from datetime import date, timedelta
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Iterable, Mapping
 
 from .reference_feed_keys import source_day, topic_date_basis
 

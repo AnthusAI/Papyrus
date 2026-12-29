@@ -24,7 +24,7 @@ There are no transactions across AppSync tables; ``supersede`` is ordered condit
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from dataclasses import dataclass
 from typing import Any, Iterator, Mapping, Protocol, Sequence
 

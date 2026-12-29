@@ -6,7 +6,7 @@ import os
 from behave import given, then, when
 
 from features_backend.fixtures.tool_session import call_tool as call_unified_tool
-from papyrus_content.command_runner import InvalidArgument, Principal, StaffReads
+from papyrus_content.command_runner import Principal, StaffReads
 from papyrus_content.hosted_commands import hosted_commands
 from papyrus_content.list_index_fakes import IndexOnlyClient, TrapSearchDocument
 from papyrus_content.story_reference_list_test import reference, story

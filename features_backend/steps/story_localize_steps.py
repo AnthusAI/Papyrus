@@ -6,11 +6,9 @@ nothing here reaches a network."""
 
 from __future__ import annotations
 
-import io
 import json
 import re
 import sys
-from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 

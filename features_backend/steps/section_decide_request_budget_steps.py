@@ -24,8 +24,7 @@ def _budget_model():
     """A scripted model that composes the engine's own combined request, as every real decision model does, so an over-budget request refuses here too."""
     import json
 
-    from decision_flywheel.batched_classification import BatchedAnswers, batch_request
-    from decision_flywheel.models import DecisionResult
+    from decision_flywheel.batched_classification import batch_request
     from papyrus_content.site_sweep_test import SectionModel
 
     class BudgetModel(SectionModel):

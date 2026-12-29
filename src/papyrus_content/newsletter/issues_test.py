@@ -10,7 +10,6 @@ import dataclasses
 import json
 import re
 from contextlib import contextmanager
-from datetime import datetime, timezone
 from typing import Any, Iterator
 
 import pytest
@@ -20,7 +19,6 @@ from papyrus_content.announcements import records
 from papyrus_content.announcements.decisions import Announcements
 from papyrus_content.announcements.deliveries import Deliveries, Plan
 from papyrus_content.announcements.delivery_versions import Versions
-from papyrus_content.announcements.link_reads import StoryRef
 from papyrus_content.announcements.records_door import DoorClient, handle as handle_records_door
 from papyrus_content.announcements.records_fakes import MemoryDeliveryFiles, RecordsBackend
 from papyrus_content.newsletter import addresses, ops_proxy
@@ -30,7 +28,7 @@ from papyrus_content.newsletter.handler import Newsletter, Settings
 from papyrus_content.newsletter.issue_records import EDITED_NOTE, ledger_token, split_words, status_of
 from papyrus_content.newsletter.issues import IssueService
 from papyrus_content.newsletter.mailer import Mailer
-from papyrus_content.newsletter.newsletter_test import START, THEME, FakeSes, Harness, running_harness
+from papyrus_content.newsletter.newsletter_test import START, THEME, Harness, running_harness
 from papyrus_content.newsletter.postal import PostalAddress
 from papyrus_content.newsletter.scheduler import at_expression, effective_send_time, schedule_name
 from papyrus_content.newsletter.send import BATCH_SIZE, Pacer, SendQueue, Sender

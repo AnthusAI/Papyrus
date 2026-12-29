@@ -19,7 +19,6 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
         sys.path.insert(0, str(entry))
 
 from fake_client import FakeAuthoringClient  # noqa: E402
-from papyrus_content.language_serving import checked_serving  # noqa: E402
 from papyrus_content.localize import auto, backfill, desired_state, dispatch  # noqa: E402
 from papyrus_content.localize.publish import publishable  # noqa: E402
 from papyrus_content.publishing import PublishResult  # noqa: E402
