@@ -28,10 +28,10 @@ ARG PAPYRUS_VERSION
 RUN test -n "${PAPYRUS_VERSION}" || { echo "Pass PAPYRUS_VERSION: the image carries the Papyrus release the state machine commands come from" >&2; exit 1; }
 RUN pip install -c /tmp/constraints.txt "papyrus-newsroom[markus]==${PAPYRUS_VERSION}" && rm -rf /root/.cache
 
-# Temporary: 6.59.1 plus the export-types knob (KNOWLEDGE_CORPUS_TYPES -> corpus export --types), which the next Papyrus release carries. Delete this layer and the patch file then.
+# Temporary: 6.59.1 plus the document types of a site (its projection.json listing types, passed as --types to every command that reads items), which the next Papyrus release carries. Delete this layer and the patch file then.
 COPY infra/knowledge-run/export-types-6.59.1.patch /tmp/export-types-6.59.1.patch
 RUN cd /usr/local/lib/python3.12/site-packages && git apply -p2 /tmp/export-types-6.59.1.patch && rm /tmp/export-types-6.59.1.patch \
-    && python -c "import papyrus_content.knowledge_cloud.config as c; assert 'KNOWLEDGE_CORPUS_TYPES' in open(c.__file__).read()"
+    && python -c "import papyrus_content.knowledge_cloud.config as c; import papyrus_content.knowledge_snapshot.corpus_export as e; assert hasattr(e, 'NOT_DOCUMENTS')"
 
 # The build fails when the release lacks the command the state machine runs for every stage.
 RUN papyrus knowledge runs run-cloud-stage --help > /dev/null

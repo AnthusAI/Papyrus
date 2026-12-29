@@ -40,7 +40,7 @@
     "repoId": 1428297675
   },
   "knowledgeRun": {
-    "environment": {"PAPYRUS_TENANT_ID": "shipped", "KNOWLEDGE_CORPUS_TYPES": "article,page,release"},
+    "environment": {"PAPYRUS_TENANT_ID": "shipped"},
     "settingsDirectory": "knowledge-run-settings/shipped",
     "schedule": "cron(0 5 * * ? *)",
     "vCpu": 4,
