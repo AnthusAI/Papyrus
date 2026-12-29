@@ -35,7 +35,7 @@ def begin(context):
     context.work = Path(tempfile.mkdtemp())
 
 
-def start(context, environment, *, seeded, items=1, records=0, execution="manual-1"):
+def start(context, environment, *, seeded, items=7, records=0, execution="manual-1"):
     context.environment, context.seeded = dict(environment), seeded
     context.run_, context.shell = make_run(context.work, context.environment, execution=execution, seeded=seeded)
     context.shell.items, context.shell.records = items, records
