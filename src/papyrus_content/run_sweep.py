@@ -14,7 +14,7 @@ Only `started` runs are read: a run waiting for the budget cycle is `waiting`, n
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any, Callable
 
 from . import automation_gate, run_settle

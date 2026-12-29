@@ -2,11 +2,10 @@
 scheduled collect asks only about overdue jobs, backing off per job on the small pointer row."""
 from copy import deepcopy
 
-import pytest
 
 from papyrus_content import monitoring_router as mr
 from test_monitoring_router import (
-    LATE, PUBS, bell, combined_setup, posted_three, routing_of, run_with, setup_router, go, table, table3)
+    LATE, PUBS, bell, combined_setup, posted_three, routing_of, run_with, table, table3)
 
 RECONCILE = (409, {"code": "reconciliation_required"})
 REFUSED = (409, {"status": "failed", "code": "source_refused"})

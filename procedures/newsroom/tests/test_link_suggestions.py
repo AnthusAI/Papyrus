@@ -1,7 +1,6 @@
 """`papyrus stories links suggest` and `papyrus knowledge related list` (the handler `knowledge_concept_related`): read only, two hops, rarity weighted, exclusions, closed agent tools."""
 from __future__ import annotations
 
-import contextlib
 import io
 import json
 import sys
@@ -15,7 +14,6 @@ for entry in (HERE.parents[2] / "src", HERE.parents[2], HERE):
         sys.path.insert(0, str(entry))
 
 from fake_client import FakeAuthoringClient  # noqa: E402
-from papyrus_content import link_suggestions_commands  # noqa: E402
 from papyrus_content.link_suggestions import related_concepts, suggest_links  # noqa: E402
 
 NODES = {"voice": "Voice Cloning", "privacy": "Privacy", "sound": "Acoustic Side Channel", "hub": "AI", "rejected": "Spam", "speech": "Speech Synthesis"}

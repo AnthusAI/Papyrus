@@ -8,7 +8,6 @@ import os
 import re
 import sys
 from contextlib import contextmanager
-from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -23,7 +22,7 @@ sys.path.insert(0, str(REPO_ROOT / "procedures" / "newsroom" / "tests"))
 
 from ideas_fixtures import NOW, reference  # noqa: E402
 from papyrus_content import monitoring_stories, review_requests  # noqa: E402
-from papyrus_content.ideas import connections as rules, monitor_stories, pack_stories, retry_memory, signal_inputs  # noqa: E402
+from papyrus_content.ideas import connections as rules, monitor_stories, retry_memory, signal_inputs  # noqa: E402
 from papyrus_content.ideas.signal_inputs import SignalMessage  # noqa: E402
 from papyrus_content.ideas.signal_queue import ReferenceSummaries  # noqa: E402
 from procedures.newsroom.tests.fake_idea_store import FakeIdeaStore  # noqa: E402

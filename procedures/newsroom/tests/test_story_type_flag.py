@@ -5,9 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pytest
 
-from papyrus_content import story_commands
 from papyrus_content.story_reporting import create_story
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient
 

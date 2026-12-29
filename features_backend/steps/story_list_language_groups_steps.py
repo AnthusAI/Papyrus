@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from behave import given, then, when
 
-from features_backend.steps.list_from_indexes_steps import EDITOR, _ask, _site
+from features_backend.steps.list_from_indexes_steps import _ask, _site
 from papyrus_content.story_reference_list_test import story
 
 GROUP_INDEX = "itemsByLanguageGroup"

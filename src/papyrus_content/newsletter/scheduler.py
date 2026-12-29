@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import json
-import time
 from datetime import datetime, timezone
-from typing import Any, Callable
+from typing import Any
 
 MINIMUM_LEAD_SECONDS = 2 * 60
 

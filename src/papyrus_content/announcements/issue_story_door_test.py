@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 
 from papyrus_content.announcements import issue_story, issue_story_door as door
-from papyrus_content.announcements.fakes import StoryRecordsBackend
 from papyrus_content.announcements.records import RecordError
 
 KEY = "roundup:weekly:2026-W48"

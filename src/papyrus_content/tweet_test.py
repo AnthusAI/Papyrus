@@ -8,7 +8,6 @@ import yaml
 
 from papyrus_content.markus_renderer.content_markup import prepare_page, read_citation_entries, tweet_snapshots_of
 from papyrus_content.markus_renderer.derive import derive_body
-from papyrus_content.markus_renderer.build import render_fragment_text
 from papyrus_content.markus_renderer.tweet import TweetRendering, TweetRequest, normalize_tweet_url, parse_tweet, post_id_of, render_tweet
 from papyrus_content.tweet_snapshot import FetchFailed, embedded_post_warnings, embedded_posts, ensure_tweet_snapshots, post_text, syndication_token
 

@@ -20,7 +20,7 @@ from papyrus_content import multi_search_research as ms  # noqa: E402
 from papyrus_content.story_reporting import link_reference_to_story, story_references  # noqa: E402
 from test_multi_search_research import FakeLlm, FakeProvider, hit  # noqa: E402
 from test_research_assignments_worker import Backend, Research, assignment, run  # noqa: E402
-from test_story_reporting import LINEAGE, NOW, FakeAuthoringClient, client_with_one_story  # noqa: E402
+from test_story_reporting import LINEAGE, NOW, client_with_one_story  # noqa: E402
 
 
 # --- 1. the intake writes under PAPYRUS_RUNS_DIR; an unwritable root without it is an error ------------------------------------------------

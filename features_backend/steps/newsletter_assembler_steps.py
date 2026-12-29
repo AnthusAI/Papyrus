@@ -22,7 +22,7 @@ from papyrus_content import follow_up_timers as fu, wake_gate  # noqa: E402
 from papyrus_content.agent_definitions import release  # noqa: E402
 from papyrus_content.agent_gate.run_context import to_environment  # noqa: E402
 from papyrus_content.agent_policy.resolve import PolicyState, decide_start  # noqa: E402
-from papyrus_content.announcements import assembly, records  # noqa: E402
+from papyrus_content.announcements import records  # noqa: E402
 from papyrus_content.announcements.assembly import Assembly  # noqa: E402
 from papyrus_content.announcements.links import StoryRef  # noqa: E402
 from papyrus_content.change_feed_fakes import deploy  # noqa: E402
@@ -322,7 +322,7 @@ def slot_ends_with_cover(context, story, address):
     row = _issue_row(context)
     slot = next(slot for slot in Assembly(context.deliveries).slots(row["id"]) if slot["story"] == story)
     block = context.deliveries.text(row).split("\n\n")[slot["block"] - 1]
-    assert block.split("\n")[-1].startswith(f"![") and f"({address} " in block.split("\n")[-1], block
+    assert block.split("\n")[-1].startswith("![") and f"({address} " in block.split("\n")[-1], block
 
 
 @when('the editor "{who}" rewrites the slot of "{story}" keeping its cover, as "{words}"')

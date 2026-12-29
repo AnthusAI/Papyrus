@@ -44,7 +44,6 @@ def _match_counts(counts: dict[str, int]) -> dict[str, int]:
 
 def _would_change(client: Any, node: dict[str, Any], primary: str, now: str) -> dict[str, int]:
     """What ``sync_node`` would write for one concept, counted without writing (the same code against a recording stand-in for the writes)."""
-    from .store import LabelStore
 
     class Recorder:
         """Reads go to the site; every write is only counted."""

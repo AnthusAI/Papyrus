@@ -1,7 +1,6 @@
 """The delegated-authority digest (PPY-964ed6): every source is a fake, so nothing reaches GitHub, git or a site."""
 import json
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pytest
 

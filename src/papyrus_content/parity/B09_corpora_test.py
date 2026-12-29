@@ -7,7 +7,7 @@ import pytest
 from ..command_registry import BY_PATH, BY_ROUTE, PARITY
 from ..command_runner import InvalidArgument, Principal, StaffReads, ToolForbidden, run_command
 from ..door_ops import b09
-from ..door_ops.b09_test import AGENT, BUCKET, FakeStorage
+from ..door_ops.b09_test import BUCKET, FakeStorage
 from ..door_ops.door import ADMIN_DOOR, run_door
 from ..door_ops.door_fakes import DoorWorld, door_event, person
 from ..tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE

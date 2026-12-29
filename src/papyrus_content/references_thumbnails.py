@@ -34,7 +34,7 @@ from typing import Any, TextIO
 from . import signed_in_lane as lane
 from .operator_errors import GraphQLRequestError
 from .reference_medium import MEDIUM_VIDEO, iterate_references_by_medium
-from .reference_thumbnails import (FIELD, NO_THUMBNAIL, NoThumbnail, Thumbnail, Unreachable, fetch_thumbnail, media_key, none_request, platform_of,
+from .reference_thumbnails import (FIELD, NoThumbnail, Thumbnail, Unreachable, fetch_thumbnail, media_key, none_request, platform_of,
                                    stored_request)
 from .references_transcripts import CORRECT_MUTATION, EXIT_BLOCKED, corpus_ids_of, statuses_from
 from .signed_in_lane import Refusal

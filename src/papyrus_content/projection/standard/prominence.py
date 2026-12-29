@@ -26,7 +26,7 @@ so the caller has nothing to feature: ``Fill.plain`` is true and its ``minimum``
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date, timezone
 from math import lcm
 from typing import Generic, TypeVar

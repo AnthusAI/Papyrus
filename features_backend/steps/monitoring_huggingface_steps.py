@@ -1,5 +1,4 @@
 from copy import deepcopy
-from datetime import datetime, timezone
 from pathlib import Path
 import sys
 
@@ -8,7 +7,7 @@ from behave import given, then, when
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "procedures" / "newsroom" / "tests"))
 import test_monitoring_huggingface as th  # noqa: E402
 from papyrus_content import monitoring_huggingface as hf  # noqa: E402
-from papyrus_content.monitoring_cloud import DynamoStore, _validate_config  # noqa: E402
+from papyrus_content.monitoring_cloud import _validate_config  # noqa: E402
 
 DAY = 86400
 LURE = "DISC#mradermacher--Lure-TTS-0_6B-GGUF-"

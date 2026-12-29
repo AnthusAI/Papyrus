@@ -18,7 +18,6 @@ that a current node already holds is refused: merge the two by hand.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable, Mapping
 from typing import Any
 

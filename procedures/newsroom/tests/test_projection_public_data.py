@@ -23,7 +23,7 @@ from papyrus_content.projection.public_data import (
     tags_of,
 )
 from papyrus_content.projection.writers import cache_control_for, content_type_for
-from procedures.newsroom.tests.incremental_site import Draft, Site, add_item, seeded_site
+from procedures.newsroom.tests.incremental_site import Site, add_item, seeded_site
 
 
 class PublicDataTests(unittest.TestCase):

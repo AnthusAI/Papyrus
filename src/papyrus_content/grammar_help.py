@@ -9,7 +9,7 @@ import difflib
 from importlib import resources
 from typing import Callable
 
-from .command_grammar import CommandLineError, _flag_items, _positional_label, _range, positional_is_optional, usage_line, verb_schema
+from .command_grammar import CommandLineError, _positional_label, _range, positional_is_optional, usage_line, verb_schema
 from .help_context import Withheld
 from .command_registry import BY_PATH, CLI_ANY, GRAMMAR, GROUPS, GROUPS_BY_NAME, JOBS, OPERATOR_WRITE, Verb
 
@@ -106,7 +106,7 @@ def _describe(verb: Verb, name: str, rule: dict, required: bool, surface: str = 
 
 def _cli_lane(verb: Verb) -> str:
     action = "Reads only." if verb.access == "read" else "Changes the site."
-    lane = f"operator-write (AWS credentials: papyrus --auth iam)" if verb.lane == OPERATOR_WRITE else verb.lane
+    lane = "operator-write (AWS credentials: papyrus --auth iam)" if verb.lane == OPERATOR_WRITE else verb.lane
     if verb.lane == CLI_ANY:   # PPY-50ce3b
         lane = "command line only (signed in with papyrus login, or AWS credentials with papyrus --auth iam)"
     if verb.sign_in_only:   # PPY-7ddedb

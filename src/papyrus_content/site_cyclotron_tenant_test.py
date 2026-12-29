@@ -4,7 +4,7 @@ from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
 from papyrus_content.site_cyclotron import (build_site_cyclotron, newsroom_sections_of_tenant,
                                             section_selector_classifier_id, tenant_site_cyclotron_steering)
 from papyrus_content.site_sweep import site_sweep_assignment_id
-from papyrus_content.site_sweep_test import CYCLOTRON_ID, SECTIONS, prepared, references, section, sweep
+from papyrus_content.site_sweep_test import CYCLOTRON_ID, prepared, references, section, sweep
 from papyrus_content.tenant_section_ids_test import InMemoryNewsroomSectionBackend, section_record
 from features_backend.steps.cyclotron_relevance_sweep_steps import SweepClient
 

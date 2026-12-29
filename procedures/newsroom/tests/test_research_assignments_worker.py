@@ -222,7 +222,6 @@ from papyrus_content import monitoring_router as mr  # noqa: E402
 
 
 def router_with(settings):
-    from _pytest.monkeypatch import MonkeyPatch
 
     table, store = tms.router(tuple(settings), None)
     config = table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"]

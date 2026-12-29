@@ -1,6 +1,5 @@
 """Steps for features_backend/monitoring/monitoring-enrich-before-decide.feature. In memory: no network, no AWS, no model."""
 
-import json
 import sys
 from pathlib import Path
 
@@ -10,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "procedures" / "new
 import test_monitoring_enrichment as te  # noqa: E402
 import test_monitoring_router as tr  # noqa: E402
 from curation_support import MemoryClient, MemoryStore  # noqa: E402
-from papyrus_content import monitoring_enrichment as me, monitoring_router as mr, reference_curation as curation  # noqa: E402
+from papyrus_content import monitoring_enrichment as me, reference_curation as curation  # noqa: E402
 
 ROW = ("MONITOR#hn", "ENRICH#101#000001")
 

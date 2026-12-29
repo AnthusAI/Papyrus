@@ -8,7 +8,7 @@ import pytest
 
 from . import grammar_cli, grammar_help, command_runner, mcp_tools, navigation_commands, site_selection
 from .cli_user_auth import SiteRequired
-from .command_grammar import CommandLineError, Run, parse_command, tokenize, usage_line
+from .command_grammar import CommandLineError, Run, parse_command, usage_line
 from .command_registry import (
     BY_PATH, CLI_GROUPS, GENERATED_CLI_ROUTES, GRAMMAR, GRAMMAR_CLI_ROUTES, OPERATOR_WRITE, PARITY, Positional, Verb,
 )

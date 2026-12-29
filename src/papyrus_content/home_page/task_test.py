@@ -1,7 +1,6 @@
 """The snapshot rewrites only the pages that read it, and refuses to write with a projector that cannot say which those are."""
 
 import json
-from pathlib import Path
 
 import pytest
 

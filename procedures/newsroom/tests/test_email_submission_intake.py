@@ -165,7 +165,7 @@ def explored_fixture(monkeypatch, explorer):
 
 
 def test_an_explored_tracker_is_routed_as_its_canonical_destination_only(monkeypatch):
-    from papyrus_content.link_exploration import Exploration, SearchMatch
+    from papyrus_content.link_exploration import Exploration
 
     def explorer(link, row):
         return Exploration(True, "https://news.example.org/story", None, "direct", readable=False)

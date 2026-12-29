@@ -25,7 +25,7 @@ from . import request_meter
 from .ideas.digest import relations_of, relevance_of
 from .reference_capture_state import attachments_for_state, capture_state, normalize_capture_state
 from .reference_policy import normalize_reference_curation_status
-from .reference_feed_keys import TOPIC_DATE_FIELD, topic_date_basis, FEED_KEY_FIELDS, PREDICTION_FIELDS, PUBLIC_KEY_FIELDS, REFERENCE_INDEX_KEY_FIELDS, feed_keys, original_prediction_fields, stale_feed_keys, stale_star_feed_key
+from .reference_feed_keys import TOPIC_DATE_FIELD, topic_date_basis, PREDICTION_FIELDS, PUBLIC_KEY_FIELDS, REFERENCE_INDEX_KEY_FIELDS, feed_keys, original_prediction_fields, stale_feed_keys, stale_star_feed_key
 
 STATUSES = ("pending", "accepted", "rejected", "archived")
 # The partition read is by ``curationStatusKey`` and sorted by ``curationStatusUpdatedAt``; DynamoDB refuses a filter on the key of the query itself, and every row has both.

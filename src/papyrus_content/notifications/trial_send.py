@@ -7,7 +7,6 @@ unsubscribe links are placeholders. The recipient is the verified email claim of
 """
 from __future__ import annotations
 
-import re
 from typing import Any, Callable, Mapping
 
 from caducus.notify.channels.email import RenderContext

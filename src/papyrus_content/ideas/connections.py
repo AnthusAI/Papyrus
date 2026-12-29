@@ -33,7 +33,6 @@ from typing import Any
 
 from ..tenant_knowledge_keys import global_key
 from ..reference_links import REFERENCE_LINK_FEED_KEY
-from ..reference_vote import is_person_vote
 from . import dedupe
 
 MORE_THAN_SUMMARY = "more-than-summary"   # the one standard; recorded on each idea's evidence

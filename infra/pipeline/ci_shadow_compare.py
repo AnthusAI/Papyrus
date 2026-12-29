@@ -25,11 +25,10 @@ import argparse
 import json
 import re
 import statistics
-import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Callable
 
 import ci_queue

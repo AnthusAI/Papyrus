@@ -1,5 +1,4 @@
 """check-version prints every finding; whole-story judgments say so; --version reports the installed distribution."""
-import contextlib
 import io
 import json
 from importlib.metadata import PackageNotFoundError

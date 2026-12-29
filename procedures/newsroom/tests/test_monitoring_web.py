@@ -9,7 +9,7 @@ from papyrus_content.monitoring_candidates import candidate_key, record_candidat
 from papyrus_content.monitoring_cloud import DynamoStore, _validate_config, run_collection, run_web_collections
 from papyrus_content.monitoring_paging import RateLimited
 from papyrus_content.monitoring_router import CyclotronClient, RouterStore, run_router, validate_router_config
-from papyrus_content.monitoring_web import (TAVILY_PAGE_LIMIT, arxiv_paper_id, canonical_url, parse_results, query_record, searchable,
+from papyrus_content.monitoring_web import (TAVILY_PAGE_LIMIT, arxiv_paper_id, parse_results, query_record, searchable,
                                            with_paper_titles)
 from papyrus_content.monitoring_web_publications import (SHARED_CYCLOTRON, WEB_PUBLICATIONS, monitor_config, monitor_id,
                                                          router_config)
@@ -171,7 +171,7 @@ def test_a_query_without_domain_filters_sends_none():
 # --- provider chain ----------------------------------------------------------------------------------------------------------
 
 def _chain(**http_by_name):
-    from test_web_search import FakeHttp, make
+    from test_web_search import make
     from papyrus_content.web_search import OpenAIProvider, PerplexityProvider, SearchChain, TavilyProvider
     classes = {"tavily": TavilyProvider, "openai": OpenAIProvider, "perplexity": PerplexityProvider}
     return SearchChain(list(http_by_name), providers={name: make(classes[name], http, **{f"{name.upper()}_API_KEY": "k"})

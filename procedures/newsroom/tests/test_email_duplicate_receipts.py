@@ -1,7 +1,6 @@
 """The same email received several times is one submission with one decision."""
 from unittest.mock import patch
 
-import pytest
 
 from papyrus_content import monitoring_view as mv
 from papyrus_content.email_fingerprint import content_fingerprint, normalize_subject
@@ -10,7 +9,7 @@ from papyrus_content.monitoring_view import TableViewStore
 from papyrus_content.email_reference_handoff import queue_email_reference
 from procedures.newsroom.tests.email_submission_fixture import RAW, apply_email_decisions, email_fixture
 from procedures.newsroom.tests.test_email_quarantine import (
-    ENDPOINT, FAR_FUTURE, ISSUER, MONITOR, drain, identity, view_decide,
+    ENDPOINT, FAR_FUTURE, MONITOR, drain, identity, view_decide,
 )
 from procedures.newsroom.tests.test_email_submission_intake import shared_fixture
 from procedures.newsroom.tests.test_reference_intake import ENV, IDENTITY

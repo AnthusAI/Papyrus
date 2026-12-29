@@ -18,7 +18,6 @@ from typing import Any, Mapping
 
 from . import monitor_types
 from .monitor_roster import Roster
-from .monitoring import SOURCE_TYPES
 
 SAVED = ("x-bookmarks", "x-likes")
 READ_KEYS = ("connectionFunction", "cycleCap", "cycleDay", "postPrice", "userPrice")

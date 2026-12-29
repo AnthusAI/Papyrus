@@ -178,4 +178,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [The hosted tools write a person's Delivery decisions through the write door](announcements-write-door-hosted-tools.feature)
 - [The announce agent also drafts a LinkedIn post, under LinkedIn's own mode](linkedin-announce-wake.feature)
 - [LinkedIn posts go out only when the owner turned LinkedIn on, and never as a backlog](linkedin-sending.feature)
+- [A post that went on X is withdrawn through the site's runner from the command line and the connector alike](announcement-withdraw-by-the-runner.feature)
 <!-- /generated:chapter-features -->

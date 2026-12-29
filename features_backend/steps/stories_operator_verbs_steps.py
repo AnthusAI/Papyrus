@@ -13,7 +13,7 @@ from papyrus_content import grammar_cli, link_suggestions, command_runner
 from papyrus_content.command_registry import BY_PATH
 from papyrus_content.mcp_story_commands_test import Site, Staff
 from features_backend.fixtures.tool_session import call_tool as call_unified_tool
-from papyrus_content.command_runner import InvalidArgument, Principal
+from papyrus_content.command_runner import Principal
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient
 
 LINEAGE = "item-story"

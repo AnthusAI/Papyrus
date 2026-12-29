@@ -21,8 +21,6 @@ from papyrus_content import newsroom_hold as hold  # noqa: E402
 from papyrus_content import newsroom_hold_aws as hold_aws  # noqa: E402
 from papyrus_content.backend_copy import apply_plan, build_plan, FieldSpec, ModelSchema  # noqa: E402
 from papyrus_content.backend_copy_commands import describe_source_hold, read_source_hold  # noqa: E402
-from papyrus_content.monitoring_cloud import DynamoStore, run_collection  # noqa: E402
-from papyrus_content.monitoring_router import RouterStore  # noqa: E402
 from papyrus_content.operator_errors import hold_refusal_text  # noqa: E402
 
 ACCOUNT = "ACCOUNT"

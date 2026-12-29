@@ -1,10 +1,9 @@
 """The other tables' change feeds: normalization, who is woken and the relay (the behaviour is in features_backend/agents/change-feeds.feature)."""
 import json
-from types import SimpleNamespace
 
 import pytest
 
-from papyrus_content import agent_listeners, change_feed_relay, change_feeds as feeds
+from papyrus_content import change_feed_relay, change_feeds as feeds
 from papyrus_content.change_vocabulary import CHANGES, FEED_TABLES, known
 
 SITE = feeds.Site(publication_id="sample", appsync_endpoint="https://example123456789012345678.appsync-api.us-east-1.amazonaws.com/graphql", tenant_id="alpha", site_bucket="bucket")

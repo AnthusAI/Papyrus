@@ -1,11 +1,10 @@
-import json
 
 import boto3
 import pytest
 
 from ..command_registry import BY_PATH, BY_ROUTE, PARITY
 from ..command_runner import Principal, StaffReads, run_command
-from ..job_kinds.fakes import ADMIN_PERSON, ADMINS, EDITOR_PERSON, EXAMPLE_KINDS, FREE, PERSONS, READER
+from ..job_kinds.fakes import ADMIN_PERSON, EDITOR_PERSON, EXAMPLE_KINDS
 from .J00_job_cancel import CANCEL_WORDS, NEEDS_A_SIGN_IN
 from .fixtures_for_tests._skip_and_catch_up_site import SkipAndCatchUpSite
 from ..tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE

@@ -12,7 +12,6 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Any
 
 from ..item_language import localization_lineage_id
 from .image_variants import ImageVariant, apply_variant, normalize

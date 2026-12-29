@@ -23,14 +23,10 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-import test_procedure_runner as tpr  # noqa: E402
 from papyrus_content import agent_wakes, automations as au, model_attachments, procedure_runner as pr, wake_keys  # noqa: E402
 from papyrus_content.agent_definitions import cli as agents_cli, definition as agent_definition, release, schedules  # noqa: E402
-from papyrus_content.agent_policy import AgentPolicyStore, PersonStart, PolicyGate  # noqa: E402
-from papyrus_content.images.handlers import Caller  # noqa: E402
+from papyrus_content.agent_policy import PersonStart, PolicyGate  # noqa: E402
 from papyrus_content.site_runtime_record_fakes import ParameterStore  # noqa: E402
-from papyrus_content.site_store import SiteStore  # noqa: E402
-from papyrus_content.site_store_test import FakeS3, FakeTable  # noqa: E402
 
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))

@@ -66,3 +66,39 @@ def test_a_lost_brand_name_still_holds_a_translation():
 def test_findings_of_other_policies_pass_through_unchanged():
     raw = [{"policyId": "numbers", "severity": "error", "message": "m", "source": {"excerpt": "42"}}]
     assert reconsider_name_findings(raw, target="x", target_language="es-419", glossary=Glossary.of("es-419", [])) == raw
+
+
+def _glossary_policy_findings(source: str, target: str, glossary: Glossary) -> list[str]:
+    from papyrus_content.localize.checks import BlockChecker
+
+    checker = BlockChecker(source_language="en", target_language=glossary.language, glossary=glossary, copy_edit_pack={"policies": [], "version": "test"}, judge=None, lanes={"rules": True})
+    return [finding.source_excerpt for finding in checker.parity(source, target)[0] if finding.policy == "glossary"]
+
+
+def test_a_glossary_term_inside_a_proper_name_the_translation_keeps_whole_is_not_a_finding():
+    source = "She joined the Centre for the Governance of AI last year."
+    assert _glossary_policy_findings(source, "Se unió al Centre for the Governance of AI el año pasado.", starter_glossary("es-419")) == []
+
+
+def test_a_glossary_term_inside_a_proper_name_the_translation_changed_is_still_a_finding_when_the_term_is_missing():
+    source = "She joined the Centre for the Governance of AI last year."
+    assert _glossary_policy_findings(source, "Se unió al Centro para la Gobernanza de la inteligencia artificial el año pasado.", starter_glossary("es-419")) == ["AI"]
+
+
+def test_a_glossary_term_standing_alone_is_still_a_finding_beside_a_kept_name():
+    source = "AI models were studied at the Centre for the Governance of AI."
+    assert _glossary_policy_findings(source, "Los modelos de inteligencia fueron estudiados en el Centre for the Governance of AI.", starter_glossary("es-419")) == ["AI"]
+
+
+def test_a_name_that_starts_after_a_sentence_opening_the_is_found_without_it():
+    from papyrus_content.localize.checks import names_around
+
+    source = "The Centre for the Governance of AI published it."
+    start = source.index("AI")
+    assert "Centre for the Governance of AI" in names_around(source, start, start + 2)
+
+
+def test_the_starter_spanish_glossary_does_not_ask_for_computadora_inside_computer_scientist():
+    findings = _glossary_policy_findings("A Canadian computer scientist spoke.", "Un científico canadiense de la computación habló.", starter_glossary("es-419"))
+    assert findings == []
+    assert _glossary_policy_findings("The computer failed.", "La máquina falló.", starter_glossary("es-419")) == ["computer"]

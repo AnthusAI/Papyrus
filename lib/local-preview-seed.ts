@@ -85,6 +85,8 @@ export const PREVIEW_CHECKLIST_TEMPLATE: readonly { key: string; title: string; 
   { key: "rated", title: "Rate the Story", command: "papyrus stories set-rating {story} --version-id <version-id> --revision <revision> --stars <1-5>", required: true },
   { key: "publish", title: "Publish the Story", command: "papyrus stories publish --id <item id>", required: false },
 ];
+/** The preview steps whose done needs a findings note: what the stored `manual` flag says on a real step (the template's `manual` in src/papyrus_content/newsroom_process.py). */
+const PREVIEW_MANUAL_STEPS: ReadonlySet<string> = new Set(["review_people", "review_reader_agents", "review_search", "review_social", "concepts", "coverage"]);
 /** Mirrors TEMPLATE_VERSION in src/papyrus_content/newsroom_process.py; scripts/test-story-checklist.ts checks the two agree. */
 export const PREVIEW_CHECKLIST_TEMPLATE_VERSION = 10;
 const PREVIEW_CHECKLIST_EVIDENCE_SOURCES: Record<string, string> = {
@@ -114,7 +116,7 @@ function previewChecklistFor(stageKey: string, headlineIndex: number, lineageId:
   return PREVIEW_CHECKLIST_TEMPLATE.filter((entry) => entry.key !== "coverage" || stageKey === "idea").map((entry, index): StoryStepRecord => {   // the coverage step is about the pitch: only a Story at the idea stage has it
     const base = {
       id: `step-${lineageId}-${entry.key}`, storyLineageId: lineageId, stepKey: entry.key, stepOrder: index, templateVersion: PREVIEW_CHECKLIST_TEMPLATE_VERSION,
-      title: entry.title, command: entry.command.replace("{story}", lineageId), state: "open" as const, notes: previewNotesFor(lineageId, entry.key),
+      title: entry.title, command: entry.command.replace("{story}", lineageId), state: "open" as const, notes: previewNotesFor(lineageId, entry.key), manual: PREVIEW_MANUAL_STEPS.has(entry.key),
     };
     const changedAt = isoTimestampHoursBeforeBase(index + 1);
     if (stageKey === "published" && entry.key.startsWith("review_")) {
@@ -154,9 +156,9 @@ export function createLocalPreviewStoryChecklist(lineageId: string): StoryStepRe
 
 /** What the backend does for `setStoryStep`, for the preview: the same rules, the change recorded as the preview editor. */
 export function setLocalPreviewStoryStep(lineageId: string, stepKey: string, state: StoryStepRecord["state"], input: { reason?: string; note?: string }): void {
-  const problem = stepChangeProblem(stepKey, state, input);
-  if (problem) throw new Error(problem);
   const steps = previewChecklistOf(lineageId);
+  const problem = stepChangeProblem(steps.find(step => step.stepKey === stepKey)?.manual, state, input);
+  if (problem) throw new Error(problem);
   if (!steps.some(step => step.stepKey === stepKey)) throw new Error(`Unknown step ${stepKey}.`);
   previewChecklistChanges.set(lineageId, steps.map(step => step.stepKey !== stepKey ? step : {
     ...step, state, actorKind: "person", actorLabel: "Preview editor", changedAt: new Date().toISOString(),

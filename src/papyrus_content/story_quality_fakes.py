@@ -7,7 +7,6 @@ and answers from the words of the Story: it records the rubric each request carr
 from __future__ import annotations
 
 import copy
-import json
 from typing import Any, Iterator, Mapping
 
 from .guidelines.fakes import FakeBackend, FakeFiles

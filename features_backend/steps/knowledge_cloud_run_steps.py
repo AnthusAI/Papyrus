@@ -7,7 +7,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-import boto3
 from behave import given, then, when
 from moto import mock_aws
 
