@@ -24,3 +24,9 @@ Feature: Every announcement's words pass the site's copy edit before anything is
     Given an announcement whose words break no rule
     When the send step hands the announcement to the channel
     Then the channel received exactly that text
+
+  Scenario: The site's check of announcement words answers without sending anything
+    Given the site's announcement rules and words that break one of them
+    When someone asks the site to check those words
+    Then the answer lists the rule that was broken and says the words are not clean
+    And the channel received nothing
