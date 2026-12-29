@@ -110,6 +110,21 @@ class Run:
     def static_dir(self) -> Path:
         return self.site / self.config.static_subdir
 
+    def document_types(self) -> tuple[str, ...]:
+        """The item types that are the site's knowledge documents, the same for every command of the run: what the site names (``KNOWLEDGE_CORPUS_TYPES``),
+        else article and page plus the types its projection.json lists, without the wiki pages and newsletter issues (``document_types``)."""
+        if self.config.corpus_types:
+            return self.config.corpus_types
+        from ..knowledge_snapshot.corpus_export import DEFAULT_TYPES, document_types  # noqa: PLC0415
+        if not (self.static_dir / "projection.json").is_file():
+            return DEFAULT_TYPES
+        from ..project_commands import _projection_environment  # noqa: PLC0415
+        from ..projection.runtime import load_projector  # noqa: PLC0415
+        return document_types(load_projector(_projection_environment({"static-dir": str(self.static_dir)})).projectable_types)
+
+    def types_options(self) -> list[str]:
+        return ["--types", ",".join(self.document_types())]
+
     @property
     def outputs(self) -> Path:
         return self.config_dir / "amplify_outputs.json"
@@ -208,8 +223,8 @@ class Run:
         """The monitor options of the commands that import the records: the records, the ledger that lets a run skip what it wrote before, and
         ``--monitor-full`` (``KNOWLEDGE_MONITOR_FULL=true``) to import every record again."""
         if not self.config.monitor_sources:
-            return self.reference_options()
-        return [*self.monitor_options(), *self.reference_options(), "--monitor-ledger", str(self.monitor_ledger), *(["--monitor-full"] if self.config.monitor_full else [])]
+            return [*self.reference_options(), *self.types_options()]
+        return [*self.types_options(), *self.monitor_options(), *self.reference_options(), "--monitor-ledger", str(self.monitor_ledger), *(["--monitor-full"] if self.config.monitor_full else [])]
 
     def prepare_site(self) -> None:
         """The site checkout plus the plugin check, for every stage that writes to the site."""
@@ -351,7 +366,7 @@ def knowledge_options(run: Run) -> list[str]:
     options += beats_options(run)
     if run.config.concept_kinds:
         options += ["--concept-kinds", run.config.concept_kinds]
-    return options + run.monitor_options() + run.reference_options()
+    return options + run.monitor_options() + run.reference_options() + run.types_options()
 
 
 def backend_options(run: Run) -> list[str]:
@@ -389,8 +404,7 @@ def corpus_sync(run: Run) -> dict:
             "--reference-documents-bucket", run.config.reference_documents_bucket,
             "--reference-documents-extractor", run.config.reference_documents_extractor, "--reference-documents-out", str(run.reference_documents),
         ]
-    if run.config.corpus_types:  # a site whose published items are not all article or page (Shipped's releases) names the types that are its documents
-        export += ["--types", ",".join(run.config.corpus_types)]
+    export += run.types_options()  # the types the site's documents have (Shipped's releases are not articles)
     run.sh(*export)
     documents = len(list((run.corpus / "raw" / "papyrus").glob("*.md")))
     records = monitor_record_count(run)
@@ -564,7 +578,7 @@ def ai_review(run: Run) -> dict:
     nodes = c.current_nodes(client.list_records("SemanticNode"))
     generated = [node for node in nodes if node.get("status") == "generated"]
     titles = {}
-    for item in c.published_items(client.list_published_item_summaries(), c._no_url):
+    for item in c.published_items(client.list_published_item_summaries(), c._no_url, run.document_types()):
         titles[item.key] = titles[item.item_id] = item.title or ""
     if run.config.monitor_sources:  # a cluster of Hub models can be named from their ids
         for record in read_records(run.monitor_records):
@@ -715,7 +729,7 @@ def wiki_sync(run: Run) -> dict:
     if (idle := run.nothing_to_do()) is not None:
         return idle
     run.pull(site=True, run=bool(run.config.monitor_sources or run.config.reference_documents_on))
-    sync = ["papyrus", "knowledge", "wiki", "sync", *backend_options(run), *run.monitor_options(), *run.reference_options()]
+    sync = ["papyrus", "knowledge", "wiki", "sync", *backend_options(run), *run.monitor_options(), *run.reference_options(), *run.types_options()]
     sync += beats_options(run)
     sync += ["--vocabulary", str(run.config_dir / VOCABULARY_FILE), "--run-id", run.config.run_id]  # each page records the run; the sync never takes a page down
     run.run_dir.mkdir(parents=True, exist_ok=True)

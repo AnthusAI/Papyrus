@@ -232,9 +232,20 @@ Feature: The scheduled cloud knowledge run
     Then the stage succeeded
     And the commands include "--types article,page,release"
 
-  Scenario: A site that names no corpus types leaves the export's own default
+  Scenario: A site that names no corpus types and lists none has article and page as its documents
     When the stage "corpus-sync" runs
-    Then no command was given "--types"
+    Then the commands include "--types article,page"
+
+  Scenario: A site's documents are the types its projection lists, without the wiki pages and newsletter issues the run makes
+    Given the site lists the item types "release, article, post, newsletter_issue, wiki_page" in its projection
+    When the stage "corpus-sync" runs
+    Then the commands include "--types article,page,release,post"
+
+  Scenario: Every command that reads the site's items is given the same document types
+    Given the site names the corpus types "article"
+    And the stages "corpus-sync", "topic-model", "typed-extraction" have run
+    When the stages "publish-run", "snapshot", "archive", "wiki-sync" run
+    Then each of the commands "knowledge runs publish", "knowledge snapshot", "knowledge snapshot archive", "knowledge wiki sync" was given "--types article"
 
   Scenario: A corpus too small for the topic model fails the stage with the reason
     Given the corpus has 4 documents

@@ -663,10 +663,18 @@ def test_corpus_sync_exports_the_types_the_site_names(tmp_path):
     assert export[export.index("--types") + 1] == "article,page,release"
 
 
-def test_corpus_sync_leaves_the_export_types_alone_when_the_site_names_none(tmp_path):
+def test_a_site_without_a_projection_file_has_article_and_page_as_its_documents(tmp_path):
     run, shell = make_run(tmp_path)
     assert run_stage("corpus-sync", run) == 0
-    assert "--types" not in commands(shell, ["papyrus", "knowledge", "corpus", "export"])[0]
+    export = commands(shell, ["papyrus", "knowledge", "corpus", "export"])[0]
+    assert export[export.index("--types") + 1] == "article,page"
+
+
+def test_the_documents_of_a_site_are_the_types_its_projection_lists_without_what_the_run_makes(tmp_path):
+    run, shell = make_run(tmp_path)
+    (run.static_dir).mkdir(parents=True, exist_ok=True)
+    (run.static_dir / "projection.json").write_text('{"site": {"name": "T", "productionUrl": "https://t.test"}, "listings": {"types": ["release", "article", "post", "newsletter_issue", "wiki_page"]}}')
+    assert run.document_types() == ("article", "page", "release", "post")
 
 
 def test_the_topic_model_refuses_a_corpus_too_small_for_it(tmp_path):
