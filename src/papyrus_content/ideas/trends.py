@@ -49,6 +49,7 @@ MAXIMUM_CLUSTER_SIGNALS = 6
 MAXIMUM_CITED_SIGNALS = 10  # a story_draft Proposal names at most ten targets
 MAXIMUM_FIGURE_SIGNALS = 3
 MINIMUM_SENTENCES = 3
+MINIMUM_SIGNALS = 2
 MAXIMUM_PARAGRAPHS = 5
 MAXIMUM_SENTENCE = 400
 FETCH_LIMIT_BYTES = 8_000_000
@@ -623,8 +624,21 @@ def build_input(snapshot: dict[str, Any], signals: list[dict[str, Any]], context
         "items": [item_view(item_handles[identifier], item, behind[identifier]) for identifier, item in items.items()],
         "earlier_drafts": [{key: draft.get(key) for key in ("title", "state", "angle") if draft.get(key)} for draft in context.get("drafts", [])],
     }
-    model_input["recent_and_in_flight_stories"] = synthesis.fit_stories(model_input, context)
+    model_input["recent_and_in_flight_stories"] = synthesis.fit_stories(model_input, context, SYSTEM_PROMPT)
     return model_input
+
+
+def fit_signals(snapshot: dict[str, Any], signals: list[dict[str, Any]], context: dict[str, Any], maximum: int) -> tuple[list[dict[str, Any]], dict[str, Any], list[dict[str, Any]]]:
+    """The model input with as many signals as fit ``MAXIMUM_INPUT_CHARACTERS``, in the order ``build_signals`` ranks them (clusters, anchor entities by
+    score, then context entities): the last ranked go first, never below two. Older stories are already dropped by ``build_input`` before any signal is.
+    Returns the kept signals, the input and what was left out (name and id) so a report can say so."""
+    kept, left_out = list(signals), []
+    while True:
+        model_input = build_input(snapshot, kept, context, maximum)
+        if synthesis.input_size(SYSTEM_PROMPT, model_input) <= synthesis.MAXIMUM_INPUT_CHARACTERS or len(kept) <= MINIMUM_SIGNALS:
+            return kept, model_input, left_out
+        dropped = kept.pop()
+        left_out.append({"id": dropped["id"], "name": dropped["name"], "kind": dropped["kind"]})
 
 
 # --- the model call -------------------------------------------------------------------------------------------------------
@@ -980,10 +994,13 @@ def draft_trends(
     if len(signals_list) < 2:
         run["noCall"] = f"The snapshot yields {len(signals_list)} signal(s); a trend story needs at least 2."
     else:
-        model_input = build_input(snapshot, signals_list, context, maximum)
-        size = len(SYSTEM_PROMPT) + len(str(model_input))
+        signals_list, model_input, run["signalsLeftOut"] = fit_signals(snapshot, signals_list, context, maximum)
+        signals = {signal["id"]: signal for signal in signals_list}
+        handles = handles_for(signals_list)
+        run["storiesInPromptOf"] = [context.get("promptStories"), len(context.get("stories", []))]
+        size = synthesis.input_size(SYSTEM_PROMPT, model_input)
         if size > synthesis.MAXIMUM_INPUT_CHARACTERS:
-            raise RunRefused(f"The input is {size} characters (limit {synthesis.MAXIMUM_INPUT_CHARACTERS}).")
+            raise RunRefused(f"The input is {size} characters (limit {synthesis.MAXIMUM_INPUT_CHARACTERS}) with only {len(signals_list)} signals and no stories; the mission and policy alone are too large.")
         estimate = synthesis.estimate_cost_usd(model, size, MAXIMUM_OUTPUT_TOKENS)
         run["estimatedCostUsd"] = estimate
         if estimate is not None and estimate > maximum_cost_usd:
@@ -1030,6 +1047,8 @@ def render_report(run: dict[str, Any]) -> str:
         f"Run `{run['runId']}` on the snapshot of {run['snapshot']['asOf']} ({run['snapshot']['source']}). Proposed by AI." + (" Dry run: nothing was filed." if run["dryRun"] else " Private drafts for review; nothing here is published."),
         "",
         f"- Signals read: {run['inputs']['signals']}; items behind them: {run['inputs'].get('items', 0)} ({run['inputs'].get('itemsWithSummary', 0)} with a summary); left out as items from excluded source hosts (still counted in the statistics): {run['inputs'].get('itemsExcludedByHost', 0)}; drafts proposed: {run['proposed']}; passed the citation check and kept: {len(run['drafts'])}; failed the check: {len(run['invalid'])}; duplicates dropped: {len(run['duplicates'])}",
+        *([f"- Left out to fit the model's input limit: {len(run['signalsLeftOut'])} lowest-ranked signals ({', '.join(row['name'] for row in run['signalsLeftOut'])})"] if run.get("signalsLeftOut") else []),
+        *([f"- Stories shown to the model: {run['storiesInPromptOf'][0]} of {run['storiesInPromptOf'][1]} (newest first; the rest did not fit)"] if run.get("storiesInPromptOf") and run["storiesInPromptOf"][0] is not None and run["storiesInPromptOf"][0] < run["storiesInPromptOf"][1] else []),
         f"- Model {run['model']}: {usage.get('inputTokens', 0)} input and {usage.get('outputTokens', 0)} output tokens, cost ${usage.get('costUsd') if usage.get('costUsd') is not None else 'unknown'}",
         "",
     ]
