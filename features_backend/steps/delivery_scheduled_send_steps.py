@@ -12,6 +12,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
+from unittest.mock import patch
+
 from behave import given, then, when
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -184,11 +186,18 @@ def release_moves(context, release):
 # --- time and the runner ------------------------------------------------------------------------------------------------------------------------------
 
 
+def site_with_clean_copy_edit(context) -> None:
+    patcher = patch("papyrus_content.announcements.x_delivery.copy_edit_for", lambda client: lambda row, posts: [])
+    patcher.start()
+    context.add_cleanup(patcher.stop)
+
+
 def run_wake(context, body: str, moment: str) -> None:
     """Hand one wake to the runner as the queue does; the procedure the gate starts is the deliver_due step over this site."""
     request = agent_wakes.request_from_event({"Records": [{"eventSource": agent_wakes.SQS_SOURCE, "body": body}]})
     send_x = x_runner(context).send_due
     if hasattr(context, "guard_fetches"):
+        site_with_clean_copy_edit(context)
         # The real scheduled runner's deliver steps, with only its connection/ledger and public HTTPS reads replaced.
         # The run's environment is the one the runner builds from the wake (procedure_runner.child_environment): the site address comes only from the wake.
         child = pr.child_environment(request, None)

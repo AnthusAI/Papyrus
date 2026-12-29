@@ -1,7 +1,7 @@
 Feature: A reader may hold any of a site's lists, the weekly and the daily together
   Every list a site offers is its own choice. A reader can be on the weekly newsletter and the daily summary at once, and on every new story as well, and turning one off leaves
   the others. Nothing chooses one for them: there are no choose-one groups of lists. Each list has its own audience, so a reader on both the weekly and the daily gets both
-  issues. A periodic summary goes to the readers who were members at the start of its period, so a reader who joined after the period started does not get that period's. A reader who turns a list off gets no more of it. Nothing here is sent anywhere: the mailer is a recorder and every address is a placeholder.
+  issues. A periodic summary goes to the readers who are members when it goes out, so a reader who joined during the period gets the next summary. A reader who turns a list off gets no more of it. Nothing here is sent anywhere: the mailer is a recorder and every address is a placeholder.
 
   Background:
     Given a site with the lists "every-item", "daily" and "weekly"
@@ -53,11 +53,11 @@ Feature: A reader may hold any of a site's lists, the weekly and the daily toget
     Then the reader has no daily summary
     And the reader is on "weekly" and nothing else
 
-  Scenario: A reader who joins the daily summary after a period started does not get that period's summary
+  Scenario: A reader who joins the daily summary during a period gets the summary that goes out next
     Given the reader has confirmed "weekly" on "2026-11-03T15:00:00Z"
     When the reader confirms "daily" on "2026-11-04T17:00:00Z"
     And the daily summary scheduled for "2026-11-05T06:00" local time is sent
-    Then the reader has no daily summary
+    Then the reader has the daily summary scheduled for "2026-11-05T06:00" local time
 
   Scenario: The one-click unsubscribe from one message leaves only that list
     Given the reader has confirmed "every-item" on "2026-11-03T15:00:00Z"

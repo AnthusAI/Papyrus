@@ -142,10 +142,12 @@ def preview(services: Services, lineage_id: str) -> dict[str, Any]:
     if not story.path:
         return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "ruleWords": decision.words, "text": "", "post": "", "link": "", "weight": 0, "checks": [], "passed": False,
                 "failures": [f"No post was built: {story.no_path}."], "sent": False}
+    from .x_announce import rule_lane_of
+
     link = tagged_link(services.x.site_origin().rstrip("/") + story.path)
     learned = services.x.learned() if services.x.learned is not None else None
     try:
-        draft = draft_announcement(story, link, guidelines=services.x.guidelines_for(story), llm=services.x.llm, judge=services.x.judge, rule_lane=services.x.rule_lane,
+        draft = draft_announcement(story, link, guidelines=services.x.guidelines_for(story), llm=services.x.llm, judge=services.x.judge, rule_lane=rule_lane_of(services.x, story),
                                    model=services.x.model, learned=learned.prompt if learned else "",
                                    hashtags=services.x.hashtags(story.lineage_id) if services.x.hashtags else None, activity=services.x.activity,
                                    previous=services.x.said(story) if services.x.said else None)

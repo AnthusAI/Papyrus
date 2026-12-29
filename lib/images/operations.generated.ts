@@ -2028,6 +2028,12 @@ export type AnnouncementsPinnedChangeResult = {
 export type AnnouncementsReleaseInput = {
   /** The Delivery's id. */
   delivery: string;
+  /** For an agent only, and only for a Delivery the copy edit held: the person whose signed-in admin session it runs in, on whose instruction it acts. */
+  onInstructionOf?: string;
+  /** For an agent only: that person's own words about this post. */
+  quote?: string;
+  /** For an agent only: its name, recorded as the one who entered the release. */
+  agent?: string;
 };
 
 export type AnnouncementsReleaseResult = {

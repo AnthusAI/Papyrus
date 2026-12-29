@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from unittest.mock import patch
+
 from behave import given, then, when
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -310,6 +312,9 @@ def send_due_on_linkedin(context, sender):
 
     context.sender = sender
     context.send_refusal = None
+    patcher = patch("papyrus_content.announcements.linkedin_delivery.copy_edit_for", lambda client: lambda row, posts: [])
+    patcher.start()
+    context.add_cleanup(patcher.stop)
     try:
         context.sent_on_linkedin = send_due_linkedin(
             context.deliveries, lambda: context.linkedin_status, sender, context.now,
