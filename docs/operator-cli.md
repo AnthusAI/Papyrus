@@ -941,7 +941,7 @@ Writing, image and video guidelines.
 | `papyrus guidelines list-policies [--json]` | List the site's editorial policies. | editorial | MCP and CLI |
 | `papyrus guidelines import-starter-policies <pack> [--on-instruction-of VALUE] [--quote VALUE]` | Add a starter pack's policies the site does not have. | editorial | MCP and CLI |
 | `papyrus guidelines ensure-default-policies [--on-instruction-of VALUE] [--quote VALUE]` | Import the starter packs of every enabled language once. | editorial | MCP and CLI |
-| `papyrus guidelines add-policies [--publication VALUE] [--actor VALUE] [--dry-run] [--file-text VALUE] [--body TEXT] [--on-instruction-of VALUE] [--quote VALUE]` | Create or version policies from a policy pack file. | editorial | MCP and CLI |
+| `papyrus guidelines add-policies [--publication VALUE] [--actor VALUE] [--scope VALUE] [--dry-run] [--file-text VALUE] [--body TEXT] [--on-instruction-of VALUE] [--quote VALUE]` | Create or version policies from a policy pack file. | editorial | MCP and CLI |
 | `papyrus guidelines export-policies [--language VALUE] [--pack-id VALUE] [--pack-version VALUE] [--publication VALUE]` | Write the site's policies as a policy pack file. | editorial | MCP and CLI |
 | `papyrus guidelines apply-copy-edits --story VALUE [--version VALUE] [--no-suggest] [--dry-run] [--json]` | Apply a policy's mechanical fixes to a Story version. | cli | CLI only |
 | `papyrus guidelines check-unchecked-drafts [--dry-run] [--limit N]` | Check every unpublished draft that has no stored check. | operator | CLI only |
