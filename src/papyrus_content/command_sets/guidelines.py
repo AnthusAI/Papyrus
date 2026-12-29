@@ -27,6 +27,7 @@ COMMANDS: tuple[RegisteredCommand, ...] = (
     _command("save-revision", "guideline_save_version", {"kind": STRING, "reason": STRING, **VERSION}, {**SCOPE, **DOCUMENT, **ACTING_FOR}, writes="writes"),
     _command("drafts-check", "guideline_check_draft", {"body": STRING}, {"kind": STRING, **SCOPE, "channel": STRING}),
     _command("checks-run", "guideline_run_editorial_checks", {"body": STRING}, EDITORIAL_SCOPE),
+    _command("announcements-check", "guideline_check_announcement", {"body": STRING}, SCOPE),
     _command("rewrites-suggest", "guideline_suggest_rewrite", {"body": STRING}, {**CHECK_FILE_TARGET, "note": STRING, **EDITORIAL_SCOPE}),
     _command("versions-check", "guideline_check_version", {"itemId": STRING}, writes="writes"),
     _command("findings-dismiss", "guideline_dismiss_finding", {"itemId": STRING, "findingId": STRING, "reason": STRING}, writes="writes"),

@@ -926,6 +926,7 @@ Writing, image and video guidelines.
 | `papyrus guidelines save-revision --kind VALUE --reason VALUE --version-id VALUE [--section VALUE] [--language VALUE] [--body TEXT] [--files JSON] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Save a guideline document as the next version. | editorial | MCP and CLI |
 | `papyrus guidelines drafts check --body TEXT [--kind VALUE] [--section VALUE] [--language VALUE] [--channel VALUE]` | Check draft text against the site's guideline files. | editorial | MCP and CLI |
 | `papyrus guidelines checks run --body TEXT [--story VALUE] [--section VALUE] [--language VALUE]` | Check draft text against the editorial policies. | editorial | CLI only |
+| `papyrus guidelines announcements check --body TEXT [--section VALUE] [--language VALUE]` | Check announcement words against the site's announcement rules. | editorial | MCP and CLI |
 | `papyrus guidelines rewrites suggest --body TEXT [--finding-id VALUE] [--select VALUE] [--note VALUE] [--story VALUE] [--section VALUE] [--language VALUE]` | Suggest rewrites for one finding or passage. | editorial | CLI only |
 | `papyrus guidelines versions check <item-id>` | Run the editorial checks on a saved Story version. | editorial | MCP and CLI |
 | `papyrus guidelines findings dismiss <item-id> --finding-id VALUE --reason VALUE` | Dismiss one finding of a saved version's check, with a reason. | editorial | MCP and CLI |
