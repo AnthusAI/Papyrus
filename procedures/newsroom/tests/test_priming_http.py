@@ -1,6 +1,5 @@
 """Synthetic job transport; no model, source network, or cloud mutation."""
 from fastapi.testclient import TestClient
-import pytest
 from papyrus_content.priming_http import CurationJobs,create_transformer_app
 
 class Processor:

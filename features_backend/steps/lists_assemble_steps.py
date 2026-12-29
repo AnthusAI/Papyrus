@@ -14,7 +14,7 @@ for entry in (ROOT / "src", ROOT):
 from papyrus_content.announcements import review_handlers  # noqa: E402
 from papyrus_content.announcements.assembly import Assembly  # noqa: E402
 from papyrus_content.announcements.deliveries import Deliveries  # noqa: E402
-from papyrus_content.announcements.fakes import StoryRecordsBackend, story_documents  # noqa: E402
+from papyrus_content.announcements.fakes import StoryRecordsBackend  # noqa: E402
 from papyrus_content.announcements.records_fakes import MemoryDeliveryFiles  # noqa: E402
 from papyrus_content.images.handlers import Caller, ImageOperationError  # noqa: E402
 from papyrus_content.list_cadence.settings import validate_document  # noqa: E402

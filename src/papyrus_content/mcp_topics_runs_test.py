@@ -1,10 +1,9 @@
 import pytest
 
 from . import topic_analysis, topic_runs
-from .command_runner import InvalidArgument, NotFound, Principal
+from .command_runner import NotFound, Principal
 from .mcp_topics import StaffTopics
 from .topic_runs_test import Bucket
-from .topic_dry_run import vector_key
 
 PRINCIPAL = Principal(kind="user", subject="editor-1", is_agent=True)
 

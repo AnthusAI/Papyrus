@@ -11,10 +11,10 @@ from pathlib import Path
 from typing import Any
 
 from .env import PAPYRUS_ROOT, storage_bucket_from_amplify_outputs
-from .graphql_authoring import PapyrusGraphQLAuthoringClient, strip_unsupported_payload_fields
+from .graphql_authoring import PapyrusGraphQLAuthoringClient
 import re
 
-from .ids import hash_short, safe_id
+from .ids import safe_id
 
 MODEL_ATTACHMENT_OWNER_MODELS = {
     "assignment": "Assignment",

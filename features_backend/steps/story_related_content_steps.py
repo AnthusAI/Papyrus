@@ -1,12 +1,10 @@
 """Steps for features_backend/stories/story-related-content.feature: the measured step ``related_content``. ``suggest_links`` is the one thing stubbed; the links are real records."""
 from __future__ import annotations
 
-import json
 from unittest.mock import patch
 
 from behave import given, then
 
-from papyrus_content import story_checklist as checklist
 from papyrus_content.story_reporting import story_references
 
 from story_checklist_steps import client_of, lineage_of

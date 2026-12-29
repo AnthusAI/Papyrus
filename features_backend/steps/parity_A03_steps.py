@@ -5,7 +5,7 @@ import sys
 from behave import given, then, when
 
 from papyrus_content.command_runner import InvalidArgument, Principal, StaffReads, run_command
-from papyrus_content.parity.A03_test import FakeSite, seeded_site
+from papyrus_content.parity.A03_test import seeded_site
 from papyrus_content.parity.audit import audit_captured
 
 EDITOR_PERSON = Principal("staff", "ed@example.test")

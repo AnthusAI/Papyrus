@@ -12,13 +12,10 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content.agent_gate import GateRun  # noqa: E402
-from papyrus_content.agent_policy import AgentPolicyStore  # noqa: E402
 from papyrus_content.agent_rungs import PERSON_ONLY, RUNGS  # noqa: E402
 from papyrus_content.images.handlers import Caller, execute  # noqa: E402
 from papyrus_content.images.handlers import Outcome  # noqa: E402
 from papyrus_content.images.operations import OPERATIONS  # noqa: E402
-from papyrus_content.site_store import SiteStore  # noqa: E402
-from papyrus_content.site_store_test import FakeS3, FakeTable  # noqa: E402
 
 TENANT = "alpha"
 ADMIN = Caller(kind="person", subject="ada", is_admin=True)

@@ -58,7 +58,8 @@ def test_it_sends_the_feeds_own_wakes_with_where_the_site_is(site_with_three_mis
     wake = site.sent[0]
     record = site.jobs.record
     assert (wake["publicationId"], wake["siteOrigin"], wake["siteUrls"]) == (SITE, "https://news.example.test", {"items": "/stories"})
-    assert {name: wake[name] for name in ("appsyncEndpoint", "tenantId", "siteBucket", "openaiKeyParameter")} == {name: record[name] for name in ("appsyncEndpoint", "tenantId", "siteBucket", "openaiKeyParameter")}
+    assert {name: wake[name] for name in ("appsyncEndpoint", "tenantId", "siteBucket")} == {name: record[name] for name in ("appsyncEndpoint", "tenantId", "siteBucket")}
+    assert all("openaiKeyParameter" not in sent_wake for sent_wake in site.sent)
     assert site.world.bodies[run["id"]]["output"]["started"] == [wake["wakeKey"] for wake in site.sent]
 
 

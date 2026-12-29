@@ -7,7 +7,7 @@ import pytest
 
 from .. import parity_ledger
 from ..command_registry import BY_PATH, BY_ROUTE
-from ..command_runner import InvalidArgument, Principal, StaffReads, ToolForbidden, run_command
+from ..command_runner import InvalidArgument, Principal, StaffReads, run_command
 from ..reference_images import preview_attachment_id
 from . import B07
 from .audit import audit_captured

@@ -3,12 +3,10 @@ files that fail on any table scan; no network, no live site."""
 from __future__ import annotations
 
 import copy
-import io
 import json
 import sys
 import tempfile
 import uuid
-from dataclasses import replace
 from pathlib import Path
 
 from behave import given, then, when
@@ -24,9 +22,7 @@ from papyrus_content.guidelines import convert_v1  # noqa: E402
 from papyrus_content.guidelines.layering import lay_over  # noqa: E402
 from papyrus_content.images.handlers import Caller  # noqa: E402
 from papyrus_content.guidelines.document import digest  # noqa: E402
-from papyrus_content.guidelines.fakes import FakeBackend, FakeFiles  # noqa: E402
-from papyrus_content.guidelines.handlers import with_client  # noqa: E402
-from papyrus_content.guidelines.operations_test import ADMIN, door, read, run, save, world  # noqa: E402
+from papyrus_content.guidelines.operations_test import ADMIN, read, run, save, world  # noqa: E402
 from papyrus_content.guidelines.store import ROLE  # noqa: E402
 from papyrus_content.model_attachments import build_json_model_payload_attachment, semantic_version_key  # noqa: E402
 

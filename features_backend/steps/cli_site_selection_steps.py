@@ -11,7 +11,7 @@ from behave import given, when, then
 
 from papyrus.cli import _consume_leading_flags
 from papyrus_content import env, site_document, site_selection
-from papyrus_content.cli_user_auth import AuthError, SiteSession, command, save_selection
+from papyrus_content.cli_user_auth import SiteSession, command, save_selection
 from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient, create_authoring_client
 from procedures.newsroom.tests.test_cli_multisite_auth import site
 

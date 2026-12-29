@@ -4,7 +4,7 @@ import types
 
 from behave import given, then, when
 
-from papyrus_content.command_runner import InvalidArgument, Principal, StaffReads, ToolForbidden, run_command
+from papyrus_content.command_runner import Principal, StaffReads, ToolForbidden, run_command
 from papyrus_content.parity.A07_test import DOCTRINE_SEED, MISSION_MARKDOWN, SECTIONS_SEED, FakeSite
 from papyrus_content.parity.audit import audit_captured
 

@@ -17,8 +17,6 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
-import sys
 from pathlib import Path
 
 from .renderer import FigureResult, RendererUnavailable, load_figure, open_browser, render_figure

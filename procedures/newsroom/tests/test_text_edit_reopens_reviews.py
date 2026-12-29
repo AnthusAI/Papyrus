@@ -14,7 +14,6 @@ import pytest
 from papyrus_content import story_checklist as checklist
 from papyrus_content.publishing import publish_item
 from papyrus_content.story_reporting import save_story_version
-from procedures.newsroom.tests.fake_client import FakeAuthoringClient
 from procedures.newsroom.tests.test_publish_guard_every_path import PERSON, closed_story, the_real_gate  # noqa: F401  (the autouse gate fixture)
 
 LENSES = ("review_people", "review_reader_agents", "review_search", "review_social")

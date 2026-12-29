@@ -20,7 +20,7 @@ from test_monitor_stories import pages  # noqa: E402
 from test_monitoring_packs import PACKS_ON, FilingRecorder, RouterModel, pack_world  # noqa: E402
 from test_monitoring_stories import PUBLICATION, fake_idea_sink, iam_auth, quiet_gate, router  # noqa: E402,F401  (the autouse fixtures of the daily task's tests)
 
-from papyrus_content.ideas import connections as connection_rules, story_plan  # noqa: E402
+from papyrus_content.ideas import story_plan  # noqa: E402
 from papyrus_content.ideas.items import ItemStore  # noqa: E402
 from papyrus_content.ideas.synthesis import SynthesisError  # noqa: E402
 from fake_client import FakeAuthoringClient  # noqa: E402

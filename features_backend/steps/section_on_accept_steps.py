@@ -18,7 +18,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from features_backend.steps.cyclotron_relevance_sweep_steps import LocalBucket  # noqa: E402
-from features_backend.steps.reference_auto_section_steps import (CONFIDENT_PROOF, NOW, PROOF_MODEL, AutoSectionClient, SlugModel, _patches, accepted,  # noqa: E402
+from features_backend.steps.reference_auto_section_steps import (CONFIDENT_PROOF, NOW, AutoSectionClient, SlugModel, _patches, accepted,  # noqa: E402
                                                                  person_sets_section, proof_report, row, section)
 from papyrus_content import section_on_accept as engine  # noqa: E402
 from papyrus_content.agent_gate import run_context  # noqa: E402

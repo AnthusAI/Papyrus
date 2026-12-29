@@ -57,3 +57,54 @@ def test_a_page_the_sitemap_does_not_list_is_no_address():
 
 def test_no_origin_means_no_lookup():
     assert public_paths.canonical_published_path("", "slow-water", "/s/slow-water.html", fetch=site()) is None
+
+
+class Clock:
+    def __init__(self):
+        self.seconds = 0.0
+
+    def __call__(self):
+        return self.seconds
+
+
+def a_site_whose_sitemap_gains_a_page(calls):
+    pages = {"read": SITEMAP}
+
+    def fetch(url):
+        calls.append(url)
+        return pages["read"]
+    return pages, fetch
+
+
+NEW_PAGE_SITEMAP = SITEMAP.replace("</urlset>", "<url><loc>https://news.example/articles/just-live/</loc></url></urlset>")
+
+
+def test_a_page_that_has_just_gone_live_is_found_at_the_next_ask_after_a_short_wait_and_not_after_ten_minutes():
+    calls, clock = [], Clock()
+    pages, fetch = a_site_whose_sitemap_gains_a_page(calls)
+    assert public_paths.canonical_published_path(ORIGIN, "just-live", "", fetch=fetch, now=clock) is None
+    pages["read"] = NEW_PAGE_SITEMAP
+    clock.seconds = 5
+    assert public_paths.canonical_published_path(ORIGIN, "just-live", "", fetch=fetch, now=clock) is None
+    assert len(calls) == 1
+    clock.seconds = public_paths.MISS_RECHECK_SECONDS + 1
+    assert public_paths.canonical_published_path(ORIGIN, "just-live", "", fetch=fetch, now=clock) == "/articles/just-live/"
+    assert len(calls) == 2
+
+
+def test_a_page_the_cached_sitemap_holds_does_not_read_the_sitemap_again():
+    calls, clock = [], Clock()
+    _, fetch = a_site_whose_sitemap_gains_a_page(calls)
+    public_paths.canonical_published_path(ORIGIN, "slow-water", "", fetch=fetch, now=clock)
+    clock.seconds = 300
+    assert public_paths.canonical_published_path(ORIGIN, "slow-water", "", fetch=fetch, now=clock) == "/articles/slow-water/"
+    assert len(calls) == 1
+
+
+def test_a_page_missing_from_the_sitemap_is_read_for_again_after_a_short_wait_by_its_public_id_too():
+    calls, clock = [], Clock()
+    pages, fetch = a_site_whose_sitemap_gains_a_page(calls)
+    assert public_paths.live_path_by_id(ORIGIN, "abcd1234", "just-live", fetch=fetch, now=clock) is None
+    pages["read"] = SITEMAP.replace("</urlset>", "<url><loc>https://news.example/articles/abcd1234/just-live/</loc></url></urlset>")
+    clock.seconds = public_paths.MISS_RECHECK_SECONDS + 1
+    assert public_paths.live_path_by_id(ORIGIN, "abcd1234", "just-live", fetch=fetch, now=clock) == "/articles/abcd1234/just-live/"

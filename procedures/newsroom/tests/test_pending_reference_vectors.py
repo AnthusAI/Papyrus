@@ -3,16 +3,13 @@ features_backend/knowledge/pending-reference-vectors.feature). Fakes only; no AW
 from __future__ import annotations
 
 import json
-import math
 import sys
 from pathlib import Path
 from unittest import mock
 
-import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from papyrus_content import monitoring_vectors as vectors  # noqa: E402
 from papyrus_content.reference_suggestions import suggest_for  # noqa: E402
 from papyrus_knowledge_query import vector_index  # noqa: E402
 from papyrus_knowledge_query.services import KnowledgeQueryServices  # noqa: E402

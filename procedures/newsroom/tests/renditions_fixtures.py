@@ -12,7 +12,6 @@ from PIL import Image
 
 from papyrus_content.env import PAPYRUS_ROOT
 from papyrus_content.markus_renderer import CitationRendering, build_markus_site
-from papyrus_content.markus_renderer.images import ImagePipeline
 from papyrus_content.projection.projector import MarkusProjectorSettings, MarkusSiteProjector, read_static_files
 from papyrus_content.renditions import settings_from_mapping
 

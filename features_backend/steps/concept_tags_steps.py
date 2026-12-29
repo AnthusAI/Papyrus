@@ -1,13 +1,10 @@
 """Tagging a story or a Reference with an existing concept (features_backend/knowledge/concept-tags.feature). A stand-in site; no network, login or AWS."""
 from __future__ import annotations
 
-import contextlib
-import io
 import json
 import shlex
 import sys
 from pathlib import Path
-from unittest import mock
 
 from behave import given, then, when
 
@@ -16,7 +13,6 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from papyrus_content import concept_tags_commands  # noqa: E402
 from papyrus_content.concept_tags import audit_story_links  # noqa: E402
 from test_concept_tags import Site  # noqa: E402
 

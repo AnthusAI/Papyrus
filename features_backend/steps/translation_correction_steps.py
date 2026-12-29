@@ -18,7 +18,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT / "features_backend" / "steps"):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from story_localize_steps import LINEAGE, _latest, _provenance, _publish, _run, _upload, _versions  # noqa: E402
+from story_localize_steps import _latest, _provenance, _publish, _run, _upload, _versions  # noqa: E402
 
 from papyrus_content.localize import desired_state  # noqa: E402
 

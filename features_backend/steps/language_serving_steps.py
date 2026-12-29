@@ -520,7 +520,7 @@ def step_empty_exists(context, key):
 @then('the Spanish "{key}" page says in Spanish that nothing is translated yet and links to the English "{english}"')
 def step_notice(context, key, english):
     html = _site(context).text(key)
-    assert f'class="markus-untranslated"' in html and "Todavía no hay traducciones aquí." in html, key
+    assert 'class="markus-untranslated"' in html and "Todavía no hay traducciones aquí." in html, key
     assert f'<a href="{english}" hreflang="en">índice en inglés</a>' in html, key
 
 

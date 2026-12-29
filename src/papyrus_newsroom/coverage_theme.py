@@ -4,7 +4,6 @@ import datetime as dt
 import hashlib
 import json
 import math
-import os
 import re
 import urllib.error
 import urllib.parse
@@ -2071,7 +2070,7 @@ def _coverage_gaps_from_knowledge_base_snapshot(
     accepted = int(snapshot.get("acceptedCorpusCount") or 0)
     matched = int(snapshot.get("topicMatchedInWindow") or 0)
     if accepted <= 0:
-        return [f"No accepted references are indexed for this corpus yet."]
+        return ["No accepted references are indexed for this corpus yet."]
     if matched <= 0:
         return [
             f"The knowledge base is active ({accepted} accepted references), but **{topic}** "

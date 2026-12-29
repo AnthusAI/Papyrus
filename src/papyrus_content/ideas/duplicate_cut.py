@@ -18,7 +18,6 @@ from ..auto_accept import DEFAULT_PRECISION, learn_threshold
 from ..story_from_reference import _current_versions
 from . import dedupe
 from ..content_item_lifecycle import is_story_item_type
-from .items import generated_of
 from .labels import decided_ideas
 
 DUPLICATE_REASON_CODE = "duplicate"

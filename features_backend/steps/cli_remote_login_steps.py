@@ -5,7 +5,6 @@ the browser, the secure store and the clock. The broker is cli-login's `Broker` 
 the pages are cli-login's `ApprovalPages` behind the site's own pages function (amplify/functions/cli-login-pages).
 """
 import base64
-import functools
 import importlib.util
 import json
 import os

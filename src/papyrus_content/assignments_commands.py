@@ -4,7 +4,6 @@ import json
 
 from .assignments_workflow import (
     apply_reporting_packet,
-    apply_research_packet,
     backfill_content_items,
     backfill_section_indexes,
     demote_undrafted_content_items,
@@ -12,7 +11,6 @@ from .assignments_workflow import (
     build_assignment_context,
     copywriting_output,
     create_reporting_assignment,
-    create_research_assignment,
     intake_research_packet_proposals,
     list_assignment_events,
     list_assignment_research_packets,

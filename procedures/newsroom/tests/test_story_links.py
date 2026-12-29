@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import inspect
-import json
 import sys
 import unittest
 from pathlib import Path
@@ -13,7 +12,7 @@ for entry in (HERE.parents[2] / "src", HERE.parents[2], HERE):
         sys.path.insert(0, str(entry))
 
 from papyrus_content import story_commands  # noqa: E402
-from papyrus_content.story_links import STORY_LINK_RELATION, links_of_story, story_link_relation_id  # noqa: E402
+from papyrus_content.story_links import links_of_story  # noqa: E402
 from story_reference_role_site import SignedInSite  # noqa: E402
 from test_story_cli_live_test_edges import run  # noqa: E402
 

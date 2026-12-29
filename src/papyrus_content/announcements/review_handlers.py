@@ -96,23 +96,30 @@ def set_review_by_person(policy: AgentPolicyStore, tenant: str, caller: Caller, 
             "changed": after.version != before.version}
 
 
+from .copy_edit_gate import held_by_copy_edit  # noqa: E402
+
+
+def _on_a_persons_instruction(client: Any, caller: Caller, arguments: dict) -> tuple[Caller, str]:
+    """An agent on a named admin's instruction, in that person's own session (agent_policy/delegation.py): the person chose this one Delivery's review, the agent entered it."""
+    if caller.kind != "agent":
+        return caller, ""
+    from papyrus_content.agent_policy import PolicyError
+    from papyrus_content.agent_policy.delegation import on_instruction_of
+    from papyrus_content.images.profile_handlers import identify
+
+    # Behind the announcements write door the caller is already who the verified identity says; only a local command line reads its own login (identify).
+    known = caller if caller.subject else identify(client, caller)
+    try:
+        return on_instruction_of(known, person=arguments.get("onInstructionOf", ""), quote=arguments.get("quote", ""), agent=arguments.get("agent", ""))
+    except PolicyError as error:
+        raise ImageOperationError(error.code, error.message) from error
+
+
 def delivery_review_set(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, timers: Any = None) -> Outcome:
     from .deliveries import Deliveries   # the records read the relation types (yaml); the image service function imports this module with the standard library only
     from .records import RecordError
 
-    instruction = ""
-    if caller.kind == "agent":
-        # An agent on a named admin's instruction, in that person's own session (agent_policy/delegation.py): the person chose this one Delivery's review, the agent entered it.
-        from papyrus_content.agent_policy import PolicyError
-        from papyrus_content.agent_policy.delegation import on_instruction_of
-        from papyrus_content.images.profile_handlers import identify
-
-        # Behind the announcements write door the caller is already who the verified identity says; only a local command line reads its own login (identify).
-        known = caller if caller.subject else identify(client, caller)
-        try:
-            caller, instruction = on_instruction_of(known, person=arguments.get("onInstructionOf", ""), quote=arguments.get("quote", ""), agent=arguments.get("agent", ""))
-        except PolicyError as error:
-            raise ImageOperationError(error.code, error.message) from error
+    caller, instruction = _on_a_persons_instruction(client, caller, arguments)
     deliveries = Deliveries(client, timers=timers)
     row = deliveries.get(arguments["delivery"])
     if row is None:
@@ -317,10 +324,14 @@ def release(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     row = deliveries.get(arguments["delivery"])
     if row is None:
         raise ImageOperationError("not_found", f"No Delivery {arguments['delivery']!r} on this site.")
-    if deliveries.is_approved(row):
+    instruction = ""
+    held = held_by_copy_edit(row)
+    if deliveries.is_approved(row) and not held:
         return Outcome({"id": row["id"]}, _publication(client))
+    if held:
+        caller, instruction = _on_a_persons_instruction(client, caller, arguments)
     try:
-        changed = deliveries.change_approval(row, NONE, by=caller.subject or "an editor")
+        changed = deliveries.change_approval(row, NONE, by=f"{caller.subject} {instruction}".strip() if instruction else (caller.subject or "an editor"))
     except RecordError as error:
         raise ImageOperationError("constraint_conflict", str(error)) from error
     return Outcome({"id": changed["id"]}, _publication(client))

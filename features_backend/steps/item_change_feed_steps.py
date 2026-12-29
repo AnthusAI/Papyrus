@@ -14,7 +14,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from papyrus_content import agent_listeners, agent_wakes, item_change_feed  # noqa: E402
+from papyrus_content import agent_wakes, item_change_feed  # noqa: E402
 from papyrus_content.change_feed_fakes import BUCKET, ENDPOINT, TENANT, CountingS3, CountingTable, FakeQueue, FakeSqs, deploy as _deploy_index, open_index, stream_record  # noqa: E402,F401
 from papyrus_content.localize.dispatch import decode_image  # noqa: E402
 

@@ -2,14 +2,12 @@
 import re
 import shlex
 import sys
-import tempfile
 from pathlib import Path
 
 import pytest
 from behave import given, when, then
 
 from papyrus_knowledge_query import reference_search as rs
-from procedures.newsroom.tests.test_monitoring_view_cli import Env, graphql_answer
 from procedures.newsroom.tests.test_reference_search import FakeSite, FakeVectors, row
 
 UNRATED_ROW = "Persistent notebooks for agents"

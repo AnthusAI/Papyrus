@@ -24,7 +24,7 @@ from humanus.check import Utf16Offsets
 
 from . import review_requests
 from .editorial_checks import FINDING_SUMMARY_FIELDS, Services, check_editorial, check_run_record, settings_from, story_language, suggest_rewrite
-from .story_reporting import latest_story_version, save_story_version, story_versions
+from .story_reporting import latest_story_version, save_story_version
 
 AUTHOR = "AI"
 RAISED_BY = "copy-edit"

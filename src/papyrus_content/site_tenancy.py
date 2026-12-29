@@ -13,7 +13,6 @@ import os
 from dataclasses import dataclass
 
 from . import request_meter, site_document, site_origin, site_runtime_record
-from .tenancy import tenant_id_from_environment
 
 
 class SiteTenancyMismatch(ValueError):

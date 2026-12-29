@@ -2,7 +2,7 @@ import pytest
 
 from . import topic_runs
 from .topic_dry_run import vector_key
-from .topic_runs_test import Bucket, SAMPLE, ask
+from .topic_runs_test import Bucket, ask
 from .topics_commands import fit_run, vector_rows
 
 VERSIONS = [{"id": f"r{n}", "lineageId": f"l{n}", "versionNumber": 1, "sourcePublishedAt": f"2026-04-0{n}"} for n in range(1, 4)]
