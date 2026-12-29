@@ -1,0 +1,33 @@
+diff --git a/src/papyrus_content/knowledge_cloud/config.py b/src/papyrus_content/knowledge_cloud/config.py
+index 7817735c8..60e8afde5 100644
+--- a/src/papyrus_content/knowledge_cloud/config.py
++++ b/src/papyrus_content/knowledge_cloud/config.py
+@@ -91,6 +91,7 @@ class CloudRunConfig:
+     reference_documents_extractor: str
+     reference_documents_accepted: bool  # the corpus's accepted References, whatever monitor delivered them, are the documents (text: the curation text); needs no bucket
+     excluded_source_hosts: tuple[str, ...]
++    corpus_types: tuple[str, ...]  # the item types whose published items are the corpus's documents; empty: the export's own default (article, page)
+     openai_parameter: str
+     decision_parameter: str  # the SSM parameter that holds the Jev (TypeSafe) key
+     settings_archive: str | None  # s3://bucket/key of the zip of the site's committed run settings (infra/scheduled-jobs); None: the site commits none
+@@ -158,6 +159,7 @@ class CloudRunConfig:
+             reference_documents_extractor=(environment.get("KNOWLEDGE_REFERENCE_DOCUMENTS_EXTRACTOR") or "").strip() or "markitdown",
+             reference_documents_accepted=(environment.get("KNOWLEDGE_REFERENCE_DOCUMENTS_ACCEPTED") or "").strip().lower() == "true",
+             excluded_source_hosts=normalize_hosts(environment.get("KNOWLEDGE_EXCLUDED_SOURCE_HOSTS")),
++            corpus_types=tuple(dict.fromkeys(part.strip() for part in (environment.get("KNOWLEDGE_CORPUS_TYPES") or "").split(",") if part.strip())),
+             openai_parameter=(environment.get("KNOWLEDGE_OPENAI_KEY_PARAMETER") or f"/papyrus/{publication}/openai-api-key").strip(),
+             decision_parameter=(environment.get("KNOWLEDGE_DECISION_KEY_PARAMETER") or "/papyrus/shared/typesafe-api-key").strip(),
+             settings_archive=(environment.get("KNOWLEDGE_SETTINGS_ARCHIVE") or "").strip() or None,
+diff --git a/src/papyrus_content/knowledge_cloud/stages.py b/src/papyrus_content/knowledge_cloud/stages.py
+index 160d4efd5..2af14f99d 100644
+--- a/src/papyrus_content/knowledge_cloud/stages.py
++++ b/src/papyrus_content/knowledge_cloud/stages.py
+@@ -388,6 +388,8 @@ def corpus_sync(run: Run) -> dict:
+             "--reference-documents-bucket", run.config.reference_documents_bucket,
+             "--reference-documents-extractor", run.config.reference_documents_extractor, "--reference-documents-out", str(run.reference_documents),
+         ]
++    if run.config.corpus_types:  # a site whose published items are not all article or page (Shipped's releases) names the types that are its documents
++        export += ["--types", ",".join(run.config.corpus_types)]
+     run.sh(*export)
+     documents = len(list((run.corpus / "raw" / "papyrus").glob("*.md")))
+     records = monitor_record_count(run)
