@@ -1,0 +1,130 @@
+schemaVersion: 1
+packId: announcement-writing
+version: "1.0.0"
+title: Announcement writing
+language: en
+guidance: >-
+  Short posts for X and LinkedIn that announce a Story. Say who did what and how many, in plain sentences. Stop when the claim is made.
+policies:
+
+  - id: no-closing-saying
+    version: 1
+    title: No closing line that restates the point as a saying
+    severity: error
+    guidance: >-
+      End on the last fact. Do not add a final sentence that turns the finding into a general lesson or a saying.
+    detectors:
+      - id: ends-on-a-saying
+        lane: classifier
+        scope: document
+        question:
+          type: noul
+          instructions: >-
+            Does the last sentence of this post restate the point as a general lesson, a saying, or a claim about the future, instead of reporting one more fact from the Story?
+          criteria:
+            "true": The last sentence is a moral, a summary of the point, or a broad claim about AI, chatbots or the future.
+            "false": The last sentence reports a fact, a number, or who did what.
+        violation: { answer: "yes" }
+        threshold: 0.8
+        reviewAt: 0.6
+    examples:
+      violates:
+        - "Today's chatbots get their skill the same way."
+      complies:
+        - "The symptoms never changed."
+    rewriteGuidance: Delete the closing line, or replace it with the last concrete fact from the Story.
+
+  - id: name-who-did-what
+    version: 1
+    title: Name who did what
+    severity: error
+    guidance: >-
+      Name the study, the people or the models. Do not write bare "AI" or "chatbots" for what a study of named models found.
+    detectors:
+      - id: bare-ai-for-a-study
+        lane: classifier
+        scope: document
+        question:
+          type: noul
+          instructions: >-
+            Does this post say "AI" or "chatbots" in general for something that only named models, people or a named study did or found, without saying which?
+          criteria:
+            "true": A finding, action or quote is attributed to "AI", "chatbots" or "models" with no named model, company, study or person.
+            "false": The actors are named, or the post is plainly about AI in general.
+        violation: { answer: "yes" }
+        threshold: 0.8
+        reviewAt: 0.6
+    examples:
+      violates:
+        - "AI told pretend patients to get urgent medical help, then backed down."
+      complies:
+        - "Three chatbots told simulated patients to seek urgent care, then backed down."
+    rewriteGuidance: Say which models, which study, and who rated it.
+
+  - id: at-most-one-specific-hashtag
+    version: 1
+    title: At most one hashtag, never a generic one
+    severity: error
+    guidance: Use no hashtag, or one that names the subject. Never #AI, #ArtificialIntelligence, #MachineLearning or #AIagents.
+    detectors:
+      - id: generic-hashtag
+        lane: rules
+        kind: regex
+        pattern: '#(?:AI|ArtificialIntelligence|MachineLearning|AIagents|LLM|GenAI)\b'
+        ignoreCase: true
+        message: A generic hashtag. Use none, or one that names the subject.
+      - id: two-hashtags
+        lane: rules
+        kind: regex
+        pattern: '#\w+[^#]*#\w+'
+        message: More than one hashtag.
+    examples:
+      violates:
+        - "A study of checkers. #AI #MachineLearning"
+      complies:
+        - "A study of checkers."
+    rewriteGuidance: Delete the hashtags.
+
+  - id: no-dashes-or-semicolons
+    version: 1
+    title: No em dashes or semicolons
+    severity: error
+    guidance: Use short sentences instead of a dash or a semicolon.
+    detectors:
+      - id: dash-or-semicolon
+        lane: rules
+        kind: regex
+        pattern: '[—–;]'
+        message: A dash or a semicolon. Split it into two sentences.
+    examples:
+      violates:
+        - "It will last a year at most; newer models write less."
+      complies:
+        - "It will last a year at most. Newer models write less."
+    rewriteGuidance: Split the sentence at the mark.
+
+  - id: one-claim-with-who-and-how-many
+    version: 1
+    title: One claim per sentence, with who and how many
+    severity: error
+    guidance: Say who the number is about. No range without an owner.
+    detectors:
+      - id: ownerless-number
+        lane: classifier
+        scope: document
+        question:
+          type: noul
+          instructions: >-
+            Does this post give a number, percentage or range without saying what or who it counts, or pack several different claims into one sentence?
+          criteria:
+            "true": A number or range has no stated owner, or one sentence carries more than one claim.
+            "false": Every number says what or who it counts, one claim per sentence.
+        violation: { answer: "yes" }
+        threshold: 0.8
+        reviewAt: 0.6
+    examples:
+      violates:
+        - "Four of them responded well 26% to 59% of the time."
+      complies:
+        - "Four of six chatbots gave a good answer in 59% of the single-message cases."
+    rewriteGuidance: Say which models and which setup each number is about.
