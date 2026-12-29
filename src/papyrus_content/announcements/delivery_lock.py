@@ -114,6 +114,7 @@ def lock_at_time(deliveries: Deliveries, delivery_id: str, *, now: str | None = 
             written = deliveries._change(row, dict(decision.changes), by=by, note=decision.note or "locked", now=now)
         except Conflict:
             continue   # an edit or an approval won the row first: read it again and decide again
+        answer_not_locked_flag(deliveries, row, by=by, version=written.get("lockedVersion"))
         return LockOutcome(decision.action, written)
 
 
@@ -136,13 +137,32 @@ def _source(row: Mapping[str, Any]) -> str:
     return policy.rsplit(" (agent policy version", 1)[0]
 
 
+def not_locked_flag_id(row: Mapping[str, Any]) -> str:
+    """One flag for the Delivery whatever the reason's words say, so the flag can be found again when the Delivery is locked."""
+    from .attempts import flag_id
+
+    return flag_id(row["id"], "not locked")
+
+
+def answer_not_locked_flag(deliveries: Deliveries, row: Mapping[str, Any], *, by: str, version: Any) -> None:
+    """The Delivery is locked now, so the flag that said it was not is answered. Best effort: a flag that cannot be answered stays open, and the lock stands."""
+    from ..review_requests import answer_review, read_review
+
+    try:
+        raised = deliveries.client.get_record("ReviewRequest", not_locked_flag_id(row))
+        if raised and read_review(raised)["state"] == "open":
+            answer_review(deliveries.client, raised["id"], decision="acknowledge", by=by, feedback=f"Version {version} is locked now.")
+    except Exception:   # noqa: BLE001 - the lock is written and the flag is only a note about it
+        return
+
+
 def raise_flag(deliveries: Deliveries, row: Mapping[str, Any], reason: str) -> str:
     """One flag for the Delivery and this reason, so a second wake finds the first."""
     from ..review_requests import raise_review
-    from .attempts import FLAG_RAISER, FLAG_SUBJECT, flag_id
+    from .attempts import FLAG_RAISER, FLAG_SUBJECT
 
     request = raise_review(
-        deliveries.client, subject={"type": FLAG_SUBJECT, "id": row["id"]}, mode="flag", raised_by=FLAG_RAISER, request_id=flag_id(row["id"], "not locked: " + reason),
+        deliveries.client, subject={"type": FLAG_SUBJECT, "id": row["id"]}, mode="flag", raised_by=FLAG_RAISER, request_id=not_locked_flag_id(row),
         reason=f"Not locked: {reason}.", ask=f"{row['channel']} {row['accountId']}: nothing is locked or sent for this Delivery. Look at it, then approve it or change what should go out.")
     return request["id"]
 

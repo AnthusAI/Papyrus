@@ -56,7 +56,7 @@ def _content(record: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def plan_policies(store, payload: dict[str, Any], *, actor: str = DEFAULT_ACTOR) -> list[dict[str, Any]]:
+def plan_policies(store, payload: dict[str, Any], *, actor: str = DEFAULT_ACTOR, scope: str = PUBLICATION_SCOPE) -> list[dict[str, Any]]:
     """One step per pack policy: `create`, `update` (next version) or `unchanged`, each with the record to write.
 
     Each policy is written for the pack's language, and matched against the site's policy with the same scope, language and key."""
@@ -64,7 +64,7 @@ def plan_policies(store, payload: dict[str, Any], *, actor: str = DEFAULT_ACTOR)
     source = pack_source(payload["packId"], actor)
     steps = []
     for policy in payload["policies"]:
-        record = record_from_policy(policy, scope=PUBLICATION_SCOPE, language=payload["language"], source=source)
+        record = record_from_policy(policy, scope=scope, language=payload["language"], source=source)
         current = existing.get(policy_identity(record))
         if current is None:
             steps.append({"action": "create", "key": policy["id"], "record": record})

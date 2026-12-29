@@ -185,7 +185,8 @@ def draft_announcement(story: StoryFacts, link: str, *, guidelines: str, llm: Ll
     over = _only_too_long(draft)
     unsupported = _only_unsupported(draft)
     repeated = _only_repeated(draft)
-    if not over and not unsupported and not repeated:
+    broken_rules = _only_broken_rules(draft)
+    if not over and not unsupported and not repeated and not broken_rules:
         return draft
     # The one retry: the same Story and rules, plus the model's own text and what was wrong with it (how far over it ran, or the sentences the Story does not support).
     feedback: dict[str, Any] = {"previousText": draft.text}
@@ -194,6 +195,9 @@ def draft_announcement(story: StoryFacts, link: str, *, guidelines: str, llm: Ll
     if unsupported:
         feedback.update(unsupported=unsupported, instruction=(feedback.get("instruction", "") + " " if over else "") +
                         "These sentences of your previous text say more than the Story does. Write it again from the same Story, keeping its qualifiers and attributions.")
+    if broken_rules:
+        feedback.update(brokenRules=broken_rules, instruction=(feedback.get("instruction", "") + " " if "instruction" in feedback else "") +
+                        "Your previous text breaks the publication's writing rules listed in brokenRules. Write it again from the same Story so that none is broken, and keep every claim in the Story.")
     if repeated:
         feedback.update(repeated=repeated, instruction=(feedback.get("instruction", "") + " " if "instruction" in feedback else "") +
                         "Your previous text repeats the account's earlier post. Write it again from the same Story, opening differently and with new sentences.")
@@ -224,6 +228,14 @@ def _only_repeated(draft: Draft) -> list[str]:
     """The repeats check's problems when it alone failed (a draft that is also too long or unsupported has more to fix than its opening); empty otherwise."""
     failed = {check["name"] for check in draft.checks if not check["passed"]}
     return [problem for check in draft.checks if check["name"] == "repeats" for problem in check["problems"]] if failed == {"repeats"} else []
+
+
+def _only_broken_rules(draft: Draft) -> list[str]:
+    """The copy edit's problems when it, and at most the length check, failed; empty otherwise (a draft with other failures goes to a person as it is)."""
+    failed = {check["name"] for check in draft.checks if not check["passed"]}
+    if "rules" not in failed or not failed <= {"rules", "length"}:
+        return []
+    return [problem for check in draft.checks if check["name"] == "rules" for problem in check["problems"]]
 
 
 def _only_too_long(draft: Draft) -> int:

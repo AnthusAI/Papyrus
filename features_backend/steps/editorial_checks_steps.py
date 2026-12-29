@@ -653,7 +653,7 @@ def _run_policies(context, **options):
 
     from papyrus_content.editorial_commands import editorial_policies_pack
 
-    args = argparse.Namespace(**{"dry_run": False, "publication": None, "actor": None, "language": None, **options})
+    args = argparse.Namespace(**{"dry_run": False, "publication": None, "actor": None, "language": None, "scope": None, **options})
     out = io.StringIO()
     context.policies_error = None
     context.store.writes = 0

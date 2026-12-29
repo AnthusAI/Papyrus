@@ -73,6 +73,8 @@ class XServices:
     llm: Llm | None = None
     judge: fact_check.Judge | None = None
     rule_lane: RuleLane | None = None
+    #: ``story -> the copy edit of that Story's section`` (``copy_edit_gate.CopyEdit``): the draft's ``rules`` check, which holds a draft that breaks the site's writing rules. None only in a spec.
+    rule_lane_for: Callable[[StoryFacts], RuleLane] | None = None
     model: str = ""
     #: ``() -> what people's edits taught for X`` (``learned_examples.load``): the active examples, newest first within the budget. None for a site that has none to read.
     learned: Callable[[], Read] | None = None
@@ -104,13 +106,17 @@ def _layers(services: XServices, story: StoryFacts) -> list[dict[str, Any]]:
     return services.guideline_layers(story) if services.guideline_layers is not None else []
 
 
+def rule_lane_of(services: XServices, story: StoryFacts) -> RuleLane | None:
+    return services.rule_lane_for(story) if services.rule_lane_for is not None else services.rule_lane
+
+
 def _draft(services: XServices, story: StoryFacts, link: str, guidelines: str, learned: Read, previous: Said | None = None) -> tuple[Draft | None, list[str]]:
     """One model call and every check: one post. A site that cannot even try (no writing guidelines) has no draft and says why. The machine never drafts a thread: a thread is a
     person's work (``story_thread.py``), and a Story that has one is never drafted for."""
     if services.llm is None or services.judge is None:
         raise RuntimeError("Drafting needs a model: the X part of the announce agent was built without one.")
     try:
-        draft = draft_announcement(story, link, guidelines=guidelines, llm=services.llm, judge=services.judge, rule_lane=services.rule_lane, model=services.model, learned=learned.prompt,
+        draft = draft_announcement(story, link, guidelines=guidelines, llm=services.llm, judge=services.judge, rule_lane=rule_lane_of(services, story), model=services.model, learned=learned.prompt,
                                    hashtags=services.hashtags(story.lineage_id) if services.hashtags else None, activity=services.activity, previous=previous, shape=services.shape)
     except DraftRefused as refused:
         return None, [str(refused)]

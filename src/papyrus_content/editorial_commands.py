@@ -356,7 +356,7 @@ def editorial_policies_pack(store, args: argparse.Namespace) -> None:
               + (f" ({left_out} left out: a pack has one language and no section scope)" if left_out else ""))
         return
     payload = policy_pack.load_pack_payload(path)
-    steps = policy_pack.plan_policies(store, payload, actor=args.actor or policy_pack.DEFAULT_ACTOR)
+    steps = policy_pack.plan_policies(store, payload, actor=args.actor or policy_pack.DEFAULT_ACTOR, **({"scope": args.scope} if args.scope else {}))
     for step in steps:
         print(policy_pack.describe_step(step, done=not args.dry_run))
     if not args.dry_run:
@@ -372,11 +372,16 @@ def editorial_policies(flags: list[str]) -> None:
     listing.add_argument("--json", action="store_true")
     starter = subcommands.add_parser("import-starter", help="Add a Humanus starter pack's policies that the site does not have yet.")
     starter.add_argument("name", help="A starter pack Humanus ships: ai-writing-tells, plain-language, asd-ste100, typography-es, ai-writing-tells-zh-hans ...")
+    announcement = subcommands.add_parser("check-announcement", help="Dry check: run the site's announcement copy edit on words from a file (posts of a thread separated by a line of ---). Sends and saves nothing.")
+    announcement.add_argument("--file", required=True, help="A text file with the post's words, or a thread's posts separated by a line of ---.")
+    announcement.add_argument("--section", default=None, help="The Story's section, whose policies apply with the publication's and the announcements'.")
+    announcement.add_argument("--language", default=None)
     ensure = subcommands.add_parser("ensure-defaults", help="Write the language of older policies, then import the starter packs of every enabled language once (what a deploy does).")
     add = subcommands.add_parser("add", help="Create or version policies (with classifier questions) from a policy-pack-v1 file.")
     add.add_argument("--file", required=True, help="Humanus policy-pack-v1 file (JSON or YAML).")
     add.add_argument("--dry-run", action="store_true", help="Print the plan; write nothing.")
     add.add_argument("--publication", default=None, help="Refuse unless the site's publication key is this.")
+    add.add_argument("--scope", default=None, help="Where the policies apply: the whole publication (default), or a scope such as announcements, whose policies check X and LinkedIn posts only.")
     add.add_argument("--actor", default=None, help=f"Who ran this, recorded in each policy's source (default {policy_pack.DEFAULT_ACTOR}).")
     export = subcommands.add_parser("export", help="Write the site's publication policies as a policy-pack-v1 file.")
     export.add_argument("--file", required=True, help="Output file (.json, .yml or .yaml).")
@@ -399,6 +404,14 @@ def editorial_policies(flags: list[str]) -> None:
         for row in rows:
             print(f"{row['scope']}\t{row.get('language')}\t{row['policyKey']}\t{row['severity']}\t{'enabled' if row.get('enabled') else 'disabled'}\t{row.get('source')}")
         print(f"{len(rows)} policies")
+    elif args.action == "check-announcement":
+        from .announcements.copy_edit_gate import CopyEdit
+        from .announcements.thread import split_posts
+
+        posts = split_posts(Path(args.file).read_text(encoding="utf-8"))
+        problems = CopyEdit(store).problems(posts, args.section, args.language)
+        print("\n".join(problems) if problems else f"No problems found in {len(posts)} post{'s' if len(posts) != 1 else ''}.")
+        raise SystemExit(1 if problems else 0)
     elif args.action == "import-starter":
         counts = import_starter_pack({"name": args.name}, Services(store=store))
         print(f"{args.name}: {counts['created']} created, {counts['skipped']} already present")

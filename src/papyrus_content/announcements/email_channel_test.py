@@ -20,12 +20,12 @@ def row(*audience, release="2026-11-06T11:00:00Z"):
     return {"id": "d1", "audience": list(audience), "releaseAt": release}
 
 
-def test_a_daily_delivery_names_the_start_of_its_period():
-    assert channel().audience_as_of(row("daily")) == "2026-11-05T11:00:00Z"
+def test_a_daily_delivery_names_the_moment_it_is_handed_over():
+    assert channel().audience_as_of(row("daily")) == "2026-11-05T00:00:00Z"
 
 
-def test_a_weekly_delivery_names_the_start_of_its_week():
-    assert channel().audience_as_of(row("weekly", release="2026-11-16T09:00:00Z")) == "2026-11-09T09:00:00Z"
+def test_a_weekly_delivery_names_the_moment_it_is_handed_over_not_the_start_of_its_week():
+    assert channel().audience_as_of(row("weekly", release="2026-11-16T09:00:00Z")) == "2026-11-05T00:00:00Z"
 
 
 def test_an_every_item_delivery_names_none():
