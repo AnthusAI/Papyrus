@@ -832,14 +832,14 @@ files = [
 
 [[package]]
 name = "caducus"
-version = "0.8.0"
+version = "0.8.1"
 description = "CLI for collecting ops events and running reinforcement-memory analysis."
 optional = false
 python-versions = ">=3.9"
 groups = ["dev"]
 files = [
-    {file = "caducus-0.8.0-py3-none-any.whl", hash = "sha256:d6f44aa8d3969cf8b90910d37971465b59bab1098672b0faca122fd2423f9bf5"},
-    {file = "caducus-0.8.0.tar.gz", hash = "sha256:2e121926ec42bc7b8b4d40733a5fb0df8c13b6442ec5a92881d18b54c378e180"},
+    {file = "caducus-0.8.1-py3-none-any.whl", hash = "sha256:3683003af072d75db7286386f8657643363905088ced3c17b8aaffb54b36e786"},
+    {file = "caducus-0.8.1.tar.gz", hash = "sha256:1137591ca19e9a7ec019826947d02570944874ebb62aa512296d23e33e3e5515"},
 ]
 
 [package.dependencies]
@@ -9190,4 +9190,4 @@ transcripts = ["youtube-transcript-api"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "5cbf7bf0b85376745bdc210163e9787f2d5fe2250364e1e385c6bfb936948e5c"
+content-hash = "371adf72cc3a8160d3d3612e3f512925465af2a0d117c55758c5434aa2712c20"

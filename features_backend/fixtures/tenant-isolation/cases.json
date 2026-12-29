@@ -6,7 +6,7 @@
     "modelCases": 519,
     "indexCases": 237,
     "subscriptionCases": 9,
-    "operationCases": 169,
+    "operationCases": 170,
     "functionCases": 90,
     "surfaceCases": 9
   },
@@ -6417,6 +6417,14 @@
       "subject": "cancelAssignment",
       "operation": "call-with-foreign-ids",
       "probe": "alpha calls cancelAssignment with \"beta\"'s ids for assignmentId",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:checkAnnouncementWords",
+      "kind": "operation",
+      "subject": "checkAnnouncementWords",
+      "operation": "call-scope",
+      "probe": "alpha calls checkAnnouncementWords with body, section, language chosen to reach \"beta\"",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
