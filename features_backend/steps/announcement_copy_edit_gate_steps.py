@@ -122,3 +122,31 @@ def _(context):
 @then("the channel received exactly that text")
 def _(context):
     assert context.channel.received == [context.words] and context.blocked is None
+
+
+@given("the site's announcement rules and words that break one of them")
+def _(context):
+    from papyrus_content import editorial_checks
+
+    def check(arguments, services, prepared=None):
+        return violation("Do not close on a saying.") if "never present" in arguments["body"] else {"findings": []}
+
+    context.channel = ChannelThatRemembers()
+    context.words = "A plain post that is never present."
+    context.stack = ExitStack()
+    context.stack.enter_context(patch.object(editorial_checks, "check_editorial", check))
+    context.stack.enter_context(patch.object(CopyEdit, "_pack_and_context", lambda self, section, language: ({}, {"language": "en"}, {})))
+    context.add_cleanup(context.stack.close)
+    context.services = editorial_checks.Services(store=StoreWithRules())
+
+
+@when("someone asks the site to check those words")
+def _(context):
+    from papyrus_content.editorial_checks import handle
+
+    context.answer = handle("checkAnnouncementWords", {"body": context.words}, context.services)
+
+
+@then("the answer lists the rule that was broken and says the words are not clean")
+def _(context):
+    assert context.answer["clean"] is False and context.answer["problems"] == ["Do not close on a saying."]
