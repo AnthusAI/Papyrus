@@ -180,10 +180,10 @@ def test_a_site_that_gains_its_first_item_runs_the_whole_pipeline_the_next_time(
     run, shell = make_run(tmp_path, NEW_SITE, seeded=False)
     shell.items = 0
     assert run_stage("corpus-sync", run) == 0 and run.read_state()["empty"] is True
-    shell.items = 1
+    shell.items = 7
     again, again_shell = make_run(tmp_path, {**NEW_SITE, "KNOWLEDGE_EXECUTION_NAME": "manual-2"}, seeded=False)
     assert run_stage("corpus-sync", again) == 0
-    assert again.read_state()["empty"] is False and again.read_state()["documents"] == 1
+    assert again.read_state()["empty"] is False and again.read_state()["documents"] == 7
     assert commands(again_shell, ["biblicus", "extract", "build"])
 
 
