@@ -64,7 +64,7 @@ def test_a_second_restore_finds_nothing_left_to_do():
     save_story_version(client, backup["pages"][0]["lineageId"], front_matter_yaml="title: New\n", body_markus="New words.\n", actor="sync", change_reason="wiki-sync", now=NOW)
     assert restore(client, backup, apply=True, now=NOW) == {"saves": 1, "alreadyRestored": 2, "published": 0}
     assert restore(client, backup, apply=True, now=NOW) == {"saves": 0, "alreadyRestored": 3, "published": 0}
-    assert all(entry["alreadyRestored"] for entry in plan_restore(backup, client.list_records("Item")))
+    assert all(entry["alreadyRestored"] for entry in plan_restore(backup, client))
 
 
 def test_publish_puts_live_only_the_restored_pages_never_other_drafts():

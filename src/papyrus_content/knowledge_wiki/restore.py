@@ -15,12 +15,11 @@ from __future__ import annotations
 
 import json
 import sys
-from collections import defaultdict
 from pathlib import Path
 from typing import Any, Mapping
 
 from ..publishing import publish_item
-from ..story_reporting import save_story_version
+from ..story_reporting import save_story_version, story_versions
 from .sync import front_matter_of, working_version
 
 ACTOR = "knowledge-wiki-restore"
@@ -35,11 +34,12 @@ def stored_front_matter_yaml(row: Mapping[str, Any]) -> str:
     return text
 
 
-def plan_restore(backup: Mapping[str, Any], current_rows: list[dict] | None = None) -> list[dict[str, Any]]:
-    """One entry per page: what would be saved, and whether the page already reads as the backup did (``current_rows``: the site's Item rows, optional)."""
-    by_lineage: dict[str, list[dict]] = defaultdict(list)
-    for row in current_rows or ():
-        by_lineage[str(row.get("lineageId") or row.get("id"))].append(row)
+def plan_restore(backup: Mapping[str, Any], client: Any = None) -> list[dict[str, Any]]:
+    """One entry per page: what would be saved, and whether the page already reads as the backup did (read through ``client``, one lineage at a time, when given)."""
+    by_lineage: dict[str, list[dict]] = {}
+    if client is not None:
+        for page in backup["pages"]:
+            by_lineage[page["lineageId"]] = story_versions(client, page["lineageId"])
     entries = []
     for page in backup["pages"]:
         row = page["row"]
@@ -47,7 +47,7 @@ def plan_restore(backup: Mapping[str, Any], current_rows: list[dict] | None = No
             "lineageId": page["lineageId"], "page": f"{page['section']}/{page['slug']}", "fromVersionId": row["id"], "fromVersionNumber": row.get("versionNumber"),
             "frontMatterYaml": stored_front_matter_yaml(row), "bodyMarkus": row.get("bodyMarkus") or "", "alreadyRestored": False,
         }
-        if page["lineageId"] in by_lineage:
+        if by_lineage.get(page["lineageId"]):
             working = working_version(by_lineage[page["lineageId"]])
             entry["alreadyRestored"] = (working.get("bodyMarkus") or "") == entry["bodyMarkus"] and front_matter_of(working) == front_matter_of(row)
         entries.append(entry)
@@ -56,7 +56,7 @@ def plan_restore(backup: Mapping[str, Any], current_rows: list[dict] | None = No
 
 def restore(client: Any, backup: Mapping[str, Any], *, apply: bool, publish: bool = False, actor: str = ACTOR, now: str | None = None) -> dict[str, int]:
     """Save every page of the backup back as a new version (``apply``), or only count them. Pages already as the backup had them are skipped."""
-    entries = plan_restore(backup, client.list_records("Item"))
+    entries = plan_restore(backup, client)
     counts = {"saves": 0, "alreadyRestored": 0, "published": 0}
     was_live = {page["lineageId"]: bool(page.get("livePublishedSourceItemId")) for page in backup["pages"]}
     for entry in entries:
@@ -87,7 +87,7 @@ def main(argv: list[str]) -> int:
     apply = options.get("apply") is True
     publish = options.get("publish") is True
     client = authoring_client(options)
-    entries = plan_restore(backup, client.list_records("Item"))
+    entries = plan_restore(backup, client)
     for entry in entries:
         print(f"restore\t{'skip (already)' if entry['alreadyRestored'] else 'save'}\t{entry['page']}\tfrom {entry['fromVersionId']} v{entry['fromVersionNumber']}")
     counts = restore(client, backup, apply=apply, publish=publish)
