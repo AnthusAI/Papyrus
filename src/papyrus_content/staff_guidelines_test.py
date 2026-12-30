@@ -206,3 +206,15 @@ def test_the_folder_commands_read_and_write_files_on_this_machine(tmp_path):
     assert adapter.guideline_diff_files(PERSON, kind="writing", dir=str(out))["fileChanges"] == []
     with pytest.raises(InvalidArgument, match="not a folder"):
         adapter.guideline_diff_files(PERSON, kind="writing", dir=str(tmp_path / "missing"))
+
+
+def test_check_announcement_asks_the_editorial_checks_function_and_returns_its_answer():
+    asked = []
+
+    class BackendThatAnswers(GuidelineBackend):
+        def graphql(self, query, variables=None):
+            asked.append(variables)
+            return {"checkAnnouncementWords": json.dumps({"posts": 1, "rulesApplied": 5, "problems": ["Do not close on a saying."], "clean": False})}
+
+    result = StaffReads(BackendThatAnswers(publication="ours")).guideline_check_announcement(PERSON, body="It never lies.", section="news")
+    assert result["clean"] is False and result["problems"] == ["Do not close on a saying."] and asked == [{"body": "It never lies.", "section": "news", "language": None}]

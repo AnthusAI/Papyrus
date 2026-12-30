@@ -33,7 +33,7 @@ def _choice(*values: str) -> dict:
 WORKERS = {"type": "integer", "minimum": 1, "maximum": MAXIMUM_WORKERS}
 ACTOR_NAMES = "actor actor-name"
 SNAPSHOT_TEXT = ("records out site-bucket bucket static-dir amplify-outputs from-dir reference-documents monitor-records beats-config beats-category-set beat-href as-of "
-                 "entity-href cluster-href maker-kind concept-kinds public-kinds vocabulary")
+                 "entity-href cluster-href maker-kind concept-kinds public-kinds vocabulary types")
 SNAPSHOT_SPECIAL = {"parallel": WORKERS, "unaccepted_clusters": _choice("hide", "unnamed")}
 ONTOLOGY_CONCEPTS = "concept-id concept"
 ONTOLOGY_RELATIONS = "relation-id relation concept-id concept"
@@ -214,7 +214,7 @@ _FLAGS: dict[str, tuple] = {
     "runs start": (_options(switch="dry-run json"), ()),
     "runs undo": (_options(text="run-id live-out amplify-outputs", switch="apply json"), ("run-id",)),
     "runs restore": (_options(text="run-id amplify-outputs", switch="apply json"), ("run-id",)),
-    "runs publish": (_options(text="identity trends entities corpus-id corpus-key actor-name monitor-records monitor-ledger reference-documents category-set stop-words vocabulary amplify-outputs",
+    "runs publish": (_options(text="identity trends entities corpus-id corpus-key actor-name monitor-records monitor-ledger reference-documents category-set stop-words vocabulary amplify-outputs types",
                               switch="apply skip-front-matter monitor-full confirm-resolved json", parallel=WORKERS), ()),
     "runs extract-concepts": (_options(text="corpus extraction-snapshot vocabulary out registry cache usage-out"), ("corpus", "extraction-snapshot", "vocabulary", "out")),
     "snapshot write": (_options(text=SNAPSHOT_TEXT, switch="allow-deletions reproject json", **SNAPSHOT_SPECIAL), ()),
@@ -230,7 +230,7 @@ _FLAGS: dict[str, tuple] = {
     "signals report-concepts": (_options(text="corpus-key node-kinds run-id now input", whole="limit trend-window-days pagerank-iterations max-nodes-per-reference", number="pagerank-damping", switch="json",
                                          report_type=_choice("all", "popularity", "trending", "pagerank")), ("corpus-key",)),
     "signals report-trends": (_options(text="corpus-key date category category-key topic coverage-key sections run-id input", whole="since-days limit", switch="json"), ("corpus-key",)),
-    "wiki sync": (_options(text="public-kinds vocabulary section topics-section beats-config beats-category-set topics-url topic-sections run-id tenant amplify-outputs reference-documents monitor-records beat-href",
+    "wiki sync": (_options(text="public-kinds vocabulary section topics-section beats-config beats-category-set topics-url topic-sections run-id tenant amplify-outputs reference-documents monitor-records beat-href types",
                            switch="apply no-topics json", positive="subtopic-min-items items-per-topic", parallel=WORKERS), ()),
     "wiki publish": (_options(text="page actor-name on section tenant amplify-outputs rebuild-app-id rebuild-branch", switch="all-drafts apply no-trigger json keep-stamps", actor=_choice("ai", "human")), ("actor",),
                      (Positional("page", "page"),)),

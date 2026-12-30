@@ -5,7 +5,7 @@ from ._wrapped import wrapped
 from ..figures.design_system_bundle import HELP as WITH_DESIGN_SYSTEM
 from .knowledge import _options
 
-GROUP = Group("guidelines", "Editorial & Visuals", "Writing, image and video guidelines.", ("Read", "Check", "Change", "Languages", "Policies"), cli_migrated=True, sub_nouns={"versions": "Saved versions of a guideline.", "drafts": "Drafts of a guideline.", "checks": "Editorial checks.", "findings": "The findings of a saved version's check.", "rewrites": "Suggested rewrites.", "languages": "The site's languages.", "files": "Guidelines kept as files.", "context": "The editorial context an agent reads."})
+GROUP = Group("guidelines", "Editorial & Visuals", "Writing, image and video guidelines.", ("Read", "Check", "Change", "Languages", "Policies"), cli_migrated=True, sub_nouns={"versions": "Saved versions of a guideline.", "drafts": "Drafts of a guideline.", "checks": "Editorial checks.", "announcements": "Announcement words and their rules.", "findings": "The findings of a saved version's check.", "rewrites": "Suggested rewrites.", "languages": "The site's languages.", "files": "Guidelines kept as files.", "context": "The editorial context an agent reads."})
 
 GUARD = {"expectedCurrentVersionId": "version-id"}
 SCOPE = "--section narrows it to one section and --language to one language's overlay."
@@ -40,6 +40,11 @@ VERBS: tuple[Verb, ...] = (
          "Check the draft (the body) against the site's editorial policies, the way a saved version is checked: every finding with its id, policy and place. --story names the Story the draft revises, "
          "so its own saved versions are not counted as other Stories. --language defaults to the site's primary language. Read only.",
          ("papyrus guidelines checks run --story story-1",), body="body", sub_noun="checks"),
+    Verb("guidelines:announcements-check", "guidelines", "check", "Check", "Check announcement words against the site's announcement rules.",
+         "Run the site's announcement copy edit over the words (the body; a thread's posts separated by a line of ---), as the sender runs it before anything goes to X or LinkedIn: every problem in plain words, "
+         "the number of announcement rules applied, and whether the words are clean. --section adds the Story's section policies and --language says which language's rules apply. A site with no announcement rules "
+         "is refused and told to add them (guidelines add-policies --scope announcements). Sends and saves nothing.",
+         ("papyrus guidelines announcements check --section news",), body="body", sub_noun="announcements"),
     Verb("guidelines:rewrites-suggest", "guidelines", "suggest", "Check", "Suggest rewrites for one finding or passage.",
          "Give rewrite options for one finding of run-editorial-checks (--finding-id) or for an exact passage of the draft (--select). --note steers them ('shorter'). Prints options and never edits the draft. "
          "The draft is the body; give the same draft you checked.", ('papyrus guidelines rewrites suggest --finding-id f-3 --note "shorter"',), body="body", sub_noun="rewrites"),

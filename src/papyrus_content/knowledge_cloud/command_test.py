@@ -70,3 +70,11 @@ def test_the_cloud_run_config_reads_the_excluded_source_hosts_from_the_environme
     base = {"KNOWLEDGE_PUBLICATION": "shipped", "KNOWLEDGE_STATE_BUCKET": "b", "KNOWLEDGE_LEDGER_TABLE": "t", "KNOWLEDGE_SITE_REPO": "https://example.test/r", "PAPYRUS_SITE_BUCKET": "s"}
     assert CloudRunConfig.from_environment(base).excluded_source_hosts == ()
     assert CloudRunConfig.from_environment({**base, "KNOWLEDGE_EXCLUDED_SOURCE_HOSTS": "IPWatchdog.com, a.example"}).excluded_source_hosts == ("ipwatchdog.com", "a.example")
+
+
+def test_the_cloud_run_config_reads_the_corpus_types_from_the_environment():
+    from .config import CloudRunConfig
+
+    base = {"KNOWLEDGE_PUBLICATION": "shipped", "KNOWLEDGE_STATE_BUCKET": "b", "KNOWLEDGE_LEDGER_TABLE": "t", "KNOWLEDGE_SITE_REPO": "https://example.test/r", "PAPYRUS_SITE_BUCKET": "s"}
+    assert CloudRunConfig.from_environment(base).corpus_types == ()
+    assert CloudRunConfig.from_environment({**base, "KNOWLEDGE_CORPUS_TYPES": "article, page,release,article"}).corpus_types == ("article", "page", "release")
