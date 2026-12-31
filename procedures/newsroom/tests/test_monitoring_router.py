@@ -2626,7 +2626,7 @@ def test_template_bus_policy_names_only_the_cyclotron_worker_and_source():
 
 
 def test_template_rule_targets_the_router_with_a_permission_scoped_to_it():
-    template, parameters = _template()["Resources"], _template()["Parameters"]
+    template = _template()["Resources"]
     rule = template["DecisionReadyRule"]["Properties"]
     assert rule["EventPattern"] == {"source": ["cyclotron.lab"], "detail-type": ["Decision Ready"]}
     target = rule["Targets"][0]
@@ -4289,7 +4289,7 @@ def test_every_retry_of_an_unrecorded_vote_sends_exactly_the_same_body_even_afte
     refs = {"reference-anth-us-101": ref("accepted", "user:s")}
     cyclotron.feedback_override = (500, {})
     assert feedback_run(table, store, cyclotron, refs, now=6000)["feedback"]["pending"] == 1
-    delivery_key = next(key for key in table.items if key[1].startswith("DELIV#anth-us#"))
+    assert any(key[1].startswith("DELIV#anth-us#") for key in table.items)
     cyclotron.feedback_override = None
     assert feedback_run(table, store, cyclotron, refs, now=7000)["feedback"]["sent"] == 1
     bodies = [call[2] for call in feedback_posts(cyclotron)]
@@ -4437,7 +4437,6 @@ def test_a_failed_write_shows_its_reason_once_in_the_next_preview_then_the_previ
 def test_the_narrow_handlers_preview_answers_needs_writing_working_or_the_saved_text(table, monkeypatch):
     store, cyclotron = setup_router(table)
     config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
-    publication = {"publicationId": "anth-us", "appsyncEndpoint": "https://x"}
 
     def reader(allow_model):
         return mr.stored_model_rubric_writer(store, "hn", now=6000, read_sources=lambda p: SOURCES_FOR_TEST, allow_model=allow_model, spend_factory=lambda: FakeRubricSpend())

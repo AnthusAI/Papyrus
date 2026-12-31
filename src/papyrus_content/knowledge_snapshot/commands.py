@@ -91,7 +91,7 @@ from .topic_config import english_stop_words, read_extra_stop_words, render, top
 from .relation_review import (
     is_node_relation,
 )
-from .corpus_export import DEFAULT_TYPES, biblicus_item_id, export_items, render_record, write_export
+from .corpus_export import biblicus_item_id, document_types, export_items, render_record, write_export
 from .candidate_filter import CandidateFilter, load_stop_words, rejected_keys, vocabulary_kinds
 from .reference_documents import (
     S3TextStore,
@@ -304,7 +304,7 @@ def knowledge_publish_run(flags: list[str]) -> None:
     agent_name = clean_name(options.get("actor-name"))
     workers = worker_count(options.get("parallel"))
     client = authoring_client(options)
-    items = published_items(client.list_published_item_summaries(), _no_url)
+    items = published_items(client.list_published_item_summaries(), _no_url, _document_types(options))
     records = read_records(options["monitor-records"]) if normalize_string(options.get("monitor-records")) else []
     ledger_path = _path_option(options, "monitor-ledger") if records else None
     ledger = None if options.get("monitor-full") else (MonitorLedger.read(ledger_path) if ledger_path else None)
@@ -385,15 +385,22 @@ def _no_accepted_documents_message(accepted: AcceptedDocuments) -> str:
     ).strip()
 
 
+def _document_types(options: dict[str, Any], projector: Any = None) -> tuple[str, ...]:
+    """The item types that are the site's knowledge documents: ``--types`` when given (a run passes the site's), else the types the site's projection lists."""
+    named = normalize_string(options.get("types"))
+    if named:
+        return tuple(part.strip() for part in named.split(",") if part.strip())
+    return document_types(tuple(getattr(projector, "projectable_types", ())))
+
+
 def knowledge_corpus_export(flags: list[str]) -> None:
     options = parse_options(flags)
     out = _path_option(options, "out")
     if out is None:
         raise ValueError("Pass --out DIR: the folder that receives <item id>.md, normally <corpus>/raw/papyrus.")
-    types = tuple(part.strip() for part in (normalize_string(options.get("types")) or ",".join(DEFAULT_TYPES)).split(",") if part.strip())
+    types = _document_types(options, projector := load_projector(_projection_environment(options)))
     sources = parse_sources(options.get("monitor-sources"))
     client = authoring_client(options)
-    projector = load_projector(_projection_environment(options))
     items = export_items(client.list_records("PublishedItem"), url_resolver(projector), types)
     accepted = _accepted_reference_documents(client, options)
     records, warnings = [], []
@@ -522,7 +529,7 @@ def require_placed_pages(items: list[PublishedItem]) -> list[PublishedItem]:
 def load_knowledge_data(client: Any, projector: Any, options: dict[str, Any], *, needs_pages: bool = False) -> KnowledgeData:
     """The records a snapshot is built from. ``needs_pages``: the snapshot names its items by page address, so a projector that places none is refused;
     the wiki sync reads the same records without addresses."""
-    items = published_items(client.list_published_item_summaries(), url_resolver(projector))
+    items = published_items(client.list_published_item_summaries(), url_resolver(projector), _document_types(options, projector))
     if needs_pages:
         require_placed_pages(items)
     if normalize_string(options.get("reference-documents")):  # Reference documents count as dated sources that cite their Reference's address

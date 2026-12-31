@@ -12,9 +12,17 @@
     "cleanup"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "1b76042d-8933-4f19-bff2-2a8c7389d5b4",
+      "author": "unknown",
+      "text": "Measured 2026-12-31 on develop. About 85 unit tests in nine files send a web request to a host outside the machine; all but the tokenizer download pass whether or not the request succeeds. The fix is a stand-in for each, then one fixture that refuses any host but the machine itself and fails the test that tried. The slow projection test already uses fixed seeds and takes 38 seconds, so a smaller site saves little. The CDK synth part is TypeScript and belongs to the Mac.",
+      "created_at": "2026-12-31T05:54:11.165376Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-26T18:18:52.621169Z",
-  "updated_at": "2026-12-26T18:18:52.621811Z",
+  "updated_at": "2026-12-31T05:54:11.177522Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

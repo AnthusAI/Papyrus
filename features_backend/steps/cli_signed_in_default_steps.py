@@ -98,7 +98,7 @@ def step_iam_variable(context):
 
 @given('the AWS credentials have expired')
 def step_no_credentials(context):
-    world = _world(context)
+    _world(context)
     def missing():
         raise ValueError('No AWS credentials found for IAM AppSync signing. Set AWS_PROFILE to an SSO or role profile.')
     patcher = patch.object(graphql_http, '_aws_credentials', missing)
