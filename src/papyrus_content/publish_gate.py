@@ -122,10 +122,10 @@ def public_live_change(live_change: dict[str, Any]) -> dict[str, Any]:
     return {"kind": live_change["kind"]}
 
 
-def record_for_editors(approval_record_of_the_publish: dict[str, Any] | None, live_change: dict[str, Any] | None, *, version_number: Any, at: str) -> dict[str, Any]:
-    """The whole record of one publish, kept on the Story's own row, which only signed-in editors read: who approved, through which review request, and who
+def record_for_editors(approval_record_of_the_publish: dict[str, Any] | None, live_change: dict[str, Any] | None, *, version_number: Any, at: str, published_by: str) -> dict[str, Any]:
+    """The whole record of one publish, kept on the Story's own row, which only signed-in editors read: who published, who approved, through which review request, and who
     stated what kind of change it was."""
-    return {"versionNumber": version_number, "at": at, "approval": approval_record_of_the_publish, "liveChange": live_change}
+    return {"versionNumber": version_number, "at": at, "publishedBy": published_by, "approval": approval_record_of_the_publish, "liveChange": live_change}
 
 
 def live_change_record(client, *, replaces_a_live_version: bool, has_public_correction: bool, no_factual_change: bool, declared_by: str) -> dict[str, Any] | None:

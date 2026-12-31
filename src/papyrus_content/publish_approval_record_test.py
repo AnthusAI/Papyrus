@@ -95,3 +95,13 @@ def test_the_gate_answers_with_the_record_of_the_approval_it_let_through():
     publish_gate.rr.answer_review(client, request_id, decision="approve", by="agent:ada-assistant")
     assert publish_gate.ensure_publish_approval(client, item, approved_by=None, actor="automation:finish") == {
         "siteRule": "required", "approval": "agent", "approvedBy": "agent:ada-assistant", "reviewRequestId": request_id}
+
+
+def test_the_published_record_names_its_publisher_by_the_label_rule_of_its_reviewer_and_editors_keep_the_label_as_recorded():
+    for recorded_label, public_label in (("Ada Editor", "Ada Editor"), ("ada@example.test", None), ("3f1c2a9e-7b64-4c1d-9e2a-5d8f0b6a1c23", None), ("papyrus-cli", None)):
+        client = site_with_one_story()
+        publish_item(client, LINEAGE, actor=recorded_label, now="2026-11-02T00:00:00Z")
+        published = next(iter(client.tables["PublishedItem"].values()))
+        assert published["versionPublishedBy"] == public_label
+        assert client.tables["Item"][LINEAGE]["versionPublishedBy"] == recorded_label
+        assert record_signed_in_editors_read(client)["publishedBy"] == recorded_label

@@ -52,7 +52,9 @@ It is stored on the `EditorialCheckSettings` row with the id `publish-gate` (edi
 Under either value of the setting, each publish stores an approval record in two parts.
 
 - **What anyone may read**, on the published version's metadata under `publishApproval`: the site's rule at that moment (`siteRule`), whether a person, an agent or nobody approved (`approval` is `person`, `agent` or `nobody_asked`), and when (`at`). It never carries a name, an email address, an account id or a review request's id.
-- **What signed-in editors read**, on the Story's own row under `publishRecordForEditors`, which is never copied to the published version: who approved (`approvedBy`), the review request that let the publish through when there was one (`reviewRequestId`), and who stated what kind of change it was.
+- **What signed-in editors read**, on the Story's own row under `publishRecordForEditors`, which is never copied to the published version: who published (`publishedBy`, the label as recorded), who approved (`approvedBy`), the review request that let the publish through when there was one (`reviewRequestId`), and who stated what kind of change it was.
+
+The published version's `versionPublishedBy` follows the same label rule as `reviewedBy` (published_reviewer.py): it carries a person's name, and nothing when the recorded label is not one. The Story's own version row keeps the label as recorded.
 
 When the rule is `not_required` and no editor's session published, the record says so in plain words: `approval` is `nobody_asked`. Nothing is left blank to be guessed later, so a reader of the record can tell an approved version from one that went live on an agent's own action.
 

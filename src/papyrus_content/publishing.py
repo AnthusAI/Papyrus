@@ -20,7 +20,7 @@ from .machine_writes import apply_stamp
 from .markus_renderer.derive import BodyError, derive_body
 from .projection.stored import PROJECTION_METADATA_KEY, projection_metadata
 from .publish_gate import LIVE_CHANGE_KEY, PUBLISH_APPROVAL_KEY, PUBLISH_RECORD_FOR_EDITORS_KEY, public_approval, public_live_change, record_for_editors
-from .published_reviewer import REVIEWED_BY_KEY, reviewed_by_for_publish
+from .published_reviewer import REVIEWED_BY_KEY, public_reviewer_name, reviewed_by_for_publish
 from .record_helpers import compact_dict, content_hash_for, slugify, to_aws_json
 from .content_item_lifecycle import UNTYPED_ITEM_TYPE, head_stage_fields, is_story_item_type
 from .item_stars import assert_no_item_stars
@@ -423,7 +423,7 @@ def project_item_to_published(
         "dateline": item.get("dateline"),
         "publishedAt": published_at,
         "versionPublishedAt": version_published_at,
-        "versionPublishedBy": version_published_by,
+        "versionPublishedBy": public_reviewer_name(version_published_by),   # the published record names its publisher by the same label rule as its reviewer; the Story's own row keeps the label as recorded
         "sortTitle": item.get("sortTitle"),
         "pullQuotes": [],
         "layout": to_aws_json({"source": "cms"}),
@@ -623,7 +623,7 @@ def publish_item(
             "versionState": "current",
             "bodyIr": to_aws_json(envelope),
             "metadata": to_aws_json({**metadata_as_stored_now, PUBLISH_RECORD_FOR_EDITORS_KEY: record_for_editors(
-                approval_of_this_publish if isinstance(approval_of_this_publish, dict) else None, change_of_live_words, version_number=item.get("versionNumber"), at=now)}),
+                approval_of_this_publish if isinstance(approval_of_this_publish, dict) else None, change_of_live_words, version_number=item.get("versionNumber"), at=now, published_by=actor)}),
             **head_stage_fields({"versionState": "current", "stage": "published"}),   # the published record is the head
         },
     )
