@@ -24,7 +24,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .content_item_lifecycle import CONTENT_ITEM_STAGES, HEAD_STAGE_KEY_FIELD, head_stage_key
+from .content_item_lifecycle import CONTENT_ITEM_STAGES, HEAD_STAGE_KEY_FIELD, REMOVED_BOARD_STAGES, head_stage_key
 from .tenancy import rows_for_tenant, tenant_scoped_value
 
 #: Every stage a head row can be in: the board stages plus the one an undo of a machine write leaves (machine_writes.RETIRED_STAGE).
@@ -49,6 +49,7 @@ class HeadIndexPlan:
         return {
             "rows read": self.rows, "stories": self.stories, "heads to set": len(self.sets), "keys to remove": len(self.removals), "already right": self.already_right,
             "muddled": len(self.muddled), "no head": len(self.headless), "head with no stage": len(self.heads_with_no_stage()),
+            "head in a removed stage": len([head for head in self.heads_outside_the_stages_read if head["stage"] in REMOVED_BOARD_STAGES]),
             "superseded with key": len(self.superseded_with_key),
         }
 
@@ -181,8 +182,13 @@ def run_head_index(client: Any, *, apply: bool, stages: Iterable[str] | None = N
     for lineage_id in plan.headless:
         echo("\t".join(["stories", "head-index", "no-head", lineage_id, "every row is superseded; run: papyrus stories repair-versions --story " + lineage_id]))
     for head in plan.heads_outside_the_stages_read:
-        reason = f"its head is in the stage {head['stage']}, which this run did not read" if head["stage"] else "its head has no stage, so there is no key to set"
-        echo("\t".join(["stories", "head-index", "head-has-no-stage" if not head["stage"] else "head-in-a-stage-not-read", head["lineageId"], head["id"], reason]))
+        if not head["stage"]:
+            kind, reason = "head-has-no-stage", "its head has no stage, so there is no key to set"
+        elif head["stage"] in REMOVED_BOARD_STAGES:
+            kind, reason = "head-in-a-removed-stage", f"its head is in the removed stage {head['stage']}; run: papyrus system content migrate-board-stages"
+        else:
+            kind, reason = "head-in-a-stage-not-read", f"its head is in the stage {head['stage']}, which this run did not read"
+        echo("\t".join(["stories", "head-index", kind, head["lineageId"], head["id"], reason]))
     for row_id in plan.superseded_with_key:
         echo("\t".join(["stories", "head-index", "superseded-with-key", row_id, "left alone (a superseded row is never written)"]))
     if apply:

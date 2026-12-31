@@ -146,3 +146,22 @@ def migrated(context):
 @then("a second run plans nothing")
 def second_run(context):
     assert migration.plan_story_moves(context.client) == []
+
+
+@given('a Story left on the old stage "{stage}" whose row carries no head stage key')
+def story_the_head_index_does_not_hold(context, stage):
+    _no_check_store(context)
+    context.client = FakeAuthoringClient()
+    context.story_outside_the_head_index = _new_story(context.client, "Outside the head index", stage)
+    latest_story_version(context.client, context.story_outside_the_head_index)["headStageKey"] = None
+
+
+@then("it plans that Story for reporting")
+def plans_that_story(context):
+    assert [(move["lineage"], move["to"]) for move in context.moves] == [(context.story_outside_the_head_index, "reporting")], context.moves
+
+
+@then('that Story is at reporting and its row carries the head stage key "{key}"')
+def that_story_moved(context, key):
+    row = latest_story_version(context.client, context.story_outside_the_head_index)
+    assert (row["stage"], row["headStageKey"]) == ("reporting", key), row

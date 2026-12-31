@@ -308,6 +308,20 @@ def step_newest_version_has_no_stage(context, title):
     }
 
 
+@given('the newest version of "{title}" is still in the removed stage "{stage}"')
+def step_newest_in_removed_stage(context, title, stage):
+    lineage = context.lineages[title]
+    rows = [row for row in context.client.tables["Item"].values() if row["lineageId"] == lineage]
+    max(rows, key=lambda row: int(row["versionNumber"]))["stage"] = stage
+
+
+@then('it names "{title}" as a head in a removed stage and gives the board stages migration command')
+def step_names_head_in_removed_stage(context, title):
+    lines = [line for line in context.output if context.lineages[title] in line]
+    assert len(lines) == 1 and "\thead-in-a-removed-stage\t" in lines[0] and "papyrus system content migrate-board-stages" in lines[0], context.output
+    assert context.plan.counts()["head in a removed stage"] == 1
+
+
 @given('every version of "{title}" is superseded')
 def step_every_version_superseded(context, title):
     for row in context.client.tables["Item"].values():

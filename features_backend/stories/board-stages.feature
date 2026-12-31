@@ -43,3 +43,10 @@ Feature: The Story board is idea, reporting, review, published, held and spiked
     When the board stages migration runs with apply
     Then the Story with open steps is at reporting and the finished one is at review
     And a second run plans nothing
+
+  Scenario: The migration finds a Story on an old stage that the head stage index does not hold
+    Given a Story left on the old stage "typesetting" whose row carries no head stage key
+    When the board stages migration runs as a dry run
+    Then it plans that Story for reporting
+    When the board stages migration runs with apply
+    Then that Story is at reporting and its row carries the head stage key "reporting"
