@@ -13,7 +13,7 @@ release number. Publishing uses npm and PyPI trusted publishing (OIDC); there is
 - A squash merge takes the pull request's title as its commit message, so the title must start with `feat:` or `fix:` (a title like "Hooks: ..." releases nothing).
 - A push that changes only files under `project/**` (the Kanbus board) never starts the Release workflow, so a release pull request must carry at least one change outside it. An empty commit or a board-only difference between `develop` and `main` publishes nothing (2026-11-09, #1317 and #1318).
 - A push to `develop` publishes a prerelease `X.Y.Z-next.N` (npm dist-tag `next`; PyPI `X.Y.Z.devN`).
-- A push to `main` publishes the stable version. `main` only changes by a release: a `develop` to `main` pull request with a merge commit, once or twice a day. Agents release only when told to, and an extra release needs Ryan's say-so (`AGENTS.md`, Git workflow, policy of 2026-11-04). Site bumps go to each site's `develop` and ship in that site's release.
+- A push to `main` publishes the stable version. `main` only changes by a release: a `develop` to `main` pull request with a merge commit. Under the standing release rule (`AGENTS.md`, Git workflow, Ryan 2026-12-31) a release that passes its tests goes out to all five sites with no further instruction, at most one a day; a second release on the same day needs Ryan's say-so, and rights, deletions, migrations with no way back, social posts, emails to subscribers and budgets still need his yes each time. Site bumps go to each site's `develop` and ship in that site's release.
 - Versions are stamped into the staged copies only; nothing is committed back.
 - Do not hand-tag. Semantic Release picks the first version (`1.0.0-next.1`).
 
