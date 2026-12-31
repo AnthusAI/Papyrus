@@ -26,8 +26,13 @@ REASON = "Board stages changed to idea, reporting, review, published (PPY-7165d2
 
 
 def _stage_heads(client, stage: str) -> list[dict[str, Any]]:
-    """The current row of every Story at ``stage``, through the head stage index (one partition per stage, then the rows by id): no table is scanned."""
-    heads = client.list_by_index("itemsByHeadStage", stage)
+    """The current row of every Story at ``stage``, through the stage index (one partition per stage, then the rows by id): no table is scanned.
+    The head stage index is not used to find them: a head row whose key is missing or lacks the site's tenant is not in it, and the head index
+    backfill never reads a removed stage, so such a Story could be reached by neither command."""
+    from .tenancy import rows_for_tenant
+
+    rows_at_the_stage = rows_for_tenant("Item", getattr(client, "tenant_id", None), client.list_by_index("itemHeadFieldsWithKeyByStage", stage))
+    heads = [row for row in rows_at_the_stage if row.get("versionState") != "superseded"]
     found = client.get_records_by_id("Item", [row["id"] for row in heads if row.get("id")])
     return sorted((row for row in found.values() if is_story_item_type(row.get("type"))), key=lambda row: row["id"])
 
@@ -103,7 +108,7 @@ def apply_moves(client, moves: list[dict[str, Any]]) -> dict[str, int]:
         target = move["to"]
         try:
             if target == REVIEW_STAGE:
-                sync_checklist(client, move["lineage"])
+                sync_checklist(client, move["lineage"], wakes_nobody=True)
             try:
                 move_story_stage(client, move["lineage"], target, actor=ACTOR, reason=REASON, wakes_nobody=True)
             except ChecklistError:

@@ -194,7 +194,7 @@ def stories_head_index(flags: list[str]) -> None:
     written, each with its own updatedAt (no card jumps to the top of its column), at most --rate a second (default 5).
 
     A DRY RUN unless --apply: it prints one line per row it would change, the muddled stories to fix with `stories repair-versions`, and a summary
-    (stories, heads to set, keys to remove, already right, muddled, no head, superseded with key). A dry run that reports 0 heads to set and 0 keys
+    (stories, heads to set, keys to remove, already right, muddled, no head, head with no stage, head in a removed stage, superseded with key). A dry run that reports 0 heads to set and 0 keys
     to remove is the health check. Run it again after --apply: it writes nothing. On a site whose data API has no headStageKey yet the dry run
     counts every head as needing it and --apply refuses (it needs the deploy that adds the head stage index)."""
     from .story_head_index import DEFAULT_RATE, run_head_index
