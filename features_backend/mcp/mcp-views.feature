@@ -16,12 +16,6 @@ Feature: The papyrus tool names the view that draws its result
     When the editor runs "reviews list --subject-type story --subject-id story-1 --state open" on papyrus
     Then the result names the view "queue"
 
-  Scenario: Listing the site's open reviews needs no subject
-    Given an editor connected to a site with MCP
-    And the site lists no open reviews on the Story
-    When the editor runs "reviews list --state open" on papyrus
-    Then the result names the view "queue"
-
   Scenario: A host without Apps gets the same answer as text
     Given an editor connected to a site with MCP
     And the site answers Today with one review waiting for a person

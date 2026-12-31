@@ -295,20 +295,18 @@ def test_assignments_list_is_story_scoped_for_an_external_principal_and_wide_for
     assert asked == [{"queue": "q", "status": "open", "assignment_type": None, "section": None}]
 
 
-def test_every_principal_lists_the_sites_reviews_and_only_the_operator_narrows_by_who_raised_them(monkeypatch):
+def test_reviews_are_subject_scoped_for_an_external_principal_and_wide_for_the_operator(monkeypatch):
     from .command_runner import run_command
 
-    import papyrus_content.review_requests as review_requests
-
     staff = StaffReads(client=object())
-    monkeypatch.setattr(review_requests, "rows_in_state", lambda client, state: [])
-    assert run_command(STAFF_PRINCIPAL, "reviews list", {}, staff=staff) == {"reviews": [], "nextToken": None}
-    with pytest.raises(ValueError, match="Missing required"):
-        run_command(STAFF_PRINCIPAL, "reviews list", {"subjectId": "s"}, staff=staff)
+    with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
+        run_command(STAFF_PRINCIPAL, "reviews list", {}, staff=staff)
     with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
         run_command(STAFF_PRINCIPAL, "reviews list", {"subjectType": "story", "subjectId": "s", "raisedBy": "someone"}, staff=staff)
     with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
         run_command(STAFF_PRINCIPAL, "reviews answer", {"id": "r", "decision": "approve"}, staff=staff)
+
+    import papyrus_content.review_requests as review_requests
 
     asked = []
     monkeypatch.setattr(review_requests, "operator_reviews_list", lambda client, **filters: asked.append(filters) or {"reviews": []})
