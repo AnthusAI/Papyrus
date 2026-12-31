@@ -381,3 +381,25 @@ def test_an_answer_records_the_person_an_agent_acted_for_and_their_words_and_onl
     assert answered["answer"]["onInstructionOf"] == "Ryan" and answered["answer"]["quote"] == "Accepted."
     plain = raise_(client, mode="hard_gate", subject={"type": "story", "id": "story-2"})
     assert "quote" not in rr.answer_review(client, plain["id"], decision="approve", by="ed", now=T0)["answer"]
+
+
+def test_a_person_reopens_an_answered_hard_gate_and_it_can_be_answered_again_with_the_old_answer_in_its_history():
+    client = FakeAuthoringClient()
+    request = raise_(client, mode="hard_gate")
+    rr.answer_review(client, request["id"], decision="reject", by="agent:editor", now=T0)
+    reopened = rr.reopen_review(client, request["id"], by="ryan", now=T0)
+    assert reopened["state"] == "open" and reopened["answer"] is None and reopened["outcome"] == "waiting"
+    assert reopened["history"][-1]["event"] == "reopened" and "reject by agent:editor" in reopened["history"][-1]["note"]
+    again = rr.answer_review(client, request["id"], decision="approve", by="ryan", now=T0)
+    assert again["outcome"] == "approved"
+
+
+def test_only_an_answered_withdrawn_or_timed_out_hard_gate_can_be_reopened():
+    client = FakeAuthoringClient()
+    gate = raise_(client, mode="hard_gate")
+    with pytest.raises(ReviewError, match="already open"):
+        rr.reopen_review(client, gate["id"], by="ryan", now=T0)
+    soft = raise_(client, subject={"type": "story", "id": "story-9"})
+    rr.answer_review(client, soft["id"], decision="approve", by="ed", now=T0)
+    with pytest.raises(ReviewError, match="only a hard gate"):
+        rr.reopen_review(client, soft["id"], by="ryan", now=T0)

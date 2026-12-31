@@ -360,6 +360,26 @@ def answer_review(client, request_id: str, *, decision: str, by: str, feedback: 
     return get_review(client, request_id)
 
 
+def reopen_review(client, request_id: str, *, by: str, note: str | None = None, now: datetime | None = None) -> dict[str, Any]:
+    """A person puts an answered hard gate back to waiting, with its answer cleared, so it can be answered again (a wrong answer, a wrongly rejected plan).
+    The answer it replaces stays in the request's history. Only a hard gate that is answered, withdrawn or timed out can be reopened."""
+    request = get_review(client, request_id)
+    if request["mode"] != "hard_gate":
+        raise ReviewError(f"review request {request_id} is a {request['mode'].replace('_', ' ')}; only a hard gate can be reopened.")
+    if request["state"] == "open":
+        raise ReviewError(f"review request {request_id} is already open.")
+    at = now_iso(now)
+    replaced = request.get("answer") or {}
+    kept = f"reopened; it had been {request['state'].replace('_', ' ')}" + (f" ({replaced.get('decision')} by {replaced.get('by')})" if replaced.get("decision") else "")
+    saved = client.update_record_if("ReviewRequest", {
+        "id": request_id, "state": "open", "reviewStateKey": review_state_key("open"), "dueAt": None, "answer": None, "updatedAt": at,
+        "history": json.dumps(_history(request["history"], "reopened", by=_text(by, "by", required=True, limit=200), at=at, note=_text(note, "note") or kept)),
+    }, {"state": {"eq": request["state"]}})
+    if not saved:
+        raise ReviewError(f"review request {request_id} changed while it was being reopened; read it and try again.")
+    return get_review(client, request_id)
+
+
 def withdraw_review(client, request_id: str, *, by: str, note: str | None = None, now: datetime | None = None, deadline_timers: Any = None) -> dict[str, Any]:
     """The raiser takes the request back (the question no longer applies). Only an open request can be withdrawn."""
     moment = now or datetime.now(timezone.utc)

@@ -20,6 +20,10 @@ VERBS: tuple[Verb, ...] = (
          "and as an agent when you are one. An agent that answers for a person gives --on-instruction-of (their name) and --quote (their words): a hard gate that "
          "needs a person's accept counts an agent's approval only with both.",
          ('papyrus reviews answer review-5 --revision 2026-12-07T10:00:00Z --decision approve --feedback "Ready"',), positionals=(RID,), flags={"expectedRevision": "revision"}),
+    Verb("reviews:reopen", "reviews", "reopen", "Decide", "Put an answered hard gate back to waiting.",
+         "Reopen a hard gate that was answered, withdrawn or timed out (a wrong answer, or a plan wrongly rejected), so it can be answered again. Only a person reopens: an agent is refused. "
+         "The answer it replaces stays in the request's history; --note says why.",
+         ('papyrus reviews reopen review-5 --note "Ryan accepts the plan; the first answer was an agent\'s"',), positionals=(RID,)),
 )
 
 

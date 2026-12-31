@@ -455,7 +455,8 @@ Requests for a person's judgment, and the answers.
 | --- | --- | --- | --- |
 | `papyrus reviews list [--subject-type VALUE] [--subject-id VALUE] [--state VALUE] [--mode VALUE] [--kind flag|soft-review|hard-gate|publish-approval|handoff] [--limit N] [--next-token VALUE]` | List review requests about one record, or of one kind. | editorial | MCP and CLI |
 | `papyrus reviews show <id>` | Read one review request with its revision. | editorial | MCP and CLI |
-| `papyrus reviews answer <id> --revision VALUE --decision VALUE [--feedback VALUE] [--steer VALUE]` | Answer a review request. | editorial | MCP and CLI |
+| `papyrus reviews answer <id> --revision VALUE --decision VALUE [--feedback VALUE] [--steer VALUE] [--on-instruction-of VALUE] [--quote VALUE]` | Answer a review request. | editorial | MCP and CLI |
+| `papyrus reviews reopen <id> [--note VALUE]` | Put an answered hard gate back to waiting. | editorial | MCP and CLI |
 | `papyrus reviews raise --subject-type VALUE --subject-id VALUE --mode VALUE --reason VALUE [--ask VALUE] [--raised-by VALUE] [--deadline VALUE] [--links VALUE] [--id VALUE] [--wait] [--json] [--deadline-days N] [--poll-seconds N] [--max-wait-seconds N]` | Raise a review request. | editorial | MCP and CLI |
 | `papyrus reviews withdraw --id VALUE [--note VALUE] [--json]` | Withdraw an open review request. | editorial | MCP and CLI |
 | `papyrus reviews wait --id VALUE [--json] [--poll-seconds N] [--max-wait-seconds N]` | Wait for a review request to be answered. | editorial | MCP and CLI |
