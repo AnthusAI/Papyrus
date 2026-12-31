@@ -25,6 +25,11 @@ Feature: Every announcement's words pass the site's copy edit before anything is
     When the send step hands the announcement to the channel
     Then the channel received exactly that text
 
+  Scenario: The copy edit runs when the send step is inside the procedure runner's event loop
+    Given an announcement whose copy edit starts an event loop of its own
+    When the send step hands the announcement to the channel inside a running event loop
+    Then the channel received exactly that text
+
   Scenario: The site's check of announcement words answers without sending anything
     Given the site's announcement rules and words that break one of them
     When someone asks the site to check those words
