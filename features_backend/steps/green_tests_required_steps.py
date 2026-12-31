@@ -25,9 +25,9 @@ def release_job_read(context):
     context.release_job = context.workflow['jobs']['release']
 
 
-@then('it needs no other job')
-def release_needs_nothing(context):
-    assert 'needs' not in context.release_job, context.release_job.get('needs')
+@then("it waits only for the check of the local gate's result")
+def release_waits_only_for_the_gate(context):
+    assert context.release_job.get('needs') == 'gate', context.release_job.get('needs')
 
 
 @then('the workflow has no tests job and starts no hosted suite')

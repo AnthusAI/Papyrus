@@ -10,9 +10,17 @@
   "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c08c6cc0-fbad-468f-a86c-ee8e6521ca55",
+      "author": "unknown",
+      "text": "2026-12-31: the head index backfill ran on Machines on Machines (27 rows), Distinctive (49) and Shipped (504) with the tenant set, no failures; a dry run on each now finds 0 heads to set. The Stories reported as no head were not touched (37 on Distinctive, 2 on Machines on Machines). Finding on the two on Machines on Machines: they do have a current version. It is a translation draft saved with no stage, and the backfill reads Stories by stage, so it never sees that row and reports the Story as having no head. Their older versions are superseded and carry the stage published. A translation run always saves its new version with no stage (localize/record.py), so this report repeats for every re-translated Story. The same is likely for Distinctive's 37 but is not confirmed: read one with papyrus stories versions list <lineage> and look at the version marked current. If confirmed, nothing on the site needs repair; the backfill's report should read the Story's own versions before it says no head.",
+      "created_at": "2026-12-31T16:37:40.194151Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-26T23:14:51.379119Z",
-  "updated_at": "2026-12-26T23:14:56.075600Z",
+  "updated_at": "2026-12-31T16:37:40.204578Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
