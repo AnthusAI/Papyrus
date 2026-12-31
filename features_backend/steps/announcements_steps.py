@@ -810,6 +810,12 @@ def _correct_cli(context, who, words):
     assert context.envelope["ok"], context.envelope
 
 
+@given('the person "{who}" approved the corrected X Delivery')
+def _approve_corrected(context, who):
+    row = x_row_fresh(context)
+    context.deliveries.approve(row, version=int(row["version"]), by=who)
+
+
 @when('the person "{who}" corrects the email Delivery with the words "{words}" through the site\'s own X channel')
 def _correct_email(context, who, words):
     _correct(context, who, context.email_id, words, _own_channel(context))
