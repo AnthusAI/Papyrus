@@ -14,6 +14,7 @@ from .channel import Broadcaster, ChannelNotAvailable
 from .deliveries import Deliveries
 from .eligibility import StoryFacts, load_story
 from .link_guard import verify_delivery
+from .copy_edit_gate import copy_edit_for
 from .linkedin_transport import CHANNEL, LinkedInTransport
 from .x_runner import NotSendable, _GuardedTransport, _oldest_release_first
 from .records import now_iso
@@ -21,7 +22,8 @@ from .records import now_iso
 
 def send_due_linkedin(deliveries: Deliveries, status: Callable[[], Mapping[str, Any]], broadcaster: Broadcaster | None, now: str | None = None, *, by: str = "deliver",
                       site_origin: str = "", addresses: SiteAddresses | None = None, fetch_page: Any = None, fetch_image: Any = None, fetch_sitemap: Any = None,
-                      story_loader: Callable[..., StoryFacts] = load_story, link_guard: Callable[[Mapping[str, Any], str], Any] | None = None) -> list[dict[str, Any]]:
+                      story_loader: Callable[..., StoryFacts] = load_story, link_guard: Callable[[Mapping[str, Any], str], Any] | None = None,
+                      copy_edit: Callable[[Any, list[str]], list[str]] | None = None) -> list[dict[str, Any]]:
     """Send the LinkedIn Deliveries that are due. Returns each as written; empty while LinkedIn's mode is off or a dry run."""
     current = status()
     if (current.get("mode") or "off") != "on":
@@ -43,7 +45,7 @@ def send_due_linkedin(deliveries: Deliveries, status: Callable[[], Mapping[str, 
     for row in sorted(deliveries.due(now), key=_oldest_release_first):
         if row["channel"] != CHANNEL:
             continue
-        guarded = _GuardedTransport(transport, guard=guard, require_image=lambda: False, before_submit=lambda locked: None)
+        guarded = _GuardedTransport(transport, guard=guard, require_image=lambda: False, before_submit=lambda locked: None, copy_edit=copy_edit or copy_edit_for(deliveries.client))
         worker = AccountWorker(deliveries, guarded, CHANNEL, row["accountId"])
         try:
             written = send_unless_taken(deliveries, row["id"], lambda: worker.send(row["id"], by=by, now=now))

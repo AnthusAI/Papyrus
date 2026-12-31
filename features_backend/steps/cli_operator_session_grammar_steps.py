@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from features_backend.fixtures.tool_session import call_tool as configured_tool
 import io
-import json
 import os
 import shlex
 import sys

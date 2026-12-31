@@ -2,8 +2,6 @@
 (features_backend/guidelines/guidelines-language-overlay.feature). In-memory stores; the rules lane only; no model, no network."""
 from __future__ import annotations
 
-import contextlib
-import io
 import json
 import tempfile
 from pathlib import Path

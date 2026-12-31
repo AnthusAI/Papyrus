@@ -18,7 +18,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 from papyrus_content.guidelines import (Field, GuidelineError, GuidelineStore, KindSpec, register_kind, resolve_guidelines, resolve_writing,  # noqa: E402
                                         unregister_kind, validate_document)
 from papyrus_content.guidelines import field_files, kind_spec  # noqa: E402
-from papyrus_content.guidelines.document import PROSE, digest, texts  # noqa: E402
+from papyrus_content.guidelines.document import PROSE, texts  # noqa: E402
 from papyrus_content.guidelines.fakes import FakeBackend, FakeFiles  # noqa: E402
 
 SITE = {"schemaVersion": 2, "voice": {"name": "House"}, "tone": ["Warm."], "voicePatterns": ["Opens plainly."], "lexicon": {"prefer": ["inspect"], "avoid": ["synergy"]},

@@ -1,6 +1,5 @@
 import datetime as dt
 import json
-import itertools
 
 import pytest
 from moto import mock_aws

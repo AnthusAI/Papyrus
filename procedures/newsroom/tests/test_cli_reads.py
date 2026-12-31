@@ -18,7 +18,7 @@ import fake_client  # noqa: E402
 from papyrus.operator.backends.cloud import CloudBackend  # noqa: E402
 from papyrus.operator.config import OperatorConfig  # noqa: E402
 from papyrus.operator.errors import OperatorError  # noqa: E402
-from papyrus_content import assignments_commands, projection_trigger, publication, steering, story_commands, story_reporting  # noqa: E402
+from papyrus_content import projection_trigger, publication, steering, story_commands, story_reporting  # noqa: E402
 from papyrus_content.registered_commands import run_registered_command  # noqa: E402
 
 fake_client.INDEX_MODELS.setdefault("itemsByStage", "Item")

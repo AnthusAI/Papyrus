@@ -425,7 +425,7 @@ class StaffKnowledge:
         return {"concept": {**self._concept_row(node), "description": node.get("description")}}
 
     def _publish_page(self, node: dict) -> dict:
-        from .command_runner import InvalidArgument, ToolForbidden
+        from .command_runner import InvalidArgument
         from .story_operations import call_story_operation
 
         answer = call_story_operation(self.client, "concept_publish_page", {"concept": node["nodeKey"]})

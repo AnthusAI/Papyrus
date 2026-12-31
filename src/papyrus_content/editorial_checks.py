@@ -268,7 +268,7 @@ def running_settings(store: EditorialStore) -> dict[str, Any]:
     return settings
 
 
-def compose_pack(records: list[dict[str, Any]], section: str | None, settings: dict[str, Any], language: str) -> dict[str, Any]:
+def compose_pack(records: list[dict[str, Any]], section: str | None, settings: dict[str, Any], language: str, *, also_scopes: tuple[str, ...] = ()) -> dict[str, Any]:
     """The pack for text in ``language``: the language-neutral policies and the language's own (a variant's and its base language's).
 
     Policies of any other language are left out, so English phrase rules never run on Chinese text and Chinese rules never on English. Where two
@@ -279,7 +279,7 @@ def compose_pack(records: list[dict[str, Any]], section: str | None, settings: d
     chosen: dict[str, tuple[tuple[int, int], dict[str, Any]]] = {}
     for record in records:
         scope = record.get("scope")
-        if scope != PUBLICATION_SCOPE and not (section and scope == section):
+        if scope != PUBLICATION_SCOPE and not (section and scope == section) and scope not in also_scopes:
             continue
         written_for = canonical(policy_language(record))
         if written_for not in rank:
@@ -804,8 +804,23 @@ def recalibrate(arguments: dict[str, Any], services: Services) -> dict[str, Any]
     return {"updated": updated, "detectors": calibration["detectors"]}
 
 
+def check_announcement_words(arguments: dict[str, Any], services: Services) -> dict[str, Any]:
+    """The site's announcement copy edit over words (a thread's posts separated by a line of ---), as the sender runs it: every problem in plain words, nothing sent or saved."""
+    from .announcements.copy_edit_gate import CheckDidNotComplete, CopyEdit, NoAnnouncementRules
+    from .announcements.thread import split_posts
+
+    posts = split_posts(str(arguments["body"]))
+    copy_edit = CopyEdit(services.store, services)
+    try:
+        problems = copy_edit.problems(posts, arguments.get("section"), arguments.get("language"))
+    except (NoAnnouncementRules, CheckDidNotComplete) as error:
+        raise ValueError(str(error)) from error
+    return {"posts": len(posts), "rulesApplied": copy_edit.last_applied.get("rulesApplied", 0), "problems": problems, "clean": not problems}
+
+
 OPERATIONS: dict[str, Callable[[dict[str, Any], Services], dict[str, Any]]] = {
     "checkEditorial": check_editorial,
+    "checkAnnouncementWords": check_announcement_words,
     "suggestEditorialRewrite": suggest_rewrite,
     "draftEditorialQuestions": draft_questions,
     "tryEditorialPolicy": try_policy,

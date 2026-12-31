@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-import json
 from datetime import datetime, timezone
 from typing import Any
 
 from .reference_policy import (
     is_current_accepted_reference,
-    normalize_reference_curation_status,
     reference_reason_code,
     scope_training_label_for_reference,
 )

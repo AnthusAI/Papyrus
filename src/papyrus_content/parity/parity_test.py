@@ -2,7 +2,6 @@ from dataclasses import replace
 
 import pytest
 
-from .. import command_registry
 from ..command_registry import BY_ROUTE, GRAMMAR, GROUPS, REGISTRY, Group, Verb
 from ..command_runner import InvalidArgument, Principal, StaffReads, ToolForbidden, run_command
 from . import PARITY_PACKAGE, ParityDeclarationError, discover, install_handlers, merge

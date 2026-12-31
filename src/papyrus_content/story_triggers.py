@@ -170,8 +170,8 @@ def _start(client, automation, *, row, chain, reader, writer, invoke, stamp, sit
     router = reader.router_config(config["monitorId"])
     publication = next((entry for entry in (router or {}).get("publications") or []
                         if entry.get("publicationId") == config["publicationId"]), None)
-    if publication is None or not publication.get("openaiKeyParameter"):
-        return {"status": "refused", "reason": "the router has no publication with a model key for this automation"}
+    if publication is None:
+        return {"status": "refused", "reason": "the router has no publication for this automation"}
     if site_endpoint is not None and publication.get("appsyncEndpoint") != site_endpoint:
         return {"status": "refused", "reason": "this automation's publication belongs to another site"}
     rows = reader.rows_with_prefix(config["monitorId"], stage_prefix(automation["id"]))
@@ -185,7 +185,7 @@ def _start(client, automation, *, row, chain, reader, writer, invoke, stamp, sit
               "automationId": automation["id"], "hop": hop}
     request = {"wakeKey": wake_keys.change_key(wake_keys.owner(automation["id"], automation["procedureKey"]), story, version, STAGE_ENTERED),
                "publicationId": publication["publicationId"], "appsyncEndpoint": publication["appsyncEndpoint"],
-               "openaiKeyParameter": publication["openaiKeyParameter"], "procedureKey": automation["procedureKey"], **policy_location(publication),
+               "procedureKey": automation["procedureKey"], **policy_location(publication),
                "input": {**(automation.get("inputTemplate") or {}), **values}, "actorLabel": bot_label(automation["id"]),
                "timeoutSeconds": gate.timeout_seconds,
                "trigger": {"kind": "event", "event": STAGE_ENTERED, "automationId": automation["id"], "monitorId": config["monitorId"],

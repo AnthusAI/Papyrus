@@ -22,12 +22,13 @@ from .x_runner import SpendControl, XRunner
 from papyrus_content.story_address import SiteAddresses
 
 from .eligibility import StoryFacts, load_story
+from .copy_edit_gate import copy_edit_for
 from .link_guard import verify_delivery
 
 
 def x_runner(deliveries: Deliveries, announcements: Any, control: SpendControl, broadcaster: Broadcaster | None, *, by: str = "deliver",
              site_origin: str = "", addresses: SiteAddresses | None = None, fetch_page: Any = None, fetch_image: Any = None, fetch_sitemap: Any = None,
-             story_loader: Callable[..., StoryFacts] = load_story) -> XRunner | None:
+             story_loader: Callable[..., StoryFacts] = load_story, copy_edit: Callable[[Any, list[str]], list[str]] | None = None) -> XRunner | None:
     settings = control.current()
     if broadcaster is None:
         if settings["mode"] == ON:
@@ -45,13 +46,14 @@ def x_runner(deliveries: Deliveries, announcements: Any, control: SpendControl, 
         return verify_delivery(deliveries.client, row, text, site_origin=site_origin, addresses=addresses,
                                fetch_page=fetch_page, fetch_image=fetch_image, fetch_sitemap=fetch_sitemap, story_loader=story_loader)
 
-    return XRunner(deliveries, Withdrawals(deliveries, announcements, removers=lambda row: channel), channel, control, by=by, link_guard=guard, site_origin=site_origin)
+    return XRunner(deliveries, Withdrawals(deliveries, announcements, removers=lambda row: channel), channel, control, by=by, link_guard=guard, site_origin=site_origin,
+                    copy_edit=copy_edit or copy_edit_for(deliveries.client))
 
 
 def send_due(deliveries: Deliveries, announcements: Any, control: SpendControl, broadcaster: Broadcaster | None, now: str | None = None, *,
              site_origin: str = "", addresses: SiteAddresses | None = None, fetch_page: Any = None, fetch_image: Any = None, fetch_sitemap: Any = None,
-             story_loader: Callable[..., StoryFacts] = load_story) -> list[dict[str, Any]]:
+             story_loader: Callable[..., StoryFacts] = load_story, copy_edit: Callable[[Any, list[str]], list[str]] | None = None) -> list[dict[str, Any]]:
     """Send the X Deliveries that are due. Returns each Delivery as written; empty when X is off."""
     runner = x_runner(deliveries, announcements, control, broadcaster, site_origin=site_origin, addresses=addresses,
-                      fetch_page=fetch_page, fetch_image=fetch_image, fetch_sitemap=fetch_sitemap, story_loader=story_loader)
+                      fetch_page=fetch_page, fetch_image=fetch_image, fetch_sitemap=fetch_sitemap, story_loader=story_loader, copy_edit=copy_edit)
     return runner.send_due(now) if runner is not None else []

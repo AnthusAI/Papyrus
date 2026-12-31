@@ -1,7 +1,6 @@
 """The images and figures commands of the papyrus grammar (PPY-9ee137): argument translation, who is asking, what each refuses, and which commands run on the hosted tools."""
 from __future__ import annotations
 
-import json
 
 import pytest
 

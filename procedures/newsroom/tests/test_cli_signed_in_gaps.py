@@ -16,9 +16,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from fake_client import FakeAuthoringClient  # noqa: E402
 
 from papyrus import cli as papyrus_cli  # noqa: E402
-from papyrus_content import assignments_commands, media_store, site_document, story_commands, story_images  # noqa: E402
+from papyrus_content import media_store, site_document, story_commands, story_images  # noqa: E402
 from papyrus_content.registered_commands import run_registered_command  # noqa: E402
-from papyrus_content.operator_errors import OperatorError  # noqa: E402
 
 LINEAGE = "story-gap"
 BUCKET, POOL = "example-site-media-bucket", "us-east-1:00000000-0000-4000-8000-000000000000"

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from behave import given, when, then
 
-from ci_worker_steps import FakeRepo, FakeRunner, Clock, REPO, all_pass, make_worker  # noqa: E402
+from ci_worker_steps import FakeRepo, FakeRunner, Clock, all_pass, make_worker  # noqa: E402
 import ci_failure_comment  # noqa: E402
 import ci_queue  # noqa: E402
 

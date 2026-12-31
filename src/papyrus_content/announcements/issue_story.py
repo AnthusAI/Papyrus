@@ -26,9 +26,9 @@ from typing import Any, Callable, Mapping, Sequence
 from .. import story_reporting as sr
 from ..ids import safe_id
 from . import delivery_text as dt
-from .deliveries import Conflict, Deliveries
+from .deliveries import Deliveries
 from .delivery_versions import SAVED, UNCHANGED, Composed, Saved, StaleVersion
-from .records import DRAFTED, EMAIL, LIVE_STATES, READY, RecordError, now_iso, utc
+from .records import DRAFTED, EMAIL, LIVE_STATES, READY, RecordError, now_iso
 
 #: What a Delivery's version log keeps beside its words when the Delivery is rendered from an issue Story.
 WORKING_STORY, STORY_VERSION = "workingStory", "storyVersion"

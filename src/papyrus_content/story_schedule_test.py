@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
 from typing import Any
 
 import pytest
 
-from papyrus_content.publishing import PublishError, publish_item
+from papyrus_content.publishing import publish_item
 from papyrus_content.story_schedule import (
     BLOCKED, BLOCKED_MESSAGE, OPERATIONS, OVERDUE, PUBLISHING, SCHEDULED, Caller, EventBridgeScheduler, ScheduleError, ScheduleService, local_view, resolve_instant,
     run_operation, schedule_name, scheduler_from_environment, utc_text,
@@ -380,7 +379,6 @@ def test_a_save_while_a_run_holds_the_claim_does_not_move_the_schedule() -> None
 
 def test_a_run_that_claims_between_a_saves_read_and_its_move_leaves_one_schedule() -> None:
     """The save read the row as scheduled, the run claimed it, then the save tried to move it: the copy comes off the new version again."""
-    from papyrus_content.story_schedule import carry_forward
 
     client, _scheduler, _clock, service, first = setup()
     service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)
@@ -677,6 +675,14 @@ def test_the_save_answer_says_so_when_the_scheduled_version_would_not_publish(mo
     monkeypatch.setattr("papyrus_content.story_checklist.require_checklist_closed", refused_by_the_gate("Copy edit (copy_edit)."))
     note = save_note(client, item(client, second), {"PAPYRUS_PUBLICATION_TIME_ZONE": ZONE})
     assert note is not None and "Fri 13 Nov 2026, 09:00 EST" in note and "Copy edit (copy_edit)." in note and "blocked" in note
+
+
+def test_scheduling_a_story_the_gate_would_refuse_says_so_at_once_in_the_gates_words(monkeypatch: pytest.MonkeyPatch) -> None:
+    client, _scheduler, _clock, service, newest = setup()
+    client.update_record("Item", {"id": newest, "starRating": 4})
+    monkeypatch.setattr("papyrus_content.story_checklist.require_checklist_closed", refused_by_the_gate("Fact check (fact_check): the text has changed since."))
+    notes = service.schedule({"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, SAM)["notes"]
+    assert len(notes) == 1 and notes[0].startswith("This version would not publish now: ") and "Fact check (fact_check)" in notes[0]
 
 
 def test_the_publication_zone_comes_with_every_answer_and_from_the_settings_read() -> None:

@@ -1,5 +1,4 @@
 import asyncio
-import copy
 import json
 
 from behave import given, when, then

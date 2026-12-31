@@ -125,13 +125,3 @@ def _page_without_picture(context):
 def _send_plain(context):
     _send(context, _runner(context, guard=context.no_picture_share, origin=ORIGIN))
 
-
-@then("the post is handed over with no image attached")
-def _no_image_attached(context):
-    events = list(context.x.events.values())
-    assert len(events) == 1 and events[0]["image"] is None, events
-
-
-@then("no share image is required for it")
-def _no_image_required(context):
-    assert list(context.x.events.values())[0]["imageRequired"] is False

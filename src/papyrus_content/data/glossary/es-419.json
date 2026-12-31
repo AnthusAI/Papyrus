@@ -15,6 +15,6 @@
     {"term": "Department of Justice", "translations": ["Departamento de Justicia"], "caseSensitive": true},
     {"term": "North Carolina", "translations": ["Carolina del Norte"], "caseSensitive": true},
     {"term": "White House", "translations": ["Casa Blanca"], "caseSensitive": true},
-    {"term": "computer", "translations": ["computadora"], "variants": ["computadoras"], "note": "Latin American form (not ordenador)."}
+    {"term": "computer", "translations": ["computadora"], "variants": ["computadoras"], "exceptIn": ["computer scientist", "computer scientists", "computer science"], "note": "Latin American form (not ordenador). A computer scientist is un científico de la computación, and computer science is ciencias de la computación."}
   ]
 }

@@ -6,10 +6,10 @@ from papyrus_content.email_submission_intake import EmailStore, backfill_fingerp
 from papyrus_content.email_reference_handoff import queue_email_reference
 from papyrus_content.monitoring_view import TableViewStore
 from procedures.newsroom.tests.email_submission_fixture import (
-    RAW, apply_email_decisions, decide_email, email_fixture,
+    RAW, apply_email_decisions, decide_email,
 )
 from procedures.newsroom.tests.test_email_duplicate_receipts import (
-    FORWARDED, MONITOR, listed, receipts, receive, strip_fingerprints, three_held_copies, view_decide,
+    MONITOR, listed, receipts, receive, strip_fingerprints, three_held_copies, view_decide,
 )
 from procedures.newsroom.tests.test_email_quarantine import drain
 from procedures.newsroom.tests.test_email_submission_intake import shared_fixture

@@ -11,7 +11,7 @@ import yaml
 from papyrus_content.guidelines import (Field, GuidelineError, GuidelineStore, KindSpec, kind_names, register_kind, resolve_guidelines, resolve_writing, slug_for,
                                         unregister_kind, validate_document)
 from papyrus_content.guidelines import field_files
-from papyrus_content.guidelines.document import PROSE, digest, texts
+from papyrus_content.guidelines.document import PROSE, texts
 from papyrus_content.guidelines.fakes import FakeBackend, FakeFiles
 
 ROOT = Path(__file__).resolve().parents[3]

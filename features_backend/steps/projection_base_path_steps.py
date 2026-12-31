@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import re
 import sys
 import tempfile
@@ -13,7 +12,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from papyrus_content.projection.engine import project_all, reconcile  # noqa: E402
+from papyrus_content.projection.engine import reconcile  # noqa: E402
 from papyrus_content.projection.writers import STATE_PREFIX  # noqa: E402
 from papyrus_content.projection.standard.projector import StandardMarkusProjector  # noqa: E402
 from procedures.newsroom.tests import knowledge_fixtures  # noqa: E402

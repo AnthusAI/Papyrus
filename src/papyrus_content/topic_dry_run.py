@@ -10,11 +10,9 @@ checked here: the fit checks the sampled summaries, drops those, and records the
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
 from typing import Any, Callable, Mapping, Sequence
 
 from . import topic_sample, topic_scope
-from .topic_scope import INDEX
 
 BATCH = 100   # vector keys per metadata read, the service's own limit
 TEXT_FIELDS = ("referenceSummary", "summary", "text")   # the vector metadata fields that hold the summary text, in order of preference

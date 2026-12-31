@@ -16,7 +16,7 @@ if str(REPO_ROOT / "src") not in sys.path:
 from papyrus_content import command_runner, signed_in_concepts  # noqa: E402
 from papyrus_content.knowledge_snapshot.actors import decode_review  # noqa: E402
 from papyrus_content.mcp_knowledge_test import AGENT, EDITOR, OPERATOR, REVISION, Site, section  # noqa: E402
-from papyrus_content.command_runner import InvalidArgument, StaffReads, StaleRevision, ToolForbidden  # noqa: E402
+from papyrus_content.command_runner import InvalidArgument, StaffReads, StaleRevision  # noqa: E402
 
 FIRST_CLUSTER = "cluster:steering-proposal-cluster-tc-1"
 

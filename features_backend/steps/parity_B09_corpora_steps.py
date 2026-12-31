@@ -13,7 +13,7 @@ from papyrus_content.door_ops.b09_test import BUCKET, FakeStorage
 from papyrus_content.door_ops.door_fakes import DoorWorld
 from papyrus_content.parity import B09_corpora
 from papyrus_content.parity.B09_corpora_test import (
-    ADMIN_AGENT, ADMIN_PERSON, BOOTSTRAP, CATALOG, CHECK, EDITOR_PERSON, FROM, INSTRUCTION, NO_GROUP_PERSON, TO, SiteWithTheRealAdminDoor,
+    ADMIN_AGENT, ADMIN_PERSON, CATALOG, CHECK, EDITOR_PERSON, FROM, NO_GROUP_PERSON, TO, SiteWithTheRealAdminDoor,
 )
 
 CALLERS = {"editor": EDITOR_PERSON, "account with no group": NO_GROUP_PERSON}

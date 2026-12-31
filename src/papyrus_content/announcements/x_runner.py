@@ -21,6 +21,7 @@ from typing import Any, Callable, Mapping
 
 from . import budget as budget_module
 from . import thread
+from .copy_edit_gate import COPY_EDIT_BLOCKED_CODE, released_over_copy_edit, words_without_links
 from .attempts import AccountWorker, HandoffBlocked, NotReleasable, send_unless_taken
 from .deliveries import Deliveries
 from .records import BLOCKED, BUDGET_REACHED_CODE, PAUSED_CODE, RELEASE, RecordError, now_iso
@@ -33,17 +34,36 @@ from . import blocked_drafts
 from .link_guard import LINK_BLOCKED_CODE, LinkGuardRejected, VerifiedShare
 
 
+STALE_TITLE_BLOCKED_CODE = "link post title is out of date"
+
+
 class _GuardedTransport:
     """Verify exactly what the locked attempt is handing over, on both send and re-submit."""
 
     def __init__(self, transport: Any, *, guard: Callable[[Mapping[str, Any], str], VerifiedShare] | None,
                  require_image: Callable[[], bool], before_submit: Callable[[Mapping[str, Any]], None],
-                 thread_preflight: Callable[[Mapping[str, Any], list[thread.Post]], None] | None = None):
+                 thread_preflight: Callable[[Mapping[str, Any], list[thread.Post]], None] | None = None,
+                 copy_edit: Callable[[Mapping[str, Any], list[str]], list[str]] | None = None):
         self.transport, self.guard = transport, guard
+        self.copy_edit = copy_edit
         self.require_image, self.before_submit = require_image, before_submit
         self.thread_preflight = thread_preflight
 
+    def _copy_edit_gate(self, row: Mapping[str, Any], text: str) -> None:
+        """Every post about to be handed over, each post of a thread on its own, goes through the copy edit again here, so words that were never checked (hand-written, saved by command or
+        connector) or were changed after their check cannot go. A problem, or a check that could not run, blocks the Delivery and nothing is sent."""
+        if self.copy_edit is None or released_over_copy_edit(row):
+            return
+        try:
+            posts = [post.text for post in thread.posts_of(row, text)] if thread.is_thread(row) else [text]
+        except thread.ThreadMismatch as mismatch:
+            raise HandoffBlocked(str(mismatch)) from mismatch
+        problems = self.copy_edit(row, posts)
+        if problems:
+            raise HandoffBlocked(f"{COPY_EDIT_BLOCKED_CODE}: " + "; ".join(problems) + ". Nothing was sent: rewrite the words, or release it yourself after reading it.")
+
     def submit(self, row: Mapping[str, Any], text: str, event_id: str) -> None:
+        self._copy_edit_gate(row, text)
         if thread.is_thread(row):
             row = self._thread_row(row, text)
         elif self.guard is not None:
@@ -52,10 +72,11 @@ class _GuardedTransport:
             except Exception as error:
                 reason = str(error) if isinstance(error, LinkGuardRejected) else "the published URL and share image could not be verified"
                 raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: {reason}") from error
+            if verified.image is None:
+                raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: the Story's page declares no share image, so the post would go out with no picture and no link preview. Add a picture to the Story (a cover or an illustration in its body), publish it, and the post is checked again. Nothing was sent.")
             # These fields are only attached to this handoff, never written to a Delivery.
-            # A Story with no picture of its own is posted with no image (a plain link card): nothing is attached and none is required.
-            row = {**row, "shareImage": dict(verified.image) if verified.image is not None else None,
-                   "shareImageRequired": verified.image is not None and self.require_image(), "shareTitle": verified.title, "shareDescription": verified.description}
+            row = {**row, "shareImage": dict(verified.image),
+                   "shareImageRequired": self.require_image(), "shareTitle": verified.title, "shareDescription": verified.description}
         elif self.require_image():
             raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: no share-image guard is configured")
         self.before_submit(row)
@@ -68,6 +89,8 @@ class _GuardedTransport:
             posts = thread.posts_of(row, text)
         except thread.ThreadMismatch as mismatch:
             raise HandoffBlocked(str(mismatch)) from mismatch
+        if not posts[0].picture:
+            raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: the lead post has no picture and the Story's link is in the last post, so the lead would go out as bare text. Give the lead post one of the Story's illustrations (threads save-revision), or add a picture to the Story first. Nothing was sent.")
         if not self.transport.supports_threads():
             raise HandoffBlocked("thread: the installed Caducus release cannot post a thread, so nothing was sent")
         if self.thread_preflight is not None:
@@ -79,7 +102,15 @@ class _GuardedTransport:
         except Exception as error:
             reason = str(error) if isinstance(error, LinkGuardRejected) else "the published URL and the illustrations could not be verified"
             raise HandoffBlocked(f"{LINK_BLOCKED_CODE}: {reason}") from error
+        self._link_post_title_is_current(posts[-1], verified)
         return {**row, "threadMedia": [dict(media) for media in verified.media]}
+
+    @staticmethod
+    def _link_post_title_is_current(link_post: thread.Post, verified: VerifiedShare) -> None:
+        """A link post that has words carries the Story's title as it is now: the Story's title may have changed since the post was written. Nothing is sent until the post names the current title."""
+        words = words_without_links(link_post.text).rstrip(":").strip()
+        if words and verified.title and words != verified.title:
+            raise HandoffBlocked(f"{STALE_TITLE_BLOCKED_CODE}: the link post says \"{words}\" but the Story is now titled \"{verified.title}\". Change the link post to the current title, or to the link alone. Nothing was sent.")
 
     def delivery(self, event_id: str) -> Any:
         return self.transport.delivery(event_id)
@@ -156,9 +187,11 @@ class SpendControl:
 
 class XRunner:
     def __init__(self, deliveries: Deliveries, withdrawals: Withdrawals, channel: XChannel, control: SpendControl, *, by: str = "deliver",
-                 link_guard: Callable[[Mapping[str, Any], str], VerifiedShare] | None = None, site_origin: str = ""):
+                 link_guard: Callable[[Mapping[str, Any], str], VerifiedShare] | None = None, site_origin: str = "",
+                 copy_edit: Callable[[Mapping[str, Any], list[str]], list[str]] | None = None):
         self.deliveries, self.withdrawals, self.channel, self.control, self.by = deliveries, withdrawals, channel, control, by
         self.link_guard = link_guard
+        self.copy_edit = copy_edit
         self.site_origin = site_origin.strip().rstrip("/")   # what the link check ran under; recorded on a Delivery it blocks, so a later change of it is seen
 
     def send(self, delivery: str, *, now: str | None = None) -> dict[str, Any]:
@@ -188,7 +221,7 @@ class XRunner:
                 if old is not None:
                     self.withdrawals.delete_superseded(old, by=self.by, now=now)
 
-        transport = _GuardedTransport(self.channel, guard=self.link_guard, before_submit=before_submit, thread_preflight=self._thread_preflight,
+        transport = _GuardedTransport(self.channel, guard=self.link_guard, before_submit=before_submit, thread_preflight=self._thread_preflight, copy_edit=self.copy_edit,
                                       require_image=lambda: self.control.settings.read().get("requireNativeImage") is True)
         pacing = for_delivery(self.control.settings.read(), CHANNEL, row["accountId"], row, self.deliveries.client) if new_attempt else None
         return AccountWorker(self.deliveries, transport, CHANNEL, row["accountId"], posts=self.control.ledger,

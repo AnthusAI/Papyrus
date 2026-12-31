@@ -3,7 +3,7 @@ from decimal import Decimal
 from behave import given, then, when
 
 from papyrus_content.announcements.x_account import AnnouncementError
-from papyrus_content.announcements.x_news import Meter, SectionProfile, is_due, run, validate_modes
+from papyrus_content.announcements.x_news import Meter, SectionProfile, run, validate_modes
 
 DAY = 86_400
 NOW = 10_000_000

@@ -1,11 +1,10 @@
 import io
 import json
-from types import SimpleNamespace
 
 import pytest
 
 from .. import grammar_cli
-from ..command_registry import BY_PATH, BY_ROUTE, GRAMMAR, PARITY
+from ..command_registry import BY_ROUTE, GRAMMAR, PARITY
 from ..command_runner import InvalidArgument, Principal, StaffReads, run_command
 from .A02 import MOVED, VERBS
 from .audit import audit_captured

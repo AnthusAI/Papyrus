@@ -12,7 +12,6 @@ saved with, and so an older version, and every picture made from it, still point
 """
 from __future__ import annotations
 
-from typing import Any
 
 from papyrus_content.publishing import utc_now_iso
 

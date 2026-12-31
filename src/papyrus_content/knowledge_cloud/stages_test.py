@@ -654,3 +654,33 @@ def test_the_review_budget_keeps_clusters_and_relations_from_being_starved_by_th
     assert budget["needed"] == {"entities": 3, "clusters": 1, "relations": 1}
     assert budget["owed"] == {"entities": 1, "clusters": 1, "relations": 1}
     assert budget["used"] == {"entities": 1, "clusters": 1, "relations": 1}, "without the rule the entities take all 3 calls and nothing else is reviewed"
+
+
+def test_corpus_sync_exports_the_types_the_site_names(tmp_path):
+    run, shell = make_run(tmp_path, environment={"KNOWLEDGE_CORPUS_TYPES": "article,page,release"})
+    assert run_stage("corpus-sync", run) == 0
+    export = commands(shell, ["papyrus", "knowledge", "corpus", "export"])[0]
+    assert export[export.index("--types") + 1] == "article,page,release"
+
+
+def test_a_site_without_a_projection_file_has_article_and_page_as_its_documents(tmp_path):
+    run, shell = make_run(tmp_path)
+    assert run_stage("corpus-sync", run) == 0
+    export = commands(shell, ["papyrus", "knowledge", "corpus", "export"])[0]
+    assert export[export.index("--types") + 1] == "article,page"
+
+
+def test_the_documents_of_a_site_are_the_types_its_projection_lists_without_what_the_run_makes(tmp_path):
+    run, shell = make_run(tmp_path)
+    (run.static_dir).mkdir(parents=True, exist_ok=True)
+    (run.static_dir / "projection.json").write_text('{"site": {"name": "T", "productionUrl": "https://t.test"}, "listings": {"types": ["release", "article", "post", "newsletter_issue", "wiki_page"]}}')
+    assert run.document_types() == ("article", "page", "release", "post")
+
+
+def test_the_topic_model_refuses_a_corpus_too_small_for_it(tmp_path):
+    run, shell = make_run(tmp_path)
+    run.write_state(extraction="ext1", documents=4, records=0, empty=False)
+    run.push(run=True)
+    assert run_stage("topic-model", run) == 1
+    assert not commands(shell, ["biblicus", "analyze", "topics"])
+    assert any("needs at least 7" in str(row.get("error", "")) for row in run.ledger.rows())

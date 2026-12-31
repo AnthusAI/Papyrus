@@ -338,7 +338,7 @@ def next_commands(tags: list[str]) -> list[str]:
                      + (f", and register ({' or '.join(register)})" if register else "") + "; the translator and the judge both read it")
         lines.append(f"papyrus guidelines save-revision --kind glossary --language {tag} --body-file "
                      + (str(starter) if starter.exists() else "GLOSSARY.json")
-                     + f" --reason \"Starter glossary\" --version-id none")
+                     + " --reason \"Starter glossary\" --version-id none")
         lines.append(f"papyrus stories localizations create LINEAGE --language {tag}   # ask for one published Story's translation")
         lines.append(f"papyrus guidelines set-languages --revision REVISION --set-public {tag}   # when its interface strings are complete and translations are ready for readers")
     return lines
@@ -356,7 +356,7 @@ def editorial_policies_pack(store, args: argparse.Namespace) -> None:
               + (f" ({left_out} left out: a pack has one language and no section scope)" if left_out else ""))
         return
     payload = policy_pack.load_pack_payload(path)
-    steps = policy_pack.plan_policies(store, payload, actor=args.actor or policy_pack.DEFAULT_ACTOR)
+    steps = policy_pack.plan_policies(store, payload, actor=args.actor or policy_pack.DEFAULT_ACTOR, **({"scope": args.scope} if args.scope else {}))
     for step in steps:
         print(policy_pack.describe_step(step, done=not args.dry_run))
     if not args.dry_run:
@@ -377,6 +377,7 @@ def editorial_policies(flags: list[str]) -> None:
     add.add_argument("--file", required=True, help="Humanus policy-pack-v1 file (JSON or YAML).")
     add.add_argument("--dry-run", action="store_true", help="Print the plan; write nothing.")
     add.add_argument("--publication", default=None, help="Refuse unless the site's publication key is this.")
+    add.add_argument("--scope", default=None, help="Where the policies apply: the whole publication (default), or a scope such as announcements, whose policies check X and LinkedIn posts only.")
     add.add_argument("--actor", default=None, help=f"Who ran this, recorded in each policy's source (default {policy_pack.DEFAULT_ACTOR}).")
     export = subcommands.add_parser("export", help="Write the site's publication policies as a policy-pack-v1 file.")
     export.add_argument("--file", required=True, help="Output file (.json, .yml or .yaml).")
@@ -410,6 +411,22 @@ LOGGER = logging.getLogger(__name__)
 CHECK_ITEM_VERSION = "mutation CheckItemVersion($itemId: ID!) { checkItemVersion(itemId: $itemId) }"
 LIST_CHECK_RUNS = "query ListEditorialCheckRuns($nextToken: String) { listEditorialCheckRuns(limit: 1000, nextToken: $nextToken) { items { id contentHash } nextToken } }"
 CHECKED_ITEM_TYPES = ("article", "page")
+
+
+CHECK_ANNOUNCEMENT_WORDS = (
+    "query CheckAnnouncementWords($body: String!, $section: String, $language: String) { checkAnnouncementWords(body: $body, section: $section, language: $language) }"
+)
+
+
+def announcement_words_check(body: str, section: str | None = None, language: str | None = None, execute=None) -> dict[str, Any]:
+    """Ask the site's editorial-checks function, which holds the model key, to run the announcement copy edit over words (a thread's posts separated by a line of ---). Sends and saves nothing."""
+    if execute is None:
+        from .graphql_http import execute_graphql
+
+        execute = execute_graphql
+    from .editorial_checks import _awsjson_document
+
+    return _awsjson_document(execute(CHECK_ANNOUNCEMENT_WORDS, {"body": body, "section": section, "language": language})["checkAnnouncementWords"])
 
 
 def request_item_check(item_id: str, execute=None) -> dict[str, Any]:

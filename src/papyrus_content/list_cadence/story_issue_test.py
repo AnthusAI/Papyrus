@@ -158,8 +158,6 @@ def test_after_the_send_the_issue_story_is_published_once(monkeypatch):
 
 def test_an_entry_rated_under_the_floor_after_approval_is_taken_out_and_the_issue_returns_to_draft():
     from papyrus_content.list_cadence import assembler
-    from papyrus_content.list_cadence.announce import Candidate
-    from papyrus_content.announcements.links import StoryRef
     from papyrus_content.list_cadence.store import ListState
 
     site = Site()
@@ -224,7 +222,6 @@ def test_a_story_whose_twin_an_earlier_issue_sent_is_left_out_as_a_duplicate_acr
 def test_a_story_issue_goes_all_the_way_through_the_announcements_path_and_is_published_after_the_send(monkeypatch):
     """The whole chain with nothing of the newsletter plugin in it: the issue Story is approved, locks at its time, is handed to the email channel (Caducus's contract, here its stand-in) as an
     attempt of the Delivery, and when the attempt closes as sent the Story is published and its Announcement announces what it carried."""
-    from papyrus_content import story_reporting
     from papyrus_content.announcements.attempts import Attempts
     from papyrus_content.announcements.attempts_fakes import FakeChannel
     import papyrus_content.publishing as publishing

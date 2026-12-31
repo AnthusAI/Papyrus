@@ -2,7 +2,6 @@
 
 Every response here is a recorded one (fixtures/feeds); nothing touches the network.
 """
-from copy import deepcopy
 from datetime import datetime, timezone
 import json
 from pathlib import Path

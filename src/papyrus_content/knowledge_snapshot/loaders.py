@@ -32,7 +32,7 @@ from .model import (
     PublishedItem,
 )
 from .monitor_import import is_record_mention
-from .parallel import DEFAULT_WORKERS, map_with_clients
+from .parallel import map_with_clients
 from .publish_run import NODE_KIND, is_item_mention, is_reference_mention, json_object
 
 CURRENT = "current"
@@ -64,10 +64,10 @@ def front_matter_tags(front_matter: Mapping[str, Any]) -> tuple[str, ...]:
     return tuple(str(tag).strip() for tag in values if isinstance(tag, str) and tag.strip())
 
 
-def published_items(rows: Iterable[Mapping[str, Any]], url_for: UrlResolver) -> list[PublishedItem]:
+def published_items(rows: Iterable[Mapping[str, Any]], url_for: UrlResolver, types: tuple[str, ...] = ()) -> list[PublishedItem]:
     items: list[PublishedItem] = []
     for row in rows:
-        if not is_projectable(dict(row)):
+        if not is_projectable(dict(row), types):
             continue
         summary = summary_from_row(dict(row))
         items.append(

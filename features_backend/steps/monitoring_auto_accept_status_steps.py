@@ -1,7 +1,6 @@
 """Auto-accept status per site (features_backend/monitoring/monitoring-auto-accept-status.feature). The pass is the real one over the fakes of reference_automatic_acceptance_steps."""
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 

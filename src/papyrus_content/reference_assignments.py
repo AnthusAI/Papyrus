@@ -14,7 +14,7 @@ from .env import PAPYRUS_ROOT
 from .ids import hash_short, knowledge_corpus_id
 from .options import parse_boolean_option
 from .reference_attachments import build_extracted_text_attachment_plans
-from .records import apply_record_changes, build_record_changes, build_record_changes_targeted_by_id
+from .records import apply_record_changes, build_record_changes
 from .source_readiness import build_extraction_index
 from .steering import load_steering_config, require_corpus_config, require_steering_config
 from .model_defaults import DEFAULT_LLM_MODEL

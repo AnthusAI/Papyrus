@@ -10,7 +10,6 @@ from unittest.mock import patch
 
 from papyrus_content import web_structured_metadata
 from papyrus_content.biblicus_runner import BiblicusRunner
-from papyrus_content.catalog import normalize_catalog_reference_item
 from papyrus_content.source_site_plugins import resolve_source_site_enrichment
 from papyrus_newsroom import reference_curation_signals
 

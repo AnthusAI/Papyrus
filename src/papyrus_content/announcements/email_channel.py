@@ -5,9 +5,10 @@ Delivery's ``audience``; Caducus fans the event out over the confirmed subscribe
 on, and checks suppression and the reader's choices again when each reader's turn comes. Papyrus never sees an address: it reads the delivery log's rows, and the
 Delivery keeps only their counts (``counts.py``).
 
-A periodic Delivery (a daily or weekly summary) names ``audienceAsOf``, the start of the period it covers (``list_cadence/period.period_start`` of its release time):
-its readers are the members of the list at that instant, so a reader who switched cadence since still gets the summary they were due and one who joined after it does
-not. An every-item Delivery omits it: its readers are the members at the moment it is sent (docs/notifications.md, periodic lists).
+A periodic Delivery (a daily or weekly summary) names ``audienceAsOf``, the moment its attempt was handed over: its readers are everyone who is a member of the list then, so a
+reader who joined at any point in the period gets the issue that goes out after they joined. Caducus keeps the first event of an attempt and ignores a second hand-over of the
+same event id, so the moment is fixed for the attempt: every page of the fan-out and every retry asks the same question and nobody is mailed twice. An every-item Delivery omits it:
+its readers are the members at the moment it is sent (docs/notifications.md, periodic lists).
 
 ``CaducusEmail`` is both of the contracts the attempt log and the counts need: ``Transport`` (``submit``, ``delivery``) and ``RecordSource`` (``records``). It is
 built over Caducus's own router and delivery log, the same two a site's notifications function runs, so the specs run the real pieces in memory.
@@ -17,7 +18,6 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Sequence
 
-from papyrus_content.list_cadence.period import period_start
 from papyrus_content.list_cadence.settings import PERIODIC
 
 from .attempts import ANSWER_FAILED, ANSWER_REFUSED, ANSWER_SENT, QUEUED, Answer
@@ -43,7 +43,7 @@ class CaducusEmail:
         self.lists, self.fanned_out = lists or {}, fanned_out
 
     def audience_as_of(self, row: Mapping[str, Any]) -> str | None:
-        """The start of the period a periodic Delivery covers, or None for an every-item Delivery (its readers are the members now)."""
+        """The moment an attempt of a periodic Delivery is handed over, or None for an every-item Delivery (its readers are the members now)."""
         periodic = [self.lists[list_id] for list_id in row["audience"] if self.lists.get(list_id, {}).get("cadence") in PERIODIC]
         if not periodic:
             return None
@@ -51,8 +51,7 @@ class CaducusEmail:
             raise RecordError(f"{row['id']} mixes periodic and every-item lists; a summary names one list and has one period.")
         if len(periodic) != 1:
             raise RecordError(f"{row['id']} names {len(periodic)} periodic lists; a summary names one list and has one period.")
-        released = datetime.fromisoformat(str(row["releaseAt"]).replace("Z", "+00:00"))
-        return period_start(periodic[0], released).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return self.clock().astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     def submit(self, row: Mapping[str, Any], text: str, event_id: str) -> None:
         """Hand the attempt's event to Caducus's router, which returns before anything is mailed. Handing over an event id twice does nothing the second time."""
@@ -62,7 +61,7 @@ class CaducusEmail:
         self.router.handle_detail(event)
 
     def event_of(self, row: Mapping[str, Any], text: str, event_id: str) -> dict[str, Any]:
-        """The one Caducus event of an attempt. Its readers are the Delivery's own lists, and for a periodic one the members at the start of its period (``audienceAsOf``)."""
+        """The one Caducus event of an attempt. Its readers are the Delivery's own lists, and for a periodic one the members at the moment of the hand-over (``audienceAsOf``)."""
         if row["channel"] != EMAIL:
             raise RecordError(f"{row['id']} is a {row['channel']} Delivery; this is the email channel.")
         if not row.get("audience"):

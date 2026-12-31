@@ -3,7 +3,6 @@ import json
 import sys
 import threading
 import types
-from dataclasses import replace
 
 import pytest
 

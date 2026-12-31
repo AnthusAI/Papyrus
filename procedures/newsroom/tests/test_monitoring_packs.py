@@ -15,7 +15,7 @@ import test_monitoring_router as tr  # noqa: E402
 from field_recorder import FieldRecorder  # noqa: E402
 from ideas_fixtures import NOW, entity, reference  # noqa: E402
 from test_idea_pack_stories import idea as pack_idea  # noqa: E402
-from test_monitor_stories import MonitorClient, StoryModel, is_point_check, pages, provenance, with_editors_reasons  # noqa: E402
+from test_monitor_stories import MonitorClient, StoryModel, is_point_check, with_editors_reasons  # noqa: E402
 from test_monitoring_stories import PUBLICATION, fake_idea_sink, iam_auth, quiet_gate, router, run_task  # noqa: E402,F401  (the fixtures are the task tests' own)
 from papyrus_content.ideas import pack_stories  # noqa: E402
 
@@ -388,7 +388,6 @@ def test_the_example_router_config_validates():
 def run_command(argv, client, model, monkeypatch, directory):
     import io
     import os
-    import tempfile
     from contextlib import redirect_stderr, redirect_stdout
     from unittest import mock
 

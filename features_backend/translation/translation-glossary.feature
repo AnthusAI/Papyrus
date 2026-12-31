@@ -140,3 +140,23 @@ Feature: A publication decides how its terms are translated
   Scenario: The starter glossaries carry the experiment's name findings
     Then the "es-419" starter glossary renders "AI" as "IA", "Paris" as "París", "Congress" as "Congreso", "Justice Department" as "Departamento de Justicia" and "North Carolina" as "Carolina del Norte"
     And the "zh-Hans" starter glossary renders "Paris" as "巴黎" and keeps "AI" and "abliteration" unchanged
+
+  Scenario Outline: A glossary term inside a proper name the translation keeps whole is not a finding
+    Given the Latin American Spanish starter glossary
+    When a block saying "<source>" is translated as "<target>"
+    Then the faithfulness check reports no glossary finding
+
+    Examples:
+      | source                                                              | target                                                                         |
+      | She joined the Centre for the Governance of AI last year.           | Se unió al Centre for the Governance of AI el año pasado.                      |
+      | Yoshua Bengio, a Canadian computer scientist, joined the Centre.    | Yoshua Bengio, científico canadiense de la computación, se unió al Centre.     |
+
+  Scenario: A glossary term inside a proper name the translation changed is still a finding
+    Given the Latin American Spanish starter glossary
+    When a block saying "She joined the Centre for the Governance of AI last year." is translated as "Se unió al Centro para la Gobernanza de la inteligencia artificial el año pasado."
+    Then the faithfulness check reports that "AI" should be "IA"
+
+  Scenario: The same term standing alone beside a kept name is still a finding
+    Given the Latin American Spanish starter glossary
+    When a block saying "The computer failed." is translated as "El computer falló."
+    Then the faithfulness check reports that "computer" should be "computadora"

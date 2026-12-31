@@ -14,7 +14,7 @@ for entry in (HERE.parents[2] / "src", HERE.parents[2], HERE):
 
 from test_link_suggestions import site  # noqa: E402
 from papyrus_content.concept_search import DUPLICATE_COSINE, search_concepts  # noqa: E402
-from papyrus_content.link_suggestions import _lineage, related_concepts, suggest_links  # noqa: E402
+from papyrus_content.link_suggestions import related_concepts, suggest_links  # noqa: E402
 
 
 def with_extra_nodes(client):

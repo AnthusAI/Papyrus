@@ -13,9 +13,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "procedures
 from fake_client import FakeAuthoringClient  # noqa: E402
 
 from papyrus import cli as papyrus_cli  # noqa: E402
-from papyrus_content import assignments_commands, story_commands  # noqa: E402
 from papyrus_content.registered_commands import run_registered_command  # noqa: E402
-from papyrus_content.operator_errors import OperatorError  # noqa: E402
 
 LINEAGE = "story-gap"
 

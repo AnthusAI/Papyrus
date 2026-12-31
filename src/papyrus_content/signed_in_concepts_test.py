@@ -10,7 +10,7 @@ from unittest import mock
 
 import pytest
 
-from papyrus_content import section_concepts, signed_in_concepts
+from papyrus_content import section_concepts
 from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
 from papyrus_content.knowledge_snapshot import commands
 from papyrus_content.knowledge_snapshot.actors import Actor, ReviewMarks, decode_review, make_actor

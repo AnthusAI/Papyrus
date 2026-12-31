@@ -1,19 +1,15 @@
 """Steps for features_backend/cli/cli-automation-groups-renamed.feature: the papyrus CLI through papyrus.cli.main. No network, login or AWS."""
 import io
 import json
-import os
 import shlex
 import tempfile
 from contextlib import redirect_stderr, redirect_stdout
-from pathlib import Path
 from unittest.mock import patch
 
 from behave import given, then, when
 
 from papyrus import cli
 from papyrus_content import cli_user_auth, graphql_authoring, grammar_cli
-from papyrus_content.command_grammar import usage_line
-from papyrus_content.command_registry import BY_PATH
 
 
 def run_line(context, line, *extra):

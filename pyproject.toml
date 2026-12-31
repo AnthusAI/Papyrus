@@ -92,7 +92,7 @@ kanbus = ">=0.18.3"
 ruff = ">=0.15"
 moto = {version = ">=5,<6", extras = ["dynamodb"]}
 # The notifications plugin's Lambdas install this exact version (amplify/plugins/notifications/function/requirements.txt); tests run against the same one.
-caducus = {version = "==0.8.0", extras = ["notify"]}
+caducus = {version = "==0.8.1", extras = ["notify"]}
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]
@@ -104,13 +104,14 @@ extend-exclude = ["project", "spikes", "node_modules"]
 
 [tool.ruff.lint]
 select = ["F"]
-ignore = ["F401", "F402", "F541", "F841"]
+ignore = ["F402", "F841"]
 
 [tool.ruff.lint.per-file-ignores]
 "features_backend/**" = ["F811"]
 "**/*_test.py" = ["F811"]
 "**/test_*.py" = ["F811"]
 "**/conftest.py" = ["F811"]
+"procedures/newsroom/tests/test_monitoring_collector_settles.py" = ["F401", "F811"]
 
 [build-system]
 requires = ["poetry-core>=1.9.0"]

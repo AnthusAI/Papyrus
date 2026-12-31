@@ -6,6 +6,7 @@ import pytest
 from papyrus_content.announcements import public_paths
 from papyrus_content.announcements.link_guard import LinkGuardRejected, Resource, verify_delivery
 from papyrus_content.announcements.post import tagged_link
+from papyrus_content.announcements.attempts import HandoffBlocked
 from papyrus_content.announcements.x_runner import _GuardedTransport
 
 ORIGIN = "https://news.example"
@@ -82,7 +83,7 @@ def test_a_page_with_wrong_canonical_target_or_missing_image_is_rejected():
     assert image_reads == []
 
 
-def test_a_page_with_no_share_image_passes_the_checks_and_posts_no_image():
+def test_a_page_with_no_share_image_passes_the_checks_but_is_not_handed_to_x():
     def no_image(url, origin, limit):
         return Resource(200, url, "text/html", f'<link rel="canonical" href="{CANONICAL}">'.encode())
 
@@ -98,10 +99,9 @@ def test_a_page_with_no_share_image_passes_the_checks_and_posts_no_image():
             self.submitted = dict(row)
 
     transport = Transport()
-    # Even with the native-image setting on, a Story with no picture is sent with no image and none required.
-    _GuardedTransport(transport, guard=lambda row, text: share, require_image=lambda: True, before_submit=lambda row: None).submit(ROW, "A post.\n\n" + tagged_link(CANONICAL), "event-2")
-    assert transport.submitted["shareImage"] is None
-    assert transport.submitted["shareImageRequired"] is False
+    with pytest.raises(HandoffBlocked, match="no share image"):
+        _GuardedTransport(transport, guard=lambda row, text: share, require_image=lambda: False, before_submit=lambda row: None).submit(ROW, "A post.\n\n" + tagged_link(CANONICAL), "event-2")
+    assert transport.submitted is None
 
 
 def test_valid_page_and_jpeg_return_exact_metadata_for_the_native_image_transport():
@@ -163,3 +163,25 @@ def test_a_threads_cover_picture_is_found_as_the_pages_share_image_by_its_alt_te
     assert fetched == [IMAGE] and described[0]["sha256"] == hashlib.sha256(IMAGE_BYTES).hexdigest()
     with pytest.raises(LinkGuardRejected):
         verify_illustrations(tags, [{"src": "assets/other.jpg", "alt": "A picture the page does not show"}], CANONICAL, ORIGIN, fetch)
+
+
+def test_a_thread_whose_lead_post_has_no_picture_is_not_handed_to_x(monkeypatch):
+    from papyrus_content.announcements import thread, x_runner
+
+    posts = [thread.Post(thread.LEAD, "The finding, in words only."), thread.Post(thread.LINK_POST, "The full essay:\n\n" + tagged_link(CANONICAL))]
+    monkeypatch.setattr(x_runner.thread, "is_thread", lambda row: True)
+    monkeypatch.setattr(x_runner.thread, "posts_of", lambda row, text: posts)
+
+    class Transport:
+        submitted = None
+
+        def supports_threads(self):
+            return True
+
+        def submit(self, row, text, event_id):
+            self.submitted = dict(row)
+
+    transport = Transport()
+    with pytest.raises(HandoffBlocked, match="lead post has no picture"):
+        _GuardedTransport(transport, guard=lambda row, text: None, require_image=lambda: False, before_submit=lambda row: None).submit(ROW, "text", "event-3")
+    assert transport.submitted is None

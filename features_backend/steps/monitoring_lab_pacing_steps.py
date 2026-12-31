@@ -5,7 +5,7 @@ from behave import given, then, when
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "procedures" / "newsroom" / "tests"))
 import test_monitoring_router as tr  # noqa: E402
-from papyrus_content.monitoring_router import run_router, validate_router_config  # noqa: E402
+from papyrus_content.monitoring_router import run_router  # noqa: E402
 
 PAUSE = ("MONITOR#hn", "STATE#labBackoff")
 

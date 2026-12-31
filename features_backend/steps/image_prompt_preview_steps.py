@@ -12,7 +12,6 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content.images.handlers import Caller, execute  # noqa: E402
-from papyrus_content.images.profile_fakes import FakeBackend  # noqa: E402
 from papyrus_content.images.profile_handlers import with_client  # noqa: E402
 
 PERSON = Caller(kind="person", subject="Edie Editor")

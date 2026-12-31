@@ -64,7 +64,7 @@ Feature: An agent drafts and schedules an X thread for a person from the command
     When the agent reads the thread
     Then the thread document's link is "https://machines.example/articles/who-slows/" with the announcement's tags
     And the thread document lists the cover and the three figures, each with its dark version and its alt text
-    When the agent replaces every post with a lead, the cover, a figure and the link last, and saves it as "Claude"
+    When the agent replaces every post with a lead that carries the cover, a figure and the link last, and saves it as "Claude"
     Then the save succeeded and the new version is recorded as "ellie via cli (Claude)"
     And the saved thread's first post is the agent's lead and only its last post carries the link
     And the saved thread's pictures are the cover and the figure, each with its dark version
@@ -85,7 +85,7 @@ Feature: An agent drafts and schedules an X thread for a person from the command
     When the agent saves its posts again with the old link "https://machines.example/ai-safety/who-slows.html" in the last post
     Then the agent's command is refused saying "not the Story's canonical link https://machines.example/articles/who-slows/"
     When the agent reads the thread
-    And the agent replaces every post with a lead, the cover, a figure and the link last, and saves it as "Claude"
+    And the agent replaces every post with a lead that carries the cover, a figure and the link last, and saves it as "Claude"
     Then the save succeeded and the new version is recorded as "ellie via cli (Claude)"
     And the saved thread's first post is the agent's lead and only its last post carries the link
     When the agent previews the thread

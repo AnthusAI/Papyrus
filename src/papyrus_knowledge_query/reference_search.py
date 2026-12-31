@@ -32,16 +32,14 @@ import math
 import hashlib
 import json
 import logging
-import re
 import threading
 import time
-import unicodedata
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from dataclasses import dataclass, field
 from typing import Any, Callable, Protocol
 
 from .cuts import search_cut_count
-from .reference_words import REFERENCE_ATTRIBUTES, DynamoWordSource, _normalize, field_texts as _field_texts, tokenize
+from .reference_words import REFERENCE_ATTRIBUTES, _normalize, field_texts as _field_texts, tokenize
 
 LOGGER = logging.getLogger(__name__)
 LOGGER.setLevel(logging.INFO)

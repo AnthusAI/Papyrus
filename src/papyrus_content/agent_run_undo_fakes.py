@@ -4,7 +4,6 @@ one backend, and the two agents that write to them run for real over it: the rat
 from __future__ import annotations
 
 import copy
-import json
 from types import SimpleNamespace
 from typing import Any
 

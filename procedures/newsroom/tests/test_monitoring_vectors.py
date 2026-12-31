@@ -27,7 +27,7 @@ from monitor_stories_spend_fixture import monitor_stories_spend  # noqa: E402
 from test_monitor_stories import StoryModel, pages, with_editors_reasons, world  # noqa: E402
 from papyrus_content import monitoring_vectors as vectors  # noqa: E402
 from papyrus_content import reference_suggest_once as once  # noqa: E402
-from papyrus_content.monitoring_router import run_router, validate_router_config  # noqa: E402
+from papyrus_content.monitoring_router import run_router  # noqa: E402
 from papyrus_content.monitoring_stories import run_publication, validate_monitor_stories  # noqa: E402
 from papyrus_knowledge_query import vector_index  # noqa: E402
 from papyrus_knowledge_query.services import KnowledgeQueryServices  # noqa: E402

@@ -114,12 +114,12 @@ def editing_pack(store, section, settings, language):
     return editing_pack_and_context(store, section, settings, language)[0]
 
 
-def editing_pack_and_context(store, section, settings, language):
+def editing_pack_and_context(store, section, settings, language, also_scopes=()):
     """The pack Humanus checks text in ``language`` with, and the context it was built from (which says what publication doctrine is missing)."""
     from .editorial_checks import compose_pack
     context = checked_context(store.get_editorial_context(section), section=section,
                               mode=getattr(store, 'context_mode', 'cloud'))
-    pack = deepcopy(compose_pack(store.list_policies(), section, settings, language))
+    pack = deepcopy(compose_pack(store.list_policies(), section, settings, language, also_scopes=also_scopes))
     pack['version'] += '-' + context['contextHash']
     pack['guidance'] = context['text'] + '\n' + pack.get('guidance', '')
     for policy in pack['policies']:

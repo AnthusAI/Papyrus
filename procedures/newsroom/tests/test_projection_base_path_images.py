@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from papyrus_content.markus_renderer.images import ImageBuilder, ImagePipeline, ImageRequest
+from papyrus_content.markus_renderer.images import ImagePipeline, ImageRequest
 from papyrus_content.projection.standard.config import standard_settings_from_mapping
 from papyrus_content.renditions import (
     DirectoryRenditionStore,

@@ -52,7 +52,9 @@
   "--as-of",
   "2026-10-26",
   "--monitor-records-out",
-  "<work>/runs/2026-W44/monitor-records.json"
+  "<work>/runs/2026-W44/monitor-records.json",
+  "--types",
+  "article,page"
  ],
  [
   "biblicus",
@@ -136,6 +138,8 @@
   "shipped",
   "--actor-name",
   "Shipped research agent",
+  "--types",
+  "article,page",
   "--monitor-records",
   "<work>/runs/2026-W44/monitor-records.json",
   "--monitor-ledger",
@@ -154,6 +158,8 @@
   "shipped",
   "--actor-name",
   "Shipped research agent",
+  "--types",
+  "article,page",
   "--monitor-records",
   "<work>/runs/2026-W44/monitor-records.json",
   "--monitor-ledger",
@@ -205,6 +211,8 @@
   "shipped",
   "--actor-name",
   "Shipped research agent",
+  "--types",
+  "article,page",
   "--monitor-records",
   "<work>/runs/2026-W44/monitor-records.json",
   "--monitor-ledger",
@@ -233,6 +241,8 @@
   "shipped",
   "--actor-name",
   "Shipped research agent",
+  "--types",
+  "article,page",
   "--monitor-records",
   "<work>/runs/2026-W44/monitor-records.json",
   "--monitor-ledger",
@@ -262,6 +272,8 @@
   "shipped",
   "--actor-name",
   "Shipped research agent",
+  "--types",
+  "article,page",
   "--monitor-records",
   "<work>/runs/2026-W44/monitor-records.json",
   "--monitor-ledger",
@@ -302,7 +314,9 @@
   "--concept-kinds",
   "task,concept",
   "--monitor-records",
-  "<work>/runs/2026-W44/monitor-records.json"
+  "<work>/runs/2026-W44/monitor-records.json",
+  "--types",
+  "article,page"
  ],
  [
   "papyrus",
@@ -328,7 +342,9 @@
   "--concept-kinds",
   "task,concept",
   "--monitor-records",
-  "<work>/runs/2026-W44/monitor-records.json"
+  "<work>/runs/2026-W44/monitor-records.json",
+  "--types",
+  "article,page"
  ],
  [
   "papyrus",
@@ -341,6 +357,8 @@
   "<work>/config/amplify_outputs.json",
   "--monitor-records",
   "<work>/runs/2026-W44/monitor-records.json",
+  "--types",
+  "article,page",
   "--beats-config",
   "<work>/site/web/scoring.json",
   "--vocabulary",
@@ -360,6 +378,8 @@
   "<work>/config/amplify_outputs.json",
   "--monitor-records",
   "<work>/runs/2026-W44/monitor-records.json",
+  "--types",
+  "article,page",
   "--beats-config",
   "<work>/site/web/scoring.json",
   "--vocabulary",

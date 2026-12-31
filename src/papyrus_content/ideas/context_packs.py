@@ -59,7 +59,6 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
-from statistics import NormalDist
 from typing import Any
 
 from ..knowledge_snapshot.parallel import DEFAULT_WORKERS, map_with_clients

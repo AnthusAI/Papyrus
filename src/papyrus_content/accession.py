@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import mimetypes
-import re
 import shutil
 import signal
 import urllib.error
@@ -19,19 +18,18 @@ from .biblicus_runner import BiblicusCommandError, BiblicusRunner, resolve_bibli
 from .reference_feed_keys import feed_keys
 from .reference_reads import attachments_for_references
 from .automatic_assignments import OPERATIONAL_ASSIGNMENT_FEED_KEY
-from .assignments import apply_assignment_action, assignment_metadata
+from .assignments import assignment_metadata
 from .catalog import semantic_relation_record
 from .corpora import build_corpus_sync_plan, run_or_print_corpus_sync_plan
 from .graphql_authoring import PapyrusGraphQLAuthoringClient
 from .options import normalize_string
 from .ids import deterministic_uuid, hash_short, is_uuid_string, knowledge_corpus_id, reference_lineage_id_for, safe_id
 from .model_attachments import parse_jsonish
-from .records import apply_record_changes, build_record_change_from_current, build_record_changes
+from .records import apply_record_changes, build_record_changes
 from .reference_url_text import _resolve_existing_canonical_uri
 from .source_readiness import SOURCE_READINESS_STATES, is_extractable_media_type, reference_source_readiness
 from .source_site_plugins import resolve_accessible_pdf_url_for_reference, resolve_source_site_enrichment
 from .steering import (
-    find_corpus_config,
     load_steering_config,
     require_corpus_config,
     require_steering_config,

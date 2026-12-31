@@ -35,7 +35,6 @@ from papyrus_content.reference_url_text import (  # noqa: E402
     build_reference_identifier_dedupe_records,
     build_reference_citation_count_records,
     _plan_grobid_citation_graph_records,
-    build_reference_url_text_attachment_plans,
     build_reference_extracted_text_filter_attachment_plans,
     resolve_storage_bucket_name,
 )

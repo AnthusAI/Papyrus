@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Callable, Mapping
 
 from .cyclotron_machine_answers import CRITERIA_PENDING, CriteriaPending, OperationNotAvailable
 

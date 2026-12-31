@@ -8,7 +8,6 @@ from unittest import mock
 import pytest
 
 import test_story_triggers as t
-from fake_client import FakeAuthoringClient
 from papyrus_content import editor_review as er
 from papyrus_content.story_reporting import latest_story_version
 

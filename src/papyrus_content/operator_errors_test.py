@@ -1,4 +1,3 @@
-import sys
 
 from papyrus_content.operator_errors import report_failure_and_exit_code, sso_token_guidance
 
