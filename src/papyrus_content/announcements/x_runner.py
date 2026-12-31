@@ -50,12 +50,12 @@ class _GuardedTransport:
         self.thread_preflight = thread_preflight
 
     def _copy_edit_gate(self, row: Mapping[str, Any], text: str) -> None:
-        """Every post about to be handed over, each post of a thread on its own, goes through the copy edit again here, so words that were never checked (hand-written, saved by command or
+        """Every post about to be handed over, each post of a thread on its own except the link post (its words are the Story's own title, which the title check below holds to the Story's current one), goes through the copy edit again here, so words that were never checked (hand-written, saved by command or
         connector) or were changed after their check cannot go. A problem, or a check that could not run, blocks the Delivery and nothing is sent."""
         if self.copy_edit is None or released_over_copy_edit(row):
             return
         try:
-            posts = [post.text for post in thread.posts_of(row, text)] if thread.is_thread(row) else [text]
+            posts = [post.text for post in thread.posts_of(row, text) if post.kind != thread.LINK_POST] if thread.is_thread(row) else [text]
         except thread.ThreadMismatch as mismatch:
             raise HandoffBlocked(str(mismatch)) from mismatch
         problems = self.copy_edit(row, posts)

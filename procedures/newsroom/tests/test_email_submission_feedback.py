@@ -216,7 +216,6 @@ class EmailSubmissionFeedbackTests(unittest.TestCase):
         ses.send_raw_email.assert_called_once()
         raw_message = ses.send_raw_email.call_args.kwargs["RawMessage"]["Data"]
         self.assertIn(b"Message-ID:", raw_message)
-        email_body = b""
         self.assertIn(b"multipart/alternative", raw_message)
         client.graphql.assert_called_once()
 

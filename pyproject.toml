@@ -104,7 +104,6 @@ extend-exclude = ["project", "spikes", "node_modules"]
 
 [tool.ruff.lint]
 select = ["F"]
-ignore = ["F402", "F841"]
 
 [tool.ruff.lint.per-file-ignores]
 "features_backend/**" = ["F811"]

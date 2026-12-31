@@ -3621,7 +3621,6 @@ def run_rotating_desk_planning_step(
         existing_threads=state.get("messageThreads") or [],
         existing_messages_by_thread=existing_messages_by_thread,
     )
-    slots = max(1, int(section_budgets.get(section_key, 1)))
     dispatch_exists = optional_desk_dispatch_exists(
         state,
         run_id=run_id,

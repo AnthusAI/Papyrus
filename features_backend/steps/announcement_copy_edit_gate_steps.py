@@ -150,3 +150,20 @@ def _(context):
 @then("the answer lists the rule that was broken and says the words are not clean")
 def _(context):
     assert context.answer["clean"] is False and context.answer["problems"] == ["Do not close on a saying."]
+
+
+@given("a thread whose link post is only the Story's title and the rules would flag that title")
+def _(context):
+    from papyrus_content.announcements import thread
+
+    posts = [thread.Post("lead", "First post of the thread.", None), thread.Post(thread.LINK_POST, "A Title With No Actor " + tagged_link(CANONICAL), None)]
+    prepare(context, copy_edit_that_flags(context, "A Title With No Actor"), "\n\n".join(post.text for post in posts), {"id": "delivery-1"})
+    context.stack = ExitStack()
+    context.stack.enter_context(patch.object(thread, "is_thread", lambda row: True))
+    context.stack.enter_context(patch.object(thread, "posts_of", lambda row, text: posts))
+    context.add_cleanup(context.stack.close)
+
+
+@then("the copy edit does not hold it")
+def _(context):
+    assert "copy edit found problems" not in (context.blocked or "")

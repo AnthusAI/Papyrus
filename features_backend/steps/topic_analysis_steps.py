@@ -157,7 +157,7 @@ def step_only_section(context):
 
 @when("the run is fitted and listed")
 def step_fit_listed(context):
-    state = world(context)
+    world(context)
     ask(context, section="security", period="quarter")
     fit_and_list(context)
 

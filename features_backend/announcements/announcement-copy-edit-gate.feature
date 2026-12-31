@@ -30,3 +30,8 @@ Feature: Every announcement's words pass the site's copy edit before anything is
     When someone asks the site to check those words
     Then the answer lists the rule that was broken and says the words are not clean
     And the channel received nothing
+
+  Scenario: A thread's link post is the Story's own title and is not copy-edited
+    Given a thread whose link post is only the Story's title and the rules would flag that title
+    When the send step hands the announcement to the channel
+    Then the copy edit does not hold it

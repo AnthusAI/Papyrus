@@ -214,7 +214,6 @@ def _none_rerendered(context):
 
 @then('it printed "rerender" lines saying "no purge" and the closing line "{closing}"')
 def _rerender_lines(context, closing):
-    lines = context.out.splitlines()
     rerender = context.answer["rerender"]
     assert rerender["requested"] and rerender["note"] == closing, rerender
 

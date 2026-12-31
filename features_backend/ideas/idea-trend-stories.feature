@@ -138,3 +138,18 @@ Feature: The idea pipeline drafts trend stories from the weekly knowledge snapsh
     And the operator drafts trend stories and files them as ideas
     Then 0 trend drafts are filed
     And the run record says that sentence failed with "fewer_than_two_signals_cited"
+
+  Scenario: A site with hundreds of earlier stories still sends a request inside the limit, with the newest stories first
+    Given the site has 400 earlier stories of 500 characters each
+    When the model drafts a trend story citing Hugging Face and Zed
+    And the operator drafts trend stories and files them as ideas
+    Then 1 trend draft is filed as an idea
+    And the model's request is within the 120000-character limit
+    And the run record says the model saw only some of the 400 earlier stories
+
+  Scenario: When the mission and policy leave room for few signals, the lowest-ranked signals are left out and named
+    Given the site's policy is 112000 characters long
+    When the operator drafts trend stories and files them as ideas
+    Then the model's request is within the 120000-character limit
+    And the run record names the lowest-ranked signals that were left out
+
