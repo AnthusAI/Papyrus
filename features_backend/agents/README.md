@@ -165,4 +165,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [The site's AI budget is set on an admin's own sign-in](parity-b01-set-budget.feature)
 - [A person starts a job on their own sign-in and the site's runner does it](parity-jobs.feature)
 - [People stop a job from the command line and the hosted tools](parity-j00-job-cancel.feature)
+- [The intake agent is a core agent definition that starts nothing until a site turns it on](intake-agent-definition.feature)
 <!-- /generated:chapter-features -->

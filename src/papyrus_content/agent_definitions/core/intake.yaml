@@ -1,0 +1,34 @@
+schemaVersion: 1
+id: intake
+version: 1
+responsibility: intake
+procedure: references.curate
+wakes:
+  changes:
+    - {kind: Reference, change: created}
+serialBy: subject
+paid: true
+safeToRepeat: true
+operations:
+  references_curate: propose
+tier: work
+template:
+  trigger: When a Reference is created (from the Reference change feed). Today the monitoring router starts the same procedure for each new Reference through a publication's procedure trigger; this definition replaces that start, site by site, and is never on beside it.
+  inputs: The one Reference that was created, as it is when the run starts, with its address, its title, any text a person pasted, and its curation card.
+  decision: Whether the Reference's source can be read now, and for a research paper whether its structure can be extracted. A transient failure is retried at its due time; a final failure is recorded and waits for a person.
+  mayWrite:
+    - The Reference's curation card, with each stage's outcome and the completeness facts, beside the Reference and only at a rung that allows it (propose)
+    - The captured text and the summary the Reference's curation card points to, never over text a person pasted
+    - For a research paper, the title, authors, abstract, sections and references its structure extraction returns
+    - The run record, which lists each stage and how it ended
+  mustNever:
+    - Accept or reject a Reference, or change its curation status
+    - Overwrite text a person pasted, or a summary or title a person wrote
+    - Decide whether a capture is complete; the completeness signals are facts, not a verdict
+    - Run again over a Reference whose curation is finished, unless a person asks for it
+  seenAndReversed: On the Reference's curation card, which shows each stage and its outcome, and in the run record. A person can run curation again, paste text over a capture, or reject the Reference; nothing here changes what the person decides.
+  records: One run record for each wake, with the policy version and rung it ran under, the Reference, each stage's outcome and the reason for any stage that was skipped or failed.
+  fails: Closed. A failed stage is recorded on the card and the run ends failed; a stage that failed for a reason that may pass (a timeout, a busy extraction service) is tried again by the next wake, and the card says it is waiting. Nothing is accepted or rejected.
+  costAndBound: One summary model call for each Reference whose curation is not finished, and one extraction call for each research paper; a Reference already curated costs nothing. The owner's per-run budget in the agent policy raises a flag and stops nothing.
+  measured: How many new References reach a finished curation card without a person, how many wait with a final failure, and how long a Reference waits between its creation and its finished card (intake-agent-definition.feature).
+  gherkin: [intake-agent-definition.feature]
