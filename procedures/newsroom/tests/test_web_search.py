@@ -1,6 +1,5 @@
 """papyrus_content.web_search: each provider's request and response mapping, key lookup, failure kinds and the fallback chain.
 Fake HTTP throughout: nothing here touches the network."""
-import json
 
 import pytest
 

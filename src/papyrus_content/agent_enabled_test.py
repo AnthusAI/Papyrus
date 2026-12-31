@@ -1,4 +1,3 @@
-import pytest
 
 from papyrus_content.agent_enabled import AutomationEnabledReader
 

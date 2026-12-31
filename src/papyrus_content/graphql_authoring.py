@@ -4,10 +4,8 @@ import contextlib
 import contextvars
 from concurrent.futures import ThreadPoolExecutor
 import json
-import os
 import re
 import random
-import sys
 import threading
 import time
 import http.client
@@ -15,7 +13,6 @@ import urllib.parse
 from typing import Any, Callable, Iterator
 
 from . import request_meter
-from .content_item_lifecycle import HEAD_STAGE_KEY_FIELD
 from .item_language import with_item_language
 from .reference_feed_keys import without_null_index_keys
 from .env import graphql_endpoint, graphql_timeout_seconds, site_tenant_id

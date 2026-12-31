@@ -1,11 +1,9 @@
 """Figures: the design-system seam, the checks, the renderer's page, the commands. One test renders in a real browser and skips when there is none."""
 from __future__ import annotations
 
-import io
 import json
 import struct
 import zlib
-from contextlib import redirect_stdout
 from pathlib import Path
 
 import pytest

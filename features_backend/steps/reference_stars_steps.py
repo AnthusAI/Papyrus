@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import sys
-from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -20,8 +19,7 @@ import os  # noqa: E402
 os.environ.setdefault("PAPYRUS_GRAPHQL_AUTH", "iam")
 
 from papyrus_content import reference_stars, reference_vote  # noqa: E402
-from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient  # noqa: E402
-from papyrus_content.ideas import rated_outcomes, retry_memory, review  # noqa: E402
+from papyrus_content.ideas import retry_memory, review  # noqa: E402
 from papyrus_content.ideas.context_packs import build_packs, drop_lowest_ranked, rank_packs  # noqa: E402
 from papyrus_content.ideas.item_signals import ordered_lineage_ids, ordered_queue, score_items  # noqa: E402
 from papyrus_content.ideas.signal_inputs import load_signal_inputs  # noqa: E402

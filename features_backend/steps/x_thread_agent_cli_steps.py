@@ -10,7 +10,6 @@ import sys
 from pathlib import Path
 from unittest import mock
 
-import yaml
 from behave import given, then, when
 
 for entry in (Path(__file__).resolve().parent,):
@@ -19,7 +18,6 @@ for entry in (Path(__file__).resolve().parent,):
 
 from papyrus_content import grammar_cli  # noqa: E402
 from papyrus_content.announcements import thread  # noqa: E402
-from papyrus_content.announcements.eligibility import load_story  # noqa: E402
 from papyrus_content.images.handlers import Caller  # noqa: E402
 
 from announcements_steps import x_row_fresh, x_rows  # noqa: E402,F401

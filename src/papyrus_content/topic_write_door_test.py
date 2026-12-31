@@ -80,7 +80,7 @@ def test_the_command_lines_store_reads_directly_and_writes_through_the_door():
     assert started["stored"] is False and s3.puts == []   # nothing went to the bucket with the person's own credentials
     assert [json.loads(call["input"])["key"] for call in client.sent] == [f"topics/runs/{started['run']['runId']}/sample.json", f"topics/runs/{started['run']['runId']}/run.json"]
     assert uploaded[0][1] == SAMPLE and uploaded[1][1]["status"] == "pending"
-    s3.objects[f"topics/context/latest/publication.json"] = b"{}"
+    s3.objects["topics/context/latest/publication.json"] = b"{}"
     store.put("topics/context/latest/publication.json", {"runId": RUN})
     assert json.loads(client.sent[-1]["input"])["runId"] == RUN
 

@@ -1,7 +1,6 @@
 """The router's research-assignments task (features_backend/monitoring/monitoring-research-assignments.feature). Fakes for the backend, the clock and the research."""
 from __future__ import annotations
 
-import json
 import sys
 from datetime import timedelta
 from pathlib import Path

@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
-from . import BUCKET_ENV, KINDS, PREFIX, SHARDS, call_tenant, document_prefix
+from . import BUCKET_ENV, PREFIX, SHARDS, call_tenant, document_prefix
 from .entries import SCHEMA, shard_of
 
 STORAGE_BUCKET_ENV = "PAPYRUS_MEDIA_BUCKET_NAME"   # the site storage bucket's name in the content-actions function

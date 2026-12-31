@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from .command_registry import BY_ROUTE, VERBS_BY_ROUTE, RegisteredCommand, argument_name, option_name
+from .command_registry import BY_ROUTE, VERBS_BY_ROUTE, RegisteredCommand, option_name
 from .options import parse_options
 
 CLI_PRINCIPAL_SUBJECT = "cli"

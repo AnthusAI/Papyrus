@@ -109,6 +109,12 @@ export const editorialChecksSchemaDefinitions = {
       .returns(a.json())
       .authorization((allow) => [allow.groups(editors)])
       .handler(functionHandler("editorialChecks", editorialChecks)),
+    checkAnnouncementWords: a
+      .query()
+      .arguments({ body: a.string().required(), section: a.string(), language: a.string() })
+      .returns(a.json())
+      .authorization((allow) => [allow.groups(editors)])
+      .handler(functionHandler("editorialChecks", editorialChecks)),
     suggestEditorialRewrite: a
       .query()
       .arguments({

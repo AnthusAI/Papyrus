@@ -1,7 +1,6 @@
 """features_backend/references/reference-enrichment-on-create.feature. Fakes only; procedures/newsroom/tests/test_reference_enrichment_on_create.py shares them."""
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 from unittest import mock
@@ -19,7 +18,7 @@ from papyrus_content import reference_prediction_queue as queue  # noqa: E402
 from papyrus_content.monitoring_view import TableViewStore  # noqa: E402
 from procedures.newsroom.tests import test_reference_enrichment_on_create as te  # noqa: E402
 from procedures.newsroom.tests.test_monitoring_enrichment import SUMMARY, Capturer, failed, good  # noqa: E402
-from procedures.newsroom.tests.test_monitoring_router import FakeTable, go, router_config, setup_router  # noqa: E402
+from procedures.newsroom.tests.test_monitoring_router import FakeTable, go, setup_router  # noqa: E402
 
 
 def world(context):

@@ -125,6 +125,22 @@ def never_reported(record: dict[str, Any] | None, now: float) -> bool:
     return started is not None and now - started > SECONDS_A_RUN_MAY_TAKE_WITH_GRACE
 
 
+def started(client) -> list[dict[str, Any]]:
+    """The requests whose run was started and has not ended, from the state index: the runs a limit of runs at a time must count, oldest first."""
+    return sorted(client.list_by_index("localizationRequestsByState", "started"), key=_place_in_line)
+
+
+def _place_in_line(row: dict[str, Any]) -> tuple[str, str]:
+    return str(row.get("requestedAt") or ""), str(row.get("id") or "")
+
+
+def places_ahead_of(client, row: dict[str, Any]) -> list[dict[str, Any]]:
+    """The started requests of the same automation that are ahead of ``row`` in line: the ones that count against its automation's limit. Of two overlapping batches that each
+    claimed a request, only the one behind in line sees the other, so one starts and the other waits for a run to end, and neither ever starts more than the limit allows."""
+    return [other for other in started(client)
+            if other.get("automationId") == row.get("automationId") and other.get("id") != row.get("id") and _place_in_line(other) < _place_in_line(row)]
+
+
 def wanted(client) -> list[dict[str, Any]]:
     """The requests whose run has not started, oldest first, read from the state index (never the whole table)."""
     return sorted(client.list_by_index("localizationRequestsByState", "wanted"), key=lambda row: str(row.get("requestedAt") or ""))

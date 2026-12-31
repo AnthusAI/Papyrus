@@ -8,20 +8,21 @@ Feature: Automations are enforced, costed and can be run by hand
   records that usage and an estimated cost, which the history shows. A cost is never a limit on the automation: an unusually costly run,
   or one over the owner's per-run budget in the agent policy, raises a flag and is not stopped (unusual-cost.feature). An editor
   or an operator can also run the procedure now, and the run joins the automation's history. The procedure's other
-  runs are listed apart, as started outside the automation. If the site has no automation for a trigger, the router
-  starts the procedure exactly as it did before, because its own procedure triggers stay authoritative. If the
+  runs are listed apart, as started outside the automation. If no automation record governs a trigger, the router
+  starts nothing for it: the items wait as deferred ones, one flag names the trigger, and each starts once, as soon as a record exists. If the
   router cannot read the site's automations at all, after a few tries a short while apart, it starts nothing: the
   items wait as deferred ones, one flag says so, and each starts once, as soon as the records can be read.
 
   Background:
     Given the TTAB monitor delivers two new decisions to Distinctive Mark with a procedure trigger
 
-  Scenario: With no automation record the router starts procedures exactly as before
+  Scenario: With no automation record that governs the trigger the router starts nothing and the items wait
     Given the site has no automation record
     When the router sweeps
-    Then both procedures start
-    And the requests carry no timeout and no automation id
-    And the trigger rows say started
+    Then no procedure starts
+    And both trigger rows say deferred
+    And both decisions were still delivered
+    And one open flag says no automation record governs the trigger
 
   Scenario: Records that cannot be read start nothing and the items wait
     Given the router cannot read the site's automation records
@@ -50,8 +51,8 @@ Feature: Automations are enforced, costed and can be run by hand
   Scenario: A record for some other trigger is not this trigger's automation
     Given the site has an automation for a different procedure
     When the router sweeps
-    Then both procedures start
-    And the requests carry no timeout and no automation id
+    Then no procedure starts
+    And both trigger rows say deferred
 
   Scenario: A disabled automation starts nothing and records why
     Given the site has the TTAB automation, disabled
@@ -148,8 +149,8 @@ Feature: Automations are enforced, costed and can be run by hand
     Given the site has the TTAB automation
     When an operator runs the automation now with an input
     Then the runner is started with the automation's procedure, that input and the automation's timeout
-    And a row links the run to the automation and says who started it
-    And the automation's history lists that run as started by hand
+    And no monitoring row is written, and the start is a wake that runs one at a time for the automation
+    And once the runner has made its run record, the automation's history lists that run as started by hand
 
   Scenario: Run now needs the input of the run when the record's input names an item
     Given the site has the TTAB automation

@@ -10,7 +10,7 @@ import pprint
 import re
 from pathlib import Path
 
-from .operations import COMMON_ERRORS, ERROR_BY_CODE, ERRORS, OPERATIONS, Operation
+from .operations import COMMON_ERRORS, ERRORS, OPERATIONS, Operation
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 PACKAGE = Path(__file__).resolve().parent

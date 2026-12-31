@@ -4,7 +4,6 @@ import datetime as dt
 import hashlib
 import json
 import math
-import os
 import re
 import urllib.error
 import urllib.parse
@@ -2071,7 +2070,7 @@ def _coverage_gaps_from_knowledge_base_snapshot(
     accepted = int(snapshot.get("acceptedCorpusCount") or 0)
     matched = int(snapshot.get("topicMatchedInWindow") or 0)
     if accepted <= 0:
-        return [f"No accepted references are indexed for this corpus yet."]
+        return ["No accepted references are indexed for this corpus yet."]
     if matched <= 0:
         return [
             f"The knowledge base is active ({accepted} accepted references), but **{topic}** "
@@ -3622,7 +3621,6 @@ def run_rotating_desk_planning_step(
         existing_threads=state.get("messageThreads") or [],
         existing_messages_by_thread=existing_messages_by_thread,
     )
-    slots = max(1, int(section_budgets.get(section_key, 1)))
     dispatch_exists = optional_desk_dispatch_exists(
         state,
         run_id=run_id,

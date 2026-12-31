@@ -12,7 +12,6 @@ from .model import (
     Beat,
     Cluster,
     EntityNode,
-    FrontMatterEntity,
     ItemLink,
     KnowledgeData,
     NodeRelation,

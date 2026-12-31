@@ -226,6 +226,33 @@ Feature: The scheduled cloud knowledge run
     Then the stage succeeded
     And the commands include "--monitor-sources routed --monitor-weeks 26"
 
+  Scenario: A site names the item types that are its documents
+    Given the site names the corpus types "article, page, release"
+    When the stage "corpus-sync" runs
+    Then the stage succeeded
+    And the commands include "--types article,page,release"
+
+  Scenario: A site that names no corpus types and lists none has article and page as its documents
+    When the stage "corpus-sync" runs
+    Then the commands include "--types article,page"
+
+  Scenario: A site's documents are the types its projection lists, without the wiki pages and newsletter issues the run makes
+    Given the site lists the item types "release, article, post, newsletter_issue, wiki_page" in its projection
+    When the stage "corpus-sync" runs
+    Then the commands include "--types article,page,release,post"
+
+  Scenario: Every command that reads the site's items is given the same document types
+    Given the site names the corpus types "article"
+    And the stages "corpus-sync", "topic-model", "typed-extraction" have run
+    When the stages "publish-run", "snapshot", "archive", "wiki-sync" run
+    Then each of the commands "knowledge runs publish", "knowledge snapshot", "knowledge snapshot archive", "knowledge wiki sync" was given "--types article"
+
+  Scenario: A corpus too small for the topic model fails the stage with the reason
+    Given the corpus has 4 documents
+    When the stage "topic-model" runs
+    Then the stage failed
+    And the failure says "needs at least 7"
+
   Scenario: A site that sets no Reference documents bucket exports its own items only
     When the stages "corpus-sync", "topic-model", "typed-extraction", "publish-run", "snapshot" run
     Then no command was given "--reference-documents"

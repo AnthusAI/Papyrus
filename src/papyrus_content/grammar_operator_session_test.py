@@ -9,7 +9,7 @@ import pytest
 
 from . import grammar_cli, command_runner
 from .command_grammar import parse_command
-from .command_registry import BY_PATH, CLI_ANY, GRAMMAR, OPERATOR_WRITE, PARITY, REGISTRY
+from .command_registry import BY_PATH, CLI_ANY, GRAMMAR, OPERATOR_WRITE, PARITY
 
 SESSION = ("login", "logout", "whoami", "doctor", "links")
 SESSION_VERBS_MOVED_ONTO_BOTH_SURFACES = tuple(name for name in SESSION if name in PARITY.declarations)   # run through the parity adapter; parity/A15_test.py covers them

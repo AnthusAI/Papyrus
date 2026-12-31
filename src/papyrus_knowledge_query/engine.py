@@ -990,7 +990,6 @@ def _excerpt_display_text(block: dict[str, Any], previous_end: int | None = None
     if not text:
         return ""
     start = _int_or_none(provenance.get("startChar"))
-    end = _int_or_none(provenance.get("endChar"))
     if start is None:
         prefix = False
     elif previous_end is None:

@@ -16,7 +16,6 @@ Every failure raises with its reason; a correction that matches nothing, or matc
 """
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from typing import Any
 

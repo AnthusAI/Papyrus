@@ -13,7 +13,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from procedures.newsroom.tests.based_images_support import CHART, CHART_DARK, FOLDER, BasedImageSite  # noqa: E402
+from procedures.newsroom.tests.based_images_support import CHART, FOLDER, BasedImageSite  # noqa: E402
 
 IMG_SRC = re.compile(r'<img\b[^>]*?\bsrc="([^"]+)"')
 ORIGINAL = re.compile(r'<img\b[^>]*?\bsrc="[^"]*/' + re.escape(FOLDER) + r'/chart(?:\.dark)?\.png"')

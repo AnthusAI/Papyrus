@@ -3,7 +3,6 @@ command line run the same handler. The fit itself arrives with PPY-db5dfc; until
 """
 from __future__ import annotations
 
-import os
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
@@ -204,7 +203,7 @@ class StaffTopics:
 
     def topics_show(self, principal, *, id, run=None, section=None, period=None, fromDay=None, toDay=None, sample=None, seed=None) -> dict:
         from . import topic_analysis
-        from .command_runner import InvalidArgument, NotFound
+        from .command_runner import NotFound
 
         record, analysis = self._topic_analysis(principal, run=run, section=section, period=period, fromDay=fromDay, toDay=toDay, sample=sample, seed=seed)
         if analysis is None:
@@ -221,7 +220,7 @@ class StaffTopics:
 
     def topics_members(self, principal, *, id, run=None, section=None, period=None, fromDay=None, toDay=None, sample=None, seed=None, limit=50, nextToken=None) -> dict:
         from . import topic_analysis
-        from .command_runner import InvalidArgument, NotFound
+        from .command_runner import NotFound
 
         record, analysis = self._topic_analysis(principal, run=run, section=section, period=period, fromDay=fromDay, toDay=toDay, sample=sample, seed=seed)
         if analysis is None:

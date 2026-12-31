@@ -12,7 +12,7 @@ if str(REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from papyrus_content.analysis_graph import build_generated_graph_supersession_changes, build_graph_export_import_records  # noqa: E402
-from papyrus_content.knowledge_snapshot.actors import ACTOR_AI, Actor, ReviewMarks  # noqa: E402
+from papyrus_content.knowledge_snapshot.actors import ACTOR_AI, Actor  # noqa: E402
 from papyrus_content.knowledge_snapshot.model import FrontMatterEntity, PublishedItem  # noqa: E402
 from papyrus_content.knowledge_snapshot.monitor_import import plan_monitor_records  # noqa: E402
 from papyrus_content.knowledge_snapshot.monitor_records import MonitorRecord  # noqa: E402

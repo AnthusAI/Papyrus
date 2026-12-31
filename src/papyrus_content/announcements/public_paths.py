@@ -2,7 +2,7 @@
 
 The send-time link guard (``link_guard.verify_delivery``) reads the published sitemap to find the page that is live for a Story:
 by its public id on a site that addresses Stories by id (``/<base>/<id>/<slug>/``, PPY-461dbb), else by the one page whose last segment is its slug. The
-sitemap is read once per process (and again after ``CACHE_SECONDS``). Nothing here makes an address: drafting takes the Story's address from the site's URL
+sitemap is read once per process (and again after ``CACHE_SECONDS``, or after ``MISS_RECHECK_SECONDS`` when the page asked about is not in it, so a page that has just gone live is found at the next ask). Nothing here makes an address: drafting takes the Story's address from the site's URL
 settings (``story_address``, PPY-8086a8), and this only says whether that page is the one that is live. Standard library only.
 """
 from __future__ import annotations
@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 from ..story_public_path import path_by_id
 
 CACHE_SECONDS = 600
+MISS_RECHECK_SECONDS = 30
 MAX_CHILD_SITEMAPS = 20
 TIMEOUT_SECONDS = 10
 LOC = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>")
@@ -59,6 +60,21 @@ def slug_of(path: str) -> str:
     return last[:-5] if last.endswith(".html") else last
 
 
+def _sitemap_paths_cached(origin: str, fetch: Callable[[str], str], now: Callable[[], float], *, refresh: bool = False) -> tuple[float, tuple[str, ...]]:
+    cached = _cache.get(origin)
+    if cached is None or refresh or now() - cached[0] > CACHE_SECONDS:
+        cached = (now(), sitemap_paths(origin, fetch))
+        _cache[origin] = cached
+    return cached
+
+
+def _asked_again_after_a_miss(origin: str, fetch: Callable[[str], str], now: Callable[[], float], cached: tuple[float, tuple[str, ...]], found: Callable[[tuple[str, ...]], object]) -> tuple[str, ...]:
+    """The sitemap's paths for a question the cached sitemap could not answer: a sitemap read more than ``MISS_RECHECK_SECONDS`` ago is read again, because the page may have gone live since."""
+    if found(cached[1]) is None and now() - cached[0] > MISS_RECHECK_SECONDS:
+        return _sitemap_paths_cached(origin, fetch, now, refresh=True)[1]
+    return cached[1]
+
+
 def live_path_by_id(origin: str, public_id: str, slug: str, *, fetch: Callable[[str], str] | None = None, now: Callable[[], float] = time.monotonic) -> str | None:
     """The path the site's sitemap gives the Story with ``public_id`` (``story_public_path.path_by_id``), or ``None`` when the sitemap cannot be read or does not hold it.
 
@@ -67,13 +83,11 @@ def live_path_by_id(origin: str, public_id: str, slug: str, *, fetch: Callable[[
     if not origin or not public_id:
         return None
     try:
-        cached = _cache.get(origin)
-        if cached is None or now() - cached[0] > CACHE_SECONDS:
-            cached = (now(), sitemap_paths(origin, fetch or fetch_text))
-            _cache[origin] = cached
+        reader = fetch or fetch_text
+        paths = _asked_again_after_a_miss(origin, reader, now, _sitemap_paths_cached(origin, reader, now), lambda known: path_by_id(known, public_id, slug))
     except Exception:
         return None
-    return path_by_id(cached[1], public_id, slug)
+    return path_by_id(paths, public_id, slug)
 
 
 def canonical_published_path(origin: str, slug: str, rebuilt: str, *, fetch: Callable[[str], str] = fetch_text,
@@ -84,17 +98,17 @@ def canonical_published_path(origin: str, slug: str, rebuilt: str, *, fetch: Cal
     """
     if not origin or not slug:
         return None
+    def known_path(known: tuple[str, ...]) -> str | None:
+        return (path_by_id(known, public_id, slug) if public_id else None) or next((path for path in known if slug_of(path) == slug), None)
+
     try:
-        cached = _cache.get(origin)
-        if cached is None or now() - cached[0] > CACHE_SECONDS:
-            cached = (now(), sitemap_paths(origin, fetch))
-            _cache[origin] = cached
+        paths = _asked_again_after_a_miss(origin, fetch, now, _sitemap_paths_cached(origin, fetch, now), known_path)
     except Exception:
         return None
-    by_id = path_by_id(cached[1], public_id, slug) if public_id else None
+    by_id = path_by_id(paths, public_id, slug) if public_id else None
     if by_id is not None:
         return by_id
-    matches = [path for path in cached[1] if slug_of(path) == slug]
+    matches = [path for path in paths if slug_of(path) == slug]
     if not matches:
         return None
     if rebuilt in matches:

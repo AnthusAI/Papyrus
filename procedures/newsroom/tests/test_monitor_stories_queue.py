@@ -20,7 +20,7 @@ from test_monitor_stories import pages  # noqa: E402
 from test_monitoring_packs import PACKS_ON, FilingRecorder, RouterModel, pack_world  # noqa: E402
 from test_monitoring_stories import PUBLICATION, fake_idea_sink, iam_auth, quiet_gate, router  # noqa: E402,F401  (the autouse fixtures of the daily task's tests)
 
-from papyrus_content.ideas import connections as connection_rules, story_plan  # noqa: E402
+from papyrus_content.ideas import story_plan  # noqa: E402
 from papyrus_content.ideas.items import ItemStore  # noqa: E402
 from papyrus_content.ideas.synthesis import SynthesisError  # noqa: E402
 from fake_client import FakeAuthoringClient  # noqa: E402
@@ -130,7 +130,6 @@ def test_a_failed_step_is_tried_again_by_the_queue_and_the_work_of_the_others_is
     client, filing = world_of_two
     table, store = router(settings={PUBLICATION: PACKS_ON})
     sqs = FakeSqs()
-    model = RouterModel()
     plan(store, client, sqs)
 
     class Down(RouterModel):

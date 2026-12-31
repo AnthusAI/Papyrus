@@ -14,7 +14,7 @@ from behave import given, when, then
 
 from papyrus_content import cli_doctor
 from papyrus_content.cli_user_auth import (
-    AuthConfig, AuthError, SiteSession, command, load_registry, selected_headers, selection_path,
+    AuthError, SiteSession, command, load_registry, selected_headers, selection_path,
 )
 from procedures.newsroom.tests.test_cli_multisite_auth import Opener, World, site
 

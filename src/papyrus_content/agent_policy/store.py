@@ -19,7 +19,7 @@ if TYPE_CHECKING:   # only named in annotations: reading a policy (the monitorin
     from papyrus_content.images.handlers import Caller
 from papyrus_content.site_store import SiteSaveConflict, SiteStore
 
-from .document import PAUSE_DETAILS, PolicyError, check_rung, check_scope, fresh, scope_of, validate_agent, validate_document
+from .document import PAUSE_DETAILS, PolicyError, check_rung, check_scope, fresh, scope_of, validate_document
 from .resolve import PolicyState
 
 KIND = "agents"

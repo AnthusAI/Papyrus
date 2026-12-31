@@ -17,7 +17,6 @@ from papyrus_content.publishing import unpublish_item  # noqa: E402
 from procedures.newsroom.tests.incremental_site import (  # noqa: E402
     ACTOR,
     NOW,
-    Draft,
     FailingWriter,
     HookedSource,
     Site,

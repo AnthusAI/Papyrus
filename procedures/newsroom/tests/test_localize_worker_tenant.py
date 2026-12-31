@@ -113,7 +113,7 @@ def test_auto_localize_dispatch_uses_the_same_trusted_router_tenant():
     table.rows[("MONITOR#ttab", "CONFIG#router")]["publications"][0]["tenantId"] = TENANT
     row = {"id": "wanted-es", "automationId": "distinctive.ttab", "languageGroupId": "story-1",
            "language": "es-419", "sourceVersionNumber": 1, "sourceContentHash": "hash"}
-    client = SimpleNamespace(get_record=lambda *_: fx.automation_row(inputTemplate="{}"), update_record_if=lambda *_: True)
+    client = SimpleNamespace(get_record=lambda *_: fx.automation_row(inputTemplate="{}"), update_record_if=lambda *_: True, list_by_index=lambda *_: [])
     requests = []
     with patch.object(dispatch.desired_state, "wanted", return_value=[row]):
         outcomes = dispatch.drain(client, reader=au.MonitoringReader(table), writer=au.MonitoringWriter(table),

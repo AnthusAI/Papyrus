@@ -376,9 +376,6 @@ def step_pack_file(context, key, phrase):
 
 @when('an operator runs papyrus guidelines checks run on a draft saying "{text}"')
 def step_cli_check(context, text):
-    import contextlib
-    import io
-    import tempfile
 
     from pathlib import Path
 
@@ -656,7 +653,7 @@ def _run_policies(context, **options):
 
     from papyrus_content.editorial_commands import editorial_policies_pack
 
-    args = argparse.Namespace(**{"dry_run": False, "publication": None, "actor": None, "language": None, **options})
+    args = argparse.Namespace(**{"dry_run": False, "publication": None, "actor": None, "language": None, "scope": None, **options})
     out = io.StringIO()
     context.policies_error = None
     context.store.writes = 0
@@ -837,10 +834,6 @@ def step_no_xstory(context, slug):
 
 
 def _run_draft_check(context, body, story=None):
-    import contextlib
-    import io
-    import tempfile
-    from unittest import mock
 
     from papyrus_content import editorial_commands
 
@@ -917,7 +910,6 @@ def step_stored_check(context, violation, excerpt, review, reviewed):
 
 
 def _run_check_version(context, flags):
-    import contextlib
     import io
     from unittest import mock
 

@@ -13,7 +13,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 
 from papyrus_content.markus_renderer import build as markus_build  # noqa: E402
 from papyrus_content.projection.engine import ProjectionContext, project, project_all, project_static  # noqa: E402
-from papyrus_content.publishing import ItemFields, publish_item, save_item, unpublish_item  # noqa: E402
+from papyrus_content.publishing import publish_item, save_item, unpublish_item  # noqa: E402
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient  # noqa: E402
 from procedures.newsroom.tests.projection_fixtures import (  # noqa: E402
     ACTOR,

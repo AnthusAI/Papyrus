@@ -13,10 +13,8 @@ for path in (REPO_ROOT / "src", REPO_ROOT / "procedures" / "newsroom" / "tests")
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from curation_support import ARTICLE_PARAGRAPHS, NOW, MemoryClient, article_html, page, reference  # noqa: E402
-from papyrus_content import reference_curation as curation  # noqa: E402
+from curation_support import NOW, MemoryClient, article_html, page, reference  # noqa: E402
 from papyrus_content.records import _feed_keys_for_new_version, apply_record_changes  # noqa: E402
-from papyrus_content.reference_capture_state import sync_capture_state  # noqa: E402
 from papyrus_content.reference_curation_store import apply_editor_correction, new_card, write_card  # noqa: E402
 from papyrus_content.reference_feed_backfill import backfill_feed_keys  # noqa: E402
 from papyrus_knowledge_query import reference_search as rs  # noqa: E402

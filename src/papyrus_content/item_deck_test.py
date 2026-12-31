@@ -5,7 +5,7 @@ import json
 
 from papyrus_content.item_deck_backfill import DEPLOY_MARKER_KEY, ensure_item_decks, plan_decks, run_decks
 from papyrus_content.item_front_matter import DEK_KEYS, dek_from_front_matter
-from papyrus_content.publishing import ItemFields, columns_from_front_matter, project_item_to_published, publish_item, save_item
+from papyrus_content.publishing import ItemFields, columns_from_front_matter, publish_item, save_item
 from papyrus_content.story_reporting import save_story_version
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient
 

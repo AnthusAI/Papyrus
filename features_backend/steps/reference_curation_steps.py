@@ -98,7 +98,7 @@ def _(context):
 
     trigger = {"procedureKey": "papyrus.reference.curate", "input": {"reference_id": "{referenceId}"}}
     table, delivery, started = triggered_table(procedureTriggers=[trigger]), Delivery(), []
-    route(table, delivery, started)
+    route(table, delivery, started, procedure_keys=(trigger["procedureKey"],))
     reference_id = started[0]["input"]["reference_id"]
     context.ref = reference(id=reference_id, lineageId=reference_id, sourceUri=ARTICLE_URL)
     context.client = MemoryClient([context.ref])

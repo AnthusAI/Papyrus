@@ -15,7 +15,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 
 from features_backend.steps.language_serving_steps import _site  # noqa: E402
 from papyrus_content.projection.deploy_render import deploy_render  # noqa: E402
-from papyrus_content.projection.engine import project_all, reconcile, remove_superseded_pages  # noqa: E402
+from papyrus_content.projection.engine import reconcile, remove_superseded_pages  # noqa: E402
 
 
 @given('the Spanish edition still has its pages at the old addresses "{first}" and "{second}"')

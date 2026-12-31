@@ -94,13 +94,13 @@ Feature: An approved issue is handed to the site once, and closed from what Cadu
     When the clock moves on to "2026-11-23T12:00:00Z"
     Then the issue "roundup:weekly:2026-W48" is "failed" after 1 attempt, counting "2 failed"
 
-  Scenario: The readers are the members when the week began, less those who left or complained
+  Scenario: The readers are the members when the issue goes out, less those who left or complained
     Given the clock moves on to "2026-11-18T15:00:00Z"
     And the readers "dee" confirmed the list "weekly"
     And the reader "bo" complained about an earlier message
     And "ryan" approves the issue "roundup:weekly:2026-W48"
     When the clock moves on to "2026-11-23T09:05:00Z"
-    Then the readers "ann" were each mailed "The weekly from Machines News, November 23" and nothing else
+    Then the readers "ann, dee" were each mailed "The weekly from Machines News, November 23" and nothing else
     And every message carries the reader's one-click unsubscribe
 
   Scenario: Nobody was on the list, so the issue is failed and says so

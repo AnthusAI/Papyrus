@@ -1,7 +1,6 @@
 """Steps for features_backend/cli/cli-grammar-front-end.feature: the papyrus CLI through papyrus.cli.main. No network, login or AWS."""
 from features_backend.fixtures.tool_session import call_tool as configured_tool
 import base64
-import dataclasses
 import io
 import json
 import re
@@ -17,7 +16,7 @@ from unittest.mock import patch
 from behave import given, then, when
 
 from papyrus import cli
-from papyrus_content import command_grammar, grammar_cli, grammar_help, command_runner, mcp_tools, navigation_commands, site_document
+from papyrus_content import command_grammar, grammar_help, command_runner, mcp_tools, site_document
 from papyrus_content import cli_user_auth, graphql_authoring
 from papyrus_content.cli_user_auth import save_selection
 from papyrus_content.command_registry import BY_PATH, GRAMMAR, OPERATOR_WRITE, Verb

@@ -10,7 +10,7 @@ import pytest
 
 from papyrus_content.finding_dismissals import DISMISSALS_METADATA_KEY, UnknownVersion, copy_edit_flags, dismiss_on_version
 from papyrus_content.story_reporting import create_story
-from procedures.newsroom.tests.test_signed_in_person import SIGNED_IN_EVENT, SIGNED_IN_SUB, newsroom_with_profile
+from procedures.newsroom.tests.test_signed_in_person import SIGNED_IN_EVENT, newsroom_with_profile
 from procedures.newsroom.tests.tenant_support import dedicated_call
 from procedures.newsroom.tests.test_story_checklist import load_handler
 

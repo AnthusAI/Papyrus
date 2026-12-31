@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "cdf25bf6-f492-48d1-8aba-a0b423477d44",
+  "issue_id": "PPY-3d9911e6-a169-4f03-9f2d-38f8f6df97a8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-28T16:03:55.582Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A page that has just gone live is found at the next try, and a lock answers its waiting flag",
+    "description": "Found when the Machines on Machines weekly of Dec 28 went out. (1) The send waited 12 minutes for the issue's landing page because the sitemap, held in a per-process cache for 600 seconds even when the page was not in it, was not read again: a sitemap without the asked-for page is now read again when it is 30 seconds old. (2) The flag raised for a Delivery that reaches its lock time with no approved version had an id made of the reason's words, so nothing could find it or answer it: it is one flag for each Delivery now, acknowledged when the lock is written. Fix: PR 3244.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
+    "labels": []
+  }
+}

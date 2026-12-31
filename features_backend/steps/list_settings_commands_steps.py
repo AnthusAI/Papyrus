@@ -1,7 +1,6 @@
 """The list settings operations (features_backend/announcements/list-settings-commands.feature, PPY-d99539): the handlers of the operation table over an in-memory site store."""
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 

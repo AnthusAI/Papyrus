@@ -190,7 +190,6 @@ class Graph:
         ``explanation``, the co-occurrence ``count`` out of ``sampled`` carriers, ``lift``, ``strength`` (0 to 1) and the scan ``weight``."""
         lineages = [_lineage(node) for node in concepts]
         self.load_concepts(lineages)
-        by_lineage = {_lineage(node): node for node in concepts}
         result: dict[str, list[dict[str, Any]]] = {lineage: [] for lineage in lineages}
         # (a) and (b): concept-to-concept links, in either direction
         link_rows: dict[str, list[tuple[dict[str, Any], str, str]]] = {lineage: [] for lineage in lineages}

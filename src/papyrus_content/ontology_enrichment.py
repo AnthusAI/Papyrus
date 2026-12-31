@@ -6,7 +6,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import urllib.parse
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -17,7 +16,7 @@ from .tenant_knowledge_keys import SEMANTIC_RELATION_FEED_KEY, global_key
 from .concept_link_predicates import MENTIONS, is_reference_concept_link
 from .env import PAPYRUS_ROOT
 from .graphql_authoring import PapyrusGraphQLAuthoringClient, create_authoring_client
-from .ids import hash_short, hash_stable, safe_id
+from .ids import hash_short, hash_stable
 from .model_attachments import (
     attachment_record,
     build_json_model_payload_attachment,
@@ -29,7 +28,6 @@ from .procedure_registry import ProcedureRegistryError, procedure_file_for_kind
 from .records import apply_record_changes, build_record_changes
 from .relation_types import semantic_relation_type_fields_for_predicate
 from .semantic_node_writes import derived_fields_patch_change
-from .relations_commands import print_category_import_summary
 
 RELATION_EXPLANATION_ROLE = "ontology_relation_explanation"
 CONCEPT_PROFILE_ROLE = "ontology_concept_profile"
@@ -1220,7 +1218,6 @@ def build_concept_profile_records(concept: dict[str, Any], context: dict[str, An
 
 def build_association_relation_records(state: dict[str, Any], concepts: list[dict[str, Any]], *, threshold: float) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
-    concept_ids = {str(concept.get("id") or "") for concept in concepts}
     now = _utc_now()
     existing_keys = existing_relation_keys(state)
     for concept in concepts:

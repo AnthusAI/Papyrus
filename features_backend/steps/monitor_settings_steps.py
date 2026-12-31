@@ -3,7 +3,7 @@ from behave import given, then, when
 from moto import mock_aws
 
 from papyrus_content.monitor_settings import Caller, Roster, handle
-from papyrus_content.monitor_settings_test import ENDPOINT, OTHER, ROUTE, X_READ, BINDING, news
+from papyrus_content.monitor_settings_test import ENDPOINT, OTHER, ROUTE, X_READ, news
 
 _COUNTER = iter(f"2026-12-14T11:{m:02d}:{s:02d}Z" for m in range(60) for s in range(60))
 

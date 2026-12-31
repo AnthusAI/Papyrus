@@ -1,10 +1,7 @@
 from __future__ import annotations
 
-import json
 import pathlib
-import subprocess
 import sys
-import tempfile
 import unittest
 from unittest import mock
 
@@ -13,7 +10,6 @@ SRC_ROOT = REPO_ROOT / "src"
 if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
-from papyrus_content.cloud_procedures import start_cloud_procedure_run
 from papyrus_newsroom import coverage_theme
 
 

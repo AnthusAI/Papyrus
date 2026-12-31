@@ -1,10 +1,9 @@
 """Steps for features_backend/references/parity-a04.feature: the A04 verbs on a fake signed-in site. No network, login or AWS."""
 import json
-import types
 
 from behave import given, then, when
 
-from papyrus_content.command_registry import BY_PATH, PARITY
+from papyrus_content.command_registry import PARITY
 from papyrus_content.command_runner import Principal, StaffReads, ToolForbidden, run_command
 from papyrus_content.parity.A04 import LEAST_ROLE_OF_VERB
 

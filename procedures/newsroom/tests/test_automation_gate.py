@@ -1,6 +1,6 @@
 """Automations step 2 (PPY-112007): the monitoring router honours the Automation record before it starts a procedure.
 
-The rules, from papyrus_content/automation_gate.py: no record for the trigger starts exactly as before; records that cannot be read start nothing (the item waits and one flag says so); a
+The rules, from papyrus_content/automation_gate.py: no record for the trigger starts nothing (the item waits and one flag says so); records that cannot be read start nothing (the item waits and one flag says so); a
 disabled automation starts nothing and records "skipped"; maxConcurrent refuses with a recorded reason; the record's
 timeout travels with the request."""
 import json
@@ -78,12 +78,7 @@ def trigger_rows(table):
     return table.by_prefix("TRIGGER#")
 
 
-# --- no record, or one that cannot be read: exactly as before ---------------------------------------------------------------
-
-
-def baseline():
-    result, started = sweep(triggered_table(), SiteClient([]))
-    return result["counts"], started
+# --- no record that governs the trigger: nothing starts, the items wait and one flag says so ---------------------------------
 
 
 @pytest.mark.parametrize("client", [
@@ -92,24 +87,36 @@ def baseline():
     SiteClient([automation(trigger={"kind": "monitor", "config": {"monitorId": "hn", "publicationId": "distinctive"}})]),
     SiteClient([automation(trigger={"kind": "monitor", "config": {"monitorId": "ttab", "publicationId": "elsewhere"}})]),
     SiteClient([automation(trigger={"kind": "schedule", "config": {}})]),
-    SiteClient([automation(trigger="{not json")]),                    # a record the router cannot read is no record
+    SiteClient([automation(trigger="{not json")]),                    # a record the router cannot read governs nothing
     SiteClient([{"id": "broken"}]),
 ])
-def test_with_no_usable_record_the_router_starts_exactly_as_it_always_did(client):
-    expected_counts, expected = baseline()
-    result, started = sweep(triggered_table(), client)
-    assert started == expected and result["counts"] == expected_counts
-    assert all("timeoutSeconds" not in request and "automationId" not in request["trigger"] for request in started)
+def test_with_no_record_that_governs_the_trigger_nothing_starts_and_the_items_wait(client):
+    table = triggered_table()
+    result, started = sweep(table, client)
+    assert started == [] and result["counts"]["proceduresStarted"] == 0 and result["counts"]["procedureDeferred"] == 2
+    rows = trigger_rows(table)
+    assert {row["status"] for row in rows} == {"deferred"} and all("no automation record governs the trigger" in row["reason"] for row in rows)
 
 
-def test_the_requests_and_rows_with_no_record_are_byte_for_byte_those_of_the_router_without_the_feature():
-    table_a, table_b = triggered_table(), triggered_table()
-    _, plain = sweep(table_a, SiteClient([]))
-    _, with_empty_site = sweep(table_b, SiteClient([]))
-    assert plain == with_empty_site
-    without_run_id = lambda rows: [{key: value for key, value in row.items() if key != "routerRunId"} for row in rows]   # a fresh uuid per sweep
-    assert without_run_id(trigger_rows(table_a)) == without_run_id(trigger_rows(table_b))
-    assert {row["status"] for row in trigger_rows(table_a)} == {"started"} and all("automationId" not in row for row in trigger_rows(table_a))
+def test_one_flag_names_the_trigger_no_record_governs_however_many_items_wait_and_it_is_not_raised_twice():
+    site = SiteClient([])
+    table = triggered_table()
+    sweep(table, site)
+    sweep(table, site, now=NOW + 120)
+    flags = [row for row in site.reviews.values() if row["mode"] == "flag"]
+    assert len(flags) == 1 and flags[0]["state"] == "open" and flags[0]["raisedBy"] == "router:ttab"
+    assert "has no automation record for a trigger" in flags[0]["reason"] and "create-automation" in flags[0]["ask"]
+
+
+def test_when_the_record_exists_the_waiting_items_start_once_each_and_the_flag_is_withdrawn():
+    site = SiteClient([])
+    table = triggered_table()
+    sweep(table, site)
+    site.rows = [automation()]
+    result, started = sweep(table, site, now=NOW + 120)
+    assert len(started) == 2 and result["counts"]["procedureRetried"] == 2
+    assert all(request["trigger"]["automationId"] == "distinctive.ttab" for request in started)
+    assert [row["state"] for row in site.reviews.values()] == ["withdrawn"]
 
 
 UNREADABLE = [
@@ -314,13 +321,12 @@ def test_a_deferred_item_is_skipped_if_the_automation_is_disabled_while_it_waits
     assert statuses(table) == ["completed", "skipped", "skipped"]
 
 
-def test_a_deferred_item_starts_as_before_if_the_record_is_gone():
+def test_a_deferred_item_keeps_waiting_if_the_record_is_gone():
     table = three_decisions()
     sweep(table, SiteClient([automation(limits={"maxConcurrent": 1})]))
     finish_started_runs(table)
     result, started = sweep(table, SiteClient([]), now=NOW + 240)
-    assert len(started) == 2 and statuses(table) == ["completed", "started", "started"]
-    assert all("timeoutSeconds" not in request for request in started)
+    assert started == [] and statuses(table) == ["completed", "deferred", "deferred"]
 
 
 def test_a_failing_retry_is_recorded_and_never_fails_the_sweep():
@@ -530,8 +536,9 @@ def test_the_retry_request_takes_where_the_site_is_from_the_publication_as_it_is
     row["request"].update(tenantId="old-tenant", siteBucket="old-bucket", appsyncEndpoint="https://old.example/graphql", openaiKeyParameter="/old",
                           procedureKey=PROCEDURE)
     request = gate.retry_request(row, gate.Gate("start"), PUBLICATION)
-    assert {key: request[key] for key in ("tenantId", "siteBucket", "appsyncEndpoint", "openaiKeyParameter")} == {
-        key: PUBLICATION[key] for key in ("tenantId", "siteBucket", "appsyncEndpoint", "openaiKeyParameter")}
+    assert {key: request[key] for key in ("tenantId", "siteBucket", "appsyncEndpoint")} == {
+        key: PUBLICATION[key] for key in ("tenantId", "siteBucket", "appsyncEndpoint")}
+    assert "openaiKeyParameter" not in request
     assert request["procedureKey"] == PROCEDURE
 
 

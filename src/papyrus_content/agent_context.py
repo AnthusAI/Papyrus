@@ -146,8 +146,8 @@ def load_for_run(client: Any, request: Mapping[str, Any], decision: Any) -> Agen
     """The loader the runner calls at the start of an agent's run, from the definition registered on the run's automation."""
     registered = getattr(decision, "definition", None)
     if not registered or not isinstance(registered.get("data"), dict) or not registered["data"].get("template"):
-        raise ContextUnreadable(f"The automation of this run has no registered agent definition, so the run has no rules to start from. "
-                                f"Apply the definitions (papyrus procedures apply-definitions) and wake it again.")
+        raise ContextUnreadable("The automation of this run has no registered agent definition, so the run has no rules to start from. "
+                                "Apply the definitions (papyrus procedures apply-definitions) and wake it again.")
     try:
         section = section_of(client, request.get("trigger") or {})
     except (ValueError, KeyError) as error:

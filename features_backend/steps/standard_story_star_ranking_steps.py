@@ -18,7 +18,7 @@ from papyrus_content.projection.standard.config import standard_settings_from_ma
 from papyrus_content.projection.story_stars import MemoryStarStore  # noqa: E402
 from papyrus_content.projection.story_stars_task import run_story_stars_task  # noqa: E402
 from procedures.newsroom.tests import test_story_star_ranking as ranking  # noqa: E402
-from procedures.newsroom.tests.standard_frontend_content_support import cards, cms_site, featured, item  # noqa: E402
+from procedures.newsroom.tests.standard_frontend_content_support import cards, cms_site, item  # noqa: E402
 from procedures.newsroom.tests.standard_frontend_support import edit_item  # noqa: E402
 
 PRIVATE_WORDS = ("starRating", "starRatedAt", "starRatedBy", "data-stars", "story-stars", "an editor")

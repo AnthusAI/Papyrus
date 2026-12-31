@@ -104,7 +104,7 @@ def wake_carries_none(context):
 def run_now(context):
     invoked, table = [], run_now_tests.WritableTable()
     with mock.patch.dict("os.environ", {"PAPYRUS_SITE_ORIGIN": context.deploy_origin}):
-        automations.run_now(run_now_tests.automation(), reader=automations.MonitoringReader(table), writer=automations.MonitoringWriter(table), invoke=invoked.append,
+        automations.run_now(run_now_tests.automation(), reader=automations.MonitoringReader(table), invoke=invoked.append,
                             actor="an editor", now=run_now_tests.NOW, supplied_input=run_now_tests.INPUT)
     [context.wake] = invoked
 

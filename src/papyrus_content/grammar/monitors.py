@@ -3,7 +3,7 @@
 The editorial side only reads. It has no command that turns a monitor on or off. The worker commands (run, checkpoint, backfills, web queries) are command-line commands that pass the
 words after them, unparsed, to the function they always ran; ``--help`` on one prints the text here.
 """
-from ._flag_types import POSITIVE_COUNT, REPEATED_TEXT, SWITCH, TEXT, TRUE_OR_FALSE, WHOLE_NUMBER
+from ._flag_types import POSITIVE_COUNT, REPEATED_TEXT, SWITCH, TEXT, WHOLE_NUMBER
 from ._wrapped import wrapped
 from ..command_registry import OPERATOR_WRITE, Group, Positional, Verb, RID
 

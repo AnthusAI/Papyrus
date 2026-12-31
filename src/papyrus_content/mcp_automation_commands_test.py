@@ -4,7 +4,7 @@ import json
 import pytest
 
 from . import command_runner, mcp_tools
-from .command_registry import BY_PATH, BY_ROUTE, GRAMMAR, VERBS_BY_ROUTE
+from .command_registry import BY_ROUTE, GRAMMAR, VERBS_BY_ROUTE
 from .images.handlers import ImageOperationError, Outcome
 from .images.operations import BY_NAME
 from features_backend.fixtures.tool_session import call_tool
