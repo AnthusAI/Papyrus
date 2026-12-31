@@ -24,6 +24,7 @@ class Principal:
     is_agent: bool = False
     delegated_by: str | None = None
     is_operator: bool = False
+    is_scheduled_knowledge_run: bool = False
 
 
 from .command_registry import BY_PATH, STAFF, STAFF_COMMAND_WORDS, Verb

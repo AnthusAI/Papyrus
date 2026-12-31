@@ -98,7 +98,7 @@ def test_typed_extraction_imports_front_matter_then_uses_the_registry_and_vocabu
         run_stage(stage, run)
     assert run_stage("typed-extraction", run) == 0
     names = [call[2:5] for call in shell.calls if call[:2] == ["papyrus", "knowledge"]]
-    assert ["runs", "publish", "--auth"] in names
+    assert ["runs", "publish", "--corpus-key"] in names
     registry = commands(shell, ["papyrus", "knowledge", "concepts", "write-registry"])[0]
     assert "--vocabulary" in registry
     extraction = commands(shell, ["papyrus", "knowledge", "runs", "extract-concepts"])[0]

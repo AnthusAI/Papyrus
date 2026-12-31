@@ -22,6 +22,11 @@ Feature: A signed-in editor's correction goes through the announcements write do
     And generation 2 of "x" "handle-1" is linked to generation 1 by a supersedes relation
     And the editor's own credential wrote no Delivery
 
+  Scenario: A correction of an X post waits for a person to read it
+    Given the worker sends the Delivery "x" "handle-1"
+    When the signed-in editor "ellie" corrects the Delivery "x" "handle-1" with the text "Slow water shapes stone, corrected" with the papyrus command
+    Then generation 2 of "x" "handle-1" is under hard review and waits for approval
+
   Scenario: Words the fact check does not support write nothing
     Given the worker sends the Delivery "x" "handle-1"
     And the fact check supports nothing
