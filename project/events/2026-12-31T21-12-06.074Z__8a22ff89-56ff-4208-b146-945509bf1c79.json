@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "8a22ff89-56ff-4208-b146-945509bf1c79",
+  "issue_id": "PPY-aa4162f7-4f72-4f63-ab5f-de8a317466e1",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-31T21:12:06.074Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "labels": {
+        "from": [],
+        "to": [
+          "feature-freeze"
+        ]
+      }
+    }
+  }
+}
