@@ -177,10 +177,15 @@ def build_input(digest: dict[str, Any], context: dict[str, Any], feedback: list[
 STORY_VIEW_FIELDS = ("title", "section", "state", "date", "summary")
 
 
-def fit_stories(model_input: dict[str, Any], context: dict[str, Any]) -> list[dict[str, Any]]:
-    """The stories for a prompt, newest first, as many as fit ``MAXIMUM_INPUT_CHARACTERS`` after everything else in ``model_input`` (source text first).
+def input_size(system_prompt: str, model_input: dict[str, Any]) -> int:
+    """The characters a request carries: its instructions plus its input as sent, which is what ``MAXIMUM_INPUT_CHARACTERS`` bounds."""
+    return len(system_prompt) + len(json.dumps(model_input, ensure_ascii=False, separators=(",", ":")))
+
+
+def fit_stories(model_input: dict[str, Any], context: dict[str, Any], system_prompt: str = SYSTEM_PROMPT) -> list[dict[str, Any]]:
+    """The stories for a prompt, newest first, as many as fit ``MAXIMUM_INPUT_CHARACTERS`` after the instructions and everything else in ``model_input`` (source text first).
     Dedupe still compares against every story; only the prompt is bounded. The smallest count any prompt got is kept in ``context['promptStories']``."""
-    remaining = MAXIMUM_INPUT_CHARACTERS - len(json.dumps(model_input, ensure_ascii=False, separators=(",", ":")))
+    remaining = MAXIMUM_INPUT_CHARACTERS - input_size(system_prompt, model_input)
     fitted: list[dict[str, Any]] = []
     for story in context.get("stories", []):
         view = {key: story.get(key) for key in STORY_VIEW_FIELDS if story.get(key)}

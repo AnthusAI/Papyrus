@@ -100,6 +100,17 @@ def step_iam(context):
     context.add_cleanup(patcher.stop)
 
 
+@given("the site has {count:d} earlier stories of {size:d} characters each")
+def step_many_stories(context, count, size):
+    stories = [{"id": f"story-{number}", "title": f"Earlier story {number}", "summary": "x" * size, "state": "published"} for number in range(count)]
+    context.trend_site_context = {**getattr(context, "trend_site_context", {}), "stories": stories}
+
+
+@given("the site's policy is {size:d} characters long")
+def step_long_policy(context, size):
+    context.trend_site_context = {**getattr(context, "trend_site_context", {}), "policy": "p" * size}
+
+
 @when("the operator reads the signals of the snapshot")
 def step_read_signals(context):
     context.trend_signals = trends.build_signals(context.trend_snapshot, getattr(context, "trend_fetch_text", None), getattr(context, "trend_config", None))
@@ -172,7 +183,7 @@ def run_trends(context, *, dry_run=False, reviews=False):
     context.trend_model = FakeTrendModel(context.trend_drafts)
     context.trend_root = directory_of(context) / "ideas"
     context.trend_run = trends.draft_trends(
-        snapshot=context.trend_snapshot, site="example-site", context={"sections": [{"title": "Analysis"}, {"title": "News"}], "stories": [], "mission": "Explain.", "policy": "Be careful."},
+        snapshot=context.trend_snapshot, site="example-site", context={"sections": [{"title": "Analysis"}, {"title": "News"}], "stories": [], "mission": "Explain.", "policy": "Be careful.", **getattr(context, "trend_site_context", {})},
         json_store=JsonStore(context.trend_root), transport=context.trend_model, idea_store=FakeIdeaStore(client), review_client=client if reviews else None, dry_run=dry_run, now=NOW,
         fetch_text=getattr(context, "trend_fetch_text", None), config=getattr(context, "trend_config", None))
 
@@ -351,3 +362,22 @@ def step_sources(context):
     body = filed(context)[0]["body"]
     assert "## Sources" in body
     assert "3. Zed releases Zed-7B, a small coding model under Apache-2.0 (2026-10-17) https://site.example/posts/zed-7b/" in body, body
+
+
+@then("the model's request is within the {limit:d}-character limit")
+def step_request_within_limit(context, limit):
+    request = context.trend_model.requests[0]
+    assert len(request["instructions"]) + len(request["input"]) <= limit, context.trend_run
+
+
+@then("the run record says the model saw only some of the {count:d} earlier stories")
+def step_stories_left_out(context, count):
+    shown, total = context.trend_run["storiesInPromptOf"]
+    assert total == count and 0 < shown < count, context.trend_run
+
+
+@then("the run record names the lowest-ranked signals that were left out")
+def step_signals_left_out(context):
+    left_out = context.trend_run["signalsLeftOut"]
+    assert left_out and all(row["name"] for row in left_out), context.trend_run
+    assert context.trend_run["signalsLeftOut"][0]["kind"] == "entity", context.trend_run

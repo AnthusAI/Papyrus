@@ -469,7 +469,7 @@ def build_input(item: MonitoredItem, view: dict[str, Any], context: dict[str, An
         **({"editor_rating": {"stars": connections.rating, "of": 5}} if connections.rating is not None else {}),
         "earlier_drafts": [{key: draft.get(key) for key in ("title", "state", "angle") if draft.get(key)} for draft in context.get("drafts", [])],
     }
-    model_input["recent_and_in_flight_stories"] = synthesis.fit_stories(model_input, context)
+    model_input["recent_and_in_flight_stories"] = synthesis.fit_stories(model_input, context, SYSTEM_PROMPT)
     return model_input
 
 
@@ -956,7 +956,7 @@ def draft_monitor_stories(
             run["skipped"].append({"referenceId": item.reference_id, "title": item.title, "reason": connection_rules.NOTHING_TO_ADD, "pageReadable": page_readable, "found": dict(connections.found)})
             continue
         model_input = build_input(item, view, context, connections)
-        size = len(SYSTEM_PROMPT) + len(str(model_input))
+        size = synthesis.input_size(SYSTEM_PROMPT, model_input)
         if size > synthesis.MAXIMUM_INPUT_CHARACTERS:
             run["skipped"].append({"referenceId": item.reference_id, "title": item.title, "reason": "input_too_large"})
             continue
