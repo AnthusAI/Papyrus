@@ -13,7 +13,7 @@ import logging
 import time
 from typing import Any, Callable, Mapping, Sequence
 
-from papyrus_newsroom.off_the_loop import off_the_loop
+from papyrus_content.off_the_loop import off_the_loop
 
 from .post import LINK
 
