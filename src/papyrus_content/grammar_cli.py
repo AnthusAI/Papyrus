@@ -398,7 +398,10 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     if actor and actor["actorKind"] == "agent":
         from dataclasses import replace
 
-        principal = replace(principal, is_agent=True)
+        from . import user_auth_mode
+        from .parity.roles import declares_a_scheduled_knowledge_run
+
+        principal = replace(principal, is_agent=True, is_scheduled_knowledge_run=user_auth_mode.iam_requested() and declares_a_scheduled_knowledge_run(actor))
     if verb.cli_function:
         with editing_as(actor):
             return _call_function(verb, parsed.arguments["argv"])

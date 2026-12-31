@@ -29,10 +29,10 @@ Feature: papyrus announcements correct: a correction typed at the command line i
     And the live Delivery of "x" "handle-1" is generation 2
     And exactly 1 post was made
 
-  Scenario: The new Delivery goes under the review the old one had
+  Scenario: The new X Delivery goes under hard review, whatever the old one had
     Given the worker sends the Delivery "x" "handle-1"
     When the command "announcements correct" is run on the Delivery "x" "handle-1" with the text "Slow water shapes stone, corrected"
-    Then the command's result says the review is "none" and the checks "length, markup, facts" passed
+    Then the command's result says the review is "hard" and the checks "length, markup, facts" passed
 
   Scenario: A dry run checks the input and writes nothing
     Given the worker sends the Delivery "x" "handle-1"
