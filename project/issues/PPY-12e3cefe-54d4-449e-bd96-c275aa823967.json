@@ -3,7 +3,7 @@
   "title": "Turn on the hygiene sweep on every site: lost-timer recovery has never run",
   "description": "The core hygiene agent was installed switched off by the release on 2026-12-15 on Machines on Machines, Anthus, Shipped and Threat Intelligence (checked read-only 2026-12-24; Distinctive Mark not checked, no connection), and has never run. So nothing has re-woken an overdue Delivery or a failed announce run, flagged a dead-letter queue or a failed deploy, or filled Today's hygiene line. Turn it on after PR 3000 is live (it keeps the sweep from waking any Delivery older than 48 hours that nobody approved, and adds the 48-hour announce recovery); first list, read-only, what the first sweep would do on each site and send it to the coordinator.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -106,11 +106,23 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-31"
       }
+    },
+    {
+      "id": "0ae69b9c-2074-4db5-9c59-83e88a9c1f41",
+      "author": "unknown",
+      "text": "2026-12-31, read by the Mac: hygiene runs on all five sites. Threat Intelligence ran at 11:00Z today (completed, nothing to do; read from this thread too), Anth.us ran at 11:01Z with outcome nothing and policyOwner anth-us, the same as the site id, and Machines on Machines, Distinctive and Shipped were already on. Closing. The pieces for a site with no tenant that 3148 left out (the router's trigger check, the item change feed, `agents listeners`) are their own record.\n",
+      "created_at": "2026-12-31T17:53:28.876484Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-31"
+      }
     }
   ],
   "created_at": "2026-12-24T05:36:56.784150Z",
-  "updated_at": "2026-12-31T17:44:23.761033Z",
-  "closed_at": null,
+  "updated_at": "2026-12-31T17:53:29.597740Z",
+  "closed_at": "2026-12-31T17:53:29.597431Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

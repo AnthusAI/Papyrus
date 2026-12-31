@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "bd413bc9-db58-4958-b384-d999bfff8408",
+  "issue_id": "PPY-016a9e48-978a-4106-a204-7e3e4a4200c7",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-31T17:53:30.179Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Support a site with no tenant in the router trigger check, the item change feed and agents listeners",
+    "description": "Left out of PR 3148 (a site with no tenant owns its own agent policy), which is released: the router's trigger check (validate_procedure_triggers refuses wakes with no tenantId or siteBucket), the item change feed for a site with no tenant, and the agents listeners command. Hygiene already runs on Anth.us and Threat Intelligence without them. Needed before any other agent runs on those two sites. Draft PRs, one at a time, after the first step 2 PR. Turn nothing on at any site.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+    "labels": [
+      "always-on-agents"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "board-reconcile-2026-12-31"
+    }
+  }
+}
