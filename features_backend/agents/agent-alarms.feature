@@ -1,8 +1,8 @@
 Feature: Each way an agent can stall raises one alarm that names the line of the runbook that says what to do
-  Five conditions raise an alarm, one each, defined in the site's backend and heard by the operator listener, which emails the operator with the runbook line the alarm
+  Six conditions raise an alarm, defined in the site's backend and heard by the operator listener, which emails the operator with the runbook line the alarm
   catalog holds for it: a wake waiting in the wake dead-letter queue; a run that stays unknown and unacknowledged after the queue's limits are used up, so no second
-  delivery can settle it; a change feed whose iterator age is more than the longest one wake may run; the site's budget reached, once for each cycle; and a dropped
-  schedule tick. None has an action of its own: nothing here pages anyone by itself. The runbook line (what broke, what stops, the first thing to do) is one list
+  delivery can settle it; a change feed whose iterator age is more than the longest one wake may run; the site's budget reached, once for each cycle; a paid model account out of credit, one alarm for each
+  account; and a dropped schedule tick. None has an action of its own: nothing here pages anyone by itself. The runbook line (what broke, what stops, the first thing to do) is one list
   in the engine, and the catalog says what the list says.
 
   Scenario: A dead-lettered wake alarms
@@ -47,6 +47,20 @@ Feature: Each way an agent can stall raises one alarm that names the line of the
     Then the alarm "BudgetReachedAlarm" watches "BudgetReached" in "Papyrus/Agents" and fires at 1 or more
     And the operator catalog holds the runbook line of "BudgetReachedAlarm" for the site's own alarm name
     # The metric line is printed once for the cycle by the runner, when it raises the cycle's one flag: features_backend/agents/spend-stop.feature.
+
+  Scenario Outline: A paid model account that is out of credit alarms under its own name
+    Given the agent stack's synthesised alarms
+    Then the alarm "<alarm>" watches "<metric>" in "Papyrus/Agents" and fires at 1 or more
+    And the operator catalog holds the runbook line of "<alarm>" for the site's own alarm name
+    And a failed run whose error is "<error>" prints the metric "<metric>" for its site
+    Examples:
+      | alarm                 | metric                  | error                                                                                 |
+      | OpenAiCreditAlarm     | OpenAiCreditRefused     | litellm.RateLimitError: OpenAIException - credit_balance_exhausted, insufficient_quota |
+      | TypeSafeCreditAlarm   | TypeSafeCreditRefused   | 402 Your organization has no available TypeSafe API credits.                          |
+      | OtherModelCreditAlarm | OtherModelCreditRefused | the model service answered 429: credit_balance_exhausted                              |
+
+  Scenario: A run that failed for another reason prints no credit metric
+    Then a failed run whose error is "Task timed out after 15.00 seconds" prints no credit metric
 
   Scenario: A dropped schedule tick alarms
     Given the agent stack's synthesised alarms

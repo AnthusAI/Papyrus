@@ -250,6 +250,16 @@ def refuse_run(client, run_id: str, error: Exception, request: dict, *, now: Cal
         "error": {"message": str(error)}, "attempt": 1, **kept_wake(request)})
 
 
+def print_model_credit_refusal(error_text: str | None, request: dict, run_id: str) -> None:
+    """A failed run whose error says a paid model account is out of credit prints that account's metric line, which the site's credit alarm watches (agent_alarms.py)."""
+    from . import agent_alarms
+
+    account_out_of_credit = agent_alarms.paid_model_account_out_of_credit(error_text)
+    site = str(request.get("publicationId") or "")
+    if account_out_of_credit and site:
+        print(agent_alarms.model_credit_refused_line(site, account_out_of_credit, run_id))
+
+
 def child_timeout(request: dict, seconds_available: float) -> float:
     """The child's deadline: what the Lambda has left less the recording margin, or the request's own limit if shorter."""
     room = seconds_available - SECONDS_KEPT_FOR_RECORDING
@@ -559,6 +569,8 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
         ended = run_outcomes.finished_outcome(bool(outcome.get("success")), {**output, **gate.declaration} if gate and gate.declaration else output, outcome.get("error"))
     ended = continue_or_fail(ended, output, request, run_id, schedule_continuation)
     succeeded = ended["runStatus"] == "completed"
+    if not succeeded:
+        print_model_credit_refusal(ended.get("error"), request, run_id)
     usage, cost_usd = usage_record(outcome)
     trigger = request.get("trigger") or {}
     record = {

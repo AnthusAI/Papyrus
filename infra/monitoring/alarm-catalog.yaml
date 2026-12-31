@@ -141,6 +141,21 @@ alarms:
     what: "The site's AI budget for the cycle was reached, and paid agent work is waiting for the next cycle."
     impact: "Paid agent runs wait and keep their wakes; free checks, reading, editing and serving continue. They run, in the order they arrived, when the cycle turns."
     next: "Read the cycle's one flag on Today. To run the waiting work now an admin raises the budget in the newsroom (Administration, Automation, AI budget); otherwise nothing is needed."
+  - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-[A-Za-z0-9]*OpenAiCreditAlarm.*$'
+    product: papyrus
+    what: "OpenAI refused an agent run because the account is out of credit or quota."
+    impact: "Every paid agent run on this site that uses OpenAI fails until the account has credit again. Free checks, reading, editing and serving continue, and nothing is retried by itself."
+    next: "Add credit to the OpenAI account that holds this site's key (platform.openai.com, Billing). Then open Today in the newsroom, where the failed runs are grouped under their cause, and wake each agent again with `papyrus procedures wake AGENT --subject VALUE --reason TEXT`."
+  - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-[A-Za-z0-9]*TypeSafeCreditAlarm.*$'
+    product: papyrus
+    what: "TypeSafe refused an agent run because the account is out of credit or quota."
+    impact: "Every paid agent run on this site that uses TypeSafe fails until the account has credit again. Free checks, reading, editing and serving continue, and nothing is retried by itself."
+    next: "Add credit to the TypeSafe organization that holds this site's key. Then open Today in the newsroom, where the failed runs are grouped under their cause, and wake each agent again with `papyrus procedures wake AGENT --subject VALUE --reason TEXT`."
+  - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-[A-Za-z0-9]*OtherModelCreditAlarm.*$'
+    product: papyrus
+    what: "A paid model account refused an agent run because the account is out of credit or quota."
+    impact: "Every paid agent run on this site that uses that account fails until the account has credit again. Free checks, reading, editing and serving continue, and nothing is retried by itself."
+    next: "Read the newest failed run on Today for the name of the account, and add credit to it. Then open Today in the newsroom, where the failed runs are grouped under their cause, and wake each agent again with `papyrus procedures wake AGENT --subject VALUE --reason TEXT`."
   - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-[A-Za-z0-9]*DroppedTickAlarm.*$'
     product: papyrus
     what: "An agent's schedule tick was dropped before it reached the wake queue."
