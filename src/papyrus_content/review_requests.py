@@ -346,6 +346,9 @@ def answer_review(client, request_id: str, *, decision: str, by: str, feedback: 
     person, words = _text(on_instruction_of, "on-instruction-of", limit=200), _text(quote, "quote")
     if bool(person) != bool(words):
         raise ReviewError("--on-instruction-of and --quote go together: name the person and give their words.")
+    if decision == "approve" and request["mode"] == "hard_gate" and str(by).startswith("agent:") and not person:
+        raise ReviewError(f"review request {request_id} is a hard gate that needs a person's accept: an agent approves it only for a person, with --on-instruction-of (their name) and --quote (their words). "
+                          "Nothing was recorded and the request is still open.")
     answer = {"decision": decision, "feedback": note, "steer": steer, "by": _text(by, "by", required=True, limit=200), "at": at,
               **({"onInstructionOf": person, "quote": words} if person else {})}
     from .story_provenance import current_provenance
@@ -360,17 +363,31 @@ def answer_review(client, request_id: str, *, decision: str, by: str, feedback: 
     return get_review(client, request_id)
 
 
-def reopen_review(client, request_id: str, *, by: str, note: str | None = None, now: datetime | None = None) -> dict[str, Any]:
+def reopen_review(client, request_id: str, *, by: str, note: str | None = None, now: datetime | None = None, agent: bool = False,
+                  on_instruction_of: str | None = None, quote: str | None = None) -> dict[str, Any]:
     """A person puts an answered hard gate back to waiting, with its answer cleared, so it can be answered again (a wrong answer, a wrongly rejected plan).
-    The answer it replaces stays in the request's history. Only a hard gate that is answered, withdrawn or timed out can be reopened."""
+    The answer it replaces stays in the request's history. Only a hard gate that is answered, withdrawn or timed out can be reopened.
+    An agent reopens one thing only: a hard gate closed by an agent's approval that named no person and gave no words (so it counted for nothing), and only for a person it
+    names with their words. It never reopens what a person answered, an explicit reject, a withdrawal or a timeout."""
     request = get_review(client, request_id)
     if request["mode"] != "hard_gate":
         raise ReviewError(f"review request {request_id} is a {request['mode'].replace('_', ' ')}; only a hard gate can be reopened.")
     if request["state"] == "open":
         raise ReviewError(f"review request {request_id} is already open.")
-    at = now_iso(now)
     replaced = request.get("answer") or {}
+    person, words = _text(on_instruction_of, "on-instruction-of", limit=200), _text(quote, "quote")
+    if bool(person) != bool(words):
+        raise ReviewError("--on-instruction-of and --quote go together: name the person and give their words.")
+    if agent:
+        closed_by_an_uncounted_agent_approval = (request["state"] == "answered" and replaced.get("decision") == "approve" and str(replaced.get("by") or "").startswith("agent:")
+                                                 and not (replaced.get("onInstructionOf") and replaced.get("quote")))
+        if not closed_by_an_uncounted_agent_approval:
+            raise ReviewError("an agent reopens only a hard gate that an agent's approval closed without naming a person and their words; anything else a person reopens.")
+        if not person:
+            raise ReviewError("to reopen it an agent gives --on-instruction-of (the person's name) and --quote (their words).")
+    at = now_iso(now)
     kept = f"reopened; it had been {request['state'].replace('_', ' ')}" + (f" ({replaced.get('decision')} by {replaced.get('by')})" if replaced.get("decision") else "")
+    kept += f"; for {person}: {words}" if person else ""
     saved = client.update_record_if("ReviewRequest", {
         "id": request_id, "state": "open", "reviewStateKey": review_state_key("open"), "dueAt": None, "answer": None, "updatedAt": at,
         "history": json.dumps(_history(request["history"], "reopened", by=_text(by, "by", required=True, limit=200), at=at, note=_text(note, "note") or kept)),

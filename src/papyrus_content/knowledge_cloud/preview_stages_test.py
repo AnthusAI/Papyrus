@@ -130,10 +130,16 @@ def test_a_rejected_plan_stays_held_and_asks_nobody_again(tmp_path):
     assert details["reason"] == "rejected_plan"
 
 
+def close_with_an_approval_that_names_no_person(run, request_id):
+    """How such a request was closed before the answer was refused: the stored answer has no person and no words."""
+    run.services.record_client({}).update_record("ReviewRequest", {"id": request_id, **review_requests.state_fields("answered"),
+        "answer": json.dumps({"decision": "approve", "by": "agent:editor", "feedback": None, "steer": None, "at": "2026-12-31T20:24:30Z"})})
+
+
 def test_an_agents_answer_does_not_open_the_gate(tmp_path):
     first, _ = wiki_stage(tmp_path, {"maker": 12}, "manual-1")
     assert run_stage("wiki-sync", first) == 0
-    answer(first, requests(first)[0]["id"], "approve", by="agent:editor")
+    close_with_an_approval_that_names_no_person(first, requests(first)[0]["id"])
     again, shell = wiki_stage(tmp_path, {"maker": 12}, "manual-2")
     again.state, again.services = first.state, first.services
     assert run_stage("wiki-sync", again) == 0 and not applied(shell)
@@ -151,7 +157,7 @@ def test_an_agents_answer_that_quotes_the_person_it_acted_for_opens_the_gate(tmp
 def test_an_agents_answer_with_no_quote_leaves_the_plan_waiting_and_is_not_a_rejection(tmp_path):
     first, _ = wiki_stage(tmp_path, {"maker": 12}, "manual-1")
     assert run_stage("wiki-sync", first) == 0
-    answer(first, requests(first)[0]["id"], "approve", by="agent:editor")
+    close_with_an_approval_that_names_no_person(first, requests(first)[0]["id"])
     again, shell = wiki_stage(tmp_path, {"maker": 12}, "manual-2")
     again.state, again.services = first.state, first.services
     assert run_stage("wiki-sync", again) == 0 and not applied(shell)
