@@ -323,7 +323,8 @@ def _clear_deadline(deadline_timers: Any, request: dict[str, Any]) -> None:
 
 
 def answer_review(client, request_id: str, *, decision: str, by: str, feedback: str | None = None, steer: str | None = None,
-                  roles: list[str] | None = None, now: datetime | None = None, deadline_timers: Any = None) -> dict[str, Any]:
+                  roles: list[str] | None = None, now: datetime | None = None, deadline_timers: Any = None,
+                  on_instruction_of: str | None = None, quote: str | None = None) -> dict[str, Any]:
     """Approve, reject, or give feedback (with an optional steer). Only an open request can be answered."""
     if roles is not None and not has_editor_rights(roles):
         raise ReviewError("only editors and admins can answer a review request.")
@@ -342,7 +343,14 @@ def answer_review(client, request_id: str, *, decision: str, by: str, feedback: 
     if decision == "acknowledge" and request["mode"] != "flag":
         raise ReviewError("only a flag is acknowledged; a soft review or hard gate is approved or rejected.")
     at = now_iso(moment)
-    answer = {"decision": decision, "feedback": note, "steer": steer, "by": _text(by, "by", required=True, limit=200), "at": at}
+    person, words = _text(on_instruction_of, "on-instruction-of", limit=200), _text(quote, "quote")
+    if bool(person) != bool(words):
+        raise ReviewError("--on-instruction-of and --quote go together: name the person and give their words.")
+    if decision == "approve" and request["mode"] == "hard_gate" and str(by).startswith("agent:") and not person:
+        raise ReviewError(f"review request {request_id} is a hard gate that needs a person's accept: an agent approves it only for a person, with --on-instruction-of (their name) and --quote (their words). "
+                          "Nothing was recorded and the request is still open.")
+    answer = {"decision": decision, "feedback": note, "steer": steer, "by": _text(by, "by", required=True, limit=200), "at": at,
+              **({"onInstructionOf": person, "quote": words} if person else {})}
     from .story_provenance import current_provenance
     tracking = {"operationId": str(uuid.uuid4()), "provenance": current_provenance()} if request["subject"].get("type") == "story" else {}
     saved = client.update_record_if("ReviewRequest", {
@@ -352,6 +360,40 @@ def answer_review(client, request_id: str, *, decision: str, by: str, feedback: 
     if not saved:
         raise ReviewError(f"review request {request_id} is no longer open.")
     _clear_deadline(deadline_timers, request)
+    return get_review(client, request_id)
+
+
+def reopen_review(client, request_id: str, *, by: str, note: str | None = None, now: datetime | None = None, agent: bool = False,
+                  on_instruction_of: str | None = None, quote: str | None = None) -> dict[str, Any]:
+    """A person puts an answered hard gate back to waiting, with its answer cleared, so it can be answered again (a wrong answer, a wrongly rejected plan).
+    The answer it replaces stays in the request's history. Only a hard gate that is answered, withdrawn or timed out can be reopened.
+    An agent reopens one thing only: a hard gate closed by an agent's approval that named no person and gave no words (so it counted for nothing), and only for a person it
+    names with their words. It never reopens what a person answered, an explicit reject, a withdrawal or a timeout."""
+    request = get_review(client, request_id)
+    if request["mode"] != "hard_gate":
+        raise ReviewError(f"review request {request_id} is a {request['mode'].replace('_', ' ')}; only a hard gate can be reopened.")
+    if request["state"] == "open":
+        raise ReviewError(f"review request {request_id} is already open.")
+    replaced = request.get("answer") or {}
+    person, words = _text(on_instruction_of, "on-instruction-of", limit=200), _text(quote, "quote")
+    if bool(person) != bool(words):
+        raise ReviewError("--on-instruction-of and --quote go together: name the person and give their words.")
+    if agent:
+        closed_by_an_uncounted_agent_approval = (request["state"] == "answered" and replaced.get("decision") == "approve" and str(replaced.get("by") or "").startswith("agent:")
+                                                 and not (replaced.get("onInstructionOf") and replaced.get("quote")))
+        if not closed_by_an_uncounted_agent_approval:
+            raise ReviewError("an agent reopens only a hard gate that an agent's approval closed without naming a person and their words; anything else a person reopens.")
+        if not person:
+            raise ReviewError("to reopen it an agent gives --on-instruction-of (the person's name) and --quote (their words).")
+    at = now_iso(now)
+    kept = f"reopened; it had been {request['state'].replace('_', ' ')}" + (f" ({replaced.get('decision')} by {replaced.get('by')})" if replaced.get("decision") else "")
+    kept += f"; for {person}: {words}" if person else ""
+    saved = client.update_record_if("ReviewRequest", {
+        "id": request_id, "state": "open", "reviewStateKey": review_state_key("open"), "dueAt": None, "answer": None, "updatedAt": at,
+        "history": json.dumps(_history(request["history"], "reopened", by=_text(by, "by", required=True, limit=200), at=at, note=_text(note, "note") or kept)),
+    }, {"state": {"eq": request["state"]}})
+    if not saved:
+        raise ReviewError(f"review request {request_id} changed while it was being reopened; read it and try again.")
     return get_review(client, request_id)
 
 
@@ -605,9 +647,11 @@ def operator_reviews_list(client, *, state=None, mode=None, raised_by=None, subj
     return {"reviews": [request for request in found if subject_type is None or request["subject"].get("type") == subject_type]}
 
 
-def operator_review_answer(client, request_id: str, *, decision: str, feedback: str | None = None, steer: str | None = None, by: str | None = None) -> dict[str, Any]:
+def operator_review_answer(client, request_id: str, *, decision: str, feedback: str | None = None, steer: str | None = None, by: str | None = None,
+                           on_instruction_of: str | None = None, quote: str | None = None) -> dict[str, Any]:
     """Answer as the operator. ``by`` is who answers (a person on the command line is recorded as that person); it defaults to PAPYRUS_ACTOR_LABEL, then papyrus-cli."""
-    return {"review": answer_review(client, request_id, decision=decision, by=by or os.environ.get("PAPYRUS_ACTOR_LABEL") or "papyrus-cli", feedback=feedback, steer=steer)}
+    return {"review": answer_review(client, request_id, decision=decision, by=by or os.environ.get("PAPYRUS_ACTOR_LABEL") or "papyrus-cli", feedback=feedback, steer=steer,
+                                       on_instruction_of=on_instruction_of, quote=quote)}
 
 
 def run_command(command: str, flags: list[str]) -> None:

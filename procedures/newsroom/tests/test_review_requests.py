@@ -370,3 +370,79 @@ def test_the_most_specific_rule_wins_and_can_change_without_code():
 def test_bad_recipient_rules_are_refused(arguments, message):
     with pytest.raises(ReviewError, match=message):
         rr.set_recipient_rule(FakeAuthoringClient(), **{"key": None, "roles": [], "emails": [], "by": "a", **arguments})
+
+
+def test_an_answer_records_the_person_an_agent_acted_for_and_their_words_and_only_together():
+    client = FakeAuthoringClient()
+    request = raise_(client, mode="hard_gate")
+    with pytest.raises(ReviewError, match="go together"):
+        rr.answer_review(client, request["id"], decision="approve", by="agent:editor", now=T0, on_instruction_of="Ryan")
+    answered = rr.answer_review(client, request["id"], decision="approve", by="agent:editor", now=T0, on_instruction_of="Ryan", quote="Accepted.")
+    assert answered["answer"]["onInstructionOf"] == "Ryan" and answered["answer"]["quote"] == "Accepted."
+    plain = raise_(client, mode="hard_gate", subject={"type": "story", "id": "story-2"})
+    assert "quote" not in rr.answer_review(client, plain["id"], decision="approve", by="ed", now=T0)["answer"]
+
+
+def test_a_person_reopens_an_answered_hard_gate_and_it_can_be_answered_again_with_the_old_answer_in_its_history():
+    client = FakeAuthoringClient()
+    request = raise_(client, mode="hard_gate")
+    rr.answer_review(client, request["id"], decision="reject", by="agent:editor", now=T0)
+    reopened = rr.reopen_review(client, request["id"], by="ryan", now=T0)
+    assert reopened["state"] == "open" and reopened["answer"] is None and reopened["outcome"] == "waiting"
+    assert reopened["history"][-1]["event"] == "reopened" and "reject by agent:editor" in reopened["history"][-1]["note"]
+    again = rr.answer_review(client, request["id"], decision="approve", by="ryan", now=T0)
+    assert again["outcome"] == "approved"
+
+
+def test_only_an_answered_withdrawn_or_timed_out_hard_gate_can_be_reopened():
+    client = FakeAuthoringClient()
+    gate = raise_(client, mode="hard_gate")
+    with pytest.raises(ReviewError, match="already open"):
+        rr.reopen_review(client, gate["id"], by="ryan", now=T0)
+    soft = raise_(client, subject={"type": "story", "id": "story-9"})
+    rr.answer_review(client, soft["id"], decision="approve", by="ed", now=T0)
+    with pytest.raises(ReviewError, match="only a hard gate"):
+        rr.reopen_review(client, soft["id"], by="ryan", now=T0)
+
+
+def test_an_agents_approval_of_a_hard_gate_without_a_named_person_and_words_is_refused_and_the_request_stays_open():
+    client = FakeAuthoringClient()
+    request = raise_(client, mode="hard_gate")
+    with pytest.raises(ReviewError, match="needs a person's accept.*--quote"):
+        rr.answer_review(client, request["id"], decision="approve", by="agent:editor", now=T0)
+    assert rr.get_review(client, request["id"])["state"] == "open"
+    rr.answer_review(client, request["id"], decision="reject", by="agent:editor", now=T0)
+    assert rr.get_review(client, request["id"])["outcome"] == "rejected"
+    soft = raise_(client, subject={"type": "story", "id": "story-3"})
+    assert rr.answer_review(client, soft["id"], decision="approve", by="agent:editor", now=T0)["outcome"] == "approved"
+
+
+def closed_by(client, answer_by, decision="approve", **instruction):
+    request = raise_(client, mode="hard_gate")
+    row = client.tables["ReviewRequest"][request["id"]]
+    row.update({"state": "answered", "reviewStateKey": rr.review_state_key("answered"),
+                "answer": json_dumps({"decision": decision, "by": answer_by, "feedback": None, "steer": None, "at": "2026-12-31T20:24:30Z", **instruction})})
+    return request["id"]
+
+
+def json_dumps(value):
+    import json
+    return json.dumps(value)
+
+
+def test_an_agent_reopens_a_hard_gate_only_when_an_agents_uncounted_approval_closed_it_and_it_names_the_person_and_words():
+    client = FakeAuthoringClient()
+    uncounted = closed_by(client, "agent:editor")
+    with pytest.raises(ReviewError, match="gives --on-instruction-of"):
+        rr.reopen_review(client, uncounted, by="agent:editor", now=T0, agent=True)
+    reopened = rr.reopen_review(client, uncounted, by="agent:editor", now=T0, agent=True, on_instruction_of="Ryan", quote="Accepted.")
+    assert reopened["state"] == "open" and "for Ryan: Accepted." in reopened["history"][-1]["note"]
+
+
+def test_an_agent_never_reopens_what_a_person_answered_an_explicit_reject_or_an_approval_that_already_counts():
+    client = FakeAuthoringClient()
+    for closed in (closed_by(client, "ryan"), closed_by(client, "agent:editor", decision="reject"),
+                   closed_by(client, "agent:editor", onInstructionOf="Ryan", quote="Accepted.")):
+        with pytest.raises(ReviewError, match="an agent reopens only"):
+            rr.reopen_review(client, closed, by="agent:editor", now=T0, agent=True, on_instruction_of="Ryan", quote="Accepted.")
+        assert rr.get_review(client, closed)["state"] == "answered"
