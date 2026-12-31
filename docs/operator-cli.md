@@ -453,7 +453,7 @@ Requests for a person's judgment, and the answers.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus reviews list [--subject-type VALUE] [--subject-id VALUE] [--state VALUE] [--mode VALUE] [--kind flag|soft-review|hard-gate|publish-approval|handoff] [--limit N] [--next-token VALUE]` | List review requests about one record, or of one kind. | editorial | MCP and CLI |
+| `papyrus reviews list [--subject-type VALUE] [--subject-id VALUE] [--state VALUE] [--mode VALUE] [--kind flag|soft-review|hard-gate|publish-approval|handoff] [--limit N] [--next-token VALUE]` | List review requests: all of a state or kind, or those about one record. | editorial | MCP and CLI |
 | `papyrus reviews show <id>` | Read one review request with its revision. | editorial | MCP and CLI |
 | `papyrus reviews answer <id> --revision VALUE --decision VALUE [--feedback VALUE] [--steer VALUE]` | Answer a review request. | editorial | MCP and CLI |
 | `papyrus reviews raise --subject-type VALUE --subject-id VALUE --mode VALUE --reason VALUE [--ask VALUE] [--raised-by VALUE] [--deadline VALUE] [--links VALUE] [--id VALUE] [--wait] [--json] [--deadline-days N] [--poll-seconds N] [--max-wait-seconds N]` | Raise a review request. | editorial | MCP and CLI |
