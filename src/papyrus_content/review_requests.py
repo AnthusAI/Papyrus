@@ -322,6 +322,14 @@ def _clear_deadline(deadline_timers: Any, request: dict[str, Any]) -> None:
 # --- answering, withdrawing, steering -----------------------------------------------------------------------
 
 
+KNOWLEDGE_RUN_RAISER = "knowledge-run"
+
+
+def holds_a_knowledge_run_plan(request: dict[str, Any]) -> bool:
+    """A hard gate the knowledge run raised for its wiki plan: the one gate that ignores an agent's approval unless it names a person and quotes them."""
+    return request.get("mode") == "hard_gate" and request.get("raisedBy") == KNOWLEDGE_RUN_RAISER and str((request.get("subject") or {}).get("id") or "").startswith("wiki-sync-")
+
+
 def answer_review(client, request_id: str, *, decision: str, by: str, feedback: str | None = None, steer: str | None = None,
                   roles: list[str] | None = None, now: datetime | None = None, deadline_timers: Any = None,
                   on_instruction_of: str | None = None, quote: str | None = None) -> dict[str, Any]:
@@ -346,8 +354,8 @@ def answer_review(client, request_id: str, *, decision: str, by: str, feedback: 
     person, words = _text(on_instruction_of, "on-instruction-of", limit=200), _text(quote, "quote")
     if bool(person) != bool(words):
         raise ReviewError("--on-instruction-of and --quote go together: name the person and give their words.")
-    if decision == "approve" and request["mode"] == "hard_gate" and str(by).startswith("agent:") and not person:
-        raise ReviewError(f"review request {request_id} is a hard gate that needs a person's accept: an agent approves it only for a person, with --on-instruction-of (their name) and --quote (their words). "
+    if decision == "approve" and holds_a_knowledge_run_plan(request) and str(by).startswith("agent:") and not person:
+        raise ReviewError(f"review request {request_id} holds a knowledge run's plan and needs a person's accept: an agent approves it only for a person, with --on-instruction-of (their name) and --quote (their words). "
                           "Nothing was recorded and the request is still open.")
     answer = {"decision": decision, "feedback": note, "steer": steer, "by": _text(by, "by", required=True, limit=200), "at": at,
               **({"onInstructionOf": person, "quote": words} if person else {})}
@@ -365,13 +373,13 @@ def answer_review(client, request_id: str, *, decision: str, by: str, feedback: 
 
 def reopen_review(client, request_id: str, *, by: str, note: str | None = None, now: datetime | None = None, agent: bool = False,
                   on_instruction_of: str | None = None, quote: str | None = None) -> dict[str, Any]:
-    """A person puts an answered hard gate back to waiting, with its answer cleared, so it can be answered again (a wrong answer, a wrongly rejected plan).
-    The answer it replaces stays in the request's history. Only a hard gate that is answered, withdrawn or timed out can be reopened.
-    An agent reopens one thing only: a hard gate closed by an agent's approval that named no person and gave no words (so it counted for nothing), and only for a person it
+    """A person puts an answered knowledge-run plan back to waiting, with its answer cleared, so it can be answered again (a wrong answer, a wrongly rejected plan).
+    The answer it replaces stays in the request's history. Only a knowledge run's plan that is answered, withdrawn or timed out can be reopened.
+    An agent reopens one thing only: such a plan closed by an agent's approval that named no person and gave no words (so it counted for nothing), and only for a person it
     names with their words. It never reopens what a person answered, an explicit reject, a withdrawal or a timeout."""
     request = get_review(client, request_id)
-    if request["mode"] != "hard_gate":
-        raise ReviewError(f"review request {request_id} is a {request['mode'].replace('_', ' ')}; only a hard gate can be reopened.")
+    if not holds_a_knowledge_run_plan(request):
+        raise ReviewError(f"review request {request_id} does not hold a knowledge run's plan; only those can be reopened.")
     if request["state"] == "open":
         raise ReviewError(f"review request {request_id} is already open.")
     replaced = request.get("answer") or {}

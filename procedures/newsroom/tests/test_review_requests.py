@@ -372,20 +372,25 @@ def test_bad_recipient_rules_are_refused(arguments, message):
         rr.set_recipient_rule(FakeAuthoringClient(), **{"key": None, "roles": [], "emails": [], "by": "a", **arguments})
 
 
+def plan_gate(client, plan_id="wiki-sync-shipped-2026-W53-abc"):
+    """The hard gate the knowledge run raises for a wiki plan."""
+    return rr.raise_review(client, subject={"type": "batch", "id": plan_id}, mode="hard_gate", reason="First knowledge run", raised_by="knowledge-run", now=T0)
+
+
 def test_an_answer_records_the_person_an_agent_acted_for_and_their_words_and_only_together():
     client = FakeAuthoringClient()
-    request = raise_(client, mode="hard_gate")
+    request = plan_gate(client)
     with pytest.raises(ReviewError, match="go together"):
         rr.answer_review(client, request["id"], decision="approve", by="agent:editor", now=T0, on_instruction_of="Ryan")
     answered = rr.answer_review(client, request["id"], decision="approve", by="agent:editor", now=T0, on_instruction_of="Ryan", quote="Accepted.")
     assert answered["answer"]["onInstructionOf"] == "Ryan" and answered["answer"]["quote"] == "Accepted."
-    plain = raise_(client, mode="hard_gate", subject={"type": "story", "id": "story-2"})
+    plain = plan_gate(client, "wiki-sync-shipped-2026-W53-def")
     assert "quote" not in rr.answer_review(client, plain["id"], decision="approve", by="ed", now=T0)["answer"]
 
 
 def test_a_person_reopens_an_answered_hard_gate_and_it_can_be_answered_again_with_the_old_answer_in_its_history():
     client = FakeAuthoringClient()
-    request = raise_(client, mode="hard_gate")
+    request = plan_gate(client)
     rr.answer_review(client, request["id"], decision="reject", by="agent:editor", now=T0)
     reopened = rr.reopen_review(client, request["id"], by="ryan", now=T0)
     assert reopened["state"] == "open" and reopened["answer"] is None and reopened["outcome"] == "waiting"
@@ -394,20 +399,20 @@ def test_a_person_reopens_an_answered_hard_gate_and_it_can_be_answered_again_wit
     assert again["outcome"] == "approved"
 
 
-def test_only_an_answered_withdrawn_or_timed_out_hard_gate_can_be_reopened():
+def test_only_a_knowledge_run_plan_that_is_answered_withdrawn_or_timed_out_can_be_reopened():
     client = FakeAuthoringClient()
-    gate = raise_(client, mode="hard_gate")
+    gate = plan_gate(client)
     with pytest.raises(ReviewError, match="already open"):
         rr.reopen_review(client, gate["id"], by="ryan", now=T0)
     soft = raise_(client, subject={"type": "story", "id": "story-9"})
     rr.answer_review(client, soft["id"], decision="approve", by="ed", now=T0)
-    with pytest.raises(ReviewError, match="only a hard gate"):
+    with pytest.raises(ReviewError, match="does not hold a knowledge run"):
         rr.reopen_review(client, soft["id"], by="ryan", now=T0)
 
 
 def test_an_agents_approval_of_a_hard_gate_without_a_named_person_and_words_is_refused_and_the_request_stays_open():
     client = FakeAuthoringClient()
-    request = raise_(client, mode="hard_gate")
+    request = plan_gate(client)
     with pytest.raises(ReviewError, match="needs a person's accept.*--quote"):
         rr.answer_review(client, request["id"], decision="approve", by="agent:editor", now=T0)
     assert rr.get_review(client, request["id"])["state"] == "open"
@@ -418,7 +423,7 @@ def test_an_agents_approval_of_a_hard_gate_without_a_named_person_and_words_is_r
 
 
 def closed_by(client, answer_by, decision="approve", **instruction):
-    request = raise_(client, mode="hard_gate")
+    request = plan_gate(client)
     row = client.tables["ReviewRequest"][request["id"]]
     row.update({"state": "answered", "reviewStateKey": rr.review_state_key("answered"),
                 "answer": json_dumps({"decision": decision, "by": answer_by, "feedback": None, "steer": None, "at": "2026-12-31T20:24:30Z", **instruction})})
@@ -446,3 +451,11 @@ def test_an_agent_never_reopens_what_a_person_answered_an_explicit_reject_or_an_
         with pytest.raises(ReviewError, match="an agent reopens only"):
             rr.reopen_review(client, closed, by="agent:editor", now=T0, agent=True, on_instruction_of="Ryan", quote="Accepted.")
         assert rr.get_review(client, closed)["state"] == "answered"
+
+
+def test_every_other_hard_gate_keeps_its_behaviour_an_agent_may_approve_it_and_an_agent_reopen_is_refused():
+    client = FakeAuthoringClient()
+    other = raise_(client, mode="hard_gate")
+    assert rr.answer_review(client, other["id"], decision="approve", by="agent:editor", now=T0)["outcome"] == "approved"
+    with pytest.raises(ReviewError, match="does not hold a knowledge run's plan"):
+        rr.reopen_review(client, other["id"], by="agent:editor", now=T0, agent=True, on_instruction_of="Ryan", quote="Accepted.")
