@@ -142,7 +142,7 @@ def synthesize(
         run["noCall"] = f"The digest has {len(handles)} reference(s); a synthesis needs at least {synthesis.MINIMUM_CITATIONS}."
     else:
         model_input = synthesis.build_input(digest, context, feedback, maximum)
-        size = len(synthesis.SYSTEM_PROMPT) + len(str(model_input))
+        size = synthesis.input_size(synthesis.SYSTEM_PROMPT, model_input)
         if size > synthesis.MAXIMUM_INPUT_CHARACTERS:
             raise RunRefused(f"The input is {size} characters (limit {synthesis.MAXIMUM_INPUT_CHARACTERS}). Narrow the window or lower --max-references.")
         estimate = synthesis.estimate_cost_usd(model, size)
