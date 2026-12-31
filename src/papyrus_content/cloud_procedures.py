@@ -532,13 +532,11 @@ def extract_execute_tactus_call_traces(stdout: str) -> list[dict[str, Any]]:
         args_marker = re.search(r"^\s*Args:\s*", text[match.end() :], flags=re.MULTILINE)
         args_object_text = None
         args = None
-        args_start = -1
         args_end = -1
         if args_marker:
             marker_start = match.end() + args_marker.start()
             brace_start = text.find("{", marker_start)
             if brace_start >= 0:
-                args_start = brace_start
                 args_object_text = extract_balanced_json_object_at(text, brace_start)
                 if args_object_text:
                     args_end = brace_start + len(args_object_text)

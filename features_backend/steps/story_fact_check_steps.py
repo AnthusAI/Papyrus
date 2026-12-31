@@ -228,7 +228,7 @@ def gives_text(context, key, text):
 
 @when("the checker records the answers")
 def records_answers(context):
-    state = fact_check_state(context)
+    fact_check_state(context)
     with patch("papyrus_content.story_citation_check.fetch_source_reading", fake_source_reader(context)):
         run_hosted(context, f"stories citations record {LINEAGE}", body=yaml.safe_dump(answers(context), sort_keys=False, allow_unicode=True))
 

@@ -421,7 +421,6 @@ def execute_reference_curation_refresh_assignment(
         raise ValueError(
             f"Assignment {assignment['id']} must be claimed before execution (current={assignment.get('status')})."
         )
-    now = _now_iso()
     status_payload = read_json_model_payload(
         client,
         "assignment",
