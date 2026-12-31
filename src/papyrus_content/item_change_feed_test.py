@@ -71,6 +71,13 @@ def test_a_step_state_change_is_a_change_and_a_note_or_a_supersede_is_not():
     assert feed.changes_of(step("open"), step("done"), "MODIFY") == []
 
 
+def test_a_step_version_a_bulk_migration_wrote_is_no_step_change():
+    written_by_a_migration = step("done")
+    marked = json.loads(written_by_a_migration["metadata"])
+    marked["checklist"]["bulkMigration"] = True
+    assert feed.changes_of(None, {**written_by_a_migration, "metadata": json.dumps(marked)}, "INSERT") == []
+
+
 def test_an_agents_own_change_never_wakes_that_agent():
     [change] = feed.changes_of(None, step("done"), "INSERT")
     assert feed.is_own_change(change, "illustrate") and not feed.is_own_change(change, "other")

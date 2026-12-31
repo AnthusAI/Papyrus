@@ -158,6 +158,37 @@ def router_sweeps(context):
     context.counts = context.result["counts"]
 
 
+@given("the site has the TTAB automation that runs one at a time")
+def one_at_a_time(context):
+    context.site = SiteClient([automation_row(limits={"timeoutSeconds": 840, "serialBy": "agent"})])
+
+
+@given("the site has the TTAB automation with no serial scope")
+def no_serial_scope(context):
+    context.site = SiteClient([automation_row(limits={"timeoutSeconds": 840})])
+
+
+@given("the router sweeps")
+def router_sweeps_first(context):
+    router_sweeps(context)
+
+
+def message_groups(context):
+    from papyrus_content import agent_wakes
+
+    return {agent_wakes.group_id(agent_wakes.wake_of(request)) for request in context.started}
+
+
+@then("both wakes are in the same message group")
+def same_group(context):
+    assert len(context.started) == 2 and len(message_groups(context)) == 1, context.started
+
+
+@then("the two wakes are in different message groups")
+def different_groups(context):
+    assert len(context.started) == 2 and len(message_groups(context)) == 2, context.started
+
+
 @then("both procedures start")
 def both_start(context):
     assert len(context.started) == 2 and context.counts["proceduresStarted"] == 2

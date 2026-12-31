@@ -294,6 +294,56 @@ def step_stale_key(context, number, title, key):
     version_row(context, title, number)["headStageKey"] = key   # stored that way, not written by this scenario
 
 
+@given('a translation run saved a new current version of "{title}" with no stage')
+def step_newest_version_has_no_stage(context, title):
+    lineage = context.lineages[title]
+    rows = context.client.tables["Item"]
+    newest = max(int(row["versionNumber"]) for row in rows.values() if row["lineageId"] == lineage)
+    for row in rows.values():
+        if row["lineageId"] == lineage:
+            row["versionState"] = "superseded"
+    rows[f"{lineage}-v{newest + 1}"] = {
+        "id": f"{lineage}-v{newest + 1}", "lineageId": lineage, "versionNumber": newest + 1, "versionState": "current", "stage": None, "type": "article",
+        "status": "draft", "versionCreatedAt": "2026-10-20T09:00:00Z", "updatedAt": "2026-10-20T09:30:00Z",
+    }
+
+
+@given('the newest version of "{title}" is still in the removed stage "{stage}"')
+def step_newest_in_removed_stage(context, title, stage):
+    lineage = context.lineages[title]
+    rows = [row for row in context.client.tables["Item"].values() if row["lineageId"] == lineage]
+    max(rows, key=lambda row: int(row["versionNumber"]))["stage"] = stage
+
+
+@then('it names "{title}" as a head in a removed stage and gives the board stages migration command')
+def step_names_head_in_removed_stage(context, title):
+    lines = [line for line in context.output if context.lineages[title] in line]
+    assert len(lines) == 1 and "\thead-in-a-removed-stage\t" in lines[0] and "papyrus system content migrate-board-stages" in lines[0], context.output
+    assert context.plan.counts()["head in a removed stage"] == 1
+
+
+@given('every version of "{title}" is superseded')
+def step_every_version_superseded(context, title):
+    for row in context.client.tables["Item"].values():
+        if row["lineageId"] == context.lineages[title]:
+            row["versionState"] = "superseded"
+
+
+@then("it reports {headless:d} stories with no head and {no_stage:d} whose head has no stage")
+def step_counts_of_no_head(context, headless, no_stage):
+    counts = context.plan.counts()
+    assert (counts["no head"], counts["head with no stage"]) == (headless, no_stage), counts
+    assert any(f"no head {headless}\thead with no stage {no_stage}" in line for line in context.output), context.output
+
+
+@then('it names the newest version of "{title}" as a head with no stage and gives no repair command for it')
+def step_names_head_with_no_stage(context, title):
+    lineage = context.lineages[title]
+    lines = [line.split("\t") for line in context.output if lineage in line]
+    assert [line[2:5] for line in lines] == [["head-has-no-stage", lineage, f"{lineage}-v3"]], context.output
+    assert not any("repair-versions" in line for line in context.output), context.output
+
+
 class FakeClock:
     def __init__(self) -> None:
         self.now = 1000.0

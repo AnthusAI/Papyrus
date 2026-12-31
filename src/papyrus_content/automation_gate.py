@@ -46,6 +46,7 @@ SETTLE_EXPIRED = "expired"          # the `settle` of a request that asks the ru
 NEW_REFERENCE = "monitor.new_reference"   # what a monitor wake is about, in its wake key
 MANUAL_PREFIX = "MANUAL#"
 ROUTER_CONFIG_SK = "CONFIG#router"   # the monitor partition's config row, where the publications are
+SERIAL_SCOPES = ("subject", "agent")   # what an automation's `limits.serialBy` may name: its wakes run one at a time for each subject, or one at a time for the whole automation
 STAGE_ROW_PREFIX = "STAGE#"   # a Stage Bot's claim of one (story, stage, version): story_triggers.py
 
 
@@ -57,6 +58,7 @@ class Gate:
     timeout_seconds: int | None = None
     unreadable: bool = False
     ungoverned: bool = False
+    serial_by: str | None = None
 
     @property
     def status(self) -> str | None:
@@ -137,6 +139,9 @@ def limits_of(row: dict) -> dict[str, Any]:
         value = raw.get(key) if isinstance(raw, dict) else None
         if isinstance(value, int) and not isinstance(value, bool) and value >= 1:
             limits[key] = value
+    serial_by = raw.get("serialBy") if isinstance(raw, dict) else None
+    if serial_by in SERIAL_SCOPES:
+        limits["serialBy"] = serial_by
     return limits
 
 
@@ -177,7 +182,7 @@ def decide(automation: dict | None, rows_in_flight: list[dict] | None, *, now: f
         running = in_flight_count(rows_in_flight or [], now=now, window_seconds=timeout + GRACE_SECONDS)
         if running >= maximum:
             return Gate("defer", f"concurrency limit: {running} running, at most {maximum} at a time", **base)
-    return Gate("start", None, timeout_seconds=timeout, **base)
+    return Gate("start", None, timeout_seconds=timeout, serial_by=limits.get("serialBy"), **base)
 
 
 def expiry_seconds(row: dict) -> float:
@@ -232,6 +237,11 @@ def settle_request(row: dict) -> dict:
 SITE_FIELDS = ("appsyncEndpoint", "openaiKeyParameter", "tenantId", "siteBucket")
 
 
+def serial_scope_of(gate: Gate) -> dict[str, str]:
+    """The `serialBy` an automation's limits name, for the trigger of its wake: the queue's message group is then the only thing that keeps its runs one at a time."""
+    return {"serialBy": gate.serial_by} if gate.serial_by else {}
+
+
 def retry_request(row: dict, gate: Gate, publication: dict) -> dict:
     """The request that starts a deferred row: the request it was deferred with, its wake key built again, the governing automation's limit, and
     where the site is as the router's publication says it is **now**. A row can wait for days; a site's tenant, bucket or key that was set while it
@@ -243,7 +253,7 @@ def retry_request(row: dict, gate: Gate, publication: dict) -> dict:
     request.pop("settle", None)
     if gate.automation_id:
         request["timeoutSeconds"] = gate.timeout_seconds
-        request["trigger"] = {**(request.get("trigger") or {}), "automationId": gate.automation_id}
+        request["trigger"] = {**(request.get("trigger") or {}), "automationId": gate.automation_id, **serial_scope_of(gate)}
     return request
 
 

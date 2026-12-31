@@ -32,6 +32,25 @@ Feature: Automations are enforced, costed and can be run by hand
     And both decisions were still delivered
     And one open flag says the router cannot read the automations
 
+  Scenario: An automation that runs one at a time puts its wakes in one message group
+    Given the site has the TTAB automation that runs one at a time
+    When the router sweeps
+    Then both procedures start
+    And both wakes are in the same message group
+
+  Scenario: An automation with no serial scope keeps a message group for each decision
+    Given the site has the TTAB automation with no serial scope
+    When the router sweeps
+    Then both procedures start
+    And the two wakes are in different message groups
+
+  Scenario: An item that waited for its automation record starts in the automation's message group
+    Given the site has no automation record
+    And the router sweeps
+    And the site has the TTAB automation that runs one at a time
+    When the router sweeps again later
+    Then both wakes are in the same message group
+
   Scenario: A brief read failure is tried again and stops nothing
     Given the router fails to read the site's automation records twice and then reads them
     When the router sweeps

@@ -473,7 +473,8 @@ def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason:
     write that is conditional on the version and revision the caller read.
 
     ``wakes_nobody`` is for a bulk migration of the board itself: the move is recorded with ``bulkMigration`` and the Item change feed makes no stage entry of it, so
-    moving every Story out of a removed stage does not wake the agents of the stages they land in."""
+    moving every Story out of a removed stage does not wake the agents of the stages they land in. The checklist steps the move creates or closes are marked the same
+    way and are no step change either."""
     require_content_item_stage(stage)
     latest = latest_story_version(client, lineage_id)
     previous = latest.get("stage") or "idea"
@@ -497,7 +498,7 @@ def move_story_stage(client, lineage_id: str, stage: str, *, actor: str, reason:
         client.update_record("Item", update)
     from .story_checklist import sync_quietly
 
-    sync_quietly(client, lineage_id)   # a change: the checklist catches up with the template and the evidence
+    sync_quietly(client, lineage_id, wakes_nobody=wakes_nobody)   # a change: the checklist catches up with the template and the evidence
     return {"changed": True, "stage": stage, "from": previous, "itemId": latest["id"]}
 
 

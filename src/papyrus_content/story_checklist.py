@@ -29,6 +29,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import sys
+from contextvars import ContextVar
 from typing import Any
 
 from .item_front_matter import metadata_to_change
@@ -72,6 +73,12 @@ EVIDENCE_SOURCES = {
     "choose": "the Story's stage", "direction": "the research direction", "research": "the research packet", "outline": "the outline",
     "draft": "the draft version", "fact_check": "the citation check", "copy_edit": "the copy-edit check", "illustration": "the cover", "rated": "the editor's star rating", "related_content": "the Story's links", "publish": "publishing",
 }
+
+
+#: True while a bulk migration of the board brings a checklist up to date: every step version written then is marked, and the Item change feed makes no
+#: step change of a marked version, so the migration wakes no agent that listens for a step (``item_change_feed._step_changes``).
+BULK_MIGRATION_FLAG = "bulkMigration"
+_step_writes_belong_to_a_bulk_migration: ContextVar[bool] = ContextVar("step_writes_belong_to_a_bulk_migration", default=False)
 
 
 def evidence_actor(key: str) -> dict[str, Any]:
@@ -361,6 +368,7 @@ def _write(client, row: dict[str, Any], *, supersede: bool = True, provenance: d
             "stepKey": row["stepKey"], "stepOrder": row["stepOrder"], "templateVersion": row["templateVersion"], "command": row.get("command"), "entry": entry,
             "notes": row.get("notes") or [], "change": "note" if note_added else "state",
             **({MANUAL_FLAG: row[MANUAL_FLAG]} if row.get(MANUAL_FLAG) is not None else {}),
+            **({BULK_MIGRATION_FLAG: True} if _step_writes_belong_to_a_bulk_migration.get() else {}),
         }}),
     }
     if provenance:
@@ -416,8 +424,10 @@ def _reopened_by_person(row: dict[str, Any]) -> bool:
 
 def sync_checklist(client, lineage: str, *, facts: dict[str, Any] | None = None, assessment: dict[str, Any] | None = None,
                    now: str | None = None, write_summary: bool = True, story: dict[str, Any] | None = None, read_cover: bool = True,
-                   as_record: bool | None = None) -> dict[str, Any]:
-    """Brings the Story's checklist up to date once, after a change: creates a missing item (the whole checklist for a new Story, a new
+                   as_record: bool | None = None, wakes_nobody: bool = False) -> dict[str, Any]:
+    """``wakes_nobody`` is for a bulk migration of the board: every step version this call writes is marked, and the Item change feed makes no step change of it.
+
+    Brings the Story's checklist up to date once, after a change: creates a missing item (the whole checklist for a new Story, a new
     template step for an unpublished one), marks an open item done when its evidence exists, and refreshes the summary.
 
     A published Story gets no new template steps: its checklist is a record of what happened. An item a person reopened is not marked done
@@ -428,6 +438,13 @@ def sync_checklist(client, lineage: str, *, facts: dict[str, Any] | None = None,
     ``as_record`` says whether a published Story's checklist is only a record of what happened (no new template steps). Left out, it is the Story's stage: a published
     Story that has a checklist is a record. ``require_checklist_closed`` passes False: the version being published is not a record, so a template step it has no
     item for is created (open, or done where the records prove it) and then judged like any other step."""
+    if wakes_nobody:
+        marked = _step_writes_belong_to_a_bulk_migration.set(True)
+        try:
+            return sync_checklist(client, lineage, facts=facts, assessment=assessment, now=now, write_summary=write_summary, story=story, read_cover=read_cover,
+                                  as_record=as_record)
+        finally:
+            _step_writes_belong_to_a_bulk_migration.reset(marked)
     now = now or utc_now()
     facts = facts or story_facts(client, lineage, versions=[story] if story else None, read_cover=read_cover, skip_early_cover=True)   # the sync runs on every change: an early Story's cover stays unread (and so unknown, never missing)
     if facts.get("localizationOf"):
@@ -519,10 +536,12 @@ def reopen_after_save(client, record: dict[str, Any], versions: list[dict[str, A
         return []
 
 
-def sync_quietly(client, lineage: str, *, facts=None, assessment=None, write_summary: bool = True, read_cover: bool = True, story: dict[str, Any] | None = None) -> dict[str, Any] | None:
+def sync_quietly(client, lineage: str, *, facts=None, assessment=None, write_summary: bool = True, read_cover: bool = True, story: dict[str, Any] | None = None,
+                 wakes_nobody: bool = False) -> dict[str, Any] | None:
     """``sync_checklist`` for a write that has already happened: a failure prints one line to stderr and never changes the write's result."""
     try:
-        return sync_checklist(client, lineage, facts=facts, assessment=assessment, write_summary=write_summary, read_cover=read_cover, story=story)
+        return sync_checklist(client, lineage, facts=facts, assessment=assessment, write_summary=write_summary, read_cover=read_cover, story=story,
+                              wakes_nobody=wakes_nobody)
     except Exception as error:  # noqa: BLE001 - the checklist follows the write; the write stands
         print(f"checklist\tnot updated\t{type(error).__name__}: {str(error)[:160]}", file=sys.stderr)
         return None

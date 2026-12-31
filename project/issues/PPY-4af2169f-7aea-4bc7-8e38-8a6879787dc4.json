@@ -64,10 +64,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-24"
       }
+    },
+    {
+      "id": "5df657e8-f364-4b44-9e1f-654cf24051ee",
+      "author": "unknown",
+      "text": "2026-12-31: Run now (3214) and ungoverned triggers (3215) are live on all five sites: Run now is a wake with no MANUAL# row, and a trigger no Automation record governs starts nothing and raises one flag. Still to move or delete, from develop: (a) monitor triggers: the router still writes TRIGGER# rows (monitoring_router.py around line 2931; only Distinctive's ttab has triggers) and must put a wake for a new Reference instead; (b) Stage Bots: story_triggers.py still claims STAGE# rows, to come from the Item change feed; (c) then delete the three row families, the claim code, START_AS_BEFORE (automation_gate.py, now only returned when no record is read), the per-delivery list_records(\"Automation\") calls and MAX_TRIGGER_PAGES (automations.py). TTAB analysis is the test. Each start path in its own release.\n",
+      "created_at": "2026-12-31T17:44:24.175722Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-31"
+      }
     }
   ],
   "created_at": "2026-11-16T22:43:02.945337Z",
-  "updated_at": "2026-12-24T17:21:17.680537Z",
+  "updated_at": "2026-12-31T17:44:24.185599Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

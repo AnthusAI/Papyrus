@@ -29,7 +29,7 @@ from decimal import Decimal
 from typing import Any, Callable, Mapping
 
 from .automation_gate import (
-    MANUAL_PREFIX, decide, limits_of, manual_prefix, query_prefix, trigger_prefix)
+    MANUAL_PREFIX, SERIAL_SCOPES, decide, limits_of, manual_prefix, query_prefix, trigger_prefix)
 from .policy_location import policy_location
 from . import agent_wakes, run_attention, run_bodies, wake_keys
 from . import site_origin as public_origin
@@ -190,10 +190,12 @@ def validate_limits(limits: Any) -> dict[str, Any]:
         raise AutomationError("limits must be an object.")
     if any(key in limits for key in RETIRED_LIMITS):
         raise AutomationError(RETIRED_BUDGET_REFUSAL)
-    unknown = sorted(set(limits) - {"timeoutSeconds", "maxConcurrent", "maxHops"})
+    unknown = sorted(set(limits) - {"timeoutSeconds", "maxConcurrent", "maxHops", "serialBy"})
     if unknown:
         raise AutomationError(f"unknown limit(s): {', '.join(unknown)}.")
     merged = {**DEFAULT_LIMITS, **{key: value for key, value in limits.items() if value is not None}}
+    if "serialBy" in merged and merged["serialBy"] not in SERIAL_SCOPES:
+        raise AutomationError("limits.serialBy must be subject (one run at a time for each Story or Reference) or agent (one run at a time for the whole automation).")
     for key, low, high in (("timeoutSeconds", 1, MAX_TIMEOUT_SECONDS), ("maxConcurrent", 1, 100), ("maxHops", 1, MAX_HOPS)):
         if key not in merged:
             continue
@@ -1006,6 +1008,11 @@ def fields_from_options(options: dict[str, Any], *, existing: dict[str, Any] | N
                 limits[field] = cast(options[option])
             except (TypeError, ValueError) as error:
                 raise AutomationError(f"--{option} must be a number.") from error
+    if "serial-by" in options:
+        if str(options["serial-by"]).lower() == "none":
+            cleared.add("serialBy")
+        else:
+            limits["serialBy"] = str(options["serial-by"])
     if limits or cleared:
         fields["limits"] = {key: value for key, value in {**without_retired_limits((existing or {}).get("limits") or {}), **limits}.items() if key not in cleared}
     return fields

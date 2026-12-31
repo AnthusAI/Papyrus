@@ -50,10 +50,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-24"
       }
+    },
+    {
+      "id": "4194699b-d495-47f6-b698-b97291a98a2a",
+      "author": "unknown",
+      "text": "2026-12-31: Still open on develop: delete limits.maxConcurrent (automation_gate.decide and its limits validation in automations.py), the in-flight count, the 120-second grace and the router's deferred sweep, then make the event source's maximum concurrency a template parameter (infra/agent-runtime). The deferral for a trigger with no record (3215) uses the same retry and goes with the sweep. It follows the monitor-trigger move in PPY-4af216, since TTAB depends on the gate.\n",
+      "created_at": "2026-12-31T17:44:24.607166Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-31"
+      }
     }
   ],
   "created_at": "2026-11-16T22:43:02.507117Z",
-  "updated_at": "2026-12-24T17:05:41.788839Z",
+  "updated_at": "2026-12-31T17:44:24.616977Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
