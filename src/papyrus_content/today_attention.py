@@ -104,6 +104,12 @@ def _rating_rows_words(request: Mapping[str, Any]) -> str | None:
     return words or "every Story answered"
 
 
+def _linked_subjects_words(request: Mapping[str, Any]) -> str | None:
+    """A review that links what it asks about names those things by their labels, so the card says what it is about. None for a review with no labelled link."""
+    labels = [str(link["label"]) for link in request.get("links") or [] if isinstance(link, Mapping) and link.get("label")]
+    return "; ".join(labels) or None
+
+
 def review_line(request: Mapping[str, Any], time_zone: str, day: str) -> dict[str, Any]:
     """One open review request as Today lists it, with its mark, its words and its one action."""
     mode = request.get("mode")
@@ -111,7 +117,7 @@ def review_line(request: Mapping[str, Any], time_zone: str, day: str) -> dict[st
     return {
         "kind": "review", "id": request["id"], "mode": mode, "modeWords": MODE_WORDS.get(str(mode), str(mode)),
         "mark": FLAG_MARK if mode == "flag" else QUESTION_MARK, "reason": request.get("reason") or "", "ask": request.get("ask") or None,
-        "subject": dict(request.get("subject") or {}), "subjectWords": _rating_rows_words(request) or _subject_words(request.get("subject") or {}),
+        "subject": dict(request.get("subject") or {}), "subjectWords": _rating_rows_words(request) or _linked_subjects_words(request) or _subject_words(request.get("subject") or {}),
         "raisedBy": request.get("raisedBy"), "raisedAt": request.get("raisedAt"), "revision": request.get("updatedAt"),
         "deadline": request.get("deadline") or None, "deadlineLocal": local_time(request.get("deadline"), time_zone, day),
         "action": {"kind": action, "words": ACTIONS[action], "requestId": request["id"],

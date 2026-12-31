@@ -913,7 +913,7 @@ class StaffReads(
             if subject.get("type") != "story" or not subject.get("id"):
                 raise ToolForbidden("Review has no scoped Story.")
             self._story_current(principal, lineageId=subject["id"])
-        return {key: review[key] for key in ("id", "subject", "mode", "reason", "ask", "raisedBy", "raisedAt", "deadline", "state", "answer", "updatedAt", "outcome")}
+        return {key: review[key] for key in ("id", "subject", "mode", "reason", "ask", "raisedBy", "raisedAt", "deadline", "state", "answer", "links", "updatedAt", "outcome")}
 
     def review_get(self, principal: Principal, *, id: str) -> dict:
         if principal.is_operator:
@@ -986,10 +986,8 @@ class StaffReads(
             if kind == "publish-approval":
                 found = {"reviews": [row for row in found["reviews"] if row.get("raisedBy") == PUBLISH_GATE_RAISER]}
             return found
-        if kind != "publish-approval":
-            for name, missing in (("subjectType", subjectType is None), ("subjectId", subjectId is None)):
-                if missing:
-                    raise InvalidArgument(f"Missing required argument: {name}.", field=name)
+        if subjectId is not None and subjectType is None:
+            raise InvalidArgument("Missing required argument: subjectType. A subject id needs its type.", field="subjectType")
         if raisedBy is not None:
             raise InvalidArgument("Invalid argument: raisedBy. It is only available on the command line.", field="raisedBy")
         if self._rows_lack_owner():
@@ -1002,7 +1000,7 @@ class StaffReads(
         def about_the_subject(row: dict) -> bool:
             if kind == "publish-approval":
                 return row.get("raisedBy") == PUBLISH_GATE_RAISER and (subjectType is None or about(row, subjectType, subjectId))
-            return about(row, subjectType, subjectId)
+            return subjectType is None or about(row, subjectType, subjectId)
 
         def about(row: dict, wanted_type: str | None, wanted_id: str | None) -> bool:
             subject = read_review(row).get("subject")

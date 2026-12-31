@@ -325,6 +325,27 @@ def test_review_answer_records_a_person_as_a_person_and_an_agent_as_an_agent():
         assert updates[-1] == expected
 
 
+def test_reading_a_review_returns_the_links_that_say_what_it_asks_about(monkeypatch):
+    from . import review_requests
+
+    links_of_the_weekly_records_review = [{"label": "river-ai/River-1-Base (reference-1)", "url": "https://huggingface.co/river-ai/River-1-Base"}]
+    rows = [review("rr-monitor-records-shipped-2026-w53", mode="soft_review", subject=json.dumps({"type": "batch", "id": "monitor-records-shipped-2026-W53"}),
+                   links=json.dumps(links_of_the_weekly_records_review))]
+    monkeypatch.setattr(review_requests, "rows_in_state", lambda client, state: rows if state == "open" else [])
+    adapter = staff(_story_current=lambda principal, lineageId: {})
+    listed = as_tool(AGENT, "reviews_list", {"state": "open"}, adapter)
+    assert listed["reviews"][0]["links"] == links_of_the_weekly_records_review
+    printed = review_requests.review_lines(review_requests.read_review(rows[0]))
+    assert "link\triver-ai/River-1-Base (reference-1)\thttps://huggingface.co/river-ai/River-1-Base" in printed
+
+
+def test_a_soft_review_of_a_batch_is_refused_when_it_names_nothing():
+    from . import review_requests
+
+    with pytest.raises(review_requests.ReviewError, match="names what it asks about"):
+        review_requests.raise_review(Client(), subject={"type": "batch", "id": "ratings-2026-11-27"}, mode="soft_review", reason="1 rating suggested", raised_by="agent:rate")
+
+
 def test_reviews_list_kind_filters_publish_approvals_and_lists_handoffs(monkeypatch):
     from . import review_requests
     from .publish_gate import RAISED_BY
@@ -338,8 +359,12 @@ def test_reviews_list_kind_filters_publish_approvals_and_lists_handoffs(monkeypa
     assert [row["id"] for row in soft["reviews"]] == ["rr-2"]
     with pytest.raises(command_runner.InvalidArgument):
         as_tool(AGENT, "reviews_list", {"kind": "flag", "mode": "flag", "subjectType": "story", "subjectId": "story-1"}, adapter)
-    with pytest.raises(command_runner.InvalidArgument):   # a kind other than publish-approval still names its record
-        as_tool(AGENT, "reviews_list", {"kind": "flag"}, adapter)
+    open_flags_of_the_site = as_tool(AGENT, "reviews_list", {"kind": "flag", "state": "open"}, adapter)
+    assert [row["id"] for row in open_flags_of_the_site["reviews"]] == ["rr-3"]
+    everything_open = as_tool(AGENT, "reviews_list", {"state": "open"}, adapter)
+    assert sorted(row["id"] for row in everything_open["reviews"]) == ["rr-2", "rr-3", "rr-publish-1"]
+    with pytest.raises(command_runner.InvalidArgument):   # a subject id means nothing without its type
+        as_tool(AGENT, "reviews_list", {"subjectId": "story-1"}, adapter)
     adapter.assignments_list = lambda principal, storyLineageId: {"assignments": [{"id": "a-1", "assignmentTypeKey": "responsibility.fact-checker"}, {"id": "a-2", "assignmentTypeKey": "research.multi"}]}
     handoffs = as_tool(AGENT, "reviews_list", {"kind": "handoff", "subjectType": "story", "subjectId": "story-1"}, adapter)
     assert handoffs == {"reviews": [], "handoffs": [{"id": "a-1", "assignmentTypeKey": "responsibility.fact-checker", "responsibility": "fact-checker"}]}

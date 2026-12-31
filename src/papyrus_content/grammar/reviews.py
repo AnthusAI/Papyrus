@@ -6,8 +6,8 @@ from ..command_registry import OPERATOR_WRITE, Group, Verb, RID, PAGE_HELP
 GROUP = Group("reviews", "Daily & Discovery", "Requests for a person's judgment, and the answers.", ("Discover", "Decide", "Raise & Route"), cli_migrated=True)
 
 VERBS: tuple[Verb, ...] = (
-    Verb("reviews:list", "reviews", "list", "Discover", "List review requests about one record, or of one kind.",
-         "List the review requests raised about the record named by --subject-type and --subject-id. --state and --mode narrow the list. --kind narrows by what raised it: flag, soft-review "
+    Verb("reviews:list", "reviews", "list", "Discover", "List review requests: all of a state or kind, or those about one record.",
+         "List the site's review requests, newest first; --state open lists what waits. --subject-type and --subject-id narrow the list to the requests raised about one record. --state and --mode narrow the list. --kind narrows by what raised it: flag, soft-review "
          "or hard-gate (the review's mode), publish-approval (the requests that wait for a person to approve publishing, which need no subject), or handoff, which lists the handoffs "
          "(requests to an agent for work) on the Story named by --subject-type story and --subject-id, in place of reviews. --kind and --mode are not given together. On the command line, "
          "--raised-by lists every review request the named person or agent raised, with no subject needed. " + PAGE_HELP,

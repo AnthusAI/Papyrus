@@ -228,6 +228,9 @@ def raise_review(client, *, subject: dict[str, Any], mode: str, reason: str, rai
         if deadline is not None or deadline_days is not None:
             raise ReviewError(f"a {mode.replace('_', ' ')} has no deadline: only a soft review waits until one.")
         deadline_at = None
+    cleaned_links = _links(links)
+    if mode == "soft_review" and _subject(subject)["type"] == "batch" and not cleaned_links:
+        raise ReviewError("a soft review of a batch names what it asks about: give a link for each thing in the batch.")
     if deadline_at is not None and deadline_timers is None:
         raise ReviewError("a soft review with a deadline sets a follow-up timer for it, and no timers were given: pass the site's deadline timers.")
     raised_at = now_iso(moment)
@@ -590,6 +593,8 @@ def review_lines(request: dict[str, Any]) -> list[str]:
         lines.append(f"applied\trun {request['appliedIn']['runId']} at {request['appliedIn']['at']}")
     for link in request["links"]:
         rating = link.get("rating") if isinstance(link, dict) else None
+        if isinstance(link, dict) and not isinstance(rating, dict):
+            lines.append("\t".join(["link", str(link.get("label") or "-"), str(link.get("url") or f"{link.get('type')}:{link.get('id')}")]))
         if isinstance(rating, dict):
             stars = "five-star candidate" if rating.get("candidate") else f"{rating.get('stars')} stars suggested"
             answer = rating.get("answer") or {}
