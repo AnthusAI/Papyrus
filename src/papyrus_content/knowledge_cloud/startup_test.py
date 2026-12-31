@@ -27,8 +27,6 @@ def aws(monkeypatch):
 
 
 def papyrus_commands_of_every_stage(tmp_path):
-    from .fakes import FakeShell
-
     commands: list[tuple[list[str], dict]] = []
     for stage in STAGES:
         run, shell = make_run(tmp_path / stage)
