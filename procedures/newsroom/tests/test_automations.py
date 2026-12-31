@@ -233,6 +233,17 @@ def test_a_record_written_with_the_retired_per_run_budget_reads_without_it_and_c
     assert updated["limits"] == {"timeoutSeconds": 840, "maxConcurrent": 1}
 
 
+def test_update_sets_and_clears_the_serial_scope_and_keeps_the_other_limits(cli):
+    cli("update", "--id", "distinctive.ttab", "--serial-by", "agent")
+    stored = au.read_record(cli.state["client"].tables["Automation"]["distinctive.ttab"])
+    assert stored["limits"] == {"timeoutSeconds": 840, "maxConcurrent": 1, "serialBy": "agent"}
+    with pytest.raises(AutomationError, match="serialBy"):
+        cli("update", "--id", "distinctive.ttab", "--serial-by", "key:account")
+    cli("update", "--id", "distinctive.ttab", "--serial-by", "none")
+    cleared = au.read_record(cli.state["client"].tables["Automation"]["distinctive.ttab"])
+    assert cleared["limits"] == {"timeoutSeconds": 840, "maxConcurrent": 1}
+
+
 def test_the_procedures_other_runs_are_listed_apart_under_started_outside():
     result = history()
     assert [run["runId"] for run in result["outsideRuns"]] == ["run-outside"]   # run-1 and run-2 belong to trigger rows

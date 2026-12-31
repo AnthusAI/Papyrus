@@ -1008,6 +1008,11 @@ def fields_from_options(options: dict[str, Any], *, existing: dict[str, Any] | N
                 limits[field] = cast(options[option])
             except (TypeError, ValueError) as error:
                 raise AutomationError(f"--{option} must be a number.") from error
+    if "serial-by" in options:
+        if str(options["serial-by"]).lower() == "none":
+            cleared.add("serialBy")
+        else:
+            limits["serialBy"] = str(options["serial-by"])
     if limits or cleared:
         fields["limits"] = {key: value for key, value in {**without_retired_limits((existing or {}).get("limits") or {}), **limits}.items() if key not in cleared}
     return fields
