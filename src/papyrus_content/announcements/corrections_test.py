@@ -72,6 +72,12 @@ def test_a_correction_keeps_what_the_old_delivery_was():
     assert deliveries.get(old["id"])["supersededBy"] == written["id"]
 
 
+def test_an_x_correction_is_under_hard_review_whatever_the_old_delivery_had():
+    deliveries, old = sent_delivery(channel="x", approval="none")
+    written = corrections.correct(deliveries, old, "Corrected words", [{"name": "words", "passed": True, "problems": []}], by="ellie", drafted_by="ellie", now=NOW)
+    assert (written["approval"], written["approvalPolicy"], written.get("approvedVersion")) == ("hard", corrections.HELD_FOR_A_PERSON_TO_READ, None)
+
+
 def test_a_correction_of_a_delivery_that_never_went_writes_nothing():
     backend = RecordsBackend()
     deliveries = Deliveries(backend, MemoryDeliveryFiles(backend))

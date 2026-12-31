@@ -5,7 +5,7 @@ import pytest
 from moto import mock_aws
 
 from .ledger import FAILED, RUNNING, SUCCEEDED, RunLedger
-from .state import StateStore
+from .state import StateStore, StateTransferError
 
 
 @pytest.fixture(autouse=True)
@@ -90,3 +90,86 @@ def test_executions_do_not_share_stage_rows():
     first.begin("snapshot")
     first.finish("snapshot")
     assert ledger("e2").status("snapshot") is None
+
+
+def populate_state(state, tmp_path, file_count):
+    source = tmp_path / "source"
+    (source / "raw").mkdir(parents=True)
+    for index in range(file_count):
+        (source / "raw" / f"file-{index}.md").write_text(f"content {index}")
+    state.upload("corpus/", source)
+    return source
+
+
+def test_many_files_round_trip_in_parallel(tmp_path):
+    state = store()
+    populate_state(state, tmp_path, 120)
+    target = tmp_path / "target"
+    assert state.download("corpus/", target) == 120
+    assert (target / "raw" / "file-119.md").read_text() == "content 119"
+    assert state.download("corpus/", target) == 0
+
+
+def test_a_missing_object_fails_the_whole_download_and_names_it(tmp_path):
+    state = store()
+    populate_state(state, tmp_path, 5)
+    state.sleep = lambda seconds: None
+    real_download = state.client.download_file
+
+    def download_with_one_object_gone(bucket, key, filename, *arguments, **keywords):
+        if key.endswith("file-3.md"):
+            raise state.client.exceptions.NoSuchKey({"Error": {"Code": "NoSuchKey", "Message": "gone"}}, "GetObject")
+        return real_download(bucket, key, filename, *arguments, **keywords)
+
+    state.client = ClientWithDownload(state.client, download_with_one_object_gone)
+    with pytest.raises(StateTransferError, match=r"1 of 5 files failed to download.*file-3\.md"):
+        state.download("corpus/", tmp_path / "target")
+
+
+def test_a_transient_failure_is_retried_and_then_succeeds(tmp_path):
+    state = store()
+    populate_state(state, tmp_path, 3)
+    state.sleep = lambda seconds: None
+    real_download = state.client.download_file
+    attempts_by_key: dict[str, int] = {}
+
+    def download_failing_once(bucket, key, filename, *arguments, **keywords):
+        attempts_by_key[key] = attempts_by_key.get(key, 0) + 1
+        if attempts_by_key[key] == 1:
+            raise ConnectionError("reset")
+        return real_download(bucket, key, filename, *arguments, **keywords)
+
+    state.client = ClientWithDownload(state.client, download_failing_once)
+    assert state.download("corpus/", tmp_path / "target") == 3
+
+
+def test_a_failing_upload_fails_the_whole_upload(tmp_path):
+    state = store()
+    source = populate_state(state, tmp_path, 2)
+    (source / "raw" / "new.md").write_text("new")
+    state.sleep = lambda seconds: None
+
+    def upload_always_failing(filename, bucket, key, *arguments, **keywords):
+        raise ConnectionError("down")
+
+    state.client = ClientWithUpload(state.client, upload_always_failing)
+    with pytest.raises(StateTransferError, match=r"1 of 3 files failed to upload.*new\.md"):
+        state.upload("corpus/", source)
+
+
+class ClientWithDownload:
+    def __init__(self, client, download_file):
+        self.wrapped = client
+        self.download_file = download_file
+
+    def __getattr__(self, name):
+        return getattr(self.wrapped, name)
+
+
+class ClientWithUpload:
+    def __init__(self, client, upload_file):
+        self.wrapped = client
+        self.upload_file = upload_file
+
+    def __getattr__(self, name):
+        return getattr(self.wrapped, name)

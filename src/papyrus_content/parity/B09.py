@@ -65,7 +65,7 @@ def _moved_publish():
                         "too large for one hosted call is finished by running it again (nothing is written twice) or from the command line.",
                    examples=("papyrus knowledge runs publish --entities entities.json --corpus-key shipped",
                              "papyrus knowledge runs publish --entities entities.json --corpus-key shipped --apply"))
-    move = move_wrapped_verb(verb, ParityDeclaration(least_role=ADMIN, file_inputs=FILES_OF_THE_RUN), seconds_on_the_connector=SECONDS_ON_THE_CONNECTOR)
+    move = move_wrapped_verb(verb, ParityDeclaration(least_role=ADMIN, file_inputs=FILES_OF_THE_RUN, scheduled_knowledge_run_needs_no_instruction=True), seconds_on_the_connector=SECONDS_ON_THE_CONNECTOR)
 
     def handler(staff, principal, **arguments):
         if getattr(staff, "through", None) != "cli":
