@@ -9,7 +9,7 @@ import * as iam from "aws-cdk-lib/aws-iam";
 import { wakeQueueNames } from "../amplify/agents/wake-queue";
 import { parseSiteConfig } from "../infra/amplify-app-shell/lib/site-config";
 import { assertImageTagMeetsContract } from "../infra/scheduled-jobs/lib/image-tag";
-import { KnowledgeRunStack, knowledgeRunLedgerTableNameParameter, knowledgeRunStackName, knowledgeRunStateMachineName } from "../infra/scheduled-jobs/lib/knowledge-pipeline";
+import { KNOWLEDGE_COMMAND_LINE_ENVIRONMENT, KnowledgeRunStack, knowledgeEnvironment, knowledgeRunLedgerTableNameParameter, knowledgeRunStackName, knowledgeRunStateMachineName } from "../infra/scheduled-jobs/lib/knowledge-pipeline";
 import { KNOWLEDGE_STAGE_NAMES, resolveKnowledgeRunConfig } from "../infra/scheduled-jobs/lib/knowledge-run-config";
 import { PROJECTION_LOCK_PARAMETER_NAME, PROJECTION_LOCK_TABLE_NAME, ProjectionLockStack } from "../infra/scheduled-jobs/lib/projection-lock-stack";
 import { ScheduledContainerJob } from "../infra/scheduled-jobs/lib/scheduled-container-job";
@@ -204,7 +204,7 @@ assert.deepEqual(Object.keys(staticEnvironment).sort(), [
   "AWS_REGION", "HF_HOME", "HF_HUB_OFFLINE", "KNOWLEDGE_ALLOW_TEST_FAILURE", "KNOWLEDGE_BEATS_CONFIG", "KNOWLEDGE_CONTENT_ACTIONS_FUNCTION", "KNOWLEDGE_AMPLIFY_APP_ID", "PAPYRUS_PLUGINS",
   "KNOWLEDGE_APPSYNC_API_ID", "KNOWLEDGE_CONCEPT_KINDS", "KNOWLEDGE_DECISION_KEY_PARAMETER", "KNOWLEDGE_LEDGER_TABLE", "KNOWLEDGE_MONITOR_SOURCES", "KNOWLEDGE_MONITOR_SUGGESTIONS", "KNOWLEDGE_OPENAI_KEY_PARAMETER", "KNOWLEDGE_PUBLICATION", "KNOWLEDGE_SETTINGS_ARCHIVE", "KNOWLEDGE_SITE_BRANCH",
   "KNOWLEDGE_SITE_REPO", "KNOWLEDGE_STATE_BUCKET", "KNOWLEDGE_STATIC_SUBDIR", "PAPYRUS_EDGE_DISTRIBUTION_ID", "PAPYRUS_PROJECTION_LOCK_TABLE",
-  "PAPYRUS_PROJECTION_LOCK_WAIT_SECONDS", "PAPYRUS_PUBLICATION_KIND", "PAPYRUS_SITE_BUCKET", "TREND_DRAFTS_MAX_AGE_DAYS",
+  "PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_PROJECTION_LOCK_WAIT_SECONDS", "PAPYRUS_PROVENANCE", "PAPYRUS_PUBLICATION_KIND", "PAPYRUS_TENANT_ID", "PAPYRUS_SITE_BUCKET", "TREND_DRAFTS_MAX_AGE_DAYS",
 ].sort());
 assert.equal(staticEnvironment.TREND_DRAFTS_MAX_AGE_DAYS, "1", "the trend-drafts step accepts a snapshot one day older than the execution by default");
 const withTrendKnobs = knowledgeStack((site) => { site.knowledgeRun.trendWindowDays = 14; site.knowledgeRun.trendSnapshotMaxAgeDays = 3; site.knowledgeRun.trendCooldownDays = 0; });
@@ -799,6 +799,19 @@ for (const siteId of Object.keys(siteExpectations)) {
   assert.throws(() => resolveWith("../ok"), /settingsDirectory must stay inside the site file's directory/);
   assert.throws(() => resolveWith("ok", null), /needs the directory of the site file/);
   fs.rmSync(base, { recursive: true, force: true });
+}
+
+const pinnedCommandLineEnvironment = JSON.parse(fs.readFileSync(path.resolve(here, "../infra/knowledge-run/command-line-environment.json"), "utf8"));
+assert.deepEqual(KNOWLEDGE_COMMAND_LINE_ENVIRONMENT, pinnedCommandLineEnvironment);
+{
+  const { config } = knowledgeStack();
+  for (const [name, value] of Object.entries(pinnedCommandLineEnvironment)) {
+    assert.equal(knowledgeEnvironment(config)[name], value, `${name} is set on every stage task`);
+  }
+  const { config: withOverride } = knowledgeStack((site) => { site.knowledgeRun.environment = { PAPYRUS_PROVENANCE: '{"actorKind":"person"}', PAPYRUS_GRAPHQL_AUTH: "user" }; });
+  for (const [name, value] of Object.entries(pinnedCommandLineEnvironment)) {
+    assert.equal(knowledgeEnvironment(withOverride)[name], value, `${name} cannot be overridden from the site's environment map`);
+  }
 }
 
 const imageContract = JSON.parse(fs.readFileSync(path.resolve(here, "../infra/knowledge-run/image-contract.json"), "utf8"));

@@ -10,7 +10,7 @@ from .config import STAGES, CloudRunConfig, ConfigError
 from .cost import task_resources
 from .ledger import RunLedger
 from .stages import Run, run_shell, run_stage
-from .state import StateStore
+from .state import TRANSFER_WORKER_COUNT, StateStore
 
 
 def latest_successful_commit(jobs: list[dict], app_id: str, branch: str) -> str:
@@ -90,6 +90,7 @@ def knowledge_cloud_run(flags: list[str]) -> None:
     if stage not in STAGES:
         raise ValueError(f"--stage must be one of: {', '.join(STAGES)}.")
     import boto3
+    from botocore.config import Config as BotoConfig
 
     try:
         config = CloudRunConfig.from_environment(os.environ)
@@ -97,7 +98,10 @@ def knowledge_cloud_run(flags: list[str]) -> None:
         raise ValueError(str(error)) from error
     table = boto3.resource("dynamodb", region_name=config.region).Table(config.ledger_table)
     ledger = RunLedger(table, config.publication, config.week, config.execution_name)
-    state = StateStore(boto3.client("s3", region_name=config.region), config.state_bucket, config.state_prefix)
+    state_client = boto3.client(
+        "s3", region_name=config.region, config=BotoConfig(max_pool_connections=TRANSFER_WORKER_COUNT)
+    )
+    state = StateStore(state_client, config.state_bucket, config.state_prefix)
     max_calls = int(os.environ.get("KNOWLEDGE_REVIEW_MAX_CALLS") or 150)
     run = Run(config=config, state=state, ledger=ledger, shell=run_shell, environment=dict(os.environ), services=AwsServices(config.region, max_calls),
               task_info=lambda: task_resources(os.environ))

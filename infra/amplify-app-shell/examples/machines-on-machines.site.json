@@ -41,6 +41,9 @@
     "sendingDomain": "mail.machines-on-machines.anth.us"
   },
   "knowledgeRun": {
+    "environment": {
+      "PAPYRUS_TENANT_ID": "machines-on-machines"
+    },
     "schedule": "cron(0 12 * * ? *)",
     "environment": {
       "KNOWLEDGE_CORPUS_TYPES": "article,page"

@@ -19,9 +19,10 @@ from papyrus_content.story_address import SiteAddresses
 
 from .eligibility import StoryFacts, load_story
 from .post import compose, tagged_link
-from .records import RecordError
+from .records import HARD, RecordError
 
 X = "x"
+HELD_FOR_A_PERSON_TO_READ = "a correction of a public post is read by a person before it goes"
 
 
 class ChecksFailed(RecordError):
@@ -71,7 +72,10 @@ def words(old: Mapping[str, Any], text: str, *, story: Callable[[], StoryFacts],
 
 
 def correct(deliveries: Deliveries, old: Mapping[str, Any], text: str, checks: list[dict[str, Any]], *, by: str, drafted_by: str, now: str | None = None) -> dict[str, Any]:
-    """Write the correction: the new Delivery is under the review the old one had, with the same channel, account, mode, audience and picture."""
-    plan = Plan(channel=old["channel"], account_id=old["accountId"], approval=old["approval"], approval_policy=old["approvalPolicy"], text=text.strip(), mode=old["mode"],
+    """Write the correction: the new Delivery has the same channel, account, mode, audience and picture as the old one. An X correction is under hard review whatever the old one was, so
+    a person reads the post as it will go before the worker sends it; any other channel keeps the review the old Delivery had."""
+    held = old["channel"] == X
+    plan = Plan(channel=old["channel"], account_id=old["accountId"], approval=HARD if held else old["approval"], approval_policy=HELD_FOR_A_PERSON_TO_READ if held else old["approvalPolicy"],
+                text=text.strip(), mode=old["mode"],
                 audience=old.get("audience") or (), image_key=old.get("imageKey"), drafted_by=drafted_by, checks=[{"name": check["name"], "passed": check["passed"]} for check in checks])
     return deliveries.supersede(old, plan, by=by, now=now)
