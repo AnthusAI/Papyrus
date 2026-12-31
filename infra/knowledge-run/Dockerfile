@@ -28,6 +28,13 @@ ARG PAPYRUS_VERSION
 RUN test -n "${PAPYRUS_VERSION}" || { echo "Pass PAPYRUS_VERSION: the image carries the Papyrus release the state machine commands come from" >&2; exit 1; }
 RUN pip install -c /tmp/constraints.txt "papyrus-newsroom[markus]==${PAPYRUS_VERSION}" && rm -rf /root/.cache
 
+# Temporary: a release before the one that carries the document types of a site (its projection.json listing types, passed as --types to every command that reads items) gets them from a patch. A release that has them skips the patch. Delete this layer and the patch file once no image is built from 6.59.1.
+COPY infra/knowledge-run/export-types-6.59.1.patch /tmp/export-types-6.59.1.patch
+RUN cd /usr/local/lib/python3.12/site-packages \
+    && if python -c "import papyrus_content.knowledge_snapshot.corpus_export as e; e.NOT_DOCUMENTS" 2> /dev/null; then echo "this release already carries the document types"; else git apply -p2 /tmp/export-types-6.59.1.patch; fi \
+    && rm /tmp/export-types-6.59.1.patch \
+    && python -c "import papyrus_content.knowledge_cloud.config as c; import papyrus_content.knowledge_snapshot.corpus_export as e; assert hasattr(e, 'NOT_DOCUMENTS')"
+
 # The build fails when the release lacks the command the state machine runs for every stage.
 RUN papyrus knowledge runs run-cloud-stage --help > /dev/null
 
