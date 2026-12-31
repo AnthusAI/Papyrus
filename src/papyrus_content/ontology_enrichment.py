@@ -1218,7 +1218,6 @@ def build_concept_profile_records(concept: dict[str, Any], context: dict[str, An
 
 def build_association_relation_records(state: dict[str, Any], concepts: list[dict[str, Any]], *, threshold: float) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
-    concept_ids = {str(concept.get("id") or "") for concept in concepts}
     now = _utc_now()
     existing_keys = existing_relation_keys(state)
     for concept in concepts:

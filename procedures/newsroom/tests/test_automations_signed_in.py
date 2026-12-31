@@ -139,7 +139,7 @@ def test_signed_out_with_no_lane_named_refuses_and_names_login_and_the_operator_
 
 def test_signed_out_with_the_iam_lane_named_keeps_the_operator_path(tmp_path, monkeypatch):
     """Not signed in, the operator lane named: the AWS path (unchanged) is used."""
-    found = Env(tmp_path, monkeypatch, signed_in=False)
+    Env(tmp_path, monkeypatch, signed_in=False)
     monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
     with patch("papyrus_content.graphql_authoring.create_authoring_client", side_effect=RuntimeError("old path reached")), \
          patch("papyrus_content.automations_signed_in.run_command", side_effect=AssertionError("signed-in lane used")):

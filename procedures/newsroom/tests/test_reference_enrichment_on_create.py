@@ -74,7 +74,6 @@ def world(monkeypatch):
     monkeypatch.setattr(me, "AttachmentStore", lambda c: MemoryStore(c))
     queue_store = TableViewStore(table, "hn")
     order = []
-    original_post = cyclotron.http
 
     def add(row):
         client.rows[("Reference", row["id"])] = row

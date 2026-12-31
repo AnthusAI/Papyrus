@@ -372,8 +372,8 @@ def test_the_upgrade_command_fits_the_installer_the_interpreter_path_shows():
     assert site_selection.upgrade_command('/Users/u/.local/pipx/venvs/papyrus-newsroom') == 'pipx upgrade papyrus-newsroom'
     assert site_selection.upgrade_command('C:\\Users\\u\\pipx\\venvs\\papyrus-newsroom') == 'pipx upgrade papyrus-newsroom'
     assert site_selection.upgrade_command('/work/.venv') == 'python -m pip install --upgrade papyrus-newsroom'
-    for command in (site_selection.upgrade_command('/x/uv/tools/p'), site_selection.upgrade_command('/x/pipx/venvs/p')):
-        assert ' or ' not in command
+    for upgrade_command_shown in (site_selection.upgrade_command('/x/uv/tools/p'), site_selection.upgrade_command('/x/pipx/venvs/p')):
+        assert ' or ' not in upgrade_command_shown
 
 
 def test_no_hint_when_the_cli_is_current_or_the_site_says_nothing():

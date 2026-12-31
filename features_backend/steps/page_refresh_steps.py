@@ -380,7 +380,6 @@ def run_command(context, words: str, *, signed_in: bool, client=None) -> None:
     flags = words.split()
     command = refresh_cli.content_rerender if flags[0] == "rerender" else refresh_cli.content_refresh
     out, err = io.StringIO(), io.StringIO()
-    edge = getattr(context, "page_refresh", None) and state(context).edge
     patches = [
         mock.patch("papyrus_content.user_auth_mode.user_auth_requested", return_value=signed_in),
         mock.patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(client, {})),

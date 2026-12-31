@@ -3022,7 +3022,6 @@ class Router:
                         self.clear_unreadable_flag(publication)
                         if gate.automation_id and not row.get("automationId"):
                             row = {**row, "automationId": gate.automation_id}   # the record the item waited for governs it now, and its wake key names that agent
-                        key = row["sk"]
                         if gate.action == "skip":   # the automation was disabled while the item waited
                             self.store.put_any(self.monitor_id, {**row, "status": "skipped", "reason": gate.reason})
                             self.counts["procedureSkipped"] += 1
