@@ -165,3 +165,47 @@ def plans_that_story(context):
 def that_story_moved(context, key):
     row = latest_story_version(context.client, context.story_outside_the_head_index)
     assert (row["stage"], row["headStageKey"]) == ("reporting", key), row
+
+
+def _step_rows(client, lineage):
+    return [row for row in client.tables["Item"].values() if row.get("type") == "sub-task" and row.get("parentLineageId") == lineage]
+
+
+@given('a Story left on the old stage "{stage}" that never got a checklist')
+def story_with_no_checklist(context, stage):
+    _no_check_store(context)
+    context.client = FakeAuthoringClient()
+    context.story_with_no_checklist = _new_story(context.client, "Never had a checklist", stage)
+    items = context.client.tables["Item"]
+    for row in _step_rows(context.client, context.story_with_no_checklist):
+        del items[row["id"]]
+
+
+@then("the Story has a checklist with open steps and a step the records already prove done")
+def migration_wrote_a_checklist(context):
+    context.steps_the_migration_wrote = _step_rows(context.client, context.story_with_no_checklist)
+    states = {row["status"] for row in context.steps_the_migration_wrote}
+    assert {"open", "done"} <= states, states
+
+
+@then("the change feed makes no change of any step the migration wrote, open or done")
+def no_step_change_of_the_migration(context):
+    from papyrus_content import item_change_feed
+
+    made = [change for row in context.steps_the_migration_wrote for change in item_change_feed.changes_of(None, row, "INSERT")]
+    assert made == [], made
+
+
+@when("an agent closes the research step of that Story afterwards")
+def agent_closes_research(context):
+    checklist.set_step(context.client, context.story_with_no_checklist, "research", "skipped", actor={"kind": "agent", "label": "automation:researcher"},
+                       reason="Nothing to research", now="2026-12-31T10:00:00Z")
+
+
+@then("the change feed makes a step change of it")
+def step_change_again(context):
+    from papyrus_content import item_change_feed
+
+    written_after = [row for row in _step_rows(context.client, context.story_with_no_checklist) if row not in context.steps_the_migration_wrote and row["status"] == "skipped"]
+    made = [change for row in written_after for change in item_change_feed.changes_of(None, row, "INSERT")]
+    assert [(change.change, change.attributes["step"], change.attributes["state"], change.attributes["actorKind"]) for change in made] == [("step_changed", "research", "skipped", "agent")], made

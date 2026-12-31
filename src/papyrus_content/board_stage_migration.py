@@ -108,7 +108,7 @@ def apply_moves(client, moves: list[dict[str, Any]]) -> dict[str, int]:
         target = move["to"]
         try:
             if target == REVIEW_STAGE:
-                sync_checklist(client, move["lineage"])
+                sync_checklist(client, move["lineage"], wakes_nobody=True)
             try:
                 move_story_stage(client, move["lineage"], target, actor=ACTOR, reason=REASON, wakes_nobody=True)
             except ChecklistError:
