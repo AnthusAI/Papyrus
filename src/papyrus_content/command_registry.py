@@ -145,7 +145,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
              {"subjectType": STRING, "subjectId": STRING, "state": STRING, "mode": STRING, "kind": {"type": "string", "enum": ["flag", "soft-review", "hard-gate", "publish-approval", "handoff"]}, **PAGE},
              operator_extra={"raisedBy": STRING}),
     _command("reviews", "show", STAFF, "review_get", {"id": STRING}),
-    _command("reviews", "answer", STAFF, "review_answer", {"id": STRING, "expectedRevision": STRING, "decision": STRING}, {"feedback": STRING, "steer": STRING}, writes="writes",
+    _command("reviews", "answer", STAFF, "review_answer", {"id": STRING, "expectedRevision": STRING, "decision": STRING}, {"feedback": STRING, "steer": STRING, "onInstructionOf": STRING, "quote": STRING}, writes="writes",
              operator_optional=("expectedRevision",)),
     _command("stories", "request-publish", STAFF, "story_request_publish", VERSION, writes="writes"),
     # --- CLI front end (PPY-6326a5 slice): reached by their words ---

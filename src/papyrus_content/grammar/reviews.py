@@ -17,7 +17,8 @@ VERBS: tuple[Verb, ...] = (
     Verb("reviews:answer", "reviews", "answer", "Decide", "Answer a review request.",
          "Answer a review request with --decision. --revision is the one reviews show printed; a stale one is refused as a stale revision, so read the review again and retry. --feedback explains "
          "the decision to the requester, and --steer gives guidance for later work. The answer is recorded under your name when you are a person "
-         "and as an agent when you are one.",
+         "and as an agent when you are one. An agent that answers for a person gives --on-instruction-of (their name) and --quote (their words): a hard gate that "
+         "needs a person's accept counts an agent's approval only with both.",
          ('papyrus reviews answer review-5 --revision 2026-12-07T10:00:00Z --decision approve --feedback "Ready"',), positionals=(RID,), flags={"expectedRevision": "revision"}),
 )
 

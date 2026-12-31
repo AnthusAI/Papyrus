@@ -323,7 +323,8 @@ def _clear_deadline(deadline_timers: Any, request: dict[str, Any]) -> None:
 
 
 def answer_review(client, request_id: str, *, decision: str, by: str, feedback: str | None = None, steer: str | None = None,
-                  roles: list[str] | None = None, now: datetime | None = None, deadline_timers: Any = None) -> dict[str, Any]:
+                  roles: list[str] | None = None, now: datetime | None = None, deadline_timers: Any = None,
+                  on_instruction_of: str | None = None, quote: str | None = None) -> dict[str, Any]:
     """Approve, reject, or give feedback (with an optional steer). Only an open request can be answered."""
     if roles is not None and not has_editor_rights(roles):
         raise ReviewError("only editors and admins can answer a review request.")
@@ -342,7 +343,11 @@ def answer_review(client, request_id: str, *, decision: str, by: str, feedback: 
     if decision == "acknowledge" and request["mode"] != "flag":
         raise ReviewError("only a flag is acknowledged; a soft review or hard gate is approved or rejected.")
     at = now_iso(moment)
-    answer = {"decision": decision, "feedback": note, "steer": steer, "by": _text(by, "by", required=True, limit=200), "at": at}
+    person, words = _text(on_instruction_of, "on-instruction-of", limit=200), _text(quote, "quote")
+    if bool(person) != bool(words):
+        raise ReviewError("--on-instruction-of and --quote go together: name the person and give their words.")
+    answer = {"decision": decision, "feedback": note, "steer": steer, "by": _text(by, "by", required=True, limit=200), "at": at,
+              **({"onInstructionOf": person, "quote": words} if person else {})}
     from .story_provenance import current_provenance
     tracking = {"operationId": str(uuid.uuid4()), "provenance": current_provenance()} if request["subject"].get("type") == "story" else {}
     saved = client.update_record_if("ReviewRequest", {
@@ -605,9 +610,11 @@ def operator_reviews_list(client, *, state=None, mode=None, raised_by=None, subj
     return {"reviews": [request for request in found if subject_type is None or request["subject"].get("type") == subject_type]}
 
 
-def operator_review_answer(client, request_id: str, *, decision: str, feedback: str | None = None, steer: str | None = None, by: str | None = None) -> dict[str, Any]:
+def operator_review_answer(client, request_id: str, *, decision: str, feedback: str | None = None, steer: str | None = None, by: str | None = None,
+                           on_instruction_of: str | None = None, quote: str | None = None) -> dict[str, Any]:
     """Answer as the operator. ``by`` is who answers (a person on the command line is recorded as that person); it defaults to PAPYRUS_ACTOR_LABEL, then papyrus-cli."""
-    return {"review": answer_review(client, request_id, decision=decision, by=by or os.environ.get("PAPYRUS_ACTOR_LABEL") or "papyrus-cli", feedback=feedback, steer=steer)}
+    return {"review": answer_review(client, request_id, decision=decision, by=by or os.environ.get("PAPYRUS_ACTOR_LABEL") or "papyrus-cli", feedback=feedback, steer=steer,
+                                       on_instruction_of=on_instruction_of, quote=quote)}
 
 
 def run_command(command: str, flags: list[str]) -> None:

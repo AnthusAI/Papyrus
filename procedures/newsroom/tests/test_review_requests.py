@@ -370,3 +370,14 @@ def test_the_most_specific_rule_wins_and_can_change_without_code():
 def test_bad_recipient_rules_are_refused(arguments, message):
     with pytest.raises(ReviewError, match=message):
         rr.set_recipient_rule(FakeAuthoringClient(), **{"key": None, "roles": [], "emails": [], "by": "a", **arguments})
+
+
+def test_an_answer_records_the_person_an_agent_acted_for_and_their_words_and_only_together():
+    client = FakeAuthoringClient()
+    request = raise_(client, mode="hard_gate")
+    with pytest.raises(ReviewError, match="go together"):
+        rr.answer_review(client, request["id"], decision="approve", by="agent:editor", now=T0, on_instruction_of="Ryan")
+    answered = rr.answer_review(client, request["id"], decision="approve", by="agent:editor", now=T0, on_instruction_of="Ryan", quote="Accepted.")
+    assert answered["answer"]["onInstructionOf"] == "Ryan" and answered["answer"]["quote"] == "Accepted."
+    plain = raise_(client, mode="hard_gate", subject={"type": "story", "id": "story-2"})
+    assert "quote" not in rr.answer_review(client, plain["id"], decision="approve", by="ed", now=T0)["answer"]
