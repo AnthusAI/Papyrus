@@ -13,6 +13,14 @@ EDITOR = "editor"
 ADMIN = "admin"
 ROLES = (EDITOR, ADMIN)
 INSTRUCTION_ARGUMENTS = ("onInstructionOf", "quote")
+SCHEDULED_KNOWLEDGE_RUN_VENDOR = "Papyrus"
+SCHEDULED_KNOWLEDGE_RUN_PRODUCT = "scheduled-knowledge-run"
+
+
+def declares_a_scheduled_knowledge_run(actor: Mapping[str, Any]) -> bool:
+    """True for the declaration the scheduled knowledge run's task makes (infra/knowledge-run/command-line-environment.json): an autonomous agent named for it."""
+    return (actor.get("actorKind") == "agent" and actor.get("executionMode") == "autonomous"
+            and actor.get("agentVendor") == SCHEDULED_KNOWLEDGE_RUN_VENDOR and actor.get("agentProduct") == SCHEDULED_KNOWLEDGE_RUN_PRODUCT)
 
 
 class ParityDeclarationError(ValueError):
@@ -25,6 +33,10 @@ class ParityDeclaration:
 
     Every default is the cautious one: admin only, offered on a dedicated stack's hosted tools, never on a shared stack, never on a tenant backend that cannot show
     that its unkeyed rows are its own, and open to agents (a person-only verb says so).
+
+    ``scheduled_knowledge_run_needs_no_instruction`` lets the scheduled knowledge run, and nothing else, make this admin write without quoting a person's instruction:
+    the caller must be on the AWS operator lane and declare itself the scheduled run (``declares_a_scheduled_knowledge_run``). A person's agent, on any lane, still quotes.
+    Declare it for the one verb the run's stages call that way.
 
     ``no_instruction_flags`` names the arguments (by argument name, for example ``dryRun`` and ``check``) that turn the call into one that writes nothing. A call that carries
     one of them as true is exempt from the agent's quote of an instruction, and from nothing else: the verb stays admin only. Declare it only for a verb whose handler
@@ -39,6 +51,7 @@ class ParityDeclaration:
     offered_on_tenant_backend_without_owned_rows: bool = False
     person_only: bool = False
     no_instruction_flags: tuple[str, ...] = ()
+    scheduled_knowledge_run_needs_no_instruction: bool = False
 
     def __post_init__(self) -> None:
         if self.least_role not in ROLES:
@@ -102,7 +115,8 @@ def enforce_role_gate(principal: Any, staff: Any, declaration: ParityDeclaration
         raise ToolForbidden(f"papyrus {words} can be run only by a person, not by an agent. Ask the person to run it.")
     if declaration.least_role == ADMIN and role != ADMIN and not site_is_unsettled(staff):
         raise ToolForbidden(f"papyrus {words} is for the site's admin group (admin). Ask an admin to run it.")
-    if declaration.least_role == ADMIN and writes and is_agent and not _call_writes_nothing(declaration, arguments):
+    scheduled_run_is_exempt = declaration.scheduled_knowledge_run_needs_no_instruction and bool(getattr(principal, "is_scheduled_knowledge_run", False))
+    if declaration.least_role == ADMIN and writes and is_agent and not scheduled_run_is_exempt and not _call_writes_nothing(declaration, arguments):
         missing = [name for name in INSTRUCTION_ARGUMENTS if not _quoted(arguments, name)]
         if missing:
             raise InvalidArgument(f"papyrus {words} is an admin write, so an agent quotes whose instruction it followed and their words: give --on-instruction-of and --quote.",

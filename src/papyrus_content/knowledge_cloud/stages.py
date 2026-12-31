@@ -480,11 +480,11 @@ def typed_extraction(run: Run) -> dict:
     run.pull(corpus=True, run=True)
     state = run.read_state()
     run_dir = run.run_dir
-    publish = ["papyrus", "knowledge", "runs", "publish", *backend_options(run), "--corpus-key", run.config.corpus_key, "--actor-name", run.config.actor_name, *run.import_options()]
+    publish = ["papyrus", "knowledge", "runs", "publish", "--corpus-key", run.config.corpus_key, "--actor-name", run.config.actor_name, *run.import_options()]
     run.sh(*publish)  # the dry run: its plan is in the task log
     run.sh(*publish, "--apply")  # front-matter entities first, so the extractor resolves to accepted entities
     run.sh(
-        "papyrus", "knowledge", "concepts", "write-registry", *backend_options(run),
+        "papyrus", "knowledge", "concepts", "write-registry",
         "--out", str(run_dir / "registry.json"), "--vocabulary", str(run.config_dir / "vocabulary.yml"),
     )
     usage = run_dir / "typed-usage.json"
@@ -508,9 +508,9 @@ def typed_extraction(run: Run) -> dict:
 def import_arguments(run: Run) -> list[str]:
     state = run.read_state()
     if state.get("documents") == 0:  # only monitor records this week: no clusters, no extracted entities, just the records
-        return ["papyrus", "knowledge", "runs", "publish", *backend_options(run), "--corpus-key", run.config.corpus_key, "--actor-name", run.config.actor_name, *run.import_options()]
+        return ["papyrus", "knowledge", "runs", "publish", "--corpus-key", run.config.corpus_key, "--actor-name", run.config.actor_name, *run.import_options()]
     return [
-        "papyrus", "knowledge", "runs", "publish", *backend_options(run),
+        "papyrus", "knowledge", "runs", "publish",
         "--corpus-key", run.config.corpus_key, "--actor-name", run.config.actor_name, *run.import_options(),
         "--identity", str(run.corpus / "analysis" / "topic-identity" / state["current"] / "output.json"),
         "--trends", str(run.corpus / "analysis" / "topic-governance" / state["trends"] / "output.json"),

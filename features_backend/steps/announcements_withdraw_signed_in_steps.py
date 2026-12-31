@@ -185,6 +185,13 @@ def correction_written(context, generation, who):
     assert history[0]["by"] == who, history
 
 
+@then('generation {generation:d} of "{channel:Q}" "{account:Q}" is under hard review and waits for approval')
+def correction_waits_for_a_person(context, generation, channel, account):
+    row = delivery_row(context, channel, account, generation)
+    assert row["approval"] == "hard" and row.get("approvedVersion") is None, row
+    assert row["state"] != "sent" and context.deliveries.get(row["id"])["approval"] == "hard"
+
+
 @then('the correction was refused with "{code:Q}"')
 def correction_refused(context, code):
     assert context.command_error is not None and getattr(context.command_error, "code", None) == code, (context.command_error, getattr(context.command_error, "code", None))

@@ -29,6 +29,7 @@ Feature: A correction on X deletes the old post and records what the deletion co
 
   Scenario: The deliver side deletes the old post before it sends the new one
     Given the person "ada" corrected the X Delivery with the words "A look at secrets, corrected." from the signed-in command line
+    And the person "ada" approved the corrected X Delivery
     When the deliver side sends the X Delivery
     Then the post was deleted at X once
     And the old post was deleted before the new event was handed over
@@ -36,6 +37,7 @@ Feature: A correction on X deletes the old post and records what the deletion co
 
   Scenario: A second try after a crash deletes nothing twice
     Given the person "ada" corrected the X Delivery with the words "A look at secrets, corrected." from the signed-in command line
+    And the person "ada" approved the corrected X Delivery
     And the channel deleted the old post but the old Delivery was not written
     When the deliver side sends the X Delivery
     Then the post was deleted at X once
