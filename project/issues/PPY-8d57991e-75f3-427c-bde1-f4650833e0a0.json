@@ -1,0 +1,26 @@
+{
+  "id": "PPY-8d57991e-75f3-427c-bde1-f4650833e0a0",
+  "title": "reviews list must work without a subject",
+  "description": "Found 2026-12-31 on 6.68.3. 'papyrus reviews list --mode flag --state open' is refused with 'Missing required argument: subjectType' (then subjectId), on the connector and the command line, so nobody can list the open flags or the open reviews of a site; Today shows only a count ('6 open flags for a person'). The index reviewRequestsByState already serves this read. Wanted: reviews list with only --state, --mode or --kind lists that partition, paged. Acceptance: a scenario lists the open flags of a site with no subject named. Serves the goal of three outside newsrooms by January 31, 2027.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [
+    "outside-editors"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-31T21:50:17.851247Z",
+  "updated_at": "2026-12-31T21:50:17.851965Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "PPY-aa3eb6ac-de61-47cc-8cd7-be91cffb25d8",
+  "title": "reviews show must return the review's links",
+  "description": "Found 2026-12-31. Through the connector and the command line, reviews show returns id, subject, mode, reason, ask, who raised it, state and answer, and leaves out the links the review carries. An editor working through their own assistant cannot see what a review is about. Wanted: reviews show (and reviews list rows) return the links, including a suggested rating's title, stars and reason. Acceptance: a scenario reads a review with links through the connector and gets them. Serves the goal of three outside newsrooms by January 31, 2027.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [
+    "outside-editors"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-31T21:50:17.059743Z",
+  "updated_at": "2026-12-31T21:50:17.060282Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}
