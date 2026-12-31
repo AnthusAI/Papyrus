@@ -32,13 +32,14 @@ The inventory has two parts. The **agents** are generated: every agent definitio
 
 <!-- generated:agent-inventory -->
 
-6 agent definitions, from `src/papyrus_content/agent_definitions/core/`. Each states the 11 lines of the template. Do not edit this block by hand: `python3 scripts/generate_agent_inventory.py` rewrites it, and a test fails when it differs from the definitions.
+7 agent definitions, from `src/papyrus_content/agent_definitions/core/`. Each states the 11 lines of the template. Do not edit this block by hand: `python3 scripts/generate_agent_inventory.py` rewrites it, and a test fails when it differs from the definitions.
 
 | Agent | Responsibility | Procedure | Wakes | Paid | Safe to repeat | Highest rung it uses |
 | --- | --- | --- | --- | --- | --- | --- |
 | announce | announce | announce_story | Item stage entered; Item rated; Delivery approved | no | yes | draft |
 | assembler | newsletter | assemble_issue | Item stage entered; Item rated; Item stage entered | yes | yes | draft |
 | hygiene | hygiene | operations_hygiene | timer 0 6 * * * America/New_York | no | yes | none |
+| intake | intake | references.curate | Reference created | yes | yes | propose |
 | rate | rate | rate_items | Item stage entered; Reference accepted; timer 30 3 * * * America/New_York | yes | yes | propose |
 | section | section | assign_section | Reference accepted | yes | yes | publish_soft |
 | translate | translate | story.localize | dispatcher localization | yes | yes | draft |
@@ -109,6 +110,28 @@ The inventory has two parts. The **agents** are generated: every agent definitio
 - **Cost and bound.** No model call. One query for each kind of due record, one read of each named queue's attributes, one read of the newest deploy job, one query of the attention index.
 - **Measured.** How many flags a morning's sweep raises, and how many are closed by someone the same day.
 - **Gherkin.** operations-hygiene.feature; overdue.feature
+
+#### intake
+
+- **Trigger.** When a Reference is created (from the Reference change feed). Today the monitoring router starts the same procedure for each new Reference through a publication's procedure trigger; this definition replaces that start, site by site, and is never on beside it.
+- **Inputs.** The one Reference that was created, as it is when the run starts, with its address, its title, any text a person pasted, and its curation card.
+- **The decision.** Whether the Reference's source can be read now, and for a research paper whether its structure can be extracted. A transient failure is retried at its due time; a final failure is recorded and waits for a person.
+- **May write.**
+  - The Reference's curation card, with each stage's outcome and the completeness facts, beside the Reference and only at a rung that allows it (propose)
+  - The captured text and the summary the Reference's curation card points to, never over text a person pasted
+  - For a research paper, the title, authors, abstract, sections and references its structure extraction returns
+  - The run record, which lists each stage and how it ended
+- **Must never.**
+  - Accept or reject a Reference, or change its curation status
+  - Overwrite text a person pasted, or a summary or title a person wrote
+  - Decide whether a capture is complete; the completeness signals are facts, not a verdict
+  - Run again over a Reference whose curation is finished, unless a person asks for it
+- **Seen and reversed.** On the Reference's curation card, which shows each stage and its outcome, and in the run record. A person can run curation again, paste text over a capture, or reject the Reference; nothing here changes what the person decides.
+- **Records.** One run record for each wake, with the policy version and rung it ran under, the Reference, each stage's outcome and the reason for any stage that was skipped or failed.
+- **Fails.** Closed. A failed stage is recorded on the card and the run ends failed; a stage that failed for a reason that may pass (a timeout, a busy extraction service) is tried again by the next wake, and the card says it is waiting. Nothing is accepted or rejected.
+- **Cost and bound.** One summary model call for each Reference whose curation is not finished, and one extraction call for each research paper; a Reference already curated costs nothing. The owner's per-run budget in the agent policy raises a flag and stops nothing.
+- **Measured.** How many new References reach a finished curation card without a person, how many wait with a final failure, and how long a Reference waits between its creation and its finished card (intake-agent-definition.feature).
+- **Gherkin.** intake-agent-definition.feature
 
 #### rate
 

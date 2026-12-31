@@ -219,6 +219,45 @@ def test_an_enabled_automation_starts_and_its_timeout_and_id_go_with_the_request
     assert {row["automationId"] for row in trigger_rows(table)} == {"distinctive.ttab"}
 
 
+def test_an_automation_that_runs_one_at_a_time_puts_every_wake_in_one_message_group():
+    from papyrus_content import agent_wakes
+
+    table = triggered_table()
+    _, started = sweep(table, SiteClient([automation(limits={"timeoutSeconds": 840, "serialBy": "agent"})]))
+    assert len(started) == 2 and all(request["trigger"]["serialBy"] == "agent" for request in started)
+    assert len({agent_wakes.group_id(agent_wakes.wake_of(request)) for request in started}) == 1
+
+
+def test_an_automation_with_no_serial_scope_keeps_a_group_for_each_subject():
+    from papyrus_content import agent_wakes
+
+    _, started = sweep(triggered_table(), SiteClient([automation(limits={"timeoutSeconds": 840})]))
+    assert len(started) == 2 and all("serialBy" not in request["trigger"] for request in started)
+    assert len({agent_wakes.group_id(agent_wakes.wake_of(request)) for request in started}) == 2
+
+
+def test_an_item_that_waited_for_its_record_starts_in_the_automations_serial_group():
+    table = triggered_table()
+    sweep(table, SiteClient([]))
+    _, started = sweep(table, SiteClient([automation(limits={"timeoutSeconds": 840, "serialBy": "agent"})]), now=NOW + 120)
+    assert len(started) == 2 and all(request["trigger"]["serialBy"] == "agent" for request in started)
+
+
+def test_the_serial_scope_of_a_record_is_subject_or_agent_and_nothing_else():
+    from papyrus_content import automations
+
+    assert automations.validate_limits({"serialBy": "agent"})["serialBy"] == "agent"
+    with pytest.raises(automations.AutomationError, match="serialBy"):
+        automations.validate_limits({"serialBy": "key:account"})
+    assert gate.limits_of({"limits": json.dumps({"serialBy": "somewhere"})}) == {}
+
+
+def test_the_retry_request_of_a_deferred_row_carries_the_automations_serial_scope():
+    row = in_flight_row("deferred")
+    request = gate.retry_request(row, gate.Gate("start", None, "distinctive.ttab", 300, serial_by="agent"), PUBLICATION)
+    assert request["trigger"]["serialBy"] == "agent"
+
+
 def test_the_timeout_defaults_to_the_runners_limit_and_is_capped_there():
     _, started = sweep(triggered_table(), SiteClient([automation(limits={"maxConcurrent": 5})]))
     assert {request["timeoutSeconds"] for request in started} == {840}

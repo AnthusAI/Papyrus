@@ -131,6 +131,33 @@ Feature: A story has exactly one row in the stage head index
     And it reports "Rivers" as a lineage for stories repair-versions
     And it did not change the version state of any row
 
+  Scenario: A Story whose newest version has no stage is not reported as a Story with no head
+    Given a site with stories written before the head stage key existed:
+      | story   | versions | stage     |
+      | Rivers  | 2        | published |
+    And a translation run saved a new current version of "Rivers" with no stage
+    When an operator runs the head-index backfill without --apply
+    Then it reports 0 stories with no head and 1 whose head has no stage
+    And it names the newest version of "Rivers" as a head with no stage and gives no repair command for it
+    And it wrote nothing
+
+  Scenario: A Story whose head is in a removed stage is reported with the command that moves it
+    Given a site with stories written before the head stage key existed:
+      | story   | versions | stage     |
+      | Rivers  | 2        | reporting |
+    And the newest version of "Rivers" is still in the removed stage "typesetting"
+    When an operator runs the head-index backfill without --apply
+    Then it reports 0 stories with no head and 0 whose head has no stage
+    And it names "Rivers" as a head in a removed stage and gives the board stages migration command
+
+  Scenario: A Story whose every version is superseded is still reported as a Story with no head
+    Given a site with stories written before the head stage key existed:
+      | story   | versions | stage     |
+      | Rivers  | 2        | published |
+    And every version of "Rivers" is superseded
+    When an operator runs the head-index backfill without --apply
+    Then it reports 1 stories with no head and 0 whose head has no stage
+
   Scenario: A head whose key names the wrong stage is corrected
     Given the story "Rivers" in reporting with one saved version
     And version 1 of "Rivers" carries the stale head stage key "idea"

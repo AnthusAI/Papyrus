@@ -24,7 +24,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .content_item_lifecycle import CONTENT_ITEM_STAGES, HEAD_STAGE_KEY_FIELD, head_stage_key
+from .content_item_lifecycle import CONTENT_ITEM_STAGES, HEAD_STAGE_KEY_FIELD, REMOVED_BOARD_STAGES, head_stage_key
 from .tenancy import rows_for_tenant, tenant_scoped_value
 
 #: Every stage a head row can be in: the board stages plus the one an undo of a machine write leaves (machine_writes.RETIRED_STAGE).
@@ -42,13 +42,19 @@ class HeadIndexPlan:
     removals: list[dict[str, Any]] = field(default_factory=list)   # {lineageId, id, updatedAt, previous}
     muddled: list[dict[str, Any]] = field(default_factory=list)    # {lineageId, rows: [(id, versionState)]}
     headless: list[str] = field(default_factory=list)              # lineages whose every row is superseded
+    heads_outside_the_stages_read: list[dict[str, Any]] = field(default_factory=list)   # {lineageId, id, stage}: nothing to set here
     superseded_with_key: list[str] = field(default_factory=list)   # superseded rows that carry a key: reported, never written
 
     def counts(self) -> dict[str, int]:
         return {
             "rows read": self.rows, "stories": self.stories, "heads to set": len(self.sets), "keys to remove": len(self.removals), "already right": self.already_right,
-            "muddled": len(self.muddled), "no head": len(self.headless), "superseded with key": len(self.superseded_with_key),
+            "muddled": len(self.muddled), "no head": len(self.headless), "head with no stage": len(self.heads_with_no_stage()),
+            "head in a removed stage": len([head for head in self.heads_outside_the_stages_read if head["stage"] in REMOVED_BOARD_STAGES]),
+            "superseded with key": len(self.superseded_with_key),
         }
+
+    def heads_with_no_stage(self) -> list[dict[str, Any]]:
+        return [head for head in self.heads_outside_the_stages_read if not head["stage"]]
 
 
 def head_of(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -107,6 +113,21 @@ def read_stage_rows(client: Any, stages: Iterable[str]) -> list[dict[str, Any]]:
     return rows_for_tenant("Item", getattr(client, "tenant_id", None), rows)
 
 
+def set_aside_stories_whose_head_the_stage_read_missed(client: Any, plan: HeadIndexPlan) -> None:
+    """The stage read sees only rows that have one of the stages read. A Story whose newest version has no stage (a translation run saves its
+    version that way) shows there as superseded rows only. Each such Story's own versions are read before it is called a Story with no head:
+    one whose head exists is set aside, because a head with no stage has no key to set."""
+    truly_headless: list[str] = []
+    for lineage_id in plan.headless:
+        versions = rows_for_tenant("Item", getattr(client, "tenant_id", None), client.list_by_index("itemsByLineageAndVersion", lineage_id))
+        head = head_of(versions)
+        if head is None:
+            truly_headless.append(lineage_id)
+        else:
+            plan.heads_outside_the_stages_read.append({"lineageId": lineage_id, "id": head["id"], "stage": head.get("stage") or None})
+    plan.headless = truly_headless
+
+
 def apply_head_index(client: Any, plan: HeadIndexPlan, *, rate: float = DEFAULT_RATE, sleep: Callable[[float], None] = time.sleep,
                      clock: Callable[[], float] = time.monotonic, echo: Callable[[str], None] = print) -> int:
     """Writes the plan: one update per row, carrying the row's own ``updatedAt``, no faster than ``rate`` a second. Returns the writes made."""
@@ -154,11 +175,20 @@ def run_head_index(client: Any, *, apply: bool, stages: Iterable[str] | None = N
             "Nothing was written."
         )
     plan = plan_head_index(rows, tenant_id=tenant_id)
+    set_aside_stories_whose_head_the_stage_read_missed(client, plan)
     for entry in plan.muddled:
         rows_text = ", ".join(f"{row_id} ({state})" for row_id, state in entry["rows"])
         echo("\t".join(["stories", "head-index", "muddled", entry["lineageId"], rows_text, "run: papyrus stories repair-versions --story " + entry["lineageId"]]))
     for lineage_id in plan.headless:
         echo("\t".join(["stories", "head-index", "no-head", lineage_id, "every row is superseded; run: papyrus stories repair-versions --story " + lineage_id]))
+    for head in plan.heads_outside_the_stages_read:
+        if not head["stage"]:
+            kind, reason = "head-has-no-stage", "its head has no stage, so there is no key to set"
+        elif head["stage"] in REMOVED_BOARD_STAGES:
+            kind, reason = "head-in-a-removed-stage", f"its head is in the removed stage {head['stage']}; run: papyrus system content migrate-board-stages"
+        else:
+            kind, reason = "head-in-a-stage-not-read", f"its head is in the stage {head['stage']}, which this run did not read"
+        echo("\t".join(["stories", "head-index", kind, head["lineageId"], head["id"], reason]))
     for row_id in plan.superseded_with_key:
         echo("\t".join(["stories", "head-index", "superseded-with-key", row_id, "left alone (a superseded row is never written)"]))
     if apply:

@@ -138,6 +138,8 @@ def _step_changes(new: Mapping[str, Any]) -> list[Change]:
     # A version made only to add a note repeats the step's last entry, whose time is not this version's: only a state change carries the version's own time.
     if not lineage or not row_id or not key or not entry or entry.get("at") != new.get("versionCreatedAt"):
         return []
+    if (_metadata(new).get("checklist") or {}).get("bulkMigration") is True:
+        return []   # a bulk migration of the board wrote this step version: like its stage moves, it wakes nobody
     kind = ACTOR_AGENT if entry.get("actorKind") == "agent" else ACTOR_PERSON
     label = entry.get("actorLabel") or entry.get("actorSub")
     return [Change(STEP_CHANGED, row_id, lineage, row_id, STEP_CHANGED, kind, label, entry.get("at"),
