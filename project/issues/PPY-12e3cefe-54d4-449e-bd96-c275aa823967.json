@@ -94,10 +94,22 @@
         "model": "claude-sonnet-5-5",
         "name": "board-reconcile-2026-12-26"
       }
+    },
+    {
+      "id": "2acf52b8-d324-406f-844b-422f32619c5e",
+      "author": "unknown",
+      "text": "2026-12-31: Hygiene is on for Machines on Machines, Distinctive and Shipped (coordinator's read). PR 3148 (a site with no tenant owns its own agent policy) is released. What is left for Anth.us and Threat Intelligence, from the code: (1) each site's runtime record must carry policyOwner (the deploy writes it when the deploy has no tenant; read it, not yet read because both connectors are signed out), (2) the hygiene Automation record switched on and linked to a router publication, (3) the next production deploy creates the schedule entry (sync-schedules). Not in 3148 and still to build before anything else runs there: the router's trigger check (validate_procedure_triggers), the item change feed and `agents listeners` for a site with no tenant, and the budget and rung commands' owner lookup. Hygiene alone needs (1) to (3). Nothing turned on without the coordinator's word.\n",
+      "created_at": "2026-12-31T17:44:23.749574Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-31"
+      }
     }
   ],
   "created_at": "2026-12-24T05:36:56.784150Z",
-  "updated_at": "2026-12-26T11:18:11.000724Z",
+  "updated_at": "2026-12-31T17:44:23.761033Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
