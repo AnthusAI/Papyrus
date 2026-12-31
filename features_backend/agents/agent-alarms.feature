@@ -1,5 +1,5 @@
 Feature: Each way an agent can stall raises one alarm that names the line of the runbook that says what to do
-  Six conditions raise an alarm, defined in the site's backend and heard by the operator listener, which emails the operator with the runbook line the alarm
+  Eight conditions raise an alarm, defined in the site's backend and heard by the operator listener, which emails the operator with the runbook line the alarm
   catalog holds for it: a wake waiting in the wake dead-letter queue; a run that stays unknown and unacknowledged after the queue's limits are used up, so no second
   delivery can settle it; a change feed whose iterator age is more than the longest one wake may run; the site's budget reached, once for each cycle; a paid model account out of credit, one alarm for each
   account; and a dropped schedule tick. None has an action of its own: nothing here pages anyone by itself. The runbook line (what broke, what stops, the first thing to do) is one list
@@ -58,6 +58,18 @@ Feature: Each way an agent can stall raises one alarm that names the line of the
       | OpenAiCreditAlarm     | OpenAiCreditRefused     | litellm.RateLimitError: OpenAIException - credit_balance_exhausted, insufficient_quota |
       | TypeSafeCreditAlarm   | TypeSafeCreditRefused   | 402 Your organization has no available TypeSafe API credits.                          |
       | OtherModelCreditAlarm | OtherModelCreditRefused | the model service answered 429: credit_balance_exhausted                              |
+
+  Scenario: A model account that refuses the key itself alarms
+    Given the agent stack's synthesised alarms
+    Then the alarm "ModelKeyRefusedAlarm" watches "ModelKeyRefused" in "Papyrus/Agents" and fires at 1 or more
+    And the operator catalog holds the runbook line of "ModelKeyRefusedAlarm" for the site's own alarm name
+    And a failed run whose error is "litellm.AuthenticationError: OpenAIException - Your API key has been invalidated. token_invalidated 401" prints the metric "ModelKeyRefused" for its site
+
+  Scenario: A stored model key near the end of its lifetime warns before it ends
+    Given the agent stack's synthesised alarms
+    Then the alarm "ModelKeyAgingAlarm" watches "ModelKeyAgeDays" in "Papyrus/Agents" and fires at 23 or more
+    And the operator catalog holds the runbook line of "ModelKeyAgingAlarm" for the site's own alarm name
+    And a run that reads a model key stored 30 days ago prints an age of 30 days with 0 days left
 
   Scenario: A run that failed for another reason prints no credit metric
     Then a failed run whose error is "Task timed out after 15.00 seconds" prints no credit metric

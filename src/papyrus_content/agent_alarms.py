@@ -12,6 +12,8 @@ One alarm each, defined in the site backend's agent stack (``amplify/agents``) a
 * ``DroppedTickAlarm``: a schedule's tick was dropped before it reached the queue (the schedule group's own metric).
 * ``OpenAiCreditAlarm``, ``TypeSafeCreditAlarm``, ``OtherModelCreditAlarm``: a paid model account refused a run because it is out of credit or quota. The runner prints one
   metric line for each such failed run (``model_credit_refused_line``), on the metric of the account that refused, so the alarm's own name says which account to top up.
+* ``ModelKeyAgingAlarm``: the stored model key is old enough that it will end soon (``model_key_age_line``, printed by each run that reads a key).
+* ``ModelKeyRefusedAlarm``: a paid model account refused a run because the key itself is invalid, revoked or expired (``model_key_refused_line``, with the account in the line).
 
 ``ALARMS`` is the one list of them: the template's construct names, what each measures, and the runbook line the alarm carries (what broke, the impact and the first thing to do).
 A test holds the list against the templates (``scripts/test-agent-alarms.ts``) and against the catalog the listener reads, so an alarm with no runbook line, or a line with no alarm,
@@ -36,6 +38,11 @@ OPENAI_ACCOUNT, TYPESAFE_ACCOUNT, OTHER_MODEL_ACCOUNT = "OpenAI", "TypeSafe", "a
 CREDIT_REFUSED_METRIC_OF_ACCOUNT = {OPENAI_ACCOUNT: "OpenAiCreditRefused", TYPESAFE_ACCOUNT: "TypeSafeCreditRefused", OTHER_MODEL_ACCOUNT: "OtherModelCreditRefused"}
 WORDS_OF_A_CREDIT_REFUSAL = ("credit_balance_exhausted", "insufficient_quota", "no credits remaining", "no available typesafe api credits", "exceeded your current quota",
                              "credit balance is too low", "payment required")
+MODEL_KEY_REFUSED, MODEL_KEY_AGE_DAYS = "ModelKeyRefused", "ModelKeyAgeDays"
+#: The model accounts in use issue keys that end after 30 days, and nothing can read a key's end date with the key itself, so the warning goes by the age of the stored key.
+MODEL_KEY_LIFETIME_DAYS, MODEL_KEY_WARNING_AGE_DAYS = 30, 23
+WORDS_OF_A_REFUSED_KEY = ("token_invalidated", "api key has been invalidated", "invalid_api_key", "incorrect api key", "invalid api key", "api key has expired", "key has been revoked",
+                          "authenticationerror")
 WORDS_THAT_NAME_AN_ACCOUNT = ((TYPESAFE_ACCOUNT, ("typesafe",)), (OPENAI_ACCOUNT, ("openai",)))
 #: A run that is still unknown after this long has no wake in flight that could settle it (the queue's limits, ``overdue.py``).
 UNKNOWN_RUN_THRESHOLD_MINUTES = WAKE_SETTLES_AFTER_SECONDS // 60
@@ -100,6 +107,18 @@ ALARMS = (
         "Every paid agent run on this site that uses that account fails until the account has credit again. Free checks, reading, editing and serving continue, and nothing is retried by itself.",
         "Read the newest failed run on Today for the name of the account, and add credit to it. Then open Today in the newsroom, where the failed runs are grouped under their cause, and wake each agent again with "
         "`papyrus procedures wake AGENT --subject VALUE --reason TEXT`."),
+    AgentAlarm(
+        "ModelKeyAgingAlarm", f"the age of the stored model key, which the runner prints with every run that reads one, at {MODEL_KEY_WARNING_AGE_DAYS} days or more",
+        f"The site's stored model key is {MODEL_KEY_WARNING_AGE_DAYS} days old or older. A key that lasts {MODEL_KEY_LIFETIME_DAYS} days has {MODEL_KEY_LIFETIME_DAYS - MODEL_KEY_WARNING_AGE_DAYS} days or fewer left.",
+        "Nothing fails yet. When the key ends, every paid agent run on this site that uses it fails at once, with no other warning.",
+        f"Make a new key in the model account and store it in the site's key parameter before day {MODEL_KEY_LIFETIME_DAYS}; runs read it when they start, so no deploy is needed. The alarm clears with the next "
+        "run after the new key is stored. Today in the newsroom shows the runs that read the key."),
+    AgentAlarm(
+        "ModelKeyRefusedAlarm", "a key-refused line from the runner, one for each run a paid model account refused because of its key",
+        "A paid model account refused an agent run because the site's key for it is invalid, revoked or expired.",
+        "Every paid agent run on this site that uses that key fails until a working key is stored. Free checks, reading, editing and serving continue, and nothing is retried by itself.",
+        "Read the newest failed run on Today for the name of the account. If nobody replaced or deleted the key on purpose, find out why it ended before making a new one. Store the new key in the site's key "
+        "parameter; runs read it when they start, so no deploy is needed. Then wake each failed agent again with `papyrus procedures wake AGENT --subject VALUE --reason TEXT`."),
 )
 BY_CONSTRUCT = {alarm.construct: alarm for alarm in ALARMS}
 
@@ -144,6 +163,27 @@ def paid_model_account_out_of_credit(error_text: str | None) -> str | None:
         if any(words in lowered_error for words in naming_words):
             return account
     return OTHER_MODEL_ACCOUNT
+
+
+def paid_model_account_that_refused_its_key(error_text: str | None) -> str | None:
+    """The paid model account a failed run's error says refused the key itself (invalid, revoked or expired), or None when the error says no such thing."""
+    lowered_error = (error_text or "").lower()
+    if not any(words in lowered_error for words in WORDS_OF_A_REFUSED_KEY):
+        return None
+    for account, naming_words in WORDS_THAT_NAME_AN_ACCOUNT:
+        if any(words in lowered_error for words in naming_words):
+            return account
+    return OTHER_MODEL_ACCOUNT
+
+
+def model_key_age_line(site: str, key_stored_at: datetime, now: datetime) -> str:
+    """The age in whole days of the model key a run just read, which the aging alarm watches. ``daysLeft`` assumes the key lasts ``MODEL_KEY_LIFETIME_DAYS``."""
+    age_in_days = max(0, (now - key_stored_at).days)
+    return metric_line(site, {MODEL_KEY_AGE_DAYS: (age_in_days, "Count")}, modelKeyAge={"days": age_in_days, "daysLeft": MODEL_KEY_LIFETIME_DAYS - age_in_days})
+
+
+def model_key_refused_line(site: str, account: str, run_id: str | None) -> str:
+    return metric_line(site, {MODEL_KEY_REFUSED: (1, "Count")}, modelKeyRefused={"account": account, "runId": run_id})
 
 
 def model_credit_refused_line(site: str, account: str, run_id: str | None) -> str:

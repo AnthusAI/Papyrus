@@ -111,7 +111,7 @@ def failed_run_prints_credit_metric(context, error_text, metric):
     printed_lines = _printed_by(lambda: procedure_runner.print_model_credit_refusal(error_text, {"publicationId": SITE}, "run-out-of-credit"))
     assert len(printed_lines) == 1, printed_lines
     printed = json.loads(printed_lines[0])
-    assert printed[metric] == 1 and printed["Site"] == SITE and printed["modelCreditRefused"]["runId"] == "run-out-of-credit", printed
+    assert printed[metric] == 1 and printed["Site"] == SITE and (printed.get("modelCreditRefused") or printed["modelKeyRefused"])["runId"] == "run-out-of-credit", printed
     assert [named["Name"] for named in printed["_aws"]["CloudWatchMetrics"][0]["Metrics"]] == [metric]
 
 
@@ -186,3 +186,15 @@ def names_run(context, run):
 @then("the index was read once, by its key")
 def read_once(context):
     assert context.index.queries == [("procedureRunsByAttention", attention_key())], context.index.queries
+
+
+@then("a run that reads a model key stored {age:d} days ago prints an age of {printed_age:d} days with {days_left:d} days left")
+def run_prints_model_key_age(context, age, printed_age, days_left):
+    from datetime import datetime, timedelta, timezone
+
+    from papyrus_content import procedure_runner
+
+    printed_lines = _printed_by(lambda: procedure_runner.print_model_key_age(datetime.now(timezone.utc) - timedelta(days=age, minutes=5), {"publicationId": SITE}))
+    assert len(printed_lines) == 1, printed_lines
+    printed = json.loads(printed_lines[0])
+    assert printed["ModelKeyAgeDays"] == printed_age and printed["modelKeyAge"] == {"days": printed_age, "daysLeft": days_left} and printed["Site"] == SITE, printed

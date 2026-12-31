@@ -156,6 +156,16 @@ alarms:
     what: "A paid model account refused an agent run because the account is out of credit or quota."
     impact: "Every paid agent run on this site that uses that account fails until the account has credit again. Free checks, reading, editing and serving continue, and nothing is retried by itself."
     next: "Read the newest failed run on Today for the name of the account, and add credit to it. Then open Today in the newsroom, where the failed runs are grouped under their cause, and wake each agent again with `papyrus procedures wake AGENT --subject VALUE --reason TEXT`."
+  - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-[A-Za-z0-9]*ModelKeyAgingAlarm.*$'
+    product: papyrus
+    what: "The site's stored model key is 23 days old or older. A key that lasts 30 days has 7 days or fewer left."
+    impact: "Nothing fails yet. When the key ends, every paid agent run on this site that uses it fails at once, with no other warning."
+    next: "Make a new key in the model account and store it in the site's key parameter before day 30; runs read it when they start, so no deploy is needed. The alarm clears with the next run after the new key is stored. Today in the newsroom shows the runs that read the key."
+  - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-[A-Za-z0-9]*ModelKeyRefusedAlarm.*$'
+    product: papyrus
+    what: "A paid model account refused an agent run because the site's key for it is invalid, revoked or expired."
+    impact: "Every paid agent run on this site that uses that key fails until a working key is stored. Free checks, reading, editing and serving continue, and nothing is retried by itself."
+    next: "Read the newest failed run on Today for the name of the account. If nobody replaced or deleted the key on purpose, find out why it ended before making a new one. Store the new key in the site's key parameter; runs read it when they start, so no deploy is needed. Then wake each failed agent again with `papyrus procedures wake AGENT --subject VALUE --reason TEXT`."
   - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-[A-Za-z0-9]*DroppedTickAlarm.*$'
     product: papyrus
     what: "An agent's schedule tick was dropped before it reached the wake queue."

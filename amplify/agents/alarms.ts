@@ -35,6 +35,12 @@ export const MODEL_CREDIT_ALARMS = [
   { construct: "TypeSafeCreditAlarm", metricName: "TypeSafeCreditRefused", account: "TypeSafe" },
   { construct: "OtherModelCreditAlarm", metricName: "OtherModelCreditRefused", account: "a paid model account other than OpenAI or TypeSafe" },
 ] as const;
+export const MODEL_KEY_REFUSED_METRIC = "ModelKeyRefused";
+export const MODEL_KEY_AGE_DAYS_METRIC = "ModelKeyAgeDays";
+/** The model accounts in use issue keys that end after 30 days (`agent_alarms.MODEL_KEY_WARNING_AGE_DAYS`). */
+export const MODEL_KEY_WARNING_AGE_DAYS = 23;
+export const MODEL_KEY_LIFETIME_DAYS = 30;
+export const MODEL_KEY_AGE_ALARM_PERIOD = Duration.hours(6);
 export const MODEL_CREDIT_ALARM_PERIOD = Duration.hours(1);
 export const HEALTH_CHECK_INTERVAL = Duration.minutes(15);
 /** A run still unknown after this long has no wake in flight that could settle it: the queue holds a wake for the runner's 960 seconds and delivers it twice (`overdue.WAKE_SETTLES_AFTER_SECONDS`). */
@@ -135,6 +141,26 @@ export function agentHealthPiece(brandId: string, source: AgentHealthSource): Ag
           treatMissingData: TreatMissingData.NOT_BREACHING,
         });
       }
+      new Alarm(scope, "ModelKeyAgingAlarm", {
+        alarmDescription:
+          `${brandId}: the stored model key is ${MODEL_KEY_WARNING_AGE_DAYS} days old or older. A key that lasts ${MODEL_KEY_LIFETIME_DAYS} days has ` +
+          `${MODEL_KEY_LIFETIME_DAYS - MODEL_KEY_WARNING_AGE_DAYS} days or fewer left; store a new one before it ends. The runner's log line gives the exact age.`,
+        metric: metric(MODEL_KEY_AGE_DAYS_METRIC, "Maximum", MODEL_KEY_AGE_ALARM_PERIOD),
+        threshold: MODEL_KEY_WARNING_AGE_DAYS,
+        evaluationPeriods: 1,
+        comparisonOperator: ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        treatMissingData: TreatMissingData.NOT_BREACHING,
+      });
+      new Alarm(scope, "ModelKeyRefusedAlarm", {
+        alarmDescription:
+          `${brandId}: a paid model account refused an agent run because the site's key is invalid, revoked or expired. Paid agent runs that use it fail until a working key is stored; ` +
+          "the newest failed run on Today names the account.",
+        metric: metric(MODEL_KEY_REFUSED_METRIC, "Sum", MODEL_CREDIT_ALARM_PERIOD),
+        threshold: 1,
+        evaluationPeriods: 1,
+        comparisonOperator: ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        treatMissingData: TreatMissingData.NOT_BREACHING,
+      });
     },
   };
 }
