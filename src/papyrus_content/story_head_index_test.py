@@ -67,7 +67,7 @@ def test_the_plan_writes_only_what_differs():
         row(1, "superseded", lineage="d", headStageKey="idea"),                                 # superseded with a key, no head: reported only
     ]
     plan = plan_head_index(rows)
-    assert plan.counts() == {"rows read": 7, "stories": 4, "heads to set": 2, "keys to remove": 1, "already right": 1, "muddled": 1, "no head": 1, "superseded with key": 1}
+    assert plan.counts() == {"rows read": 7, "stories": 4, "heads to set": 2, "keys to remove": 1, "already right": 1, "muddled": 1, "no head": 1, "head with no stage": 0, "superseded with key": 1}
     assert [(change["id"], change["key"], change["updatedAt"]) for change in plan.sets] == [("b-v2", "published", "2026-11-02T01:00:00Z"), ("c-v2", "copywriting", "2026-11-02T01:00:00Z")]
     assert [change["id"] for change in plan.removals] == ["c-v1"]
 
