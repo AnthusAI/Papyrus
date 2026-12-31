@@ -19,7 +19,7 @@ from .authors import author_names
 from .machine_writes import apply_stamp
 from .markus_renderer.derive import BodyError, derive_body
 from .projection.stored import PROJECTION_METADATA_KEY, projection_metadata
-from .publish_gate import LIVE_CHANGE_KEY, PUBLISH_APPROVAL_KEY
+from .publish_gate import LIVE_CHANGE_KEY, PUBLISH_APPROVAL_KEY, PUBLISH_RECORD_FOR_EDITORS_KEY, public_approval, public_live_change, record_for_editors
 from .published_reviewer import REVIEWED_BY_KEY, reviewed_by_for_publish
 from .record_helpers import compact_dict, content_hash_for, slugify, to_aws_json
 from .content_item_lifecycle import UNTYPED_ITEM_TYPE, head_stage_fields, is_story_item_type
@@ -387,12 +387,14 @@ def project_item_to_published(
     metadata.pop(REVIEWED_BY_KEY, None)
     if reviewed_by:
         metadata[REVIEWED_BY_KEY] = reviewed_by
+    # Who approved and who stated the kind of change are for signed-in editors (the Story's own row); the published record says only what anyone may read.
+    metadata.pop(PUBLISH_RECORD_FOR_EDITORS_KEY, None)
     metadata.pop(PUBLISH_APPROVAL_KEY, None)
     if publish_approval:
-        metadata[PUBLISH_APPROVAL_KEY] = publish_approval
+        metadata[PUBLISH_APPROVAL_KEY] = public_approval(publish_approval, at=version_published_at)
     metadata.pop(LIVE_CHANGE_KEY, None)
     if live_change:
-        metadata[LIVE_CHANGE_KEY] = live_change
+        metadata[LIVE_CHANGE_KEY] = public_live_change(live_change)
     # The Story's frozen pre-switch page keys, from its claim (public_id_claims.LEGACY_PATHS_KEY): never carried over from an Item's own metadata, so only a
     # Story published before its site switched to id addresses keeps a page at its old slug-only address.
     metadata.pop(LEGACY_PATHS_KEY, None)
@@ -606,6 +608,8 @@ def publish_item(
     else:
         public_event_id = publication_activity.commit(client, existing, published, at=now, correction=correction,
                                                      approved_label=(reviewed_by or {}).get("name"))
+    # Read again: a step of this publish (the approver's review and stars) may have written the Story's metadata since it was loaded.
+    metadata_as_stored_now = _parse_json_object((client.get_record("Item", item_id) or item).get("metadata"))
     client.update_record(
         "Item",
         {
@@ -618,6 +622,8 @@ def publish_item(
             "versionPublishedBy": actor,
             "versionState": "current",
             "bodyIr": to_aws_json(envelope),
+            "metadata": to_aws_json({**metadata_as_stored_now, PUBLISH_RECORD_FOR_EDITORS_KEY: record_for_editors(
+                approval_of_this_publish if isinstance(approval_of_this_publish, dict) else None, change_of_live_words, version_number=item.get("versionNumber"), at=now)}),
             **head_stage_fields({"versionState": "current", "stage": "published"}),   # the published record is the head
         },
     )

@@ -24,7 +24,7 @@ Feature: A site can require a note on every change to a live Story
     Given the site requires a note on every change to a live Story
     When an agent publishes the new version declaring that no fact changed
     Then the live page reads "Machines skim the fine print"
-    And the published version records that "Example assistant" declared no factual change
+    And the published version says no fact changed, and only the editors' record names "Example assistant"
 
   Scenario: A person is held to the same rule
     Given the site requires a note on every change to a live Story

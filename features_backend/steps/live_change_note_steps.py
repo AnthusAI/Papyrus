@@ -61,9 +61,12 @@ def records_no_statement(context) -> None:
     assert publish_gate.LIVE_CHANGE_KEY not in metadata_of_the_published_version(context)
 
 
-@then('the published version records that "{declared_by}" declared no factual change')
+@then('the published version says no fact changed, and only the editors\' record names "{declared_by}"')
 def records_no_factual_change(context, declared_by: str) -> None:
-    assert metadata_of_the_published_version(context)[publish_gate.LIVE_CHANGE_KEY] == {"kind": publish_gate.NO_FACTUAL_CHANGE, "declaredBy": declared_by}
+    assert metadata_of_the_published_version(context)[publish_gate.LIVE_CHANGE_KEY] == {"kind": publish_gate.NO_FACTUAL_CHANGE}
+    stored = context.client.tables["Item"][ITEM_ID]["metadata"]
+    editors_record = (json.loads(stored) if isinstance(stored, str) else stored)[publish_gate.PUBLISH_RECORD_FOR_EDITORS_KEY]
+    assert editors_record["liveChange"] == {"kind": publish_gate.NO_FACTUAL_CHANGE, "declaredBy": declared_by}, editors_record
 
 
 @then("the refusal names the public correction and the declaration that no fact changed")
