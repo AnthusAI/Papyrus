@@ -972,22 +972,14 @@ class StaffReads(
         return {"review": {key: result[key] for key in ("id", "subject", "mode", "reason", "ask", "raisedBy", "raisedAt", "deadline", "state", "answer", "updatedAt", "outcome")}}
 
     def review_reopen(self, principal: Principal, *, id: str, note: str | None = None, onInstructionOf: str | None = None, quote: str | None = None) -> dict:
-        import os
-
         from .review_requests import reopen_review
 
-        instruction = {"agent": bool(principal.is_agent), "on_instruction_of": onInstructionOf, "quote": quote}
-        if principal.is_operator:
-            reopened = reopen_review(self.client, id, by=principal.subject if principal.subject not in ("operator", "cli") else os.environ.get("PAPYRUS_ACTOR_LABEL") or "papyrus-cli",
-                                     note=note, **instruction)
-        else:
-            if self._rows_lack_owner():
-                raise ToolForbidden("Reviews lack a tenant ownership key.")
-            row = self.client.get_record("ReviewRequest", id)
-            if not row:
-                raise NotFound(f"Review {_shown(id)} was not found.")
-            self._scope_review(principal, row)
-            reopened = reopen_review(self.client, id, by=f"agent:{principal.subject}" if principal.is_agent else principal.subject, note=note, **instruction)
+        row = self.client.get_record("ReviewRequest", id)
+        if not row:
+            raise NotFound(f"Review {_shown(id)} was not found.")
+        self._scope_review(principal, row)
+        reopened = reopen_review(self.client, id, by=f"agent:{principal.subject}" if principal.is_agent else principal.subject, note=note,
+                                 agent=bool(principal.is_agent), on_instruction_of=onInstructionOf, quote=quote)
         return {"review": {key: reopened[key] for key in ("id", "subject", "mode", "reason", "ask", "raisedBy", "raisedAt", "deadline", "state", "answer", "updatedAt", "outcome")}}
 
     def reviews_list(self, principal: Principal, *, subjectType: str | None = None, subjectId: str | None = None, state: str | None = None, mode: str | None = None,

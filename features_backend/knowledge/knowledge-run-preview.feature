@@ -44,11 +44,19 @@ Feature: A knowledge run shows a person its bulk writes before they go live
     Then the stage held the run and wrote no page
     And there is still only one request
 
-  Scenario: An agent's answer does not open the gate
+  Scenario: An agent's approval without a person's words is refused and the gate stays closed
     Given execution "run-1" plans 12 "maker" pages
-    When an agent accepts the request
-    And execution "run-2" plans 12 "maker" pages
+    When an agent accepts the request without naming a person
+    Then the answer is refused, saying a person's name and words are missing, and the request is still open
+    When execution "run-2" plans 12 "maker" pages
     Then the stage held the run and wrote no page
+    And there is still only one request
+
+  Scenario: An agent's approval that quotes the person it acted for opens the gate
+    Given execution "run-1" plans 12 "maker" pages
+    When an agent accepts the request for a person and quotes them
+    And execution "run-2" plans 12 "maker" pages
+    Then the stage wrote its pages and published them
 
   Scenario: After an accepted first run a similar run goes through
     Given execution "run-1" plans 20 "maker" pages

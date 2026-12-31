@@ -459,3 +459,18 @@ def test_every_other_hard_gate_keeps_its_behaviour_an_agent_may_approve_it_and_a
     assert rr.answer_review(client, other["id"], decision="approve", by="agent:editor", now=T0)["outcome"] == "approved"
     with pytest.raises(ReviewError, match="does not hold a knowledge run's plan"):
         rr.reopen_review(client, other["id"], by="agent:editor", now=T0, agent=True, on_instruction_of="Ryan", quote="Accepted.")
+
+
+def test_the_reopen_command_reaches_the_library_for_an_operator_and_for_a_signed_in_agent():
+    from papyrus_content.command_runner import Principal, StaffReads, run_command
+    client = FakeAuthoringClient()
+    staff = StaffReads(client=client)
+    uncounted = closed_by(client, "agent:editor")
+    agent = Principal("staff", "editor", is_agent=True)
+    with pytest.raises(Exception, match="gives --on-instruction-of"):
+        run_command(agent, "reviews reopen", {"id": uncounted}, staff=staff)
+    reopened = run_command(agent, "reviews reopen", {"id": uncounted, "onInstructionOf": "Ryan", "quote": "Accepted."}, staff=staff)
+    assert reopened["review"]["state"] == "open"
+    answered = closed_by(client, "ryan", decision="reject")
+    operator = Principal("staff", "cli", is_operator=True)
+    assert run_command(operator, "reviews reopen", {"id": answered}, staff=staff)["review"]["state"] == "open"
