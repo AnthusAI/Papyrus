@@ -29,7 +29,7 @@ import hashlib
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping
 
-from .announcements.delivery_timers import OWNER as DELIVERY_OWNER, RECORD_KIND as DELIVERY_KIND
+from .announcements.delivery_timers import RECORD_KIND as DELIVERY_KIND
 from .announcements.deliveries import Deliveries
 from .announcements.recovery_window import within_recovery_window
 from .announcements.records import EMAIL, HARD, READY, SYSTEM, utc

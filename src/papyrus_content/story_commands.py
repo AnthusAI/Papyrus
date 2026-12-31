@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import sys
 from pathlib import Path
@@ -23,8 +22,6 @@ from .story_reporting import (
     current_story_version,
     repair_story_versions,
     story_messages,
-    utc_now_iso,
-    story_references,
     story_versions,
 )
 

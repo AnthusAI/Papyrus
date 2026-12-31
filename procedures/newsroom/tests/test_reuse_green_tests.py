@@ -260,7 +260,6 @@ def test_main_runs_everything_when_the_older_run_does_not_pass(monkeypatch, tmp_
     monkeypatch.setenv("GITHUB_RUN_ID", "9")
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     monkeypatch.chdir(ROOT)
-    tree_under_test = reuse.local_code_tree()
 
     def github(path):
         if "status=success" in path:

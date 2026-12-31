@@ -14,7 +14,6 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from . import signed_in_lane as lane
 from .reference_curation_store import EDITOR_PDF_ROLE

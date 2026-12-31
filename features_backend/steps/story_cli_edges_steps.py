@@ -35,7 +35,8 @@ def _go(context, line, *, operator=False, patches=(), body=None, actor="Ada Exam
     context.site = _site(context, actor=actor)
     context.failure = None
     with mock.patch("papyrus_content.story_triggers.deliver_from_environment", return_value={}):
-        stack = [p.__enter__() for p in patches]
+        for p in patches:
+            p.__enter__()
         try:
             context.ran = run_stories(context.site, line, operator=operator, body=body)
         except Exception as error:   # noqa: BLE001 - a save that blows up is a failed command

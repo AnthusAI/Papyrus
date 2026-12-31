@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import sys
-from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -14,7 +13,6 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
         sys.path.insert(0, str(entry))
 
 import test_pending_reference_vectors as unit  # noqa: E402
-from papyrus_content import monitoring_vectors as vectors  # noqa: E402
 from papyrus_content.reference_suggestions import suggest_for  # noqa: E402
 from papyrus_knowledge_query import vector_index  # noqa: E402
 from papyrus_knowledge_query.services import S3VectorsProvider  # noqa: E402

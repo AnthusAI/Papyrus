@@ -1,5 +1,3 @@
-import contextlib
-import io
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,13 +8,12 @@ from behave import given, then, when
 TESTS = Path(__file__).resolve().parents[2] / "procedures" / "newsroom" / "tests"
 sys.path.insert(0, str(TESTS))
 import automation_fixture as fx  # noqa: E402
-from fake_client import FakeAuthoringClient  # noqa: E402
 from papyrus_content.agent_policy import PersonStart
 from papyrus_content import automation_view, automations as au, procedure_runner as pr  # noqa: E402
-from test_automation_gate import AUTOMATION, PROCEDURE, SiteClient, automation as automation_row, sweep, trigger_rows  # noqa: E402
+from test_automation_gate import PROCEDURE, SiteClient, automation as automation_row, sweep, trigger_rows  # noqa: E402
 from test_monitoring_ttab import NOW  # noqa: E402
 from test_procedure_runner import NewsroomClient, triggered_table  # noqa: E402
-from test_automation_run_now import ACCOUNT, INPUT, NOW as RUN_NOW, WritableTable, lambda_event  # noqa: E402
+from test_automation_run_now import ACCOUNT, INPUT, NOW as RUN_NOW, WritableTable  # noqa: E402
 
 import pytest  # noqa: E402
 
@@ -72,6 +69,12 @@ def sweep_again_later(context):
 def one_open_flag(context):
     flags = [row for row in context.site.reviews.values() if row["mode"] == "flag" and row["state"] == "open"]
     assert len(flags) == 1 and "cannot read the site's automations" in flags[0]["reason"]
+
+
+@then("one open flag says no automation record governs the trigger")
+def one_open_flag_for_an_ungoverned_trigger(context):
+    flags = [row for row in context.site.reviews.values() if row["mode"] == "flag" and row["state"] == "open"]
+    assert len(flags) == 1 and "has no automation record for a trigger" in flags[0]["reason"]
 
 
 @then("both waiting items start")
@@ -422,7 +425,7 @@ def operator_runs(context, supplied, dry_run=False):
     context.error, context.result = None, None
     try:
         context.result = au.run_now(au.read_record(context.client.tables["Automation"]["distinctive.ttab"]),
-                                    reader=au.MonitoringReader(context.run_table), writer=au.MonitoringWriter(context.run_table),
+                                    reader=au.MonitoringReader(context.run_table),
                                     invoke=context.invoked.append, actor="ryan@example.test", supplied_input=supplied, now=RUN_NOW,
                                     dry_run=dry_run)
     except au.AutomationError as error:
@@ -450,14 +453,18 @@ def runner_started(context):
     assert request["procedureKey"] == PROCEDURE and request["input"] == INPUT and request["timeoutSeconds"] == context.limits["timeoutSeconds"]
 
 
-@then("a row links the run to the automation and says who started it")
-def linking_row(context):
-    (row,) = context.run_table.puts
-    assert row["sk"].startswith("MANUAL#distinctive.ttab#") and row["automationId"] == "distinctive.ttab" and row["requestedBy"] == "ryan@example.test"
+@then("no monitoring row is written, and the start is a wake that runs one at a time for the automation")
+def no_row_and_one_wake(context):
+    (request,) = context.invoked
+    assert context.run_table.puts == [] and request["wakeKey"].startswith("distinctive.ttab|manual|") and request["trigger"]["serialBy"] == "agent"
 
 
-@then("the automation's history lists that run as started by hand")
+@then("once the runner has made its run record, the automation's history lists that run as started by hand")
 def history_lists(context):
+    (request,) = context.invoked
+    context.client.tables["ProcedureRun"]["run-from-run-now"] = {
+        "id": "run-from-run-now", "procedureKey": PROCEDURE, "runStatus": "completed", "requestedAt": RUN_NOW, "startedAt": RUN_NOW, "automationId": "distinctive.ttab",
+        "requestedBy": "ryan@example.test", "wakeKey": request["wakeKey"]}
     history = au.automation_history(au.read_record(context.client.tables["Automation"]["distinctive.ttab"]),
                                     reader=au.MonitoringReader(context.run_table), client=context.client)
     manual = [run for run in history["runs"] if run["origin"] == "manual"]

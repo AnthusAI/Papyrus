@@ -5,7 +5,7 @@ from ._wrapped import wrapped
 from ..figures.design_system_bundle import HELP as WITH_DESIGN_SYSTEM
 from .knowledge import _options
 
-GROUP = Group("guidelines", "Editorial & Visuals", "Writing, image and video guidelines.", ("Read", "Check", "Change", "Languages", "Policies"), cli_migrated=True, sub_nouns={"versions": "Saved versions of a guideline.", "drafts": "Drafts of a guideline.", "checks": "Editorial checks.", "findings": "The findings of a saved version's check.", "rewrites": "Suggested rewrites.", "languages": "The site's languages.", "files": "Guidelines kept as files.", "context": "The editorial context an agent reads."})
+GROUP = Group("guidelines", "Editorial & Visuals", "Writing, image and video guidelines.", ("Read", "Check", "Change", "Languages", "Policies"), cli_migrated=True, sub_nouns={"versions": "Saved versions of a guideline.", "drafts": "Drafts of a guideline.", "checks": "Editorial checks.", "announcements": "Announcement words and their rules.", "findings": "The findings of a saved version's check.", "rewrites": "Suggested rewrites.", "languages": "The site's languages.", "files": "Guidelines kept as files.", "context": "The editorial context an agent reads."})
 
 GUARD = {"expectedCurrentVersionId": "version-id"}
 SCOPE = "--section narrows it to one section and --language to one language's overlay."
@@ -40,6 +40,11 @@ VERBS: tuple[Verb, ...] = (
          "Check the draft (the body) against the site's editorial policies, the way a saved version is checked: every finding with its id, policy and place. --story names the Story the draft revises, "
          "so its own saved versions are not counted as other Stories. --language defaults to the site's primary language. Read only.",
          ("papyrus guidelines checks run --story story-1",), body="body", sub_noun="checks"),
+    Verb("guidelines:announcements-check", "guidelines", "check", "Check", "Check announcement words against the site's announcement rules.",
+         "Run the site's announcement copy edit over the words (the body; a thread's posts separated by a line of ---), as the sender runs it before anything goes to X or LinkedIn: every problem in plain words, "
+         "the number of announcement rules applied, and whether the words are clean. --section adds the Story's section policies and --language says which language's rules apply. A site with no announcement rules "
+         "is refused and told to add them (guidelines add-policies --scope announcements). Sends and saves nothing.",
+         ("papyrus guidelines announcements check --section news",), body="body", sub_noun="announcements"),
     Verb("guidelines:rewrites-suggest", "guidelines", "suggest", "Check", "Suggest rewrites for one finding or passage.",
          "Give rewrite options for one finding of run-editorial-checks (--finding-id) or for an exact passage of the draft (--select). --note steers them ('shorter'). Prints options and never edits the draft. "
          "The draft is the body; give the same draft you checked.", ('papyrus guidelines rewrites suggest --finding-id f-3 --note "shorter"',), body="body", sub_noun="rewrites"),
@@ -106,8 +111,8 @@ VERBS += (
             "", lane=CLI_ANY, writes=True, options={}, note=""),
     wrapped("guidelines", "add-policies", _EDITORIAL + "editorial_policies_add", "Policies", "Create or version policies from a policy pack file.",
             "Create or version policies (with classifier questions) from a policy-pack-v1 file (--file, JSON or YAML). --dry-run prints the plan and writes nothing. --publication refuses unless the site's "
-            "publication key is that one. --actor says who ran it, recorded in each policy's source.",
-            "--file pack.yml --dry-run", lane=CLI_ANY, writes=True, options=_options(text="file publication actor", switch="dry-run"), required=("file",), note=""),
+            "publication key is that one. --actor says who ran it, recorded in each policy's source. --scope says where the policies apply: the whole publication (the default), or a scope such as announcements, whose policies check X and LinkedIn posts only.",
+            "--file pack.yml --dry-run", lane=CLI_ANY, writes=True, options=_options(text="file publication actor scope", switch="dry-run"), required=("file",), note=""),
     wrapped("guidelines", "export-policies", _EDITORIAL + "editorial_policies_export", "Policies", "Write the site's policies as a policy pack file.",
             "Write the site's publication policies as a policy-pack-v1 file (--file, ending .json, .yml or .yaml). --language is the pack's language (the policies written for exactly it, or * for the neutral ones; "
             "the default is the site's primary language). --pack-id names the pack (site-policies by default), --pack-version its version (the highest policy version by default), and --publication refuses unless "

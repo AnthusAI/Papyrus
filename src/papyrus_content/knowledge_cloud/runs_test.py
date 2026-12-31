@@ -1,7 +1,6 @@
 import json
 
 import pytest
-from moto import mock_aws
 
 from .config import STAGES
 from .cost_test import aws, run_all  # noqa: F401 - the fixture sets the AWS environment and the mock

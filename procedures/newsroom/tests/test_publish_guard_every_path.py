@@ -275,7 +275,7 @@ def test_a_tweak_that_moves_a_source_needs_the_citation_check_for_the_sentences_
 
 
 def test_a_tweak_that_adds_a_cited_sentence_is_checked_for_it_and_the_check_reuses_the_answers_for_the_rest():
-    from papyrus_content.story_citation_check import carried_answers, carried_record, story_version_facts, worklist
+    from papyrus_content.story_citation_check import carried_record, story_version_facts, worklist
 
     client, lineage = cited_story_live()
     front = CITED_FRONT + "  other:\n    title: Other\n    URL: https://example.org/other\n"

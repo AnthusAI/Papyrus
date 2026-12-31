@@ -15,9 +15,6 @@ import os
 import re
 import subprocess
 import uuid
-import urllib.error
-import urllib.parse
-import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -4565,8 +4562,6 @@ def _build_assignment_context_blocks(
     profile_key: str,
 ) -> list[dict[str, Any]]:
     blocks: list[dict[str, Any]] = []
-    publication_doctrine = [entry for entry in doctrine if entry.get("scope") == "publication"]
-    desk_doctrine = [entry for entry in doctrine if entry.get("scope") == "desk"]
     blocks.append(_context_block("editorial-context", "doctrine", editorial_context["text"], required=True,
                                  metadata={"contextHash": editorial_context["contextHash"], "sources": editorial_context["sources"]}))
     if desk_category:

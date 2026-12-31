@@ -1,13 +1,11 @@
 """Moving a story between board stages, saving a version with a stage, and the Markus import's bucket and summary."""
 import json
-import os
 from contextlib import redirect_stdout
 from io import StringIO
-from unittest.mock import patch
 
 import pytest
 
-from papyrus_content.story_reporting import advance_stage, latest_story_version, move_story_stage, save_story_version, story_versions
+from papyrus_content.story_reporting import advance_stage, latest_story_version, move_story_stage, save_story_version
 from procedures.newsroom.tests.test_story_reporting import LINEAGE, NOW, client_with_one_story
 
 

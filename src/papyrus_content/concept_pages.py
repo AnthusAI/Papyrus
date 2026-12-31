@@ -109,7 +109,7 @@ def publish_concept_page(client: Any, node: dict[str, Any], *, actor: str, publi
     from .knowledge_snapshot.loaders import description_state
     from .knowledge_wiki.kinds import display_name
     from .knowledge_wiki.pages import KIND_ENTITY, entity_page, front_matter_yaml
-    from .knowledge_wiki.sync import PUBLISHABLE_DESCRIPTIONS, SyncPlan, UNCHANGED, apply_plan, front_matter_of, live_sources, plan_sync, wiki_lineages, working_version
+    from .knowledge_wiki.sync import PUBLISHABLE_DESCRIPTIONS, UNCHANGED, apply_plan, front_matter_of, live_sources, plan_sync, working_version
     from .projection.standard.wiki import DEFAULT_WIKI_SECTION
     from .publishing import ItemFields, item_id_for, published_item_id_for, save_item
     from .knowledge_wiki.pages import comparable

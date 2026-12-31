@@ -1018,7 +1018,7 @@ def changed_citations_problem(item: dict[str, Any], live: dict[str, Any], rows: 
     or a source it cites is at another address; it is checked when the recorded passing check answered exactly that passage (``claim_statuses``). A passage the tweak left
     alone keeps the answer it had, or none: a Story published before the check existed is not asked about the sentences it already had. A person's exception (skipped or
     not applicable, with its reason) stands."""
-    from .story_citation_check import (CLAIM_CHECKED, cited_passages, citation_entries_of_metadata, claim_statuses, entries_with_inline_links, source_address,
+    from .story_citation_check import (CLAIM_CHECKED, cited_passages, claim_statuses, entries_with_inline_links, source_address,
                                        story_version_facts)
 
     step = next((row for row in rows if row["stepKey"] == FACT_CHECK_KEY), None)

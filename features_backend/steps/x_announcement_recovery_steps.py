@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from behave import then, when
+from behave import when
 
 for entry in (Path(__file__).resolve().parents[2] / "src", Path(__file__).resolve().parent):
     if str(entry) not in sys.path:

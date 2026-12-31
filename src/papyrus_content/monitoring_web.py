@@ -32,7 +32,7 @@ from xml.etree import ElementTree
 from .monitoring import SourceItem, canonical_url
 from .monitoring_candidates import url_hash
 from .monitoring_paging import RateLimited
-from .web_search import UNAVAILABLE, ProviderFailure, SearchChain, SearchChainFailed, SearchError, SearchRequest, parse_names
+from .web_search import UNAVAILABLE, ProviderFailure, SearchChain, SearchChainFailed, SearchRequest, parse_names
 
 WEB_SEARCH = "web-search"
 TAVILY_SOURCE_URL = "https://api.tavily.com/search"   # the monitor config's sourceUrl (its host is the source type's)

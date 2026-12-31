@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import pytest
 
 from papyrus_content.announcements.attempts import ANSWER_FAILED, ANSWER_REFUSED, ANSWER_SENT, QUEUED
-from papyrus_content.announcements.fakes import FakeFunctions, FakeX, StoryRecordsBackend
+from papyrus_content.announcements.fakes import FakeFunctions, FakeX
 from papyrus_content.announcements.records import BUDGET_REACHED_CODE, PAUSED_CODE, RecordError
 from papyrus_content.announcements.spend import SpendLedger
 from papyrus_content.spend_ledger_test import FakeLedgerTable

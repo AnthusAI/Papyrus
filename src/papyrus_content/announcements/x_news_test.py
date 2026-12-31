@@ -6,7 +6,7 @@ from moto import mock_aws
 
 from ..monitoring_cloud import DynamoStore, _validate_config, pk, run_collection
 from .x_account import AnnouncementError
-from .x_news import (BudgetStop, Meter, SectionProfile, allocate_results, is_due, run, section_query, status_of, story_item, validate_modes)
+from .x_news import (Meter, SectionProfile, allocate_results, is_due, run, section_query, status_of, story_item, validate_modes)
 from .x_news_read import x_news_read
 
 DAY = 86_400

@@ -2707,7 +2707,6 @@ def reference_summarize_batch(
     if not budgets:
         budgets = [TITLE_SUBTITLE_SUMMARY_TOKEN_BUDGET_DEFAULT]
     budget = normalize_summary_budget(budgets[0])
-    relation_key = summary_relation_type_key(budget)
     max_parallel = max(1, min(int(max_parallel or 1), 12))
     scan_limit = max(int(scan_limit or 1), 1)
     create_limit = max(int(max_count or 0), 0)

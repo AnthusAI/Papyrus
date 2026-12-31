@@ -1,6 +1,5 @@
 """An agent's run records its responsibility, policy version and rung before its procedure runs, so the gated write door finds the run recorded for the responsibility it writes as."""
 from pathlib import Path
-from unittest import mock
 
 import pytest
 

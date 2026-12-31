@@ -1,15 +1,13 @@
 import json
 import socket
-import sys
-import types
 
 import boto3
 import pytest
 
-from .. import command_registry, console_links, content_commands, policy_checks, wake_guard_check
+from .. import console_links, wake_guard_check
 from ..command_registry import BY_PATH, BY_ROUTE
 from ..command_runner import InvalidArgument, Principal, StaffReads, ToolForbidden, run_command
-from . import A15, PARITY_PACKAGE, discover
+from . import A15, discover
 from .roles import ADMIN, EDITOR
 
 EDITOR_PERSON = Principal("staff", "ed@example.test")

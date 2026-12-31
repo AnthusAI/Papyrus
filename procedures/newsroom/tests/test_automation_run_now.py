@@ -5,7 +5,7 @@ import pytest
 
 import automation_fixture as fx
 from papyrus_content import automation_view, automations as au
-from papyrus_content.automations import AutomationError, MonitoringReader, MonitoringWriter
+from papyrus_content.automations import AutomationError, MonitoringReader
 
 NOW = "2026-10-24T09:00:00.000000Z"
 INPUT = {"proceeding": "97752299", "opinion_url": "https://example.test/a.pdf"}
@@ -31,27 +31,33 @@ def start(table=None, record=None, invoked=None, **kwargs):
     table = table if table is not None else WritableTable()
     invoked = invoked if invoked is not None else []
     kwargs.setdefault("supplied_input", INPUT)
-    return au.run_now(record or automation(), reader=MonitoringReader(table), writer=MonitoringWriter(table),
+    return au.run_now(record or automation(), reader=MonitoringReader(table),
                       invoke=invoked.append, actor="ryan@example.test", now=NOW, **kwargs), table, invoked
 
 
 # --- Run now ----------------------------------------------------------------------------------------------
 
 
-def test_run_now_writes_a_linking_row_then_starts_the_runner_with_the_automations_limits():
+def test_run_now_puts_one_wake_for_the_runner_and_writes_no_monitoring_row():
     result, table, invoked = start()
-    key = f"MANUAL#distinctive.ttab#{NOW}"
-    assert result["started"] is True and result["key"] == key and result["timeoutSeconds"] == 840
-    (row,) = table.puts
-    assert (row["pk"], row["sk"]) == ("MONITOR#ttab", key) and row["status"] == "starting"
-    assert row["automationId"] == "distinctive.ttab" and row["requestedBy"] == "ryan@example.test" and row["procedureKey"] == fx.PROCEDURE
     (request,) = invoked
+    assert result["started"] is True and result["key"] == request["wakeKey"] and request["wakeKey"].startswith("distinctive.ttab|manual|") and result["timeoutSeconds"] == 840
+    assert table.puts == []
     assert request["procedureKey"] == fx.PROCEDURE and request["input"] == INPUT and request["timeoutSeconds"] == 840
-    assert request["appsyncEndpoint"] == fx.SITE_ENDPOINT and request["openaiKeyParameter"].endswith("OPENAI_API_KEY")
+    assert request["appsyncEndpoint"] == fx.SITE_ENDPOINT and "openaiKeyParameter" not in request
     assert request["actorLabel"] == "ryan@example.test (run now)"
-    assert request["trigger"] == {"kind": "manual", "automationId": "distinctive.ttab", "monitorId": "ttab", "pk": "MONITOR#ttab", "sk": key,
+    assert request["trigger"] == {"kind": "manual", "automationId": "distinctive.ttab", "monitorId": "ttab", "serialBy": "agent",
                                   "title": f"{fx.PROCEDURE}: run now by ryan@example.test",
                                   "summary": "Started by ryan@example.test with Run now on automation distinctive.ttab"}
+
+
+def test_two_run_nows_of_one_automation_share_one_message_group_so_they_run_one_at_a_time():
+    from papyrus_content import agent_wakes
+
+    _, _, invoked = start()
+    _, _, more = start()
+    first, second = agent_wakes.wake_of(invoked[0]), agent_wakes.wake_of(more[0])
+    assert first["key"] != second["key"] and agent_wakes.group_id(first) == agent_wakes.group_id(second)
 
 
 def test_run_now_carries_the_sites_public_address_the_deploy_named_for_the_function(monkeypatch):
@@ -62,13 +68,15 @@ def test_run_now_carries_the_sites_public_address_the_deploy_named_for_the_funct
     assert "siteOrigin" not in start()[2][0]
 
 
-def test_the_row_run_now_writes_is_the_one_the_history_joins():
-    _, table, _ = start()
-    table.rows[("MONITOR#ttab", f"MANUAL#distinctive.ttab#{NOW}")].update(runId="run-1", status="running")
-    history = au.automation_history(automation(), reader=MonitoringReader(table), client=fx.site_client())
-    manual = next(run for run in history["runs"] if run["origin"] == "manual")
-    assert manual["requestedBy"] == "ryan@example.test" and manual["runId"] == "run-1" and manual["storyId"] == "story-lineage-1"
-    assert '"request"' not in json.dumps(history) and not any(marker in json.dumps(history) for marker in fx.SECRET_MARKERS)   # the stored request is never returned
+def test_a_run_now_appears_in_the_history_from_its_run_record_with_who_started_it():
+    client = fx.site_client()
+    run = fx.procedure_run("run-now-1", "completed", started="2026-10-24T09:00:05Z", finished="2026-10-24T09:03:00Z", output={"story": "story-lineage-1"},
+                           requested_by="ryan@example.test")
+    client._table("ProcedureRun")["run-now-1"] = {**run, "automationId": "distinctive.ttab"}
+    history = au.automation_history(automation(), reader=MonitoringReader(WritableTable()), client=client)
+    manual = next(run for run in history["runs"] if run["runId"] == "run-now-1")
+    assert manual["origin"] == "manual" and manual["requestedBy"] == "ryan@example.test" and manual["storyId"] == "story-lineage-1"
+    assert "run-now-1" not in [run["runId"] for run in history["outsideRuns"]]
 
 
 def test_the_timeout_in_the_record_goes_with_the_request_and_is_capped():
@@ -132,13 +140,12 @@ def test_the_router_must_deliver_to_this_sites_publication():
     assert start(site_endpoint=fx.SITE_ENDPOINT)[0]["started"] is True
 
 
-def test_the_router_publication_needs_a_key_parameter_and_the_monitoring_table_must_be_connected():
+def test_the_router_publication_needs_no_key_parameter_and_the_monitoring_table_must_be_connected():
     config = fx.router_config()
     config["publications"][0]["openaiKeyParameter"] = ""
-    with pytest.raises(AutomationError, match="openaiKeyParameter"):
-        start(table=WritableTable([config]))
+    assert start(table=WritableTable([config]))[0]["started"] is True
     with pytest.raises(AutomationError, match="needs the monitoring table"):
-        au.run_now(automation(), reader=None, writer=None, invoke=lambda r: None, actor="a", supplied_input=INPUT)
+        au.run_now(automation(), reader=None, invoke=lambda r: None, actor="a", supplied_input=INPUT)
 
 
 def test_the_router_publication_must_name_the_site_policy_or_the_runner_would_refuse_the_run():
@@ -157,16 +164,15 @@ def test_the_router_publication_must_name_the_site_policy_or_the_runner_would_re
         start(table=WritableTable([config]))
 
 
-def test_a_runner_that_cannot_be_started_is_recorded_and_reported():
+def test_a_runner_that_cannot_be_started_is_reported_in_words_and_writes_nothing():
     table = WritableTable()
 
     def unavailable(request):
         raise RuntimeError("AccessDenied: arn:aws:lambda:secret")
     with pytest.raises(AutomationError, match=r"could not be started \(RuntimeError\)") as raised:
-        au.run_now(automation(), reader=MonitoringReader(table), writer=MonitoringWriter(table), invoke=unavailable,
+        au.run_now(automation(), reader=MonitoringReader(table), invoke=unavailable,
                    actor="a", supplied_input=INPUT, now=NOW)
-    assert "secret" not in str(raised.value)
-    assert [row["status"] for row in table.puts] == ["starting", "startFailed"] and table.puts[-1]["error"] == "RuntimeError"
+    assert "secret" not in str(raised.value) and table.puts == []
 
 
 # --- the input of a manual run -----------------------------------------------------------------------------
@@ -215,7 +221,7 @@ def test_editors_and_admins_run_an_automation_from_the_console(group):
     result, table, invoked = call("runAutomation", groups=(group,), arguments={"automationId": "distinctive.ttab", "input": json.dumps(INPUT)})
     assert result["state"] == "started" and result["requestedBy"] == "ed@example.test"
     assert invoked[0]["input"] == INPUT and invoked[0]["actorLabel"] == "ed@example.test (run now)"
-    assert len(table.puts) == 1 and table.puts[0]["requestedBy"] == "ed@example.test"
+    assert table.puts == [] and result["key"] == invoked[0]["wakeKey"]
 
 
 @pytest.mark.parametrize("groups", [("reader",), ()])
@@ -325,7 +331,7 @@ def test_the_command_runs_the_automation_with_the_given_input(cli):
     out = cli("--id", "distinctive.ttab", "--input", json.dumps(INPUT))
     assert "started" in out and "distinctive.ttab" in out
     assert cli.state["invoked"][0]["input"] == INPUT and cli.state["invoked"][0]["actorLabel"] == "ryan-cli (run now)"
-    assert cli.state["table"].puts[0]["requestedBy"] == "ryan-cli"
+    assert cli.state["table"].puts == []
 
 
 def test_the_command_dry_run_starts_nothing(cli):
@@ -368,3 +374,20 @@ def test_a_run_whose_input_names_no_language_has_no_translation_on_its_trigger()
     (request,) = start()[2]
 
     assert "localization" not in request["trigger"]
+
+
+def test_the_client_a_site_builds_has_the_run_index_read_the_history_of_a_run_now_needs():
+    from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
+
+    assert callable(getattr(PapyrusGraphQLAuthoringClient, "agent_procedure_runs", None))
+
+
+def test_a_history_that_cannot_read_the_run_index_says_so_and_does_not_show_an_empty_list():
+    client = fx.site_client()
+
+    def unreadable(automation_id, limit):
+        raise RuntimeError("AppSync timed out")
+
+    client.agent_procedure_runs = unreadable
+    history = au.automation_history(automation(), reader=MonitoringReader(WritableTable()), client=client)
+    assert history["notice"] == "runs_started_by_hand_unavailable"

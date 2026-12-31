@@ -12,7 +12,7 @@ from papyrus_content import story_commands
 from papyrus_content.model_defaults import DEFAULT_LLM_MODEL
 from papyrus_content.guidelines import GuidelineError, GuidelineStore
 from papyrus_content.newsroom_context_pack import build_context_pack
-from papyrus_content.story_reporting import STORY_REFERENCE_RELATION_FIELDS, story_thread_id
+from papyrus_content.story_reporting import STORY_REFERENCE_RELATION_FIELDS
 from papyrus_content.web_search import SearchHit, SearchResponse
 
 TENANT = "example"

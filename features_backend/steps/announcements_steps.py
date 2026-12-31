@@ -13,7 +13,6 @@ import sys
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
 
 from behave import given, then, when
 

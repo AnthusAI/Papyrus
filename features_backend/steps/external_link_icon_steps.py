@@ -14,7 +14,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 from papyrus_content.markus_renderer.external_links import site_hosts, own_hosts  # noqa: E402
 from papyrus_content.projection.projector import MarkusSiteProjector, read_static_files, settings_from_mapping  # noqa: E402
 from papyrus_content.projection.standard import home_page_components as cards  # noqa: E402
-from papyrus_content.projection.standard.projector import LINKS_CSS_PATH, StandardMarkusProjector  # noqa: E402
+from papyrus_content.projection.standard.projector import LINKS_CSS_PATH  # noqa: E402
 
 ICON = 'data-icon="external-link"'
 

@@ -929,11 +929,6 @@ def build_reference_identifier_dedupe_records(
 
     has_extracted_text = _lineages_with_extracted_text(attachments)
     citation_degree = _reference_citation_degree(semantic_relations)
-    references_by_id = {
-        str(reference.get("id") or ""): reference
-        for reference in current_references
-        if str(reference.get("id") or "")
-    }
     losers_by_winner_lineage: dict[str, list[dict[str, Any]]] = {}
     winner_by_loser_lineage: dict[str, dict[str, Any]] = {}
 

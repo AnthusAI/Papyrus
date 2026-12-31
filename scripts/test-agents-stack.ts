@@ -429,6 +429,7 @@ console.log("follow-up timers permission: 2 statements, 0 resources");
 
 // The model key's parameter name (PPY-8a374e, note on PPY-6af46b): a site setting that names the SSM parameter, put on each feed function as PAPYRUS_OPENAI_KEY_PARAMETER.
 // A name is not a secret. The feeds hold no right to the key: the runner that starts the run reads it. Nothing is added to the resource count.
+// The feeds' wakes no longer carry the name: the runner reads it from the site's own record (site_runtime_record.py), so the variable on a feed function is left over and read by nothing in the feed.
 const KEY_PARAMETER = "/papyrus/shipped/openai-api-key";
 const feedVariables = (template: Template): Record<string, unknown> => Object.values(template.findResources("AWS::Lambda::Function"))[0].Properties.Environment.Variables;
 assert.equal(MODEL_KEY_PARAMETER_ENV, "PAPYRUS_OPENAI_KEY_PARAMETER");
@@ -448,7 +449,7 @@ for (const id of ["item-change-feed", "change-feeds"]) {
   unkeyed.add(unkeyedConstruct);
   assert.equal(countPieceResources(keyedConstruct), countPieceResources(unkeyedConstruct), `${id}: naming the key's parameter adds no resource`);
   const keyedTemplate = Template.fromStack(keyedScratch);
-  assert.equal(feedVariables(keyedTemplate)[MODEL_KEY_PARAMETER_ENV], KEY_PARAMETER, `${id}: the feed's wakes name the key's parameter`);
+  assert.equal(feedVariables(keyedTemplate)[MODEL_KEY_PARAMETER_ENV], KEY_PARAMETER, `${id}: the feed function still carries the key's parameter name, which its wakes do not send`);
   const keyedPolicy = JSON.stringify(Object.values(keyedTemplate.findResources("AWS::IAM::Policy")));
   assert.ok(!keyedPolicy.includes("ssm:") && !keyedPolicy.includes("kms:"), `${id}: the feed holds no right to the key: it only names the parameter`);
 }
@@ -483,8 +484,8 @@ for (const id of ["item-change-feed", "change-feeds"]) {
   agentPieces(SAMPLE_BRAND, id === "item-change-feed" ? { itemChangeFeed: urlsSource as ItemChangeFeedSource } : { changeFeeds: urlsSource as typeof changeFeedsSource }).find((piece) => piece.id === id)!.add(new Construct(urlsScratch, id));
   assert.ok(!("SITE_URLS_JSON" in feedVariables(Template.fromStack(urlsScratch))), `${id}: the URL settings are not in the function's environment`);
 }
-// The Python feed reads the name from the same variable, and the runner reads the parameter named on the wake.
-assert.ok(feedSourceText.includes(`"${MODEL_KEY_PARAMETER_ENV}"`), "the feed reads the variable the pieces set");
+// The Python feed sends no key name in its wakes: the runner takes it from the site's record.
+assert.ok(!feedSourceText.includes(`"${MODEL_KEY_PARAMETER_ENV}"`) && !feedSourceText.includes("openaiKeyParameter"), "the feed sends no model key parameter name");
 // The runner's role may read the parameter, and no other under /papyrus/, with GetParameter alone.
 const runnerYaml = readFileSync(path.join(root, "infra/procedures/papyrus-procedure-runner.yaml"), "utf8");
 const keyStatement = /- Sid: AgentModelKeyParameters\n([\s\S]*?)(?=\n {14}- Sid: )/.exec(runnerYaml)?.[1] ?? "";

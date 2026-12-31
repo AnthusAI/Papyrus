@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "cfdf5aac-e11f-42f4-9ab5-1cd808268b79",
+  "issue_id": "PPY-e5e5801c-3934-4e67-815f-960ff7073a5f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-28T17:01:19.967Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Announcement copy edit on the connector: check-announcement and policies with a scope",
+    "description": "PR 3246 adds, on the command line only: papyrus guidelines check-announcement (a dry check of a post's words with the site's announcement policies, judgment lane included) and add-policies --scope announcements. Both must work on the connector. check-announcement needs a GraphQL field of the editorial-checks function that takes the words and the announcements scope (a schema field, so one release before the code uses it, then a connector operation that calls it with the person's own session); no new right if it uses the existing function. add-policies and listing policies need the connector to write and read EditorialPolicy records, which the tools function does not hold today: that right goes to the coordinator first, under this epic's rights rules, and nothing is created by hand in AWS. Until built, both are CLI only, with this record as the written reason.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "board-reconcile-2026-12-26"
+    }
+  }
+}

@@ -190,7 +190,6 @@ class Site:
     appsync_endpoint: str
     tenant_id: str | None = None
     site_bucket: str | None = None
-    openai_key_parameter: str | None = None
     site_origin: str | None = None
     site_urls: Mapping[str, Any] | None = None
 
@@ -200,7 +199,7 @@ class Site:
             return (environment.get(name) or "").strip() or None
 
         return cls(publication_id=value("PAPYRUS_AGENT_PUBLICATION_ID") or "", appsync_endpoint=value("PAPYRUS_GRAPHQL_ENDPOINT") or "",
-                   tenant_id=value("PAPYRUS_TENANT_ID"), site_bucket=value("PAPYRUS_SITE_BUCKET"), openai_key_parameter=value("PAPYRUS_OPENAI_KEY_PARAMETER"),
+                   tenant_id=value("PAPYRUS_TENANT_ID"), site_bucket=value("PAPYRUS_SITE_BUCKET"),
                    site_origin=public_origin.from_environment(environment), site_urls=public_origin.urls_from_environment(environment))
 
 
@@ -236,7 +235,7 @@ def wake_request(change: Change, listener: Mapping[str, Any], site: Site) -> dic
                     "actorLabel": change.actor_label, "at": change.at,
                     **({"foldedBy": listener["foldedBy"]} if listener.get("foldedBy") else {})},
     }
-    for name, value in (("tenantId", site.tenant_id), ("policyOwner", None if site.tenant_id else (agent_wakes.site_id(site.publication_id) if site.publication_id else None)), ("siteBucket", site.site_bucket), ("openaiKeyParameter", site.openai_key_parameter),
+    for name, value in (("tenantId", site.tenant_id), ("policyOwner", None if site.tenant_id else (agent_wakes.site_id(site.publication_id) if site.publication_id else None)), ("siteBucket", site.site_bucket),
                         ("siteOrigin", site.site_origin)):
         if value:
             request[name] = value

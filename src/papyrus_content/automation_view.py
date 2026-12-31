@@ -38,7 +38,7 @@ from .staff_groups import STAFF_GROUPS
 from .today import TodayError, today_overview
 from .today_attention import site_time_zone
 from .automations import (
-    DEFAULT_RUN_LIMIT, AutomationError, MonitoringReader, MonitoringWriter, automation_overview, automation_summary,
+    DEFAULT_RUN_LIMIT, AutomationError, MonitoringReader, automation_overview, automation_summary,
     monitoring_reader_from_environment, monitoring_table_from_environment, read_record, run_now)
 
 LOG = logging.getLogger(__name__)
@@ -238,7 +238,6 @@ def _run(event: dict, automation_id: str, supplied, *, env, client_factory, tabl
         table = (table_factory or (lambda: monitoring_table_from_environment(env)))()
         stamp = None if now is None else datetime.fromtimestamp(now, timezone.utc).isoformat().replace("+00:00", "Z")
         result = run_now(read_record(row), reader=MonitoringReader(table) if table is not None else None,
-                         writer=MonitoringWriter(table) if table is not None else None,
                          invoke=invoker or agent_wakes.wake_sender(), actor=actor_label(event),
                          supplied_input=supplied, site_endpoint=env.get("PAPYRUS_GRAPHQL_ENDPOINT"), now=stamp)
         return {"state": "started", "automationId": automation_id, "requestedBy": result["requestedBy"], "key": result["key"]}

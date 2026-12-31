@@ -11,7 +11,7 @@ import pytest
 from curation_support import MemoryClient, MemoryStore, Summarizer
 from papyrus_content import monitoring_enrichment as me, monitoring_router as mr
 from papyrus_content.reference_capture import Capture
-from test_monitoring_router import ONE_FEED, PUBS, Delivery, collected_table, go, setup_router
+from test_monitoring_router import ONE_FEED, PUBS, collected_table, go, setup_router
 
 ARTICLE = "# County adopts transit plan\n\n" + "The board voted on Tuesday to adopt the plan. " * 20
 SUMMARY = "Transit plan adopted; phased bus and rail work begins with a regional grant."
@@ -274,7 +274,6 @@ def test_a_reused_reference_gets_no_preview(monkeypatch, table):
     capture.preview = {"imageUrl": "https://cdn.example.org/alpha.jpg"}
     references = [{"id": f"reference-{p}-101", "lineageId": f"reference-{p}-101", "versionNumber": 1, "sourceUri": "https://example.org/alpha"} for p in PUBS]
     client, asked = MemoryClient(references), []
-    from papyrus_content.reference_images import attach_preview
     store, cyclotron = setup_router(table)
     go(table, store, cyclotron, enricher=enricher(capture), appsync=lambda endpoint: client, deliver=Reusing(), previewer=lambda *a, **k: asked.append(a))
     assert asked == []

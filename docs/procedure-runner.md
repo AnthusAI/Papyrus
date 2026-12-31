@@ -215,8 +215,8 @@ One constant, `SITE_RECORD_REQUIRED` in `src/papyrus_content/site_runtime_record
 
 | Release | `SITE_RECORD_REQUIRED` | A site with a record | A site with no record |
 | --- | --- | --- | --- |
-| 1 (now) | `False` | The record is used; a message that disagrees is refused | Runs as before, on the endpoint, tenant, bucket and key parameter of its message, and the runner logs a warning |
-| 2 | `True` | The same | Refused with `wake_site_rejected`; nothing runs |
+| 1 | `False` | The record is used; a message that disagrees is refused | Runs as before, on the endpoint, tenant, bucket and key parameter of its message, and the runner logs a warning |
+| 2 (now) | `True` | The same | Refused with `wake_site_rejected`; nothing runs |
 
 In both, the queue must be the declared site's own, and a record that is malformed or cannot be read refuses the wake. Until a site has its record, its endpoint, tenant, bucket and key
 parameter are as trustworthy as whoever may put a message on its queue, so release 2 is what closes that gap for every site.
@@ -235,11 +235,9 @@ The warning is one JSON line in the runner's log (`/aws/lambda/papyrus-procedure
 5. Check that each site has its record: `aws ssm get-parameter --name /papyrus/sites/<site>/runtime`. Then watch the runner's log until no `site_record_missing` line has appeared
    for as long as the least frequent agent takes to run. A quiet site logs nothing, so the log alone does not prove that every site is seeded.
 
-**Release 2.** Set `SITE_RECORD_REQUIRED = True` and change `test_this_release_does_not_require_a_record` to expect it. Tests cover both values already. To go back, set it to `False`.
-
-**Run now on a site-wide agent** (one that names no monitor) keeps sending the site's model key parameter (`openaiKeyParameter`, from `PAPYRUS_OPENAI_KEY_PARAMETER`) in release 1, so a site that has
-no record yet still has a model key and the runner logs `site_record_missing` and runs as before. A site with a record accepts it only when it equals the record's; one that differs is refused. Release 2 may stop sending it,
-because the record then always has it.
+**Release 2 (now).** `SITE_RECORD_REQUIRED` is `True`. Every sender leaves `openaiKeyParameter` out of the wake: the run-now of an automation and of a site-wide agent, the stage-entered
+starts, a router publication's procedure triggers, the schedules, the retry of a deferred start and the item change feed. The runner takes the key parameter from the site's record. A router publication
+may still name one; the site's deploy fails when it differs from the record. To go back, set the constant to `False` and send the key parameter again.
 
 **Settling an interrupted run (slice A3, `run_settle.py`).** On the message's second delivery (`ApproximateReceiveCount` 2) the runner finds its wake's run record already there. A
 record still `started` with no outcome is a run whose first attempt died. If the wake's trigger carries `safeToRepeat: true` (copied from the agent definition by the change feed), the runner runs it once more under the same key,

@@ -8,7 +8,6 @@ from behave import given, then, when
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "procedures" / "newsroom" / "tests"))
 
-import test_monitoring_vectors as tv  # noqa: E402
 from test_monitor_stories import world  # noqa: E402
 from papyrus_content.ideas.monitor_stories import collect_monitored_items  # noqa: E402
 from ideas_fixtures import NOW  # noqa: E402

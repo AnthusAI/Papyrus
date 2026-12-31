@@ -6,7 +6,7 @@ import json
 import sys
 from contextlib import redirect_stdout
 from unittest import mock
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from behave import given, then, when

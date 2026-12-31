@@ -14,7 +14,7 @@ from papyrus_content.reference_intake import IntakeError, intake_references
 from papyrus_content.tenant_knowledge_keys import (REFERENCE_FEED_KEY, REFERENCE_LINK_FEED_KEY, REFERENCE_REVIEWED_FEED_KEY, SEMANTIC_NODE_FEED_KEY,
                                                    SEMANTIC_RELATION_FEED_KEY, corpus_id_for_key, corpus_key_of, global_key, tenant_corpus_id)
 from papyrus_content.tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE, TenantError
-from procedures.newsroom.tests.test_reference_intake import ENDPOINT, ENV, IDENTITY, IntakeClient, payload
+from procedures.newsroom.tests.test_reference_intake import ENV, IDENTITY, IntakeClient, payload
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VECTORS = REPO_ROOT / "scripts" / "fixtures" / "reference-feed-key-vectors.json"
@@ -233,7 +233,7 @@ def vector_file(context):
 
 @when("the Python builder runs every tenant case")
 def run_vectors(context):
-    from papyrus_content.tenant_knowledge_keys_test import TENANT_VECTORS, _environment, _run
+    from papyrus_content.tenant_knowledge_keys_test import TENANT_VECTORS, _run
     context.results = []
     for vector in TENANT_VECTORS:
         with patch.dict(os.environ, {}):

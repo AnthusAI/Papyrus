@@ -49,11 +49,13 @@ KNOWLEDGE_QUERY_EXCLUDED = frozenset({"cli.py", "lambda_handler.py"})
 # a Story's lines and `explain` (PPY-e4ae3a: list_handlers, lines, explain, blocked_drafts). The editing window (PPY-e8ec54: edit_handlers, delivery_versions, delivery_lock,
 # delivery_timers, delivery_text) is the same: it writes Delivery rows, which the router never does. So are the list settings (announcements/list_settings_handlers, which
 # brings list_cadence/*): images/handlers imports them inside a function, for the console's list-settings operations.
+# section_on_accept: only the announcements copy edit reads its decision model key, in the procedure runner, never in a monitoring worker.
 # The monitoring workers neither publish reader-facing stories nor render their history. These
 # lazy imports are needed only by the publishing and projection Lambdas, where S3 retains snapshots.
 ROUTER_EXCLUDED = frozenset({"projection/standard/projector", "projection/spime_source", "spime_media", "biblicus_runner", "agent_definitions/cli", "agent_policy/__init__", "agent_policy/free_work", "agent_policy/usage_impact", "announcements/review_handlers", "announcements/review_policy", "announcements/deliveries", "announcements/records",
                          "announcements/list_handlers", "announcements/lines", "announcements/explain", "announcements/blocked_drafts",
-                         "announcements/edit_handlers", "announcements/delivery_versions", "announcements/delivery_lock", "announcements/delivery_timers", "announcements/delivery_text", "announcements/list_settings_handlers"})
+                         "announcements/edit_handlers", "announcements/delivery_versions", "announcements/delivery_lock", "announcements/delivery_timers", "announcements/delivery_text", "announcements/list_settings_handlers",
+                         "section_on_accept"})
 # Pure-Python packages copied into the worker zips (the Lambda runtime has boto3/botocore only): PyYAML and idna. (youtube-transcript-api and the
 # packages only it needed, requests and its imports, left in PPY-d294d8: YouTube refuses cloud addresses, so no Lambda reads transcripts.)
 # Compiled extensions are left out; each package runs in its pure-Python mode.

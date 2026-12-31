@@ -1,0 +1,27 @@
+{
+  "id": "PPY-e5e5801c-3934-4e67-815f-960ff7073a5f",
+  "title": "Announcement copy edit on the connector: check-announcement and policies with a scope",
+  "description": "Announcement copy edit on the connector. SHIPPED: 6.66.0 (PR 3246 via 3256) added the check on the send step, five announcement policies (scope announcements) and the command-line add-policies --scope; 6.67.0 (3260) gave the connector's add-policies form the --scope flag, which also fixed the command-line wrapper refusing it; 6.68.0 (3261, 3262 via 3270) added the editorial-checks function's field checkAnnouncementWords and the one command papyrus guidelines announcements check, the same on the connector, the command line and MCP, run where the model key is. list-policies already works on the connector. REMAINING: the connector's add-policies has not been run to write EditorialPolicy records (the rules on Machines on Machines were added from the command line), so whether the tools function may write them is unverified: if it cannot, that right goes to the coordinator first, nothing is created by hand in AWS. PR 3273 (the copy edit skips a thread's link post, which is the Story's own title) is ready for the Mac's tests and waits for the owner's go-ahead with the push-back re-post.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-28T17:01:19.966562Z",
+  "updated_at": "2026-12-31T05:27:19.122616Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "board-reconcile-2026-12-26"
+  }
+}

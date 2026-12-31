@@ -5,7 +5,6 @@ from __future__ import annotations
 import io
 import json
 import re
-from dataclasses import replace
 
 import pytest
 
@@ -19,7 +18,7 @@ from papyrus_content.image_service import handle
 from papyrus_content.images import generate
 from papyrus_content.images.cli_generated import COMMANDS as ALL_COMMANDS
 from papyrus_content.images.handlers import Caller, Outcome, execute
-from papyrus_content.images.operations import BY_NAME, OPERATIONS
+from papyrus_content.images.operations import OPERATIONS
 from papyrus_content.images.profile_fakes import FakeBackend as ImageBackend, profile_copy
 
 GUIDELINES = [item for item in OPERATIONS if item.group == "guidelines"]

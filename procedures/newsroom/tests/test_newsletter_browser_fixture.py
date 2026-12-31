@@ -10,7 +10,6 @@ from __future__ import annotations
 import os
 import re
 
-import pytest
 
 from papyrus_content.env import PAPYRUS_ROOT
 from procedures.newsroom.tests.standard_frontend_support import FIXTURES, ProjectedSite

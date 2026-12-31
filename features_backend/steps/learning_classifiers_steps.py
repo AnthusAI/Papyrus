@@ -4,7 +4,7 @@ import tempfile
 from behave import given, then, when
 
 from papyrus_content.learning_classifiers import (PromotedLinkCalibration, evaluate_link_fit, evaluate_pack_fit, is_promoted, link_examples,
-                                                  order_packs, pack_examples, record_evaluation, split_chronologically, LearningExample)
+                                                  order_packs, pack_examples, record_evaluation, LearningExample)
 
 PERSON = "user:sub-1"
 

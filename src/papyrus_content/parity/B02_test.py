@@ -1,5 +1,4 @@
 import io
-import json
 from contextlib import redirect_stderr
 from types import SimpleNamespace
 

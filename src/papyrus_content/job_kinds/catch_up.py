@@ -105,7 +105,7 @@ def start_the_missed_wakes(client: Any, given: Mapping[str, str], meter: JobMete
     try:
         plan = catch_up(client=client, story=story, steps=read_steps(client, given["storyId"]), agent=agent, index=index_of_registered_definitions(client),
                         site=Site(publication_id=site["publicationId"], appsync_endpoint=site["appsyncEndpoint"], tenant_id=site["tenantId"], site_bucket=site.get("siteBucket"),
-                                  openai_key_parameter=site.get("openaiKeyParameter"), site_origin=site.get("siteOrigin"), site_urls=site.get("siteUrls")),
+                                  site_origin=site.get("siteOrigin"), site_urls=site.get("siteUrls")),
                         send=missed.append, tenant_id=site["tenantId"], pending_timer=lambda _record_kind, subject: windows.get(subject))
     except CatchUpError as error:
         raise JobStopped.failed(error.code, error.message) from None

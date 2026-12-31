@@ -33,7 +33,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
-from .monitoring import SourceItem, USER_AGENT, _iso
+from .monitoring import SourceItem, USER_AGENT
 from .monitoring_paging import RateLimited, Reading as BaseReading, retry_after_seconds
 
 HF_MODELS_URL = "https://huggingface.co/api/models"

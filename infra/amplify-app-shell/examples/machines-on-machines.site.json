@@ -45,6 +45,9 @@
       "PAPYRUS_TENANT_ID": "machines-on-machines"
     },
     "schedule": "cron(0 12 * * ? *)",
+    "environment": {
+      "KNOWLEDGE_CORPUS_TYPES": "article,page"
+    },
     "corpusKey": "ai-ml-research",
     "settingsDirectory": "knowledge-run-settings/machines-on-machines",
     "reuseImageRepository": true,

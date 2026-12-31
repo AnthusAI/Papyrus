@@ -7,10 +7,8 @@ markup that the script depends on fails here. The web component runs against the
 from __future__ import annotations
 
 import json
-import re
 import shutil
 import subprocess
-from pathlib import Path
 
 from papyrus_content.projection.plugins import PLUGIN_ASSET_DIRECTORY
 

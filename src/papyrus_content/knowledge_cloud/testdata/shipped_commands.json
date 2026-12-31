@@ -44,7 +44,9 @@
   "--amplify-outputs",
   "<work>/config/amplify_outputs.json",
   "--static-dir",
-  "<work>/site/web"
+  "<work>/site/web",
+  "--types",
+  "article,page"
  ],
  [
   "biblicus",
@@ -123,7 +125,9 @@
   "--corpus-key",
   "shipped",
   "--actor-name",
-  "Shipped research agent"
+  "Shipped research agent",
+  "--types",
+  "article,page"
  ],
  [
   "papyrus",
@@ -134,6 +138,8 @@
   "shipped",
   "--actor-name",
   "Shipped research agent",
+  "--types",
+  "article,page",
   "--apply"
  ],
  [
@@ -173,6 +179,8 @@
   "shipped",
   "--actor-name",
   "Shipped research agent",
+  "--types",
+  "article,page",
   "--identity",
   "<work>/corpus/analysis/topic-identity/cur0000000000000000000000000000000000000000000000000000000000000/output.json",
   "--trends",
@@ -193,6 +201,8 @@
   "shipped",
   "--actor-name",
   "Shipped research agent",
+  "--types",
+  "article,page",
   "--identity",
   "<work>/corpus/analysis/topic-identity/cur0000000000000000000000000000000000000000000000000000000000000/output.json",
   "--trends",
@@ -214,6 +224,8 @@
   "shipped",
   "--actor-name",
   "Shipped research agent",
+  "--types",
+  "article,page",
   "--identity",
   "<work>/corpus/analysis/topic-identity/cur0000000000000000000000000000000000000000000000000000000000000/output.json",
   "--trends",
@@ -248,7 +260,9 @@
   "--beats-config",
   "<work>/site/web/scoring.json",
   "--concept-kinds",
-  "task,concept"
+  "task,concept",
+  "--types",
+  "article,page"
  ],
  [
   "papyrus",
@@ -272,7 +286,9 @@
   "--beats-config",
   "<work>/site/web/scoring.json",
   "--concept-kinds",
-  "task,concept"
+  "task,concept",
+  "--types",
+  "article,page"
  ],
  [
   "papyrus",
@@ -283,6 +299,8 @@
   "iam",
   "--amplify-outputs",
   "<work>/config/amplify_outputs.json",
+  "--types",
+  "article,page",
   "--beats-config",
   "<work>/site/web/scoring.json",
   "--vocabulary",
@@ -300,6 +318,8 @@
   "iam",
   "--amplify-outputs",
   "<work>/config/amplify_outputs.json",
+  "--types",
+  "article,page",
   "--beats-config",
   "<work>/site/web/scoring.json",
   "--vocabulary",

@@ -5,7 +5,7 @@ import pytest
 
 from .. import grammar_cli, user_auth_mode
 from ..command_registry import GRAMMAR, PARITY
-from ..command_runner import Principal, StaffReads
+from ..command_runner import StaffReads
 from . import adapter
 from .roles import ADMIN, EDITOR, role_of_caller
 

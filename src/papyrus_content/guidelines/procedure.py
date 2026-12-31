@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .document import Field, Problem
+from .document import Field
 from .site_rules import register_rule_kind
 
 KIND = "procedure"

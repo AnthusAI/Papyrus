@@ -4,8 +4,6 @@ import unittest
 from unittest import mock
 
 from papyrus_newsroom import tavily_research
-from papyrus_content.catalog import message_record
-from papyrus_content.model_attachments import expand_private_payload_records
 from papyrus_content.note_forum import (
     NOTE_FORUM_TITLE_MAX_LEN,
     derive_note_forum_title,

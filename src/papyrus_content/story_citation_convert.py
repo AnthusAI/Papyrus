@@ -14,10 +14,10 @@ from __future__ import annotations
 import difflib
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Mapping
 
-from .story_citation_components import KIND_CITATION, KIND_LIST, Component, find_components
+from .story_citation_components import KIND_CITATION, find_components
 
 CONVERT_REASON = "Convert <Citation> components to [@key] markers and front matter citations"
 _TOP_LEVEL_KEY = re.compile(r"^[^\s#-][^\n]*?:")

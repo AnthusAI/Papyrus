@@ -41,21 +41,21 @@ VERBS: tuple[Verb, ...] = (
          "names an item placeholder. A disabled or unlinked procedure is refused with the reason. With --auth iam on the command line, --dry-run says what would start and starts nothing. "
          "A run spends the site's AI budget.", ('papyrus procedures run daily-digest --input \'{"day": "2026-12-07"}\'',), positionals=(RID,), cli_flags={"dryRun": "dry-run"}),
     Verb("procedures:wake", "procedures", "wake", "Run & Steer", "Wake an agent now for one subject.",
-         f"Wake the agent now for one subject: its latest wake for that subject goes on the site's wake queue again and runs once, re-reading the subject.",
+         "Wake the agent now for one subject: its latest wake for that subject goes on the site's wake queue again and runs once, re-reading the subject.",
          ('papyrus procedures wake fact-checker --subject story-1 --reason "New source arrived"',), positionals=(AGENT,)),
     Verb("procedures:redirect", "procedures", "redirect", "Run & Steer", "Redirect an agent for one subject.",
-         f"Redirect the agent for one subject: its latest wake for that subject goes on the queue again with your instruction (--say, or the body), which the run is given as steering "
-         f"as written. A paused agent starts nothing.",
+         "Redirect the agent for one subject: its latest wake for that subject goes on the queue again with your instruction (--say, or the body), which the run is given as steering "
+         "as written. A paused agent starts nothing.",
          ('papyrus procedures redirect fact-checker --subject story-1',), positionals=(AGENT,), body="say"),
     Verb("procedures:overdue-wake", "procedures", "wake", "Run & Steer", "Wake now one Overdue record.",
-         f"Wake now one Overdue record that a follow-up timer wakes: a Delivery, or the deadline of a soft review (Today lists them). --record is Delivery or ReviewRequest. It is refused, "
-         f"sending nothing, when the record is not Overdue.",
+         "Wake now one Overdue record that a follow-up timer wakes: a Delivery, or the deadline of a soft review (Today lists them). --record is Delivery or ReviewRequest. It is refused, "
+         "sending nothing, when the record is not Overdue.",
          ('papyrus procedures overdue wake delivery-9 --record Delivery --reason "Timer missed"',), positionals=(RID,), sub_noun="overdue"),
     Verb("procedures:pause", "procedures", "pause", "Run & Steer", "Pause one agent, or every agent on the site.",
-         f"Pause one agent (name it) or every agent on the site (name none), with a reason: a new version of the agent policy with who, when and why. The runner reads the policy at the start "
-         f"of every run, so the next run starts nothing.", ('papyrus procedures pause fact-checker --reason "Wrong dates"',), positionals=(AGENT,)),
+         "Pause one agent (name it) or every agent on the site (name none), with a reason: a new version of the agent policy with who, when and why. The runner reads the policy at the start "
+         "of every run, so the next run starts nothing.", ('papyrus procedures pause fact-checker --reason "Wrong dates"',), positionals=(AGENT,)),
     Verb("procedures:resume", "procedures", "resume", "Run & Steer", "Resume one agent, or the site.",
-         f"Resume one agent or the site, with a reason, and send once each change wake the pause stopped; a timer's skipped ticks stay skipped.",
+         "Resume one agent or the site, with a reason, and send once each change wake the pause stopped; a timer's skipped ticks stay skipped.",
          ('papyrus procedures resume fact-checker --reason "Fixed"',), positionals=(AGENT,)),
     Verb("procedures:adopt", "procedures", "adopt", "Run & Steer", "Name the standing responsibility a procedure fills.",
          "Name the responsibility the procedure (automation) --id fills, so the runner enforces the agent policy for it. For the site's admin, or an agent in an admin's session. It sets no rung, so "
@@ -73,8 +73,8 @@ VERBS: tuple[Verb, ...] = (
           'papyrus procedures set-rung --id rate --rung propose --scope section=security --reason "Start with one section" --apply'),
          required=("id", "rung", "reason"), cli_flags={"dir": "dir", "core": "core"}, local_inputs=("dir", "core")),
     Verb("procedures:runs-undo", "procedures", "undo", "Run & Steer", "Undo what one run wrote.",
-         f"Undo one run: take back what it wrote where the records still stand as the run left them, leave alone what somebody changed since, and list what cannot be taken back (a sent email, "
-         f"a post) without touching it. Safe to run again; who and why are kept on the run record.",
+         "Undo one run: take back what it wrote where the records still stand as the run left them, leave alone what somebody changed since, and list what cannot be taken back (a sent email, "
+         "a post) without touching it. Safe to run again; who and why are kept on the run record.",
          ('papyrus procedures runs undo run-123 --reason "Rated the wrong Stories"',), positionals=(RUN,), sub_noun="runs"),
 )
 

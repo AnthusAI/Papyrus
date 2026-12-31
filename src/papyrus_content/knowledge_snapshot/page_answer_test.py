@@ -13,7 +13,7 @@ from .actors import ACTOR_HUMAN, Actor, decode_review
 from .builder import build_files
 from .commands_test import client, run  # noqa: F401
 from .loaders import entity_node
-from .model import EntityNode, ItemLink, KnowledgeData, SnapshotOptions
+from .model import ItemLink, KnowledgeData, SnapshotOptions
 from .page_answer import PAGE_FIELD, PageAnswer, decode_page_answer, page_label, page_order_key, page_override
 
 NOW = "2026-11-05T00:00:00Z"

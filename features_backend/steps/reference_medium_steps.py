@@ -3,13 +3,10 @@ from __future__ import annotations
 
 import copy
 import hashlib
-import io
 import json
 import re
 import sys
-from contextlib import redirect_stdout
 from pathlib import Path
-from unittest import mock
 
 from behave import given, then, when
 
@@ -23,7 +20,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from features_backend.steps.home_page_snapshot_steps import FixtureClient, run_snapshot  # noqa: E402
+from features_backend.steps.home_page_snapshot_steps import FixtureClient  # noqa: E402
 from papyrus_content import reference_creation_paths_test as paths  # noqa: E402
 from papyrus_content.reference_medium import classify_address  # noqa: E402
 from papyrus_content.reference_medium_backfill import backfill_medium  # noqa: E402

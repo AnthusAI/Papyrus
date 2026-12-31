@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import sys
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 from behave import given, then, when
@@ -157,7 +157,7 @@ def step_only_section(context):
 
 @when("the run is fitted and listed")
 def step_fit_listed(context):
-    state = world(context)
+    world(context)
     ask(context, section="security", period="quarter")
     fit_and_list(context)
 

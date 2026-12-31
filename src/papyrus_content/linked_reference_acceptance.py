@@ -24,7 +24,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
-from .auto_accept import LINKED_ACTOR, accept_reference_automatically
+from .auto_accept import accept_reference_automatically
+from .reference_vote import LINKED_ACTOR
 from .reference_vote import RULE
 
 ASSOCIATION_PREDICATES = frozenset({"uses_evidence", "cites", "see_also", "tagged_with", "related_to", "supports", "contradicts", "derived_from"})

@@ -14,7 +14,6 @@ import re
 import urllib.parse
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import Any
 
 from .env import PAPYRUS_ROOT, amplify_outputs_path

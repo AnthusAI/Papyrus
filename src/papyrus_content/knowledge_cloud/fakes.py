@@ -107,7 +107,7 @@ class FakeShell:
         self.tip = DEPLOYED_COMMIT
         self.current = "cur" + "0" * 61
         self.trends = "trd" + "0" * 61
-        self.items = 1  # published items the fake corpus export writes (0: a new site)
+        self.items = 7  # published items the fake corpus export writes (0: a new site)
         self.pin_file = True  # the site repo has a requirements-publication.txt
         self.site_json: str | None = None  # the text of the site repo's infra/site.json, when it has one
         self.records = 0  # monitor records the fake export writes when the site has monitor sources

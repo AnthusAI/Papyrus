@@ -6,7 +6,6 @@ consumer itself makes (the language, the label rows) never start another round o
 """
 from __future__ import annotations
 
-import json
 from datetime import datetime, timezone
 from typing import Any
 
