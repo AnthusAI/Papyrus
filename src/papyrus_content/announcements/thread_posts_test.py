@@ -600,3 +600,19 @@ def test_the_site_whose_spacing_cannot_be_read_schedules_nothing(monkeypatch):
     answer = world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-15T14:00:00Z"})
     assert not answer["ok"] and answer["error"]["code"] == "service_unavailable" and "nothing was scheduled" in answer["error"]["message"]
     assert world.row(delivery)["releaseAt"] == LATER
+
+
+def test_a_thread_saved_over_an_unsent_single_post_makes_it_a_thread_and_the_hold_stays(world):
+    delivery = world.thread("single-to-thread", posts=[thread.Post("lead", f"Just one post.\n\n{LINK}")], structured=False)
+    before = world.row(delivery)
+    saved = save(world, delivery, drafted(), link=LINK)
+    after = world.row(delivery)
+    assert [post.kind for post in world.versions.thread_posts(after)] == [post.kind for post in drafted()]
+    assert after["approval"] == before["approval"] and not after.get("approvedVersion")
+    assert saved is not None
+
+
+def test_a_thread_saved_over_a_single_post_with_no_known_story_address_is_refused(world):
+    delivery = world.thread("single-no-address", posts=[thread.Post("lead", "Just one post.")], structured=False)
+    with pytest.raises(Exception, match="address is not known"):
+        save(world, delivery, drafted())
