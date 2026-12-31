@@ -926,7 +926,6 @@ def cluster_packs(context: Context) -> list[Pack]:
     )
     groups = components_of(recent_lineages, [*confirmed, *graph.mutual])
     clusters = [group for group in groups if len(group) >= 2]
-    shortest = minimum_baseline_buckets(context.config, DAY)
     windows: dict[str, dict[str, Any]] = {}
     scanned: dict[str, list[date]] = {}
     fresh: dict[str, list[str]] = {}

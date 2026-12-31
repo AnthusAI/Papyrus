@@ -451,7 +451,6 @@ def maker_unchanged(context, slug: str) -> None:
 
 @then("an article that includes the Concept index is refused saying it belongs on a wiki page")
 def refused_on_article(context) -> None:
-    site = site_of(context)
     other = c.ConceptSite()
     context.add_cleanup(other.cleanup)
     other.publish("s01", "article", 0, body=f'::include{{kind="block" name="knowledge-concept-index" key={c.CONCEPT}}}\n')
@@ -460,7 +459,6 @@ def refused_on_article(context) -> None:
     except (ValueError, AssertionError) as refusal:
         assert "belongs on a wiki page" in str(refusal) or "belongs on a wiki page" in " ".join(map(str, getattr(refusal, "args", ()))), refusal
     else:
-        report = other.context  # the report's errors name the file when a page fails to render
         raise AssertionError("the article was projected")
 
 

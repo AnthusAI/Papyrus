@@ -75,8 +75,6 @@ def step_records_variant(context, path, language, original):
 def step_save_variant(context, light, dark, language, original):
     from papyrus_content.localize import image_save
 
-    saved = {}
-
     def fake_plan(body, root, asset_folder, existing, front_matter):
         from papyrus_content import story_images
 

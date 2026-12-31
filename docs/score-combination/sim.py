@@ -362,7 +362,6 @@ def cold_start(rng, trials=200):
             else:
                 base = EDITOR_RANK
             rank_dev[k].append(np.mean(np.abs(r - base)))
-            ref = EDITOR_COMPOSITE if k != "D" else None
             if k == "D":
                 score_dev[k].append(np.nan)
             else:

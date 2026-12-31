@@ -227,7 +227,6 @@ def test_a_rating_that_moves_a_reference_up_touches_only_where_it_left_and_where
     document = snapshot(400, 0)
     built = project(document, first=6, page_size=12, extra_files={"pages/wire.md": RANKED})
     try:
-        before = list_files(built)
         moved = document["references"].pop(250)
         document["references"].insert(0, moved)
         for position, found in enumerate(document["references"], start=1):

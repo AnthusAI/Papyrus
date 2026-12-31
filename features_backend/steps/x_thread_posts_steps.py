@@ -535,8 +535,8 @@ def _preview_posts_numbered(context):
 @then("the preview keeps each picture on the post it was moved with")
 def _preview_posts_pictures(context):
     posts = context.preview["thread"]["posts"]
-    for shown_post, given in zip(posts, context.given_posts):
-        assert (shown_post["picture"] or {}).get("alt") == (given["picture"] or {}).get("alt")
+    for shown_post, given_post in zip(posts, context.given_posts):
+        assert (shown_post["picture"] or {}).get("alt") == (given_post["picture"] or {}).get("alt")
 
 
 @then("the Delivery is still at the version it was")
