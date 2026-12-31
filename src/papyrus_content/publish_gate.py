@@ -39,6 +39,14 @@ APPROVER_PERSON = "person"
 APPROVER_AGENT = "agent"
 NOBODY_ASKED = "nobody_asked"
 PUBLISH_APPROVAL_KEY = "publishApproval"
+LIVE_CHANGE_NOTE_OPTIONAL = "optional"
+LIVE_CHANGE_NOTE_REQUIRED = "required"
+LIVE_CHANGE_NOTE_VALUES = (LIVE_CHANGE_NOTE_REQUIRED, LIVE_CHANGE_NOTE_OPTIONAL)
+DEFAULT_LIVE_CHANGE_NOTE = LIVE_CHANGE_NOTE_OPTIONAL
+LIVE_CHANGE_NOTE_MISSING = "live-change-note-required"
+LIVE_CHANGE_KEY = "liveChange"
+NO_FACTUAL_CHANGE = "no_factual_change"
+PUBLIC_CORRECTION = "public_correction"
 AGENT_APPROVER_PREFIX = "agent:"
 DEFAULT_APPROVAL = NOT_REQUIRED
 RAISED_BY = "publish-gate"
@@ -64,8 +72,10 @@ def read_settings(client) -> dict[str, Any]:
             stored = {}
     stored = stored if isinstance(stored, dict) else {}
     approval = stored.get("approval")
+    live_change_note = stored.get("liveChangeNote")
     return {
         "approval": approval if approval in APPROVAL_VALUES else DEFAULT_APPROVAL,
+        "liveChangeNote": live_change_note if live_change_note in LIVE_CHANGE_NOTE_VALUES else DEFAULT_LIVE_CHANGE_NOTE,
         "updatedBy": stored.get("updatedBy"),
         "updatedAt": stored.get("updatedAt"),
         "stored": row is not None,
@@ -79,10 +89,45 @@ def publish_approval(client) -> str:
 def set_publish_approval(client, approval: str, *, by: str, now: str | None = None) -> dict[str, Any]:
     if approval not in APPROVAL_VALUES:
         raise PublishGateError(f"approval must be one of {', '.join(APPROVAL_VALUES)}.")
+    return _store_settings(client, {"approval": approval}, by=by, now=now)
+
+
+def live_change_note(client) -> str:
+    return read_settings(client)["liveChangeNote"]
+
+
+def set_live_change_note(client, live_change_note_value: str, *, by: str, now: str | None = None) -> dict[str, Any]:
+    if live_change_note_value not in LIVE_CHANGE_NOTE_VALUES:
+        raise PublishGateError(f"live change note must be one of {', '.join(LIVE_CHANGE_NOTE_VALUES)}.")
+    return _store_settings(client, {"liveChangeNote": live_change_note_value}, by=by, now=now)
+
+
+def _store_settings(client, changed: dict[str, str], *, by: str, now: str | None) -> dict[str, Any]:
+    """Each setting is written beside the other, never over it: both live in the one stored record."""
     at = now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    value = {"approval": approval, "updatedBy": by, "updatedAt": at}
+    kept = read_settings(client)
+    value = {"approval": kept["approval"], "liveChangeNote": kept["liveChangeNote"], **changed, "updatedBy": by, "updatedAt": at}
     client.upsert(SETTINGS_MODEL, {"id": SETTINGS_ID, "settings": json.dumps(value)})
     return {**value, "stored": True}
+
+
+def live_change_record(client, *, replaces_a_live_version: bool, has_public_correction: bool, no_factual_change: bool, declared_by: str) -> dict[str, Any] | None:
+    """What a publish says about the change it makes to words readers already see. A first publish, or the same version again, says nothing. Where the site
+    requires a note, a new version over a live one is refused unless it carries a public correction or the declaration that no fact changed."""
+    from .publishing import PublishError
+
+    if not replaces_a_live_version:
+        return None
+    if has_public_correction and no_factual_change:
+        raise PublishError(LIVE_CHANGE_NOTE_MISSING, "Give either a public correction or the declaration that no fact changed, not both.")
+    if has_public_correction:
+        return {"kind": PUBLIC_CORRECTION, "declaredBy": declared_by}
+    if no_factual_change:
+        return {"kind": NO_FACTUAL_CHANGE, "declaredBy": declared_by}
+    if live_change_note(client) == LIVE_CHANGE_NOTE_REQUIRED:
+        raise PublishError(LIVE_CHANGE_NOTE_MISSING, "This Story is live and this site requires a note on every change to a live Story. Say what changed for readers with "
+                           '--public-correction "...", or declare --no-factual-change when no fact changed (wording, layout, a typo).')
+    return None
 
 
 def approver_kind_of(request: dict[str, Any]) -> str:
@@ -205,19 +250,44 @@ def run_command(command: str, flags: list[str]) -> None:
     if command == "show":
         settings = read_settings(client)
         print(json.dumps({"ok": True, **settings}, indent=2) if as_json else
-              f"publish-gate\tapproval={settings['approval']}\t{'stored' if settings['stored'] else 'default (nothing stored)'}"
+              f"publish-gate\tapproval={settings['approval']}\tlive-change-note={settings['liveChangeNote']}\t{'stored' if settings['stored'] else 'default (nothing stored)'}"
               + (f"\tby {settings['updatedBy']} at {settings['updatedAt']}" if settings["updatedBy"] else ""))
         return
     if command != "set":
-        raise ValueError("Usage: papyrus system config show | set --approval required|not_required [--dry-run] [--json]")
+        raise ValueError("Usage: papyrus system config show | set [--approval required|not_required] [--live-change-note required|optional] [--dry-run] [--json]")
     apply = resolve_mutation_apply(options, "content publish-gate set")
     approval = normalize_string(options.get("approval"))
-    if approval not in APPROVAL_VALUES:
-        raise ValueError(f"--approval must be one of {', '.join(APPROVAL_VALUES)}.")
-    before = read_settings(client)["approval"]
+    note = normalize_string(options.get("live-change-note"))
+    require_a_setting_to_change(approval, note)
+    stored_before = read_settings(client)
     by = normalize_string((claims or {}).get("sub")) or "papyrus-cli"
-    if apply:
+    if apply and approval:
         set_publish_approval(client, approval, by=by)
-    payload = {"ok": True, "dryRun": not apply, "before": before, "approval": approval, "changed": before != approval}
-    print(json.dumps(payload, indent=2) if as_json else
-          f"publish-gate\tapproval {before} -> {approval}\t{'written' if apply else 'dry run (nothing written)'}")
+    if apply and note:
+        set_live_change_note(client, note, by=by)
+    payload, line = change_answer(stored_before, approval, note, written=apply)
+    print(json.dumps(payload, indent=2) if as_json else line)
+
+
+def require_a_setting_to_change(approval: str | None, note: str | None) -> None:
+    if approval is None and note is None:
+        raise ValueError("Give --approval required|not_required, --live-change-note required|optional, or both.")
+    if approval is not None and approval not in APPROVAL_VALUES:
+        raise ValueError(f"--approval must be one of {', '.join(APPROVAL_VALUES)}.")
+    if note is not None and note not in LIVE_CHANGE_NOTE_VALUES:
+        raise ValueError(f"--live-change-note must be one of {', '.join(LIVE_CHANGE_NOTE_VALUES)}.")
+
+
+def change_answer(stored_before: dict[str, Any], approval: str | None, note: str | None, *, written: bool) -> tuple[dict[str, Any], str]:
+    """The answer of a change to the site's publish settings, the same words from the command line and the hosted tools. A setting that was not named is left out."""
+    payload: dict[str, Any] = {"ok": True, "dryRun": not written}
+    words = ["publish-gate"]
+    if approval:
+        payload.update({"before": stored_before["approval"], "approval": approval, "changed": stored_before["approval"] != approval})
+        words.append(f"approval {stored_before['approval']} -> {approval}")
+    if note:
+        payload.update({"liveChangeNoteBefore": stored_before["liveChangeNote"], "liveChangeNote": note})
+        payload["changed"] = bool(payload.get("changed")) or stored_before["liveChangeNote"] != note
+        words.append(f"live-change-note {stored_before['liveChangeNote']} -> {note}")
+    words.append("written" if written else "dry run (nothing written)")
+    return payload, "\t".join(words)

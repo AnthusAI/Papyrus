@@ -47,7 +47,7 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("spike", (*_REVISION, "reason")),
     _operation("retire", _REVISION, ("reason", "dryRun", "undo")),
     _operation("delete", (*_REVISION, "reason")),
-    _operation("publish", ("expectedCurrentVersionId",), ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel")),
+    _operation("publish", ("expectedCurrentVersionId",), ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel", "noFactualChange")),
     _operation("unpublish", ("expectedCurrentVersionId", "reason")),
     _operation("suppress_history", ("correctionId",), ("assetSha256",)),
     _operation("localize", ("language",)),
@@ -580,7 +580,7 @@ def _publish(client: Any, arguments: dict, caller: Caller, services: Services) -
     row = require_current(client, lineage, arguments["expectedCurrentVersionId"])
     approver = signed_in_approver(caller)   # anyone in a signed-in session approves their own publish, as an editor pressing Publish in the console does
     publish_arguments = {"id": row["id"], "async": True}
-    publish_arguments.update({key: arguments[key] for key in ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel") if key in arguments})
+    publish_arguments.update({key: arguments[key] for key in ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel", "noFactualChange") if key in arguments})
     # A refusal of the gate (approval-required, approval-rejected) is the gate's own words with the review request it filed (publish_gate.py), as is.
     result = services.publish(publish_arguments, caller.actor, approver)
     return {key: value for key, value in result.items() if key != "ok"} | {"lineageId": lineage, "versionId": row["id"]}

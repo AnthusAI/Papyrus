@@ -158,7 +158,7 @@ VERBS: tuple[Verb, ...] = (
          ("papyrus stories request-publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:publish", "stories", "publish", "Publish & Lifecycle", "Publish a Story’s current version under the site’s approval rules.",
          f"Publish the current version. Where the site requires approval, a signed-in session (a person, or an agent working in that person's sign-in) publishes as an editor pressing Publish does; a call with no session, such as an unattended run, is answered approval-required with the review request it filed. "
-         f"Use --public-correction to publish a dated correction of the previous public version, optionally with --public-evidence-url and --public-evidence-label. The data is saved at once and the pages are built in the background. {VERSION_NOTE}",
+         f"Use --public-correction to publish a dated correction of the previous public version, optionally with --public-evidence-url and --public-evidence-label. Where the site requires a note on every change to a live Story, a new version of a live Story publishes only with --public-correction or with --no-factual-change, the declaration that no fact changed. The data is saved at once and the pages are built in the background. {VERSION_NOTE}",
          ("papyrus stories publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:history-suppress", "stories", "suppress", "Publish & Lifecycle", "Withhold all snapshots preceding a dated correction.",
          "A signed-in editor can withhold earlier versions throughout the public history and optionally a reused image by its source SHA-256. "

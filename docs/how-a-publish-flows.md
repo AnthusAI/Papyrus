@@ -51,6 +51,17 @@ It is stored on the `EditorialCheckSettings` row with the id `publish-gate` (edi
 
 Under either value of the setting, each publish stores an approval record on the published version, in its metadata under `publishApproval`: the site's rule at that moment (`siteRule`), who approved (`approvedBy`), whether that was a person or an agent (`approval`), and the review request that let it through, when there was one (`reviewRequestId`). When the rule is `not_required` and no editor's session published, the record says so in plain words: `approval` is `nobody_asked` and `approvedBy` is empty. Nothing is left blank to be guessed later, so a reader of the record can tell an approved version from one that went live on an agent's own action.
 
+## A site can require a note on every change to a live Story
+
+Beside publish approval, each site has a **live change note** setting, stored in the same record. It has two values:
+
+- `optional` (the default, and what a site has when nothing is stored): a new version of a live Story publishes with or without a note.
+- `required`: a new version of a live Story publishes only when the publish says what kind of change it is. Either `--public-correction "..."`, which publishes a dated correction readers can see (it needs story history, see [story-spimes.md](story-spimes.md)), or `--no-factual-change`, the declaration that no fact changed (wording, layout, a typo). A publish with neither is refused with the code `live-change-note-required` and nothing public changes.
+
+The rule is the same for a person and for an agent. The published version keeps the statement in its metadata under `liveChange`: its kind (`public_correction` or `no_factual_change`) and who made it. A first publish needs no note, and neither does publishing the same version again. A translation follows its original, and a wiki page or a newsletter issue's landing page is not an editor's Story, so none of the three is asked.
+
+Set it with `papyrus system config set-publish-approval --live-change-note required|optional`, which leaves publish approval as it was; `--approval` may be given in the same call. An agent may turn the requirement on when it quotes a person's instruction, and only a person turns it off.
+
 ## Images
 
 Add an image by uploading it in the newsroom. The system prepares the smaller sizes and modern formats it needs in the first seconds after the upload. You can save an article that uses the image straight away; if the sizes are not ready yet, that first save takes a little longer but still works.

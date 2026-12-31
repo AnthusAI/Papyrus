@@ -17,7 +17,7 @@ import json
 from dataclasses import replace
 
 from ..grammar import system
-from ..publish_gate import APPROVAL_VALUES, NOT_REQUIRED, read_settings, set_publish_approval
+from ..publish_gate import LIVE_CHANGE_NOTE_OPTIONAL, NOT_REQUIRED, change_answer, read_settings, require_a_setting_to_change, set_live_change_note, set_publish_approval
 from .adapter import module_parts, move_wrapped_verb
 from .audit import AUDIT_SINKS, AUDIT_LOGGER, audit_record
 from .roles import ADMIN, ParityDeclaration, role_of_caller
@@ -34,10 +34,11 @@ def _person_and_agent_names(principal) -> str:
     return person
 
 
-def _record_before_and_after(principal, staff, arguments: dict, before: str, after: str, written: bool) -> None:
+def _record_before_and_after(principal, staff, arguments: dict, before: dict, after: dict, written: bool) -> None:
     record = audit_record(principal, words=PUBLISH_APPROVAL_WORDS, role=role_of_caller(principal, staff), writes=True, arguments=arguments,
                           outcome="changed" if written else "dry-run")
-    record.update({"approvalBefore": before, "approvalAfter": after, "changed": before != after})
+    record.update({"approvalBefore": before["approval"], "approvalAfter": after["approval"], "liveChangeNoteBefore": before["liveChangeNote"],
+                   "liveChangeNoteAfter": after["liveChangeNote"], "changed": before != after})
     for sink in list(AUDIT_SINKS):
         try:
             sink(record)
@@ -48,19 +49,27 @@ def _record_before_and_after(principal, staff, arguments: dict, before: str, aft
 def _set_publish_approval_on_the_callers_token(staff, principal, **arguments) -> dict:
     from ..command_runner import InvalidArgument, ToolForbidden
 
-    approval = arguments.get("approval")
-    if approval not in APPROVAL_VALUES:
-        raise InvalidArgument(f"--approval must be one of {', '.join(APPROVAL_VALUES)}.", field="approval")
+    approval, note = arguments.get("approval"), arguments.get("liveChangeNote")
+    try:
+        require_a_setting_to_change(approval, note)
+    except ValueError as error:
+        raise InvalidArgument(str(error), field="approval" if note is None else "liveChangeNote") from error
     if approval == NOT_REQUIRED and getattr(principal, "is_agent", False):
         raise ToolForbidden("papyrus system config set-publish-approval cannot turn publish approval off for an agent: only a person decides that publishing needs no approval. "
                             "Ask the person to run it.")
+    if note == LIVE_CHANGE_NOTE_OPTIONAL and getattr(principal, "is_agent", False):
+        raise ToolForbidden("papyrus system config set-publish-approval cannot make the note on a live Story's change optional for an agent: only a person decides that. "
+                            "Ask the person to run it.")
     written = not arguments.get("dryRun")
-    before = read_settings(staff.client)["approval"]
-    if written:
+    stored_before = read_settings(staff.client)
+    if written and approval:
         set_publish_approval(staff.client, approval, by=_person_and_agent_names(principal))
-    _record_before_and_after(principal, staff, arguments, before, approval, written)
-    payload = {"ok": True, "dryRun": not written, "before": before, "approval": approval, "changed": before != approval}
-    text = json.dumps(payload, indent=2) if arguments.get("json") else f"publish-gate\tapproval {before} -> {approval}\t{'written' if written else 'dry run (nothing written)'}"
+    if written and note:
+        set_live_change_note(staff.client, note, by=_person_and_agent_names(principal))
+    _record_before_and_after(principal, staff, arguments, {key: stored_before[key] for key in ("approval", "liveChangeNote")},
+                             {"approval": approval or stored_before["approval"], "liveChangeNote": note or stored_before["liveChangeNote"]}, written)
+    payload, line = change_answer(stored_before, approval, note, written=written)
+    text = json.dumps(payload, indent=2) if arguments.get("json") else line
     answer = {"text": text + "\n", "exitCode": 0}
     if arguments.get("json"):
         answer["json"] = payload

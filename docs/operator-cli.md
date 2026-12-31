@@ -508,7 +508,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories check-lenses <id> [--lens people|agents|search|social] [--no-network]` | Check a Story's audience lenses. | editorial | MCP and CLI |
 | `papyrus stories import-translation <id> --language VALUE --body TEXT --written-by VALUE --reason VALUE [--front-matter VALUE] [--drafting-by-ai] [--dry-run] [--include-text]` | Attach finished copy as a published Story's translation. | editorial | MCP and CLI |
 | `papyrus stories request-publish <id> --version-id VALUE` | Request publication; it publishes where no approval is needed. | editorial | MCP and CLI |
-| `papyrus stories publish <id> --version-id VALUE [--public-correction VALUE] [--public-evidence-url VALUE] [--public-evidence-label VALUE]` | Publish a Story’s current version under the site’s approval rules. | editorial | MCP and CLI |
+| `papyrus stories publish <id> --version-id VALUE [--public-correction VALUE] [--public-evidence-url VALUE] [--public-evidence-label VALUE] [--no-factual-change]` | Publish a Story’s current version under the site’s approval rules. | editorial | MCP and CLI |
 | `papyrus stories history suppress <id> --correction-id VALUE [--asset-sha256 VALUE]` | Withhold all snapshots preceding a dated correction. | editorial | MCP and CLI |
 | `papyrus stories unpublish <id> --version-id VALUE --reason VALUE` | Take a published Story's page down. | editorial | MCP and CLI |
 | `papyrus stories page refresh <id> [--confirm]` | Make a Story's page show its latest text now. | editorial | MCP and CLI |
@@ -1094,7 +1094,7 @@ Deployments, costs and site settings.
 | `papyrus system deployments upload-preview --dir VALUE [--bucket VALUE] [--prefix VALUE] [--json]` | Upload a built preview folder to the preview bucket. | operator | CLI only |
 | `papyrus system config start-spime-history [--on-instruction-of VALUE] [--quote VALUE]` | Record when this site starts showing detailed story history. | editorial | MCP and CLI |
 | `papyrus system config set-spime-mode <mode> [--on-instruction-of VALUE] [--quote VALUE]` | Set site-wide story history to off, published or full. | editorial | MCP and CLI |
-| `papyrus system config set-publish-approval --approval required|not_required [--dry-run] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Set whether publishing needs a person's approval. | editorial | MCP and CLI |
+| `papyrus system config set-publish-approval [--approval required|not_required] [--live-change-note required|optional] [--dry-run] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Set publish approval and the note a live Story's change needs. | editorial | MCP and CLI |
 | `papyrus system config check-access` | Check that the site's GraphQL API and the AWS identity can be reached. | editorial | MCP and CLI |
 | `papyrus system config check-schema [--type VALUE] [--fields VALUE] [--field VALUE]` | Check that a GraphQL type has the named fields. | editorial | MCP and CLI |
 | `papyrus system content list-published` | List the published articles. | editorial | MCP and CLI |

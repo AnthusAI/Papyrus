@@ -19,7 +19,7 @@ from .authors import author_names
 from .machine_writes import apply_stamp
 from .markus_renderer.derive import BodyError, derive_body
 from .projection.stored import PROJECTION_METADATA_KEY, projection_metadata
-from .publish_gate import PUBLISH_APPROVAL_KEY
+from .publish_gate import LIVE_CHANGE_KEY, PUBLISH_APPROVAL_KEY
 from .published_reviewer import REVIEWED_BY_KEY, reviewed_by_for_publish
 from .record_helpers import compact_dict, content_hash_for, slugify, to_aws_json
 from .content_item_lifecycle import UNTYPED_ITEM_TYPE, head_stage_fields, is_story_item_type
@@ -373,6 +373,7 @@ def project_item_to_published(
     reviewed_by: dict | None = None,
     legacy_paths: dict[str, str] | None = None,
     publish_approval: dict | None = None,
+    live_change: dict | None = None,
 ) -> tuple[dict, list[dict]]:
     lineage_id = item.get("lineageId") or item["id"]
     published_id = published_item_id_for(lineage_id)
@@ -389,6 +390,9 @@ def project_item_to_published(
     metadata.pop(PUBLISH_APPROVAL_KEY, None)
     if publish_approval:
         metadata[PUBLISH_APPROVAL_KEY] = publish_approval
+    metadata.pop(LIVE_CHANGE_KEY, None)
+    if live_change:
+        metadata[LIVE_CHANGE_KEY] = live_change
     # The Story's frozen pre-switch page keys, from its claim (public_id_claims.LEGACY_PATHS_KEY): never carried over from an Item's own metadata, so only a
     # Story published before its site switched to id addresses keeps a page at its old slug-only address.
     metadata.pop(LEGACY_PATHS_KEY, None)
@@ -483,7 +487,7 @@ def claim_public_id_for_publish(client, item: dict, metadata: dict, previous_pub
 
 def publish_item(
     client, item_id: str, *, actor: str, now: str | None = None, approved_by: str | None = None,
-    publication_activity=None, correction: dict | None = None, without_editorial_checklist: bool = False,
+    publication_activity=None, correction: dict | None = None, without_editorial_checklist: bool = False, no_factual_change: bool = False,
 ) -> PublishResult:
     """Publish an item. ``approved_by`` names the signed-in person whose action this is (the console editor); a site that requires
     approval (see ``publish_gate``) refuses every publish that has neither that nor an approved review request for this version.
@@ -532,12 +536,17 @@ def publish_item(
         claim_public_id_for_publish(client, item, metadata, existing, now)   # the words are live already; a changed pinned id still moves the claim
         return PublishResult(False, item_id, published_id, existing.get("versionNumber"), public_event_id=public_event_id)
     from .localization_publish import original_of, require_publishable
-    from .publish_gate import ensure_publish_approval
+    from .publish_gate import ensure_publish_approval, live_change_record
     from .story_checklist import ChecklistError, require_checklist_closed
 
     original = original_of(client, item)
     if original is not None:
         require_publishable(client, item, original)   # a translation is published only while its original is, and a hold on it is cleared (localization_publish.py)
+    # The note on a change to live words is an editor's statement about a Story: a translation follows its original, and a wiki page or a page no editor writes has no such statement to make.
+    is_an_editors_story = original is None and item.get("type") != WIKI_PAGE_ITEM_TYPE and not without_editorial_checklist
+    change_of_live_words = live_change_record(
+        client, replaces_a_live_version=existing is not None and not already_projected, has_public_correction=bool(correction),
+        no_factual_change=no_factual_change, declared_by=approved_by or actor) if is_an_editors_story else None
     if approved_by:   # a person's approval is the one touchpoint: their review and the stars they confirm are recorded before the checklist is read (publish_touchpoint.py)
         from .publish_touchpoint import settle
 
@@ -577,6 +586,7 @@ def publish_item(
         reviewed_by=reviewed_by,
         legacy_paths=legacy_paths,
         publish_approval=approval_of_this_publish if isinstance(approval_of_this_publish, dict) else None,
+        live_change=change_of_live_words,
     )
 
     from .spime_media import retain_publication_media
