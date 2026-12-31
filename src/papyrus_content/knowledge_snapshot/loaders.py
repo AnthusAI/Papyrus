@@ -64,10 +64,10 @@ def front_matter_tags(front_matter: Mapping[str, Any]) -> tuple[str, ...]:
     return tuple(str(tag).strip() for tag in values if isinstance(tag, str) and tag.strip())
 
 
-def published_items(rows: Iterable[Mapping[str, Any]], url_for: UrlResolver) -> list[PublishedItem]:
+def published_items(rows: Iterable[Mapping[str, Any]], url_for: UrlResolver, types: tuple[str, ...] = ()) -> list[PublishedItem]:
     items: list[PublishedItem] = []
     for row in rows:
-        if not is_projectable(dict(row)):
+        if not is_projectable(dict(row), types):
             continue
         summary = summary_from_row(dict(row))
         items.append(

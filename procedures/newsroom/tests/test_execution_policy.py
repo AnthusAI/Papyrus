@@ -179,7 +179,6 @@ def test_every_allowed_name_is_one_of_the_three_stems_never_a_bare_product_prefi
     stems = ("acme-news-", "papyrus-acme-", "amplify-exampleapp1-")
     for statement in statements(*ALLOW_POLICIES, effect="Allow"):
         for resource in as_list(statement.get("Resource", [])):
-            name = re.split(r"[:/]", resource)
             tail = resource.split(":")[-1] if ":" in resource else resource
             if "dynamodb" in resource and resource.endswith("-NONE"):
                 continue  # Amplify's own table names, <Model>-<api id>-NONE; the explicit deny names the product's tables

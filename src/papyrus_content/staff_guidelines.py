@@ -138,6 +138,14 @@ class StaffGuidelineCommands(_Operations):
         except ValueError as error:
             raise _errors().InvalidArgument(str(error)) from error
 
+    def guideline_check_announcement(self, principal, *, body: str, section: str | None = None, language: str | None = None) -> dict:
+        from .editorial_commands import announcement_words_check
+
+        try:
+            return announcement_words_check(body, section, language, execute=self.client.graphql)
+        except ValueError as error:
+            raise _errors().InvalidArgument(str(error)) from error
+
     def guideline_suggest_rewrite(self, principal, *, body: str, findingId: str | None = None, select: str | None = None, note: str | None = None,
                                   story: str | None = None, section: str | None = None, language: str | None = None) -> dict:
         from .editorial_commands import suggest_options

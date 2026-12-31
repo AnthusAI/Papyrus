@@ -147,7 +147,6 @@ def test_running_out_of_time_stops_cleanly_and_the_next_run_continues_with_the_r
     table, store = router()
     _, client = world(5)
     model = StoryModel()
-    asked = {"n": 0}
 
     def clock():   # plenty of time until two drafts have been asked for, then none
         return 1e9 if len(model.drafting) < 2 else MIN_REMAINING_SECONDS - 1

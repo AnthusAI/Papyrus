@@ -739,7 +739,7 @@ def automation_history(automation: dict[str, Any], *, reader: MonitoringReader |
     runs = [run_entry(row, found.get(row.get("runId")), row.get("runId") in found.failed) for row in started]
     try:
         by_a_wake = runs_started_by_a_wake(automation, client, {row["runId"] for row in rows if row.get("runId")}, limit)
-    except Exception as error:
+    except Exception:
         return {"link": link, "runs": runs, "lastRun": runs[0] if runs else None, "skippedAlreadyHadReference": skipped, "notice": "runs_started_by_hand_unavailable",
                 "outsideRuns": [], "outsideNotice": None}
     if by_a_wake:

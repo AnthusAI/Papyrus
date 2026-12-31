@@ -130,7 +130,6 @@ def test_a_failed_step_is_tried_again_by_the_queue_and_the_work_of_the_others_is
     client, filing = world_of_two
     table, store = router(settings={PUBLICATION: PACKS_ON})
     sqs = FakeSqs()
-    model = RouterModel()
     plan(store, client, sqs)
 
     class Down(RouterModel):

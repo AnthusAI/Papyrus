@@ -46,6 +46,14 @@ from .monitor_records import MonitorRecord, biblicus_record_id, record_summary
 ITEM_MARKER = "papyrus_item_id:"
 REFERENCE_MARKER = "papyrus_reference_id:"
 DEFAULT_TYPES = ("article", "page")
+#: What a run makes itself (wiki pages) and what is mailed (newsletter issues) are never its documents, whatever the site lists.
+NOT_DOCUMENTS = ("wiki_page", "newsletter_issue")
+
+
+def document_types(projectable: Iterable[str]) -> tuple[str, ...]:
+    """The item types that are a site's knowledge documents: article and page, plus the types the site lists in its projection.json
+    (``projectable_types``: Shipped's releases), without the wiki pages the run writes and the newsletter issues."""
+    return tuple(dict.fromkeys((*DEFAULT_TYPES, *(name for name in projectable if name not in NOT_DOCUMENTS))))
 
 
 @dataclass(frozen=True)

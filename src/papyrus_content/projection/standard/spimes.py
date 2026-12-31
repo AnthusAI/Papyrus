@@ -239,16 +239,16 @@ class SpimePresentation:
         # A headline picture added or removed: the side without one says so, rather than showing nothing.
         no_cover = self.label("noHeadlineImage") if bool(event.before.cover_src) != bool(event.after.cover_src) else ""
         sides = [comparison_blocks(version, no_cover) for version in (event.before, event.after)]
-        for field in ("byline", "section", "tags"):
-            previous, following = getattr(event.before, field), getattr(event.after, field)
+        for compared_field in ("byline", "section", "tags"):
+            previous, following = getattr(event.before, compared_field), getattr(event.after, compared_field)
             if previous is None or following is None or previous == following:
                 continue
-            for blocks, value in zip(sides, (previous, following)):
-                values = value if field == "tags" else (value,)
+            for blocks_of_side, value in zip(sides, (previous, following)):
+                values = value if compared_field == "tags" else (value,)
                 rows = "".join(f"<dd>{esc(text)}</dd>" for text in values if text)
                 if not rows:
                     rows = f'<dd>{esc(self.label("absent"))}</dd>'
-                blocks.append(f"<dl><dt>{esc(self.label(field))}</dt>{rows}</dl>")
+                blocks_of_side.append(f"<dl><dt>{esc(self.label(compared_field))}</dt>{rows}</dl>")
         groups = []
         for tag, lo, hi, lo2, hi2 in SequenceMatcher(None, *sides, autojunk=False).get_opcodes():
             if tag == "equal":
