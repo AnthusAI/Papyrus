@@ -19,6 +19,7 @@ from .authors import author_names
 from .machine_writes import apply_stamp
 from .markus_renderer.derive import BodyError, derive_body
 from .projection.stored import PROJECTION_METADATA_KEY, projection_metadata
+from .publish_gate import PUBLISH_APPROVAL_KEY
 from .published_reviewer import REVIEWED_BY_KEY, reviewed_by_for_publish
 from .record_helpers import compact_dict, content_hash_for, slugify, to_aws_json
 from .content_item_lifecycle import UNTYPED_ITEM_TYPE, head_stage_fields, is_story_item_type
@@ -371,6 +372,7 @@ def project_item_to_published(
     version_number: int,
     reviewed_by: dict | None = None,
     legacy_paths: dict[str, str] | None = None,
+    publish_approval: dict | None = None,
 ) -> tuple[dict, list[dict]]:
     lineage_id = item.get("lineageId") or item["id"]
     published_id = published_item_id_for(lineage_id)
@@ -384,6 +386,9 @@ def project_item_to_published(
     metadata.pop(REVIEWED_BY_KEY, None)
     if reviewed_by:
         metadata[REVIEWED_BY_KEY] = reviewed_by
+    metadata.pop(PUBLISH_APPROVAL_KEY, None)
+    if publish_approval:
+        metadata[PUBLISH_APPROVAL_KEY] = publish_approval
     # The Story's frozen pre-switch page keys, from its claim (public_id_claims.LEGACY_PATHS_KEY): never carried over from an Item's own metadata, so only a
     # Story published before its site switched to id addresses keeps a page at its old slug-only address.
     metadata.pop(LEGACY_PATHS_KEY, None)
@@ -542,7 +547,7 @@ def publish_item(
         skipped_steps = [] if without_editorial_checklist else require_checklist_closed(client, item) or []   # the checklist of this lineage (a Story's or a language's): every required step done, or skipped / not applicable with a reason
     except ChecklistError as error:
         raise PublishError("checklist-open", str(error), details={"openSteps": error.open_steps}) from error
-    ensure_publish_approval(client, item, approved_by=approved_by, actor=actor)
+    approval_of_this_publish = ensure_publish_approval(client, item, approved_by=approved_by, actor=actor)
     legacy_paths = claim_public_id_for_publish(client, item, metadata, existing, now)   # the first write of a publish: after every check and the gate
     if item.get("type") == WIKI_PAGE_ITEM_TYPE:
         # A concept's own page is served in every language the site serves, so the concept's name is needed in each (a note in the work list; nothing is named now).
@@ -571,6 +576,7 @@ def publish_item(
         version_number=version_number,
         reviewed_by=reviewed_by,
         legacy_paths=legacy_paths,
+        publish_approval=approval_of_this_publish if isinstance(approval_of_this_publish, dict) else None,
     )
 
     from .spime_media import retain_publication_media

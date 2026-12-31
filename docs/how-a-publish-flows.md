@@ -47,6 +47,10 @@ papyrus system config set-publish-approval --approval required        # or not_r
 
 It is stored on the `EditorialCheckSettings` row with the id `publish-gate` (editors can read it, only admins write it), so changing it needs no deploy. Review requests are described in [review-requests.md](review-requests.md#the-publish-gate).
 
+### Every published version says who approved it
+
+Under either value of the setting, each publish stores an approval record on the published version, in its metadata under `publishApproval`: the site's rule at that moment (`siteRule`), who approved (`approvedBy`), whether that was a person or an agent (`approval`), and the review request that let it through, when there was one (`reviewRequestId`). When the rule is `not_required` and no editor's session published, the record says so in plain words: `approval` is `nobody_asked` and `approvedBy` is empty. Nothing is left blank to be guessed later, so a reader of the record can tell an approved version from one that went live on an agent's own action.
+
 ## Images
 
 Add an image by uploading it in the newsroom. The system prepares the smaller sizes and modern formats it needs in the first seconds after the upload. You can save an article that uses the image straight away; if the sizes are not ready yet, that first save takes a little longer but still works.

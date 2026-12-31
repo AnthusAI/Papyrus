@@ -37,6 +37,8 @@ NOT_REQUIRED = "not_required"
 APPROVAL_VALUES = (REQUIRED, NOT_REQUIRED)
 APPROVER_PERSON = "person"
 APPROVER_AGENT = "agent"
+NOBODY_ASKED = "nobody_asked"
+PUBLISH_APPROVAL_KEY = "publishApproval"
 AGENT_APPROVER_PREFIX = "agent:"
 DEFAULT_APPROVAL = NOT_REQUIRED
 RAISED_BY = "publish-gate"
@@ -116,14 +118,15 @@ def _title(item: dict[str, Any]) -> str:
     return re.sub(r"\s+", " ", str(item.get("title") or item.get("headline") or item.get("slug") or item["id"])).strip()[:160]
 
 
-def _person_approval(client, prefix: str, *, raise_request, pending_words: str, raised_words: str, rejected_words: str, details: dict[str, Any]) -> None:
+def _person_approval(client, prefix: str, *, raise_request, pending_words: str, raised_words: str, rejected_words: str, details: dict[str, Any]) -> dict[str, Any]:
     """The gate's one rule, for any question: a person's approval of a request under ``prefix`` lets the action through; an open request, a refusal or no
     request at all stops it with a ``PublishError`` that names the request (``raise_request`` files the first one; trying again reuses it)."""
     from .publishing import PublishError
 
     requests = _requests_for(client, prefix)
-    if any(request["outcome"] == "approved" and approver_kind_of(request) in accepted_approver_kinds(REQUIRED) for request in requests):
-        return
+    approving_request = next((request for request in requests if request["outcome"] == "approved" and approver_kind_of(request) in accepted_approver_kinds(REQUIRED)), None)
+    if approving_request is not None:
+        return approving_request
     pending = next((request for request in requests if request["state"] == "open"), None)
     if pending is not None:
         raise PublishError(APPROVAL_REQUIRED, pending_words.format(request=pending["id"]), details={**details, "reviewRequestId": pending["id"]})
@@ -134,16 +137,23 @@ def _person_approval(client, prefix: str, *, raise_request, pending_words: str, 
     raise PublishError(APPROVAL_REQUIRED, raised_words.format(request=created["id"]), details={**details, "reviewRequestId": created["id"]})
 
 
-def ensure_publish_approval(client, item: dict[str, Any], *, approved_by: str | None, actor: str) -> None:
-    """Raise ``PublishError`` unless this version may publish now. The site's setting decides, and does nothing when it is off."""
+def approval_record(site_rule: str, *, approved_by: str | None = None, approver_kind: str | None = None, review_request_id: str | None = None) -> dict[str, Any]:
+    """What a published version says about its approval: the site's rule when it went live, who approved it and how, or plainly that nobody was asked."""
+    approval = approver_kind or (APPROVER_PERSON if approved_by else NOBODY_ASKED)
+    return {"siteRule": site_rule, "approval": approval, "approvedBy": approved_by, "reviewRequestId": review_request_id}
+
+
+def ensure_publish_approval(client, item: dict[str, Any], *, approved_by: str | None, actor: str) -> dict[str, Any]:
+    """Raise ``PublishError`` unless this version may publish now. The site's setting decides, and stops nothing when it is off.
+    Returns the approval record of the publish it lets through (``approval_record``), so a version published with nobody's approval says so."""
     if publish_approval(client) != REQUIRED:
-        return
+        return approval_record(NOT_REQUIRED, approved_by=approved_by)
     prefix = request_prefix(item)
     if approved_by:
         for request in _requests_for(client, prefix):
             if request["state"] == "open":  # the person's own publish settles the question the gate asked
                 rr.answer_review(client, request["id"], decision="approve", by=approved_by, feedback=f"Published by this person (approver: {APPROVER_PERSON}).")
-        return
+        return approval_record(REQUIRED, approved_by=approved_by)
     lineage_id = item.get("lineageId") or item["id"]
     version = item.get("versionNumber") or 1
     details: dict[str, Any] = {"lineageId": lineage_id, "versionId": item["id"], "versionNumber": version, "action": "publish"}
@@ -158,12 +168,14 @@ def ensure_publish_approval(client, item: dict[str, Any], *, approved_by: str | 
                                raised_by=RAISED_BY, links=[{"type": "story", "id": item["id"], "label": f"version {version}"}])
 
     approve = f"a person approves it in the Notification Center, which publishes version {version}; publishing again changes nothing until then."
-    _person_approval(
+    approving_request = _person_approval(
         client, prefix, raise_request=raise_request, details=details,
         pending_words=f"{lead} Review request {{request}} is already waiting: {approve}",
         raised_words=f"{lead} Review request {{request}} was filed: {approve}",
         rejected_words="A person did not approve publishing this version (review request {request}). Change the text to ask again.",
     )
+    return approval_record(REQUIRED, approved_by=str((approving_request.get("answer") or {}).get("by") or "") or None,
+                           approver_kind=approver_kind_of(approving_request), review_request_id=approving_request["id"])
 
 
 def require_approved_request(client, request_id: str, item: dict[str, Any], kind: str) -> dict[str, Any]:
