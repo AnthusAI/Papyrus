@@ -263,6 +263,13 @@ def recheck_delivery(client: Any, arguments: dict, caller: Caller, policy: Agent
                     "checks": [{"name": check["name"], "passed": check["passed"]} for check in done.checks if check["name"] in ("length", "markup", "rules", "facts", "repeats")]}, _publication(client))
 
 
+def who_withdraws(caller: Caller) -> str:
+    """Who a withdrawal is recorded as: the signed-in person, and for an agent acting in that person's session the person with the words that say an agent did it.
+    The record never shows an agent's act as the person's own."""
+    signed_in = caller.subject or "papyrus-cli"
+    return f"{signed_in} via an agent" if caller.kind == "agent" else signed_in
+
+
 def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, removers: Callable[[Mapping[str, Any]], Any] | None = None,
              environ: Mapping[str, str] | None = None, timers: Any = None) -> Outcome:
     """Withdraw a Delivery and record who. An agent in a signed-in session may, as the person may. What has not gone is stopped; a post on X is deleted through the site's own X channel (``removers``), which this lane may not hold."""
@@ -276,7 +283,7 @@ def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySt
     row = deliveries.get(arguments["delivery"])
     if row is None:
         raise ImageOperationError("not_found", f"No Delivery {arguments['delivery']!r} on this site.")
-    by = caller.subject or "papyrus-cli"
+    by = who_withdraws(caller)
     if removers is None and row.get("state") == "sent" and row.get("channel") == "x":
         return _withdraw_by_the_runner(client, deliveries, row, by, environ)
     try:
