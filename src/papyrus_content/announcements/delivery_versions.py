@@ -308,6 +308,19 @@ class Versions:
             raise RecordError(f"{row['id']} is a single post, not a thread: its words are saved with papyrus announcements save-revision.")
         return thread.posts_in(row, entry, self.text_of_version(row, number))
 
+    def is_unsent_single_post(self, row: Mapping[str, Any]) -> bool:
+        """An X Delivery whose newest words are one post and that has not gone: a thread saved over it makes it a thread."""
+        newest = dt.head_entry(row)
+        newest_is_single_post = newest is not None and not newest.get(thread.POSTS) and thread.plan_of(row) is None
+        return row.get("channel") == "x" and newest_is_single_post and row.get("state") in EDITABLE_STATES
+
+    def carried_link(self, row: Mapping[str, Any]) -> str | None:
+        """The Story link the thread of this Delivery carries in its last post. None for an unsent single post, which becomes a thread when a thread is saved over it; a Delivery that is no thread and
+        has gone is refused in words."""
+        if self.is_unsent_single_post(row):
+            return None
+        return thread.canonical_link(self.thread_posts(row))
+
     def relink_thread(self, delivery_id: str, *, replaces: int, link: str, by: str, now: str | None = None) -> Saved:
         """Save the thread as the next version with the Story's link in its last post replaced by ``link``, as a machine's change. Every other word, picture and pin stays as it was: the link is the
         Story's address, not anyone's words, so a pinned link post keeps its pin and only its address changes."""
@@ -344,7 +357,9 @@ class Versions:
         pinned post that breaks a rule, or that does not fit the posts given, refuses the save and names the post for a person to change."""
         row = self.row(delivery_id)
         self._mode(row, replaces, owner, False)   # a Delivery that cannot be edited, or has moved on, says so before the thread is looked at
-        expected = link if link is not None else thread.canonical_link(self.thread_posts(row))
+        expected = link if link is not None else self.carried_link(row)
+        if expected is None and self.is_unsent_single_post(row):
+            raise RecordError(f"The Story's address is not known here, so the link of the thread over the single post {row['id']} cannot be checked; nothing was saved.")
         checked = thread.validate(thread.parse_posts(posts, available), link=expected, available=available)
         structure = thread.structure_of(checked)
 

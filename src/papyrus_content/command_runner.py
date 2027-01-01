@@ -928,11 +928,12 @@ class StaffReads(
         return {"review": self._scope_review(principal, row)}
 
     def review_answer(self, principal: Principal, *, id: str, decision: str, expectedRevision: str | None = None,
-                      feedback: str | None = None, steer: str | None = None) -> dict:
+                      feedback: str | None = None, steer: str | None = None, onInstructionOf: str | None = None, quote: str | None = None) -> dict:
         if principal.is_operator:
             from .review_requests import operator_review_answer
 
-            return operator_review_answer(self.client, id, decision=decision, feedback=feedback, steer=steer, by=principal.subject if principal.subject not in ("operator", "cli") else None)
+            return operator_review_answer(self.client, id, decision=decision, feedback=feedback, steer=steer, by=principal.subject if principal.subject not in ("operator", "cli") else None,
+                                          on_instruction_of=onInstructionOf, quote=quote)
         if expectedRevision is None:
             raise InvalidArgument("Missing required argument: expectedRevision.", field="expectedRevision")
         if self._rows_lack_owner():
@@ -966,8 +967,20 @@ class StaffReads(
         if not row or row.get("state") != "open" or row.get("updatedAt") != expectedRevision:
             raise StaleRevision("The review changed. Read it again and retry.")
         self._scope_review(principal, row)
-        result = answer_review(ConditionalReviewClient(), id, decision=decision, by=f"agent:{principal.subject}" if principal.is_agent else principal.subject, feedback=feedback, steer=steer, roles=["editor"])
+        result = answer_review(ConditionalReviewClient(), id, decision=decision, by=f"agent:{principal.subject}" if principal.is_agent else principal.subject, feedback=feedback, steer=steer, roles=["editor"],
+                               on_instruction_of=onInstructionOf, quote=quote)
         return {"review": {key: result[key] for key in ("id", "subject", "mode", "reason", "ask", "raisedBy", "raisedAt", "deadline", "state", "answer", "updatedAt", "outcome")}}
+
+    def review_reopen(self, principal: Principal, *, id: str, note: str | None = None, onInstructionOf: str | None = None, quote: str | None = None) -> dict:
+        from .review_requests import reopen_review
+
+        row = self.client.get_record("ReviewRequest", id)
+        if not row:
+            raise NotFound(f"Review {_shown(id)} was not found.")
+        self._scope_review(principal, row)
+        reopened = reopen_review(self.client, id, by=f"agent:{principal.subject}" if principal.is_agent else principal.subject, note=note,
+                                 agent=bool(principal.is_agent), on_instruction_of=onInstructionOf, quote=quote)
+        return {"review": {key: reopened[key] for key in ("id", "subject", "mode", "reason", "ask", "raisedBy", "raisedAt", "deadline", "state", "answer", "updatedAt", "outcome")}}
 
     def reviews_list(self, principal: Principal, *, subjectType: str | None = None, subjectId: str | None = None, state: str | None = None, mode: str | None = None,
                      kind: str | None = None, limit: int = 20, nextToken: str | None = None, raisedBy: str | None = None) -> dict:

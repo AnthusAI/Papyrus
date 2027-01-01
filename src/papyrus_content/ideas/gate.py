@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from ..off_the_loop import off_the_loop
 from ..editorial_checks import EditorialChecksDisabled, GraphQLEditorialStore, Services, check_editorial, check_run_record, settings_from, story_language
 
 
@@ -32,7 +33,7 @@ class HumanusGate:
         """Check a new idea's text. An idea is a new Story, so it is checked in the language a Story is written in (``story_language``)."""
         try:
             language = story_language(None, settings_from(self.services.store))
-            return check_editorial({"body": body, "format": "markus", "section": section, "language": language}, self.services)
+            return off_the_loop(check_editorial, {"body": body, "format": "markus", "section": section, "language": language}, self.services)
         except EditorialChecksDisabled:
             return {"skipped": "disabled"}
 

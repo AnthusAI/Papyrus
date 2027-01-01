@@ -529,7 +529,7 @@ def papyrus_copy_edit_story_version(story: str, version: str = "", suggest: bool
 
     client, _ = create_authoring_client()
     services = Services(store=GraphQLEditorialStore(execute=client.graphql, tenant_id=getattr(client, "tenant_id", None)))
-    return copy_edit_version(client, services, story=story, version=version or None, suggest=suggest)
+    return _off_the_loop(copy_edit_version, client, services, story=story, version=version or None, suggest=suggest)
 
 
 def papyrus_check_story_version(story: str = "", version: str = "", version_number: int = 0, wait_seconds: int = CHECK_WAIT_SECONDS) -> dict:

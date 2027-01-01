@@ -99,6 +99,33 @@ def _(context):
         context.blocked = str(blocked)
 
 
+@given("an announcement whose copy edit starts an event loop of its own")
+def _(context):
+    import asyncio
+
+    async def the_lane_the_way_the_classifier_runs_it():
+        return {"findings": []}
+
+    edit = CopyEdit(store=StoreWithRules(), services=object(), check=lambda *a, **k: asyncio.run(the_lane_the_way_the_classifier_runs_it()), sleep=lambda seconds: None)
+    edit._pack_and_context = lambda section, language: ({}, {"language": "en"}, {})
+    prepare(context, lambda row, posts: edit.problems_or_held(posts), LINK_POST)
+
+
+@when("the send step hands the announcement to the channel inside a running event loop")
+def _(context):
+    import asyncio
+
+    async def inside_the_procedure_runner():
+        share = VerifiedShare(canonical_url=CANONICAL, image={"url": "https://example.test/cover.png"})
+        transport = _GuardedTransport(context.channel, guard=lambda row, text: share, require_image=lambda: False, before_submit=lambda row: None, copy_edit=context.copy_edit)
+        try:
+            transport.submit(context.row, context.words, "event-1")
+        except HandoffBlocked as blocked:
+            context.blocked = str(blocked)
+
+    asyncio.run(inside_the_procedure_runner())
+
+
 @then("the channel received nothing")
 def _(context):
     assert context.channel.received == []

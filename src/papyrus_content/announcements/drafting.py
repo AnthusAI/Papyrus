@@ -140,6 +140,24 @@ def sentences(text: str) -> list[str]:
     return [part.strip() for part in re.split(r"(?<=[.!?])\s+|\n+", text) if part.strip()]
 
 
+ADDRESS_IN_AN_ERROR = re.compile(r"https?://\S+|www\.\S+")
+SECRET_SHAPED_RUN = re.compile(r"\b(?:Bearer\s+)?[A-Za-z0-9_\-]{24,}\b")
+UNCHECKED_MESSAGE_LENGTH = 90
+
+
+def why_unchecked(claim_row: Mapping[str, Any]) -> str:
+    """The kind of error that left a claim unchecked and a short message, for editors to read: no addresses, nothing shaped like a key, and none of the prompt."""
+    reasons = [str(reason) for reason in claim_row.get("reasons") or []]
+    if fact_check.NO_JUDGE in reasons:
+        return "no model judge was available"
+    failure = next((reason for reason in reasons if reason.startswith(f"{fact_check.JUDGE_FAILED}:")), "")
+    detail = failure[len(fact_check.JUDGE_FAILED) + 1:].strip()
+    kind, _, message = detail.partition(":")
+    message = SECRET_SHAPED_RUN.sub("[removed]", ADDRESS_IN_AN_ERROR.sub("[address]", message)).strip()
+    shortened = message[:UNCHECKED_MESSAGE_LENGTH].rstrip() + ("..." if len(message) > UNCHECKED_MESSAGE_LENGTH else "")
+    return f"the judge failed with {kind.strip()}" + (f": {shortened}" if shortened else "") if kind.strip() else "the judge could not answer"
+
+
 def check_draft(text: str, link: str, story: StoryFacts, *, judge: fact_check.Judge, rule_lane: RuleLane | None = None, hashtags: list[str] | None = None,
                 hashtag_record: dict[str, Any] | None = None, previous: previous_said.Said | None = None, shape: PostShape = X_SHAPE) -> list[dict[str, Any]]:
     """Every check's result: ``{"name", "passed", "problems": [plain words]}``. All checks run, so an editor sees every problem at once.
@@ -164,7 +182,7 @@ def check_draft(text: str, link: str, story: StoryFacts, *, judge: fact_check.Ju
     if claims:
         report = fact_check.check_claims(claims, {"story": story_source(story)}, judge=judge, titles={"story": story.title}, prose=True)
         held = [row for row in report["claims"] if row["verdict"] != fact_check.VERIFIED]
-        problems = [f"This claim is not in the Story: {row['claim']}" if row["verdict"] != fact_check.UNCHECKED else f"This claim could not be checked: {row['claim']}" for row in held]
+        problems = [f"This claim is not in the Story: {row['claim']}" if row["verdict"] != fact_check.UNCHECKED else f"This claim could not be checked ({why_unchecked(row)}): {row['claim']}" for row in held]
     else:
         problems = ["The draft is empty"]
     checks.append({"name": "facts", "passed": not problems, "problems": problems})

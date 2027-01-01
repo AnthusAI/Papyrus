@@ -316,9 +316,9 @@ def _withdraw_by_the_runner(client: Any, deliveries: Any, row: Mapping[str, Any]
 
 def release(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, timers: Any = None) -> Outcome:
     """Release a Delivery (PPY-65d8b6): approve the version that would go, as the caller. The approval is a change the announce agent wakes for (PPY-1de948), and that run
-    sends what is due, so a released Delivery goes now, through its channel's own attempt. Releasing one already approved changes nothing."""
+    sends what is due, so a released Delivery goes now, through its channel's own attempt. Releasing one that is already approved changes nothing, except that one whose earlier send was refused and that waits for nothing becomes due at once."""
     from .deliveries import Deliveries
-    from .records import NONE, RecordError
+    from .records import NONE, RecordError, now_iso
 
     deliveries = Deliveries(client, timers=timers)
     row = deliveries.get(arguments["delivery"])
@@ -327,6 +327,7 @@ def release(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     instruction = ""
     held = held_by_copy_edit(row)
     if deliveries.is_approved(row) and not held:
+        deliveries.due_after_a_persons_answer(row, at=now_iso(), by=caller.subject or "an editor")
         return Outcome({"id": row["id"]}, _publication(client))
     if held:
         caller, instruction = _on_a_persons_instruction(client, caller, arguments)

@@ -219,3 +219,20 @@ def test_a_decision_model_key_that_cannot_be_read_holds_the_words():
     edit = CopyEdit(store=StoreWithRules(["announcements"]), services=object(), check=lambda *a, **k: {"findings": []}, sleep=lambda seconds: None, prepare=no_key)
     problems = edit.problems_or_held(["words"])
     assert len(problems) == 1 and "the shared key could not be read" in problems[0]
+
+
+def test_a_check_that_starts_its_own_event_loop_still_runs_when_the_send_step_is_inside_a_running_loop():
+    import asyncio
+
+    async def a_check_the_way_the_classifier_lane_runs_its_jobs(*arguments, **keywords):
+        return {"findings": [{"status": "violation", "message": "No closing saying."}]}
+
+    def check_that_starts_its_own_loop(*arguments, **keywords):
+        return asyncio.run(a_check_the_way_the_classifier_lane_runs_its_jobs())
+
+    edit = edit_over(["announcements"], check=check_that_starts_its_own_loop)
+
+    async def the_send_step_inside_the_procedure_runner():
+        return edit.problems_or_held(["words"])
+
+    assert asyncio.run(the_send_step_inside_the_procedure_runner()) == ["No closing saying."]

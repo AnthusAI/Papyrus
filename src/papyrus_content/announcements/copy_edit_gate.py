@@ -13,6 +13,8 @@ import logging
 import time
 from typing import Any, Callable, Mapping, Sequence
 
+from papyrus_content.off_the_loop import off_the_loop
+
 from .post import LINK
 
 LOGGER = logging.getLogger(__name__)
@@ -129,7 +131,7 @@ class CopyEdit:
             if attempt:
                 self.sleep(self.seconds_between_tries * attempt)
             try:
-                problems = self.problems(posts, section, language)
+                problems = off_the_loop(self.problems, posts, section, language)
                 LOGGER.info("announcement copy edit", extra={"event": "announcement_copy_edit", **self.last_applied, "problems": len(problems)})
                 return problems
             except NoAnnouncementRules as failure:

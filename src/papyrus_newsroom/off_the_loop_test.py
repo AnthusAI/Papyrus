@@ -44,3 +44,23 @@ def test_the_deciding_tools_work_inside_a_procedure(monkeypatch, module, name, t
 
     monkeypatch.setattr(importlib.import_module(f"papyrus_content.{module}"), name, decide)
     assert in_a_procedure(lambda: tool(change="accepted", subject_id="r-1"))["wake"]["subjectId"] == "r-1"
+
+
+def test_the_story_copy_edit_tool_runs_its_checks_when_the_procedure_runner_has_a_loop_running(monkeypatch):
+    import types
+
+    from papyrus_content import copy_edit, editorial_checks, graphql_authoring
+
+    async def a_lane_the_way_the_classifier_runs_it():
+        return "checked"
+
+    def copy_edit_that_starts_a_loop(client, services, **options):
+        return {"lane": asyncio.run(a_lane_the_way_the_classifier_runs_it()), "story": options["story"]}
+
+    monkeypatch.setattr(tactus_tools, "_ask_the_gate", lambda tool, stage="": None)
+    monkeypatch.setattr(copy_edit, "copy_edit_version", copy_edit_that_starts_a_loop)
+    monkeypatch.setattr(graphql_authoring, "create_authoring_client", lambda: (types.SimpleNamespace(graphql=None, tenant_id=None), None))
+    monkeypatch.setattr(editorial_checks, "GraphQLEditorialStore", lambda **options: object())
+    monkeypatch.setattr(editorial_checks, "Services", lambda **options: object())
+
+    assert in_a_procedure(lambda: tactus_tools.papyrus_copy_edit_story_version("story-1")) == {"lane": "checked", "story": "story-1"}
