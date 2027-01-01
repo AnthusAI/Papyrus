@@ -224,9 +224,9 @@ def account_connect_link(base: str) -> dict[str, str]:
     return {"url": console_links.announcements_url(base), "words": "Open this page in the newsroom and choose Connect X account. Connecting needs the browser; no secret is ever typed here."}
 
 
-def retry_delivery(services: Services, delivery: str, *, by: str) -> dict[str, Any]:
+def retry_delivery(services: Services, delivery: str, *, by: str, now: str | None = None) -> dict[str, Any]:
     """A person decided a failed Delivery should be tried again: it goes back to ready, and the next try is the next attempt. The attempts so far stay in its log."""
     row = services.deliveries.get(delivery)
     if row is None:
         raise ValueError(f"There is no Delivery {delivery}.")
-    return services.deliveries.retry(row, by=by)
+    return services.deliveries.retry(row, by=by, now=now)
