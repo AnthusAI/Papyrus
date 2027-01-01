@@ -164,4 +164,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [The site settings an admin changes run on the caller's own sign-in from the command line and the hosted tools](parity-a16.feature)
 - [Pages are rebuilt, brought up to date and inspected on the caller's own sign-in](parity-b03.feature)
 - [Builds and Markus files run on the caller's own sign-in](parity-b08.feature)
+- [A page tells machines when its Story was last changed](page-modified-times.feature)
 <!-- /generated:chapter-features -->

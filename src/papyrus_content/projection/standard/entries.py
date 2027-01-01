@@ -95,6 +95,8 @@ class StandardEntry:
     image_dark: str | None = None   # the Night version of ``image`` when the item has one; cards only, never og:image, feeds or public data
     author_details: tuple[Author, ...] = ()   # the same authors with their optional urls; renderers read this
     below_floor: bool = False   # rated under the site's floor (quality_floor.py), or not rated at all: served by its address, never listed, fed, in the sitemap or searched
+    published_time: str = ""   # ``date`` with the time and zone when the Story has a time ("2026-11-10T14:03:22Z"), else the same date; the page's machine-readable dates
+    modified_time: str = ""    # the time the newest public version went live (or the editor's own ``updated``), never earlier than ``published_time``
 
     @property
     def slug(self) -> str:
@@ -209,6 +211,57 @@ def story_page_path(settings: StandardSettings, policy: UrlPolicy, *, section_na
     return item_location(policy, section, slug, public_id if by_id else None)[1]
 
 
+def _instant(value) -> dt.datetime | None:
+    """An absolute time (ISO with a zone) as UTC; None for a date with no time, a time with no zone, or anything else."""
+    text = str(value or "").strip().strip("'\"")
+    if len(text) <= 10:
+        return None
+    try:
+        instant = dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return instant.astimezone(dt.timezone.utc) if instant.tzinfo is not None else None
+
+
+def _stamp(instant: dt.datetime) -> str:
+    return instant.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _as_moment(text: str) -> dt.datetime:
+    """A published or modified value as a moment for comparison: a date with no time counts from the start of its day, in UTC."""
+    instant = _instant(text)
+    if instant is not None:
+        return instant
+    return dt.datetime.combine(dt.date.fromisoformat(text[:10]), dt.time(), tzinfo=dt.timezone.utc)
+
+
+def page_times(summary: ItemSummary, front_matter: Mapping, date: str) -> tuple[str, str]:
+    """``(published, modified)`` for a page's machine-readable dates (JSON-LD and the article meta tags).
+
+    Published is the Story's publication time when it has one that belongs to the publication ``date``, else ``date``. Modified is an editor's own front-matter
+    ``updated`` when one is set, else the time the newest public version went live (only a Story with a second version or later has one), else published. It is
+    never earlier than published. A Story that only ever had a date keeps the date."""
+    published = date
+    at = _instant(summary.published_at)
+    if at is not None and date and abs((at.date() - dt.date.fromisoformat(date)).days) <= 1:
+        published = _stamp(at)
+    elif at is not None and not date:
+        published = _stamp(at)
+    written = first_text(front_matter, UPDATED_FIELDS)
+    modified = ""
+    if written:
+        when = _instant(written)
+        modified = _stamp(when) if when is not None else calendar_date(written)
+    elif (summary.version_number or 1) > 1:
+        when = _instant(getattr(summary, "version_published_at", None))
+        modified = _stamp(when) if when is not None else ""
+    if not published:
+        return "", modified
+    if not modified or _as_moment(modified) < _as_moment(published):
+        modified = published
+    return published, modified
+
+
 def recency_day(date: str, front_matter: Mapping, summary: ItemSummary) -> str:
     """See ``StandardEntry.recency``. A first version's publish time is not an update, so a Story never changed keeps its date."""
     days = [date or "", calendar_date(first_text(front_matter, UPDATED_FIELDS)) or ""]
@@ -268,6 +321,7 @@ def entry_for_summary(summary: ItemSummary, settings: StandardSettings, policy: 
     updated = calendar_date(first_text(front_matter, UPDATED_FIELDS)) or calendar_date(summary.published_at) or date
     details = authors_of(front_matter)
     image = first_text(front_matter, IMAGE_FIELDS) or None
+    published_time, modified_time = page_times(summary, front_matter, date)
     return StandardEntry(
         summary=summary,
         section=section,
@@ -290,6 +344,8 @@ def entry_for_summary(summary: ItemSummary, settings: StandardSettings, policy: 
         derived=dict(derive(summary) or {}) if derive is not None else {},
         draft=draft,
         image_dark=(first_text(front_matter, DARK_IMAGE_FIELDS) or None) if image else None,
+        published_time=published_time,
+        modified_time=modified_time,
     )
 
 
