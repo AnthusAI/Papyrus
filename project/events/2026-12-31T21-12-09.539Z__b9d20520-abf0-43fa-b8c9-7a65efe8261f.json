@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "b9d20520-abf0-43fa-b8c9-7a65efe8261f",
+  "issue_id": "PPY-149b82dc-745a-4589-8a16-d61b619c75d5",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-31T21:12:09.539Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "labels": {
+        "from": [
+          "standard-frontend-plan"
+        ],
+        "to": [
+          "standard-frontend-plan",
+          "feature-freeze"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "PPY-775d6996-68b6-40cc-9aa5-0cf19ecdb569",
+  "title": "Goal: three outside newsrooms active by January 31, 2027",
+  "description": "Goal set by Ryan on 2026-12-31. It replaces the October 2026 goal of real Stories on every site's board, which is met.\n\nBy January 31, 2027, three outside newsrooms are active.\n\nOutside: the person who steers the newsroom is not Ryan and not an Anthus agent acting on its own. Anthus's five sites do not count. Pilobolus counts.\n\nActive: in the last seven days that person made at least one steering decision on three different days (a vote on a Reference, an Idea moved forward or spiked, a review answered, a policy edit, or a publish), and the newsroom published at least one Story or edition.\n\nCounted from the newsroom's own records. Free or paid, in our AWS account or theirs.\n\nA feature freeze holds until this goal moves: epics labelled feature-freeze are paused, nothing is closed. Not paused: always-on agents, work that removes AWS sign-ins, newsletters, code health, bug and reliability fixes, and PPY-0758a1 (a newsroom in a customer's AWS account), which is at the front.\n\nThe definitions of outside and active were proposed by an agent and are easy to change; Ryan has not edited them. No names of prospects go on this board.",
+  "type": "initiative",
+  "status": "open",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-31T21:13:59.970004Z",
+  "updated_at": "2026-12-31T21:13:59.971642Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
