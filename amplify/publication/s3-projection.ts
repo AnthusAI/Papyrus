@@ -1,4 +1,4 @@
-import { Duration, RemovalPolicy, Stack } from "aws-cdk-lib";
+import { Annotations, Duration, RemovalPolicy, Stack } from "aws-cdk-lib";
 import * as acm from "aws-cdk-lib/aws-certificatemanager";
 import * as cloudfront from "aws-cdk-lib/aws-cloudfront";
 import type { Code } from "aws-cdk-lib/aws-lambda";
@@ -19,7 +19,7 @@ import { addRenditionsFunction, type RenditionsFunction } from "./renditions-fun
 import { RENDITIONS_FUNCTION_NAME_ENV, type RenditionsPlan } from "./renditions-settings";
 import { compileRedirectFunctionSource, readEdgeConfig, stripFunctionComments } from "./redirect-rules";
 import { addInvalidationPathAlarm } from "./invalidation-alarm";
-import { securityHeaderProps } from "./reader-security-headers";
+import { frameAncestorOrigins, securityHeaderProps } from "./reader-security-headers";
 import { distributionIdFromArn, s3ProjectionEnvironment, s3ProjectionPolicyStatements } from "./s3-projection-settings";
 
 const redirectFunctionSourcePath = resolve(dirname(fileURLToPath(import.meta.url)), "redirect-and-index.js");
@@ -34,6 +34,8 @@ export type S3ProjectionPublicationProps = Omit<PapyrusPublicationConfig, "kind"
 export type S3ProjectionPublicOrigin = {
   /** An https origin with no path, for example `https://machines-on-machines.anth.us`. Used only when the site has an `edgeDistributionArn`. */
   sharedEdgeOrigin?: string;
+  /** The origins the site's sign-in returns to (its newsroom among them). They may frame the site when the site lists no `headers.frameAncestors` of its own. */
+  signInOrigins?: string[];
 };
 
 export type S3ProjectionMedia = {
@@ -129,6 +131,7 @@ function createDistribution(
   bucket: s3.Bucket,
   redirectFunction: cloudfront.Function,
   markdownContentTypeFunction: cloudfront.Function,
+  publicOrigin: S3ProjectionPublicOrigin,
 ): cloudfront.Distribution {
   const aliases = props.distribution?.aliases ?? [];
   let certificate: acm.ICertificate | undefined;
@@ -138,9 +141,13 @@ function createDistribution(
       : acm.Certificate.fromCertificateArn(scope, "SiteCertificate", props.distribution?.certificateArn ?? "");
   }
   // Every page carries the same response headers; the machine-file behaviors below have their own policy (a behavior takes one), with the same headers added.
+  const frameOrigins = frameAncestorOrigins(props.headers, publicOrigin.signInOrigins);
+  if (frameOrigins.length === 0) {
+    Annotations.of(scope).addWarning("No origin is listed to frame this site's pages (publication.headers.frameAncestors, or sign-in return addresses), so the response headers send no frame-ancestors and newsroom previews are unaffected. Name the newsroom origin to send it.");
+  }
   const readerSecurityHeaders = new cloudfront.ResponseHeadersPolicy(scope, "ReaderSecurityHeadersPolicy", {
     comment: "Security headers for every reader page",
-    ...securityHeaderProps(props.headers),
+    ...securityHeaderProps(props.headers, frameOrigins),
   });
   const defaultBehavior: cloudfront.BehaviorOptions = {
     origin: origins.S3BucketOrigin.withOriginAccessControl(bucket),
@@ -163,7 +170,7 @@ function createDistribution(
       accessControlMaxAge: Duration.days(1),
       originOverride: false,
     },
-    ...securityHeaderProps(props.headers),
+    ...securityHeaderProps(props.headers, frameOrigins),
   });
   const additionalBehaviors: Record<string, cloudfront.BehaviorOptions> = {};
   for (const pattern of PUBLIC_MACHINE_FILE_PATH_PATTERNS) {
@@ -233,7 +240,7 @@ export function addS3ProjectionPublication(
       })
     : undefined;
   const distribution = markdownContentTypeFunction !== undefined
-    ? createDistribution(scope, props, bucket, redirectFunction, markdownContentTypeFunction)
+    ? createDistribution(scope, props, bucket, redirectFunction, markdownContentTypeFunction, publicOrigin)
     : undefined;
 
   if (distribution !== undefined && props.distribution?.dnsRecords === true && props.distribution.acm !== undefined) {

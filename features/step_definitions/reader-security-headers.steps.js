@@ -22,3 +22,5 @@ Then('frame-ancestors names the site and the newsroom origin', checked);
 Then('the content policy is sent as report-only and blocks nothing', checked);
 Then('the content policy is enforced and there is no report-only header', checked);
 Then('the machine file behaviors keep the cross-origin policy', checked);
+Then('no frame-ancestors is sent and the build warns', checked);
+Then('the newsroom origin may frame the site, and localhost never does', checked);

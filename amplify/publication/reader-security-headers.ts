@@ -50,11 +50,34 @@ const BASE_SOURCES: Record<string, string[]> = {
   "form-action": ["'self'", "https:"],
 };
 
+/** The https origins of a list of sign-in return addresses (an address with no parseable https origin, and localhost, are left out). */
+export function signInOrigins(urls: readonly string[]): string[] {
+  const origins = new Set<string>();
+  for (const value of urls) {
+    try {
+      const parsed = new URL(value);
+      if (parsed.protocol === "https:" && parsed.hostname !== "localhost") origins.add(parsed.origin);
+    } catch {
+      // not an address: nothing to frame
+    }
+  }
+  return [...origins];
+}
+
 /** The directives a site's own `contentPolicySources` extend. */
 const EXTENDABLE = new Set(["default-src", "script-src", "style-src", "img-src", "media-src", "connect-src", "frame-src"]);
 
-export function frameAncestorsDirective(config: PapyrusPublicationHeadersConfig | undefined): string {
-  return `frame-ancestors 'self'${(config?.frameAncestors ?? []).map((origin) => ` ${origin}`).join("")}`;
+/**
+ * The origins that may frame the site: the site's own `headers.frameAncestors` when it lists any, else the https origins of its sign-in return addresses (the
+ * newsroom is one of them; localhost is left out). Empty when there is neither: the site then sends no frame-ancestors, so its previews keep working.
+ */
+export function frameAncestorOrigins(config: PapyrusPublicationHeadersConfig | undefined, signInOrigins: readonly string[] = []): string[] {
+  if (config?.frameAncestors !== undefined && config.frameAncestors.length > 0) return [...config.frameAncestors];
+  return [...new Set(signInOrigins.filter((origin) => HTTPS_ORIGIN.test(origin)))];
+}
+
+export function frameAncestorsDirective(origins: readonly string[]): string | undefined {
+  return origins.length === 0 ? undefined : `frame-ancestors 'self' ${origins.join(" ")}`;
 }
 
 /** The content policy text, without frame-ancestors (that one is always enforced, see ``readerResponseHeadersPolicyProps``). */
@@ -72,15 +95,16 @@ export function contentPolicyText(config: PapyrusPublicationHeadersConfig | unde
  * The properties of the response headers policy for the default behavior. The machine-file behaviors take one policy only, so the same security headers are
  * added to that policy (see ``securityHeaderProps``).
  */
-export function securityHeaderProps(config: PapyrusPublicationHeadersConfig | undefined): Pick<cloudfront.ResponseHeadersPolicyProps, "securityHeadersBehavior" | "customHeadersBehavior"> {
+export function securityHeaderProps(config: PapyrusPublicationHeadersConfig | undefined, frameOrigins: readonly string[] = []): Pick<cloudfront.ResponseHeadersPolicyProps, "securityHeadersBehavior" | "customHeadersBehavior"> {
   const enforce = config?.contentPolicy === "enforce";
-  const frame = frameAncestorsDirective(config);
+  const frame = frameAncestorsDirective(frameOrigins);
+  const enforcedPolicy = enforce ? [contentPolicyText(config), frame].filter((part) => part !== undefined).join("; ") : frame;
   return {
     securityHeadersBehavior: {
       strictTransportSecurity: { accessControlMaxAge: Duration.seconds(31536000), includeSubdomains: false, preload: false, override: true },
       contentTypeOptions: { override: true },
       referrerPolicy: { referrerPolicy: cloudfront.HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN, override: true },
-      contentSecurityPolicy: { contentSecurityPolicy: enforce ? `${contentPolicyText(config)}; ${frame}` : frame, override: true },
+      ...(enforcedPolicy === undefined ? {} : { contentSecurityPolicy: { contentSecurityPolicy: enforcedPolicy, override: true } }),
     },
     customHeadersBehavior: {
       customHeaders: [

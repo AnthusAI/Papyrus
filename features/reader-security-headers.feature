@@ -26,3 +26,11 @@ Feature: Reader pages carry a response headers policy
   Scenario: Machine files stay readable from any origin
     Given a site whose publication creates its own distribution and lists its newsroom origin
     Then the machine file behaviors keep the cross-origin policy
+
+  Scenario: A site that lists no origin to frame it keeps its previews
+    Given a site whose publication lists no origin that may frame it and has no sign-in return address
+    Then no frame-ancestors is sent and the build warns
+
+  Scenario: A site's sign-in addresses name its newsroom
+    Given a site whose publication lists no origin that may frame it but signs in through its newsroom
+    Then the newsroom origin may frame the site, and localhost never does
