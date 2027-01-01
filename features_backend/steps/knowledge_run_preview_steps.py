@@ -103,9 +103,26 @@ def step_reject(context):
     review_requests.answer_review(context.preview_run.services.record_client({}), _requests(context)[0]["id"], decision="reject", by="a-person")
 
 
-@when("an agent accepts the request")
+@when("an agent accepts the request without naming a person")
 def step_agent(context):
-    review_requests.answer_review(context.preview_run.services.record_client({}), _requests(context)[0]["id"], decision="approve", by="agent:editor")
+    try:
+        review_requests.answer_review(context.preview_run.services.record_client({}), _requests(context)[0]["id"], decision="approve", by="agent:editor")
+    except review_requests.ReviewError as refusal:
+        context.agent_refusal = str(refusal)
+    else:
+        context.agent_refusal = None
+
+
+@when("an agent accepts the request for a person and quotes them")
+def step_agent_for_a_person(context):
+    review_requests.answer_review(context.preview_run.services.record_client({}), _requests(context)[0]["id"], decision="approve", by="agent:editor",
+                                  on_instruction_of="Ryan", quote="The plan is accepted.")
+
+
+@then("the answer is refused, saying a person's name and words are missing, and the request is still open")
+def step_refused(context):
+    assert context.agent_refusal and "--on-instruction-of" in context.agent_refusal and "--quote" in context.agent_refusal, context.agent_refusal
+    assert [request["state"] for request in _requests(context)] == ["open"]
 
 
 @when('the stage "projection" runs in the held execution')

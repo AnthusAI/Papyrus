@@ -29,3 +29,27 @@ def test_check_claims_takes_prose_down_to_the_literal_check():
     assert held["verdict"] == fact_check.NOT_SHOWN and held["literal"]["unmatched"]
     passed = fact_check.check_claims(claims, {"story": STORY}, judge=supports, prose=True)["claims"][0]
     assert passed["verdict"] == fact_check.VERIFIED and passed["literal"]["unmatched"] == []
+
+
+def unchecked_row(judge):
+    claims = [{"claim": "Money helped only a little.", "sources": ["story"]}]
+    return fact_check.check_claims(claims, {"story": STORY}, judge=judge, prose=True)["claims"][0]
+
+
+def test_a_claim_the_judge_could_not_answer_names_the_kind_of_error_and_a_short_message_and_nothing_secret():
+    from papyrus_content.announcements.drafting import why_unchecked
+
+    def refuses(claim, cited, info=None):
+        raise RuntimeError("HTTP 429 from https://api.example.test/v1/responses with key sk-abcdefghijklmnopqrstuvwxyz0123 and a very long explanation of the limit that was reached today by this account")
+
+    row = unchecked_row(refuses)
+    assert row["verdict"] == fact_check.UNCHECKED
+    why = why_unchecked(row)
+    assert why.startswith("the judge failed with RuntimeError: HTTP 429 from [address] with key [removed]")
+    assert "api.example.test" not in why and "sk-" not in why and len(why) < 150
+
+
+def test_a_claim_checked_with_no_judge_says_so():
+    from papyrus_content.announcements.drafting import why_unchecked
+
+    assert why_unchecked(unchecked_row(None)) == "no model judge was available"

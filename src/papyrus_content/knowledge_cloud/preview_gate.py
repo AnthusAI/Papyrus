@@ -164,23 +164,35 @@ def save_history(state: Any, entries: Sequence[Mapping[str, Any]]) -> None:
     state.write_text(HISTORY_FILE, json.dumps({"version": 1, "runs": list(entries)}, indent=2, sort_keys=True))
 
 
+def speaks_for_a_person(answer: Mapping[str, Any]) -> bool:
+    """A person's own answer, or an agent's that names the person it acted for and quotes their words."""
+    if not str(answer.get("by") or "").startswith("agent:"):
+        return True
+    return bool(str(answer.get("onInstructionOf") or "").strip() and str(answer.get("quote") or "").strip())
+
+
 def request_status(request: Mapping[str, Any]) -> str:
-    """``approved`` only when a person accepted it; ``rejected`` when it was answered another way or withdrawn; else ``open``."""
+    """``approved`` when a person accepted it (or an agent did, quoting the person it acted for), ``rejected`` only on an explicit reject or when it was withdrawn
+    or timed out, else ``open``: an agent's approval with no named person and quote leaves the plan waiting for a person instead of rejecting it."""
     state = request.get("state")
     answer = request.get("answer") or {}
-    if state == "answered" and answer.get("decision") == "approve" and not str(answer.get("by") or "").startswith("agent:"):
-        return "approved"
-    return "rejected" if state in ("answered", "withdrawn", "timed_out") else "open"
+    if state == "answered":
+        if answer.get("decision") == "reject":
+            return "rejected"
+        return "approved" if answer.get("decision") == "approve" and speaks_for_a_person(answer) else "open"
+    return "rejected" if state in ("withdrawn", "timed_out") else "open"
 
 
 def settle(entries: list[dict[str, Any]], get_request: Callable[[str], Mapping[str, Any]]) -> bool:
-    """Read the requests of held entries and mark them approved or rejected (in place). Returns whether anything changed."""
+    """Read the requests of held and rejected entries and mark them approved, rejected or held again (in place), so a request a person reopened is
+    read again. Returns whether anything changed."""
+    outcome_of_status = {"approved": APPROVED, "rejected": REJECTED, "open": HELD}
     changed = False
     for entry in entries:
-        if entry.get("outcome") == HELD and entry.get("requestId"):
-            status = request_status(get_request(entry["requestId"]))
-            if status != "open":
-                entry["outcome"] = APPROVED if status == "approved" else REJECTED
+        if entry.get("outcome") in (HELD, REJECTED) and entry.get("requestId"):
+            outcome = outcome_of_status[request_status(get_request(entry["requestId"]))]
+            if outcome != entry["outcome"]:
+                entry["outcome"] = outcome
                 changed = True
     return changed
 

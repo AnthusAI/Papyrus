@@ -22,7 +22,7 @@ REFERENCE_DECISIONS = verb_words("references approve", "references reject", "ref
 #: backend's own. The decisions also need the decision switch.
 TENANT_UNKEYED = (REFERENCE_READS | REFERENCE_DECISIONS
                   | verb_words("knowledge concepts show", "knowledge concepts search", "stories evidence list", "assignments list", "assignments show",
-                               "reviews list", "reviews show", "reviews answer"))
+                               "reviews list", "reviews show", "reviews answer", "reviews reopen"))
 #: Knowledge rows carry no tenant authorization.
 KNOWLEDGE_COMMANDS = verb_words("knowledge proposals list", "knowledge proposals show", "knowledge proposals approve", "knowledge proposals reject",
                                 "knowledge related list", "knowledge concepts adopt", "knowledge sections list", "knowledge sections show",

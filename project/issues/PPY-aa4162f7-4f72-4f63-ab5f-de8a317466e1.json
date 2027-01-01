@@ -8,7 +8,9 @@
   "assignee": null,
   "creator": null,
   "parent": null,
-  "labels": [],
+  "labels": [
+    "feature-freeze"
+  ],
   "dependencies": [],
   "comments": [
     {
@@ -17,10 +19,17 @@
       "text": "Ryan chose one highlighter look per site (decision card, 2026-12-28 03:56 UTC). Several colors in one article stays optional and is not started unless Ryan asks.",
       "created_at": "2026-12-28T03:56:53.284054Z",
       "comment_type": "default"
+    },
+    {
+      "id": "992fcb6a-c204-47a5-a091-5a4a9c37e439",
+      "author": "unknown",
+      "text": "Paused by the feature freeze (Ryan, 2026-12-31): new features wait until the goal of three outside newsrooms active by January 31 moves. Nothing is closed and merged code stays. The freeze ends when Ryan says the goal has moved; remove the feature-freeze label then.",
+      "created_at": "2026-12-31T21:12:06.559665Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-28T03:54:26.620664Z",
-  "updated_at": "2026-12-28T15:52:58.776289Z",
+  "updated_at": "2026-12-31T21:12:06.571664Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

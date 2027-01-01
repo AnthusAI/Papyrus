@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "736fa2f7-c336-4196-bf06-77dff6c82490",
+  "issue_id": "PPY-fe8bc69c-453f-45f8-938d-eaabb8a366a8",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-31T21:12:10.592Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "labels": {
+        "from": [
+          "standard-frontend-plan",
+          "threat-intelligence"
+        ],
+        "to": [
+          "standard-frontend-plan",
+          "threat-intelligence",
+          "feature-freeze"
+        ]
+      }
+    }
+  }
+}

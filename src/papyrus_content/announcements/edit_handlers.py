@@ -411,7 +411,7 @@ def thread_save(client: Any, arguments: dict, caller: Caller, policy: AgentPolic
     available = thread.story_illustrations(story)
     versions = Versions(deliveries)
     try:
-        carried = thread.canonical_link(versions.thread_posts(row))
+        carried = versions.carried_link(row)
         saved = versions.save_thread(row["id"], replaces=int(arguments["replaces"]), posts=arguments.get("posts"), available=available, by=by, owner=_owner(caller), now=now,
                                      link=_thread_link(story, carried, environ))
         waits = None

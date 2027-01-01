@@ -119,12 +119,28 @@ def test_a_plan_a_person_accepted_goes_through_and_one_they_rejected_stays_held(
     assert decide(series, "fp", runs({"maker": 3}), set(), {"fp"}) == Decision("hold", "rejected_plan", runs_compared=1)
 
 
-def test_only_a_persons_accept_counts_as_an_approval():
+def test_an_accept_counts_when_a_person_gave_it_or_an_agent_quoted_the_person_it_acted_for():
     assert request_status({"state": "answered", "answer": {"decision": "approve", "by": "person-sub"}}) == "approved"
-    assert request_status({"state": "answered", "answer": {"decision": "approve", "by": "agent:editor"}}) == "rejected"
+    quoted = {"decision": "approve", "by": "agent:editor", "onInstructionOf": "Ryan", "quote": "The changes are accepted."}
+    assert request_status({"state": "answered", "answer": quoted}) == "approved"
+
+
+def test_an_agents_approval_without_a_named_person_and_a_quote_leaves_the_plan_waiting_and_only_a_reject_rejects():
+    for missing in ({}, {"onInstructionOf": "Ryan"}, {"quote": "Accepted."}, {"onInstructionOf": " ", "quote": "Accepted."}):
+        assert request_status({"state": "answered", "answer": {"decision": "approve", "by": "agent:editor", **missing}}) == "open"
+    assert request_status({"state": "answered", "answer": {"decision": "feedback", "by": "person-sub"}}) == "open"
     assert request_status({"state": "answered", "answer": {"decision": "reject", "by": "person-sub"}}) == "rejected"
+    assert request_status({"state": "answered", "answer": {"decision": "reject", "by": "agent:editor"}}) == "rejected"
     assert request_status({"state": "withdrawn"}) == "rejected"
+    assert request_status({"state": "timed_out"}) == "rejected"
     assert request_status({"state": "open"}) == "open"
+
+
+def test_a_rejected_entry_is_held_again_when_its_request_is_reopened_and_approved_when_a_person_then_accepts():
+    entries = [{"runId": "a", "fingerprint": "1", "outcome": REJECTED, "requestId": "r1", "series": {}}]
+    assert settle(entries, lambda _id: {"state": "answered", "answer": {"decision": "reject", "by": "p"}}) is False
+    assert settle(entries, lambda _id: {"state": "open"}) is True and entries[0]["outcome"] == HELD
+    assert settle(entries, lambda _id: {"state": "answered", "answer": {"decision": "approve", "by": "p"}}) is True and entries[0]["outcome"] == APPROVED
 
 
 def test_settling_marks_answered_requests_in_the_history_and_leaves_open_ones_held():
