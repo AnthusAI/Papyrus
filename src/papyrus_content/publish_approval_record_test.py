@@ -102,6 +102,6 @@ def test_the_published_record_names_its_publisher_by_the_label_rule_of_its_revie
         client = site_with_one_story()
         publish_item(client, LINEAGE, actor=recorded_label, now="2026-11-02T00:00:00Z")
         published = next(iter(client.tables["PublishedItem"].values()))
-        assert published["versionPublishedBy"] == public_label
+        assert published.get("versionPublishedBy") == public_label   # a label the rule refuses is left off the record, not stored as null
         assert client.tables["Item"][LINEAGE]["versionPublishedBy"] == recorded_label
         assert record_signed_in_editors_read(client)["publishedBy"] == recorded_label
