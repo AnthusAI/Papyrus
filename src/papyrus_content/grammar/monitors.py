@@ -40,7 +40,9 @@ VERBS: tuple[Verb, ...] = (
     Verb("monitors:prime-rubric", "monitors", "prime-rubric", "Operate", "Show, or send, the rubric that primes your site's classifier.",
          "Without --send it only shows: the exact text that would be sent to the classifier (written by a model from your site's mission, policies and section guidance, in its own words, and saved until those change; writing it costs a cent or two against the site's AI budget), its length in characters and its fingerprint, "
          "and whether it would be sent (not if the same text was already primed). It makes no Cyclotron call and changes nothing. With --send (a site admin's, with --reason) it sends that text for this one monitor and "
-         "your site's publication, ignoring the hourly priming switch, and answers Cyclotron's outcome (filled, replaced, primed or hint) and revision. It never replaces a rubric a retrain wrote.",
+         "your site's publication, ignoring the hourly priming switch, and answers Cyclotron's outcome (filled, replaced, primed or hint) and revision. It never replaces a rubric a retrain wrote. "
+         "A site admin may give the exact text in the body instead: no model writes anything, the preview shows that text with its length and fingerprint, and --send sends exactly it. --replaces FINGERPRINT names the rubric "
+         "Papyrus last sent that this text is meant to replace; the command is refused if Papyrus last sent a different one (Papyrus can only check what it sent itself, not what Cyclotron holds).",
          ("papyrus monitors prime-rubric web-machines-on-machines", 'papyrus monitors prime-rubric web-machines-on-machines --send --reason "first priming"'), positionals=(RID,)),
     Verb("monitors:pause", "monitors", "pause", "Operate", "Stop one site's deliveries from a monitor, or from every monitor.",
          "Sets only `paused` on that publication's routing entry, on the monitor named by --monitor or on every monitor that routes to it. Every other site's entry is left exactly as it is. "

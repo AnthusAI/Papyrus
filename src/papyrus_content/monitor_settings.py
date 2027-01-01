@@ -40,6 +40,7 @@ HINTS = {
     "disable": "A disabled monitor is skipped, even by a manual run, until it is enabled again.",
     "prime-rubric": "This is exactly the text that would be sent, and nothing was sent. A site admin sends it with `papyrus monitors prime-rubric <monitorId> --send --reason ...`.",
     "prime-rubric-writing": "The rubric is being written from the site's texts (one model call, counted against the site's budget). Run the same command again in a minute: it then shows the saved text, which is also what --send sends.",
+    "prime-rubric-supplied": "This is exactly the text you gave, and nothing was written by a model. A site admin sends it with the same command and --send --reason ...",
     "prime-rubric-send": "Sent. Cyclotron decides what it does (`outcome`: filled, replaced, primed or hint); nothing is retrained and no live decision changes.",
     "pause-site": "The router leaves this site out of the monitor from its next run. Nothing already stored is deleted: deliveries still waiting stay as they are and carry on when the site is resumed with `papyrus monitors resume`.",
     "resume-site": "The router includes this site again from its next run, and carries on with the deliveries it was holding.",
@@ -277,8 +278,15 @@ def prime_rubric(roster: Roster, caller: Caller, request: Mapping, invoke_prime_
     a monitor that does not route to the caller's site is refused. A preview reads only and is for editors and admins; sending is an admin's, checked here on the server."""
     monitor_id = str(request.get("id") or "")
     send = request.get("send") is True
+    supplied_text = request.get("text")
+    if supplied_text is not None and (not isinstance(supplied_text, str) or not supplied_text.strip()):
+        raise MonitorSettingsError("invalid", "The rubric text to send is empty: give the exact text in the body.")
     if send and not caller.admin:
         raise MonitorSettingsError("forbidden", "Sending a rubric to the classifier is a site admin's. A preview (no --send) is for editors and admins.")
+    if supplied_text is not None and not caller.admin:
+        raise MonitorSettingsError("forbidden", "Naming the exact rubric text is a site admin's, even to preview it.")
+    if request.get("replaces") is not None and supplied_text is None:
+        raise MonitorSettingsError("invalid", "--replaces names the fingerprint the supplied text is meant to replace, so it goes with a text in the body.")
     if send and not str(request.get("reason") or "").strip():
         raise MonitorSettingsError("invalid", "Say why (--reason): it is recorded with who sent the rubric.")
     router = roster.get(monitor_id, "CONFIG#router")
@@ -289,7 +297,12 @@ def prime_rubric(roster: Roster, caller: Caller, request: Mapping, invoke_prime_
         raise MonitorSettingsError("forbidden", "This monitor does not route to your site, so there is no classifier of yours to prime from it.")
     if invoke_prime_rubric is None:
         raise MonitorSettingsError("invalid", "Priming a classifier is not configured for this site.")
-    answer = invoke_prime_rubric({"monitorId": monitor_id, "publicationId": own["publicationId"], "send": send})
+    prime_event = {"monitorId": monitor_id, "publicationId": own["publicationId"], "send": send}
+    if supplied_text is not None:
+        prime_event["suppliedRubric"] = supplied_text
+        if request.get("replaces") is not None:
+            prime_event["expectedReplacedFingerprint"] = str(request["replaces"]).strip()
+    answer = invoke_prime_rubric(prime_event)
     if not isinstance(answer, dict) or answer.get("error"):
         raise MonitorSettingsError("invalid", str((answer or {}).get("error") or "The rubric could not be prepared."))
     if answer.get("state") in ("needs_writing", "working"):
@@ -297,9 +310,9 @@ def prime_rubric(roster: Roster, caller: Caller, request: Mapping, invoke_prime_
             invoke_prime_rubric({"monitorId": monitor_id, "publicationId": own["publicationId"], "send": False, "write": True}, wait=False)
         return {"monitor": monitor_id, "publication": own["publicationId"], "sent": False, "rubricState": "writing", "hint": HINTS["prime-rubric-writing"]}
     if send:
-        _audit(roster, caller, monitor_id, "prime-rubric", None, {"outcome": answer.get("outcome"), "revision": answer.get("revision")}, request.get("reason"), ["primeRubric"])
+        _audit(roster, caller, monitor_id, "prime-rubric", None, {"outcome": answer.get("outcome"), "revision": answer.get("revision"), **({"fingerprint": answer.get("fingerprint"), "suppliedText": True} if supplied_text is not None else {})}, request.get("reason"), ["primeRubric"])
     return {"monitor": monitor_id, "publication": own["publicationId"], "sent": send, **({"rubricState": answer["state"]} if "state" in answer else {}), **{key: answer.get(key) for key in ("rubric", "characters", "fingerprint", "wouldSend", "outcome", "revision", "labOutcome", "reason") if key in answer},
-            "hint": HINTS["prime-rubric-send" if send else "prime-rubric"]}
+            "hint": HINTS["prime-rubric-send" if send else "prime-rubric-supplied" if supplied_text is not None else "prime-rubric"]}
 
 
 def _site_delivery_plan(roster: Roster, caller: Caller, publication_id: str, monitor_id: str | None) -> list[dict]:

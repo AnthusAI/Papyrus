@@ -4142,12 +4142,15 @@ def run_rubric_priming(store, config: dict, cyclotron: CyclotronClient, *, monit
 
 
 def prepare_rubric_for_publication(store, config: dict, cyclotron: CyclotronClient | None, *, monitor_id: str, publication_id: str, send: bool, now: float,
-                                   write_rubric: Callable[[dict], str] | None = None, allow_model: bool = False) -> dict:
+                                   write_rubric: Callable[[dict], str] | None = None, allow_model: bool = False, supplied_rubric: str | None = None,
+                                   expected_replaced_fingerprint: str | None = None) -> dict:
     """One publication's rubric, by hand (the saved one; a model call only when ``allow_model``, which the background write asks for): without ``send`` the exact text that would go (no Cyclotron call at all), with ``send`` one `primeRubric` call that ignores the hourly switches.
     The publication is found in the monitor's own config, so the caller can only name one the monitor routes to."""
     publication = next((entry for entry in config["publications"] if entry["publicationId"] == publication_id), None)
     if publication is None:
         return {"error": f"monitor {monitor_id} does not route to {publication_id}"}
+    if supplied_rubric is not None:
+        write_rubric = lambda _publication: supplied_rubric
     write_rubric = write_rubric or stored_model_rubric_writer(store, monitor_id, now=now, retry_refused=True, allow_model=allow_model and not send)
     try:
         rubric = write_rubric(publication)
@@ -4164,6 +4167,10 @@ def prepare_rubric_for_publication(store, config: dict, cyclotron: CyclotronClie
     row_key = rubric_row_sort_key(publication_id)
     stored_row = store.get_any(monitor_id, row_key)
     already_primed = bool(stored_row and stored_row.get("output") == publication["output"] and stored_row.get("primedFingerprint") == text_fingerprint(rubric))
+    if expected_replaced_fingerprint is not None:
+        last_primed_fingerprint = stored_row.get("primedFingerprint") if stored_row and stored_row.get("output") == publication["output"] else None
+        if last_primed_fingerprint != expected_replaced_fingerprint:
+            return {"error": f"the rubric Papyrus last sent for this classifier is {last_primed_fingerprint or 'none'}, not the {expected_replaced_fingerprint} you expected to replace, so nothing was sent"}
     answer = {"rubric": rubric, "characters": len(rubric), "fingerprint": text_fingerprint(rubric), "wouldSend": bool(rubric) and not already_primed,
               "state": NO_RUBRIC if not rubric else UNCHANGED if already_primed else "ready"}
     if not send:
@@ -4195,8 +4202,13 @@ def prime_rubric_handler(event, context):
         config = validate_router_config(raw)
         send = event.get("send") is True
         cyclotron = CyclotronClient(config, sign=sigv4_signer(config, assume_invoker(config))) if send and config.get("cyclotron") is not None else None
+        supplied_rubric = event.get("suppliedRubric")
+        expected_replaced_fingerprint = event.get("expectedReplacedFingerprint")
+        if supplied_rubric is not None and not isinstance(supplied_rubric, str):
+            return {"error": "the supplied rubric must be text"}
         return prepare_rubric_for_publication(store, config, cyclotron, monitor_id=monitor_id, publication_id=publication_id, send=send, now=time.time(),
-                                           allow_model=event.get("write") is True)
+                                           allow_model=event.get("write") is True, supplied_rubric=supplied_rubric,
+                                           expected_replaced_fingerprint=expected_replaced_fingerprint if isinstance(expected_replaced_fingerprint, str) else None)
     except Exception as error:
         LOG.error("prime rubric failed: %s", short(error))
         return {"error": f"the rubric request failed: {short(error)[:240]}"}
