@@ -99,3 +99,62 @@ def test_write_words_edits_a_draft_in_place():
     assert files.texts[files.file_key(draft["id"], "v1")] == "Hello" and len(backend.rows("Delivery")) == 1
     with pytest.raises(Exception, match="already has its words"):
         deliveries.write_words(written, plan("Again"), by="ellie", now=NOW)
+
+
+LATER = "2026-11-17T12:00:00Z"
+WORDS_BLOCKED_BY_COPY_EDIT = "copy edit found problems: The copy edit could not run"
+
+
+ANNOUNCEMENTS_MADE = []
+
+
+def ready_after(deliveries, backend, outcomes, *, approval="hard", state="ready"):
+    ANNOUNCEMENTS_MADE.append(len(ANNOUNCEMENTS_MADE))
+    row = deliveries.create(f"announcement-{len(ANNOUNCEMENTS_MADE) + 1}", Plan(channel="x", account_id="handle-1", approval=approval, approval_policy="test policy", text="Words"), release_at=RELEASE, by="test", now=NOW)
+    changes = {"attempts": [{"number": number, "outcome": outcome} for number, outcome in enumerate(outcomes, 1)], "state": state}
+    if state == "blocked":
+        changes["blockedReason"] = WORDS_BLOCKED_BY_COPY_EDIT
+    return deliveries._change(row, changes, by="test", note="the attempts so far", now=NOW)
+
+
+def test_a_person_releasing_a_delivery_whose_send_was_refused_makes_it_due_at_once():
+    backend, files, deliveries = make()
+    row = ready_after(deliveries, backend, ["refused"])
+    assert row.get("dueAt") is None
+    released = deliveries.change_approval(row, "none", by="ellie", now=LATER)
+    assert released["approvedVersion"] == released["version"] and released["nextAttemptAt"] == LATER and released["dueAt"] == LATER
+
+
+def test_a_person_releasing_a_delivery_the_copy_edit_held_after_a_refused_send_makes_it_due_at_once():
+    backend, files, deliveries = make()
+    row = ready_after(deliveries, backend, ["refused"], state="blocked")
+    released = deliveries.change_approval(row, "none", by="ellie", now=LATER)
+    assert released["state"] == "ready" and released["nextAttemptAt"] == LATER and released["dueAt"] == LATER
+
+
+def test_a_delivery_already_approved_with_nothing_pending_becomes_due_when_a_person_releases_it_again_and_only_once():
+    backend, files, deliveries = make()
+    row = deliveries.change_approval(ready_after(deliveries, backend, ["refused"], approval="none"), "none", by="ellie", now=NOW)
+    assert row.get("dueAt") is None or row.get("nextAttemptAt")
+    stuck = deliveries.get(row["id"])
+    due = deliveries.due_after_a_persons_answer(stuck, at=LATER, by="ellie", now=LATER)
+    assert due["nextAttemptAt"] == LATER and due["dueAt"] == LATER
+    again = deliveries.due_after_a_persons_answer(due, at="2026-11-17T13:00:00Z", by="ellie", now="2026-11-17T13:00:00Z")
+    assert again["nextAttemptAt"] == LATER and again["revision"] == due["revision"]
+
+
+@pytest.mark.parametrize("state,outcomes", [("sent", ["refused"]), ("withdrawn", ["refused"]), ("ready", ["refused", "unknown"]), ("ready", ["refused", "started"]), ("ready", ["sent"]), ("ready", [])])
+def test_a_delivery_that_went_was_withdrawn_or_has_an_attempt_whose_outcome_is_not_a_refusal_is_never_made_due(state, outcomes):
+    backend, files, deliveries = make()
+    row = ready_after(deliveries, backend, outcomes, approval="none", state=state)
+    unchanged = deliveries.due_after_a_persons_answer(row, at=LATER, by="ellie", now=LATER)
+    assert unchanged.get("nextAttemptAt") is None and unchanged["revision"] == row["revision"]
+
+
+def test_a_new_time_a_person_sets_after_a_refused_send_is_the_time_of_the_next_attempt_and_before_any_attempt_it_is_not():
+    backend, files, deliveries = make()
+    refused = ready_after(deliveries, backend, ["refused"], approval="none")
+    moved = deliveries.move_release(refused, "2026-11-18T09:00:00Z", by="ellie", now=LATER)
+    assert moved["releaseAt"] == "2026-11-18T09:00:00Z" and moved["nextAttemptAt"] == "2026-11-18T09:00:00Z" and moved["dueAt"] == "2026-11-18T09:00:00Z"
+    fresh = ready_after(deliveries, backend, [], approval="none")
+    assert deliveries.move_release(fresh, "2026-11-18T09:00:00Z", by="ellie", now=LATER).get("nextAttemptAt") is None

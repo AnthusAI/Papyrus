@@ -33,7 +33,7 @@ from .copy_edit_gate import COPY_EDIT_RELEASED, held_by_copy_edit
 from .delivery_text import content_hash  # noqa: F401  (re-exported: the one hash of the words and the picture that go out together)
 from .records import (
     APPROVALS, ATTEMPT_SENT, AUTOMATIC, BEFORE_SEND_STATES, BLOCKED, CHECK_FAILED_CODE, DELIVERY_MODEL, DELIVERY_STATES, DRAFTED, DRY_RUN, EMAIL, FAILED, LIVE_STATES, MANUAL, MODES, NONE, READY, SENT, SOFT, STARTED, UNKNOWN, SUPERSEDED, SYSTEM,
-    BUDGET_CYCLE, WAITING_FOR, RecordError, account_key, delivery_id, history_with, json_list, now_iso, attempt_log, open_attempt_of, require_catalog_only, stored, utc, with_due,
+    BUDGET_CYCLE, WAITING_FOR, ATTEMPT_REFUSED, RecordError, account_key, delivery_id, history_with, json_list, now_iso, attempt_log, open_attempt_of, require_catalog_only, stored, utc, with_due,
 )
 
 #: The states of a Delivery that never reached its channel: another Delivery for the same Announcement and channel may replace it (``Deliveries.supersede(unsent=True)``).
@@ -432,6 +432,20 @@ class Deliveries:
             return dict(row)
         return self._change(row, {"resultUrl": url}, by=by, note="result address recorded", now=now)
 
+    @staticmethod
+    def refused_before_and_waiting_for_nothing(row: Mapping[str, Any], state: str | None = None) -> bool:
+        """A Delivery that was ready, whose every attempt so far was refused (nothing reached the channel and no outcome is unknown), so its release and lock times are used up and nothing is pending:
+        a person's answer has to say when it goes. A sent, withdrawn or superseded Delivery, one with an attempt still open or with an unknown outcome, and one that waits for a named time is never this."""
+        log = attempt_log(row)
+        return (state or row.get("state")) == READY and bool(log) and all(attempt.get("outcome") == ATTEMPT_REFUSED for attempt in log)
+
+    def due_after_a_persons_answer(self, row: Mapping[str, Any], *, at: str, by: str, now: str | None = None) -> dict[str, Any]:
+        """A person released a Delivery, or gave it a new time, after its send was refused: it is due at ``at`` (its next attempt time), because the times it had are used up and nothing else would ever
+        wake it. Anything else is returned as it is."""
+        if not self.refused_before_and_waiting_for_nothing(row) or row.get("nextAttemptAt") or not self.is_approved(row):
+            return dict(row)
+        return self._change(row, {"nextAttemptAt": utc(at), "waitingFor": None}, by=by, note=f"due at {utc(at)}: a person released it after its send was refused", now=now)
+
     def change_approval(self, row: Mapping[str, Any], approval: str, *, by: str, now: str | None = None) -> dict[str, Any]:
         """An editor changes the review of this one Delivery, before it goes. The publication's policy and the Announcement's other Deliveries are not touched, and the row
         records that a person chose it (``approvalPolicy``).
@@ -446,6 +460,8 @@ class Deliveries:
             now = now or now_iso()
             changes = {"state": READY, "blockedReason": None, "approval": approval, "approvalPolicy": f"{COPY_EDIT_RELEASED if held_by_copy_edit(row) else CHOSEN_FOR_THIS} {by}",
                        "approvedVersion": int(row["version"]), "approvedBy": by, "approvedAt": now}
+            if self.refused_before_and_waiting_for_nothing(row, READY):
+                changes.update(nextAttemptAt=utc(now), waitingFor=None)
             return self._change(row, changes, by=by, note=f"approved version {row['version']} over its failed checks, and unblocked", now=now)
         if row.get("state") not in BEFORE_SEND_STATES:
             raise RecordError(f"{row['id']} is {row.get('state')}; the review of a Delivery changes only before it goes.")
@@ -455,6 +471,8 @@ class Deliveries:
         changes: dict[str, Any] = {"approval": approval, "approvalPolicy": f"{CHOSEN_FOR_THIS} {by}"}
         if approval == NONE:
             changes.update(approvedVersion=int(row["version"]), approvedBy=by, approvedAt=now)
+            if self.refused_before_and_waiting_for_nothing(row) and not row.get("nextAttemptAt"):
+                changes.update(nextAttemptAt=utc(now), waitingFor=None)
         elif row.get("approvedBy") == SYSTEM:
             changes.update(approvedVersion=None, approvedBy=None, approvedAt=None)
         return self._change(row, changes, by=by, note=f"review changed from {row.get('approval')} to {approval}", now=now)
@@ -539,6 +557,9 @@ class Deliveries:
         if answers_block is not None and row.get("state") == BLOCKED and row.get("blockedReason") == answers_block:
             changes.update(state=READY, blockedReason=None, nextAttemptAt=None, waitingFor=None)
             note += f"; ready again (it was blocked: {answers_block})"
+        if self.refused_before_and_waiting_for_nothing(row, changes.get("state", row.get("state"))):
+            changes.update(nextAttemptAt=release, waitingFor=None)
+            note += "; its earlier send was refused, so this is the time of its next attempt"
         return self._change(row, changes, by=by, note=note, now=now)
 
     # --- release ----------------------------------------------------------------------------------------------------------------------------------
