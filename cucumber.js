@@ -305,6 +305,11 @@ const profiles = {
     require: ["features/step_definitions/public-machine-files-cors.steps.js"],
     format: ["summary"],
   },
+  readerSecurityHeaders: {
+    paths: ["features/reader-security-headers.feature"],
+    require: ["features/step_definitions/reader-security-headers.steps.js"],
+    format: ["summary"],
+  },
   markdownTwinDisplay: {
     paths: ["features/markdown-twin-display.feature"],
     require: ["features/step_definitions/markdown-twin-display.steps.js"],

@@ -19,6 +19,7 @@ import { addRenditionsFunction, type RenditionsFunction } from "./renditions-fun
 import { RENDITIONS_FUNCTION_NAME_ENV, type RenditionsPlan } from "./renditions-settings";
 import { compileRedirectFunctionSource, readEdgeConfig, stripFunctionComments } from "./redirect-rules";
 import { addInvalidationPathAlarm } from "./invalidation-alarm";
+import { securityHeaderProps } from "./reader-security-headers";
 import { distributionIdFromArn, s3ProjectionEnvironment, s3ProjectionPolicyStatements } from "./s3-projection-settings";
 
 const redirectFunctionSourcePath = resolve(dirname(fileURLToPath(import.meta.url)), "redirect-and-index.js");
@@ -136,6 +137,11 @@ function createDistribution(
       ? createDnsValidatedCertificate(scope, aliases, resolveAcmHostedZone(props.distribution.acm))
       : acm.Certificate.fromCertificateArn(scope, "SiteCertificate", props.distribution?.certificateArn ?? "");
   }
+  // Every page carries the same response headers; the machine-file behaviors below have their own policy (a behavior takes one), with the same headers added.
+  const readerSecurityHeaders = new cloudfront.ResponseHeadersPolicy(scope, "ReaderSecurityHeadersPolicy", {
+    comment: "Security headers for every reader page",
+    ...securityHeaderProps(props.headers),
+  });
   const defaultBehavior: cloudfront.BehaviorOptions = {
     origin: origins.S3BucketOrigin.withOriginAccessControl(bucket),
     viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
@@ -144,6 +150,7 @@ function createDistribution(
       { function: redirectFunction, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST },
       { function: markdownContentTypeFunction, eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE },
     ],
+    responseHeadersPolicy: readerSecurityHeaders,
   };
   // Any origin may GET or HEAD the public machine files, without credentials. The header is the same for every origin, so no Vary: Origin is needed.
   const machineFilesCors = new cloudfront.ResponseHeadersPolicy(scope, "PublicMachineFilesCorsPolicy", {
@@ -156,6 +163,7 @@ function createDistribution(
       accessControlMaxAge: Duration.days(1),
       originOverride: false,
     },
+    ...securityHeaderProps(props.headers),
   });
   const additionalBehaviors: Record<string, cloudfront.BehaviorOptions> = {};
   for (const pattern of PUBLIC_MACHINE_FILE_PATH_PATTERNS) {

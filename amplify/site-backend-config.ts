@@ -1,4 +1,5 @@
 import type { PluginRequest } from "./plugins/types";
+import { validateHeadersConfig, type PapyrusPublicationHeadersConfig } from "./publication/reader-security-headers";
 import { isSharedTier, type SharedTier } from "./shared-stack/names";
 
 /**
@@ -137,6 +138,8 @@ export type PapyrusPublicationConfig = {
   staticDir?: string;
   /** Existing CloudFront distribution that reads the site bucket through OAC. */
   edgeDistributionArn?: string;
+  /** Response headers of the reader pages and machine files: extra frame ancestors (the newsroom), extra content policy hosts, and report-only or enforce. */
+  headers?: PapyrusPublicationHeadersConfig;
   /** Edge cache lifetime of projected HTML and whether each projection purges the edge. */
   cache?: PapyrusPublicationCacheConfig;
   /** Create the distribution (and optionally its certificate) in the site backend. Default: not created. */
@@ -232,6 +235,7 @@ export function validatePublicationConfig(publication: unknown): string[] {
       problems.push('publication.cache.invalidation must be "targeted" (the default), "off" or "all" (billable, discouraged)');
     }
   }
+  problems.push(...validateHeadersConfig(config.headers));
   const distribution = config.distribution;
   if (distribution !== undefined) {
     if (config.edgeDistributionArn !== undefined && distribution.create === true) {

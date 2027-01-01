@@ -447,6 +447,10 @@ Per site:
 
 Anth.us is the live site: do its steps in the order above, with variables set and verified on the branch before the pull request that removes literals, and without a second deploy. A literal that is part of a URL (an `https://main.<appId>.amplifyapp.com/` entry in `PAPYRUS_OAUTH_REDIRECT_URLS`, or `PAPYRUS_SITE_PUBLIC_URL` built from `$AWS_APP_ID`) is not read by this feature: build it from `$AWS_APP_ID` in the build command, or leave it for the separate clean-up.
 
+## Response headers of a reader distribution
+
+A distribution the site backend creates (`publication.distribution.create`) sends the same response headers on every page and machine file: `Strict-Transport-Security: max-age=31536000` (no subdomains, no preload), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy`, and `Content-Security-Policy: frame-ancestors 'self' <origins>`. There is no `X-Frame-Options`, because the newsroom draws reader pages in a frame for previews; list the newsroom's origin in `publication.headers.frameAncestors`. The content policy is sent as `Content-Security-Policy-Report-Only` until a site sets `publication.headers.contentPolicy` to `enforce`; `publication.headers.contentPolicySources` adds hosts to it. A site behind an edge distribution of its own (`edgeDistributionArn`, or a hand-run template under `infra/edge`) gets these headers from that edge, not from this setting.
+
 ## Automated Papyrus bumps
 
 A public Papyrus site gets "chore: bump Papyrus to X" pull requests from one reusable workflow, `.github/workflows/bump-consumer.yml`, run by [`infra/pipeline/bump_consumer.py`](../infra/pipeline/bump_consumer.py). The site calls it from a short scheduled workflow:
