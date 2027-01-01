@@ -1,5 +1,7 @@
 """A page's machine-readable dates: the time its newest public version went live, with a zone (Ryan's standing rule that machines are told the truth)."""
 
+import dataclasses
+
 from ..model import ItemSummary
 from .entries import page_times
 from .config import standard_settings_from_mapping
@@ -46,6 +48,15 @@ def test_a_story_that_only_ever_had_a_date_keeps_the_date():
 def test_a_publication_time_far_from_the_front_matter_date_is_not_mixed_with_it():
     found = summary("2026-11-20T14:03:22Z")
     assert page_times(found, {}, "2026-11-10")[0] == "2026-11-10"
+
+
+def test_a_translation_follows_its_own_versions_not_its_originals():
+    original = summary("2026-11-10T14:03:22Z", version=4, live="2026-12-20T09:00:00Z")
+    translation = dataclasses.replace(summary("2026-11-12T08:30:00Z", version=2, live="2026-12-15T12:04:13Z"),
+                                      published_at=original.published_at, own_published_at="2026-11-12T08:30:00Z")   # as the edition view builds it
+    assert page_times(translation, {}, "2026-11-10") == ("2026-11-12T08:30:00Z", "2026-12-15T12:04:13Z")
+    untouched = dataclasses.replace(translation, version_number=1, version_published_at="2026-11-12T08:30:00Z")
+    assert page_times(untouched, {}, "2026-11-10") == ("2026-11-12T08:30:00Z", "2026-11-12T08:30:00Z")   # the original's later corrections are not its own
 
 
 def test_the_head_carries_the_full_times_in_both_places():

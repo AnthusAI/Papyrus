@@ -242,8 +242,11 @@ def page_times(summary: ItemSummary, front_matter: Mapping, date: str) -> tuple[
     ``updated`` when one is set, else the time the newest public version went live (only a Story with a second version or later has one), else published. It is
     never earlier than published. A Story that only ever had a date keeps the date."""
     published = date
-    at = _instant(summary.published_at)
-    if at is not None and date and abs((at.date() - dt.date.fromisoformat(date)).days) <= 1:
+    own = _instant(summary.own_published_at)   # a translation on its edition: its own publication time, not its original's
+    at = own or _instant(summary.published_at)
+    if own is not None:
+        published = _stamp(own)
+    elif at is not None and date and abs((at.date() - dt.date.fromisoformat(date)).days) <= 1:
         published = _stamp(at)
     elif at is not None and not date:
         published = _stamp(at)
