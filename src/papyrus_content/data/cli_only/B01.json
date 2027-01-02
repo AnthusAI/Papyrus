@@ -24,6 +24,30 @@
    "reason": "Not moved yet: work item B01 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
    "lane": "operator-write",
    "tracked": "PPY-586928"
+  },
+  "procedures list-failed-runs": {
+   "category": "move",
+   "reason": "Not moved yet: it is built beside `procedures acknowledge-run` and moves with it, when work item B01 gives that verb a registered command a signed-in person or agent can run with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-586928"
+  },
+  "procedures set-failed-runs-list": {
+   "category": "move",
+   "reason": "Not moved yet: it is built beside `procedures acknowledge-run` and moves with it, when work item B01 gives that verb a registered command a signed-in person or agent can run with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-586928"
+  },
+  "procedures acknowledge-failed-runs": {
+   "category": "move",
+   "reason": "Not moved yet: it is built beside `procedures acknowledge-run` and moves with it, when work item B01 gives that verb a registered command a signed-in person or agent can run with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-586928"
+  },
+  "procedures list-acknowledgements": {
+   "category": "move",
+   "reason": "Not moved yet: it is built beside `procedures acknowledge-run` and moves with it, when work item B01 gives that verb a registered command a signed-in person or agent can run with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-586928"
   }
  },
  "non_local_cli_flags": {

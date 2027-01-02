@@ -1,0 +1,25 @@
+{
+  "id": "PPY-e0e7075f-d3ca-4819-adda-8d2378aa5b0a",
+  "title": "A withdrawal by an agent is recorded as the signed-in person's own",
+  "description": "When an agent in a person's signed-in session runs `papyrus announcements withdraw`, the Delivery's withdrawnBy is the person's account alone. Nothing on the record says an agent did it, which breaks the rule that the actor kind is truthful. Seen on 2027-01-01 when four old Deliveries were withdrawn through the newsroom connector.\n\nSmallest fix: the withdraw handler records '<person> via an agent' when the caller's kind is agent, for both the direct withdrawal and the request handed to the site's runner. A person's own withdrawal is recorded as before.\n\nLater, if wanted: a --note on withdraw, and the agent's name the way `threads start --agent` records it.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2027-01-01T04:14:28.801139Z",
+  "updated_at": "2027-01-01T04:14:34.919795Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

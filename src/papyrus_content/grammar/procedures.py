@@ -84,7 +84,8 @@ _EXAMPLE_FLAGS = {
     "set-budget": "--amount 25 --period week --reason \"Busy month\"",
     "catch-up": "--agent copy-edit --subject story-1 --monitor hn --publication site", "seed-required": "--dry-run", "register": "--file procedures/digest.tac --key digest --dry-run", "check-wake-guard": "", "convert-run-bodies": "--dry-run", "execute-tactus": "--file digest.tac",
     "check-backend-node-scripts": "", "check-reference-action-contract": "", "create-automation": "--title \"Daily digest\" --procedure digest --dry-run",
-    "update-automation": "--id daily-digest --enabled false --dry-run", "list-attention": "", "acknowledge-run": "--run run-123 --dry-run", "skip-trigger": "--monitor ttab --source 98956100-EXA_13 --reason \"Analyzed by a hand-started run\" --dry-run",
+    "update-automation": "--id daily-digest --enabled false --dry-run", "list-attention": "", "acknowledge-run": "--run run-123 --dry-run", "list-failed-runs": "--day 2027-01-01", "set-failed-runs-list": "--recipients editor@example.org --hour 7 --dry-run",
+    "acknowledge-failed-runs": "--before 2027-01-01 --reason \"Failures of bugs fixed since\" --dry-run", "list-acknowledgements": "", "skip-trigger": "--monitor ttab --source 98956100-EXA_13 --reason \"Analyzed by a hand-started run\" --dry-run",
 }
 
 
@@ -129,6 +130,18 @@ VERBS += (
              "Usage: [--json]. The runs that failed or whose outcome is unknown and are not yet acknowledged, oldest first (one indexed read).", lane=CLI_ANY, writes=False, options=_options(switch="json")),
     _wrapped("acknowledge-run", "automations:acknowledge_command", "Take one run off the attention list.",
              "Usage: --run RUN_ID [--dry-run] [--json]. Clears its attention key; the run stays as history.", lane=CLI_ANY, writes=True, options=_options(text="run", switch="dry-run json"), required=("run",)),
+    _wrapped("list-failed-runs", "failed_runs_list:list_failed_runs_command", "List one day's failed runs by cause, as the daily list says it.",
+             "Usage: [--day YYYY-MM-DD] [--json]. Yesterday of the site by default. The failed runs of that day that still need a person, grouped by cause as Today groups them, with how many older ones wait. It reads only.",
+             lane=CLI_ANY, writes=False, options=_options(text="day", switch="json")),
+    _wrapped("set-failed-runs-list", "failed_runs_list:set_failed_runs_list_command", "Show or change the settings of the daily list of failed runs.",
+             "Usage: [--enabled true|false] [--recipients a@example.org,b@example.org] [--hour 0-23] [--dry-run] [--json]. With no setting named it shows them. The list is off until a person switches it on, and it cannot be on with no recipients. The hour is an hour of the site's day.",
+             lane=CLI_ANY, writes=True, options=_options(text="enabled recipients hour", switch="dry-run json")),
+    _wrapped("acknowledge-failed-runs", "failed_runs_list:acknowledge_failed_runs_command", "Take every failed run before a date off the attention list.",
+             "Usage: --before DATE --reason WHY [--dry-run] [--json]. Every failed run that finished before DATE (a date is the start of that day of the site) leaves the attention list, and a record keeps who, when, why, the groups by cause and each run id. A run whose outcome is unknown is never taken. Run it with --dry-run first.",
+             lane=CLI_ANY, writes=True, options=_options(text="before reason", switch="dry-run json"), required=("before", "reason")),
+    _wrapped("list-acknowledgements", "failed_runs_list:list_acknowledgements_command", "List the bulk acknowledgements of failed runs.",
+             "Usage: [--id ID] [--json]. Each bulk acknowledgement the site keeps: who, when, why and how many; with --id, its groups by cause and every run it took. It reads only.",
+             lane=CLI_ANY, writes=False, options=_options(text="id", switch="json")),
     _wrapped("skip-trigger", "automations:skip_trigger_command", "Close a monitor's waiting item so it is never started.",
              "Usage: --monitor ID --source SOURCE_ID --reason WHY [--procedure KEY] [--dry-run] [--json]. Only an item that is waiting, was refused or failed to start; a started or finished one is refused. Records who skipped it and why.",
              lane=CLI_ANY, writes=True, options=_options(text="monitor source reason procedure", switch="dry-run json"), required=("monitor", "source", "reason")),

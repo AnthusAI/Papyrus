@@ -641,6 +641,10 @@ Procedures, their runs and agents.
 | `papyrus procedures update-automation --id VALUE [--title VALUE] [--description VALUE] [--procedure VALUE] [--enabled VALUE] [--input VALUE] [--kind VALUE] [--monitor VALUE] [--publication VALUE] [--config VALUE] [--on-stage VALUE] [--next-stage VALUE] [--timeout-seconds VALUE] [--max-concurrent VALUE] [--max-hops VALUE] [--serial-by VALUE] [--dry-run] [--json]` | Change an automation record. | operator | CLI only |
 | `papyrus procedures list-attention [--json]` | List the runs that need a person. | cli | CLI only |
 | `papyrus procedures acknowledge-run --run VALUE [--dry-run] [--json]` | Take one run off the attention list. | cli | CLI only |
+| `papyrus procedures list-failed-runs [--day VALUE] [--json]` | List one day's failed runs by cause, as the daily list says it. | cli | CLI only |
+| `papyrus procedures set-failed-runs-list [--enabled VALUE] [--recipients VALUE] [--hour VALUE] [--dry-run] [--json]` | Show or change the settings of the daily list of failed runs. | cli | CLI only |
+| `papyrus procedures acknowledge-failed-runs --before VALUE --reason VALUE [--dry-run] [--json]` | Take every failed run before a date off the attention list. | cli | CLI only |
+| `papyrus procedures list-acknowledgements [--id VALUE] [--json]` | List the bulk acknowledgements of failed runs. | cli | CLI only |
 | `papyrus procedures skip-trigger --monitor VALUE --source VALUE --reason VALUE [--procedure VALUE] [--dry-run] [--json]` | Close a monitor's waiting item so it is never started. | editorial | MCP and CLI |
 | `papyrus procedures runs cancel <run> --reason VALUE [--on-instruction-of VALUE] [--quote VALUE]` | Cancel a job that was started and is not finished. | editorial | MCP and CLI |
 <!-- /generated:commands:procedures -->

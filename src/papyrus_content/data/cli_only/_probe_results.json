@@ -98,7 +98,7 @@
    "site_api_only": 42
   },
   "reached_aws": 1,
-  "site_api_only": 18
+  "site_api_only": 22
  },
  "verbs": {
   "announcements save-linkedin-app-keys": {
@@ -1209,6 +1209,14 @@
    "outcome": "could_not_run_offline",
    "site_requests": 0
   },
+  "procedures acknowledge-failed-runs": {
+   "example": "papyrus procedures acknowledge-failed-runs --before 2027-01-01 --reason Failures of bugs fixed since --dry-run",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 1
+  },
   "procedures acknowledge-run": {
    "example": "papyrus procedures acknowledge-run --run run-123 --dry-run",
    "expected_on_the_callers_token": true,
@@ -1293,8 +1301,32 @@
    "outcome": "could_not_run_offline",
    "site_requests": 0
   },
+  "procedures list-acknowledgements": {
+   "example": "papyrus procedures list-acknowledgements",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 1
+  },
   "procedures list-attention": {
    "example": "papyrus procedures list-attention",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 1
+  },
+  "procedures list-failed-runs": {
+   "example": "papyrus procedures list-failed-runs --day 2027-01-01",
+   "expected_on_the_callers_token": true,
+   "ledger_category": "move",
+   "ledger_lane": "cli",
+   "outcome": "site_api_only",
+   "site_requests": 2
+  },
+  "procedures set-failed-runs-list": {
+   "example": "papyrus procedures set-failed-runs-list --recipients editor@example.org --hour 7 --dry-run",
    "expected_on_the_callers_token": true,
    "ledger_category": "move",
    "ledger_lane": "cli",
