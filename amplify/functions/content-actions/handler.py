@@ -1532,7 +1532,8 @@ def publish_item_action(arguments: dict, actor: str, approved_by: str | None = N
     render_preflight(client, arguments["id"])   # a page the site cannot render is refused before any published data is written
     from papyrus_content.spime_publication import PublicationActivity
     result = publish_item(client, arguments["id"], actor=actor, approved_by=approved_by,
-                          publication_activity=PublicationActivity.for_site(client), correction=public_correction(arguments))
+                          publication_activity=PublicationActivity.for_site(client), correction=public_correction(arguments),
+                          no_factual_change=arguments.get("noFactualChange") is True)
     response = {
         "ok": True,
         "changed": result.changed,

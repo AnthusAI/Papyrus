@@ -342,7 +342,7 @@ does not trust.
 ```yaml
 permissions: { id-token: write, contents: read }
 steps:
-  - uses: aws-actions/configure-aws-credentials@v4
+  - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
     with: { role-to-assume: arn:aws:iam::335163751677:role/<siteId>-github-ci, aws-region: us-east-1 }
   - run: aws amplify start-job --app-id <id> --branch-name main --job-type RELEASE
 ```
@@ -535,6 +535,14 @@ auto-build stays off and nothing builds. If a repository-connected Amplify app a
 job, check that the branch has `enableAutoBuild` true, that exactly one Amplify app is
 connected to the repository branch, and CloudTrail for the `amplify.amazonaws.com` webhook
 events before replacing it with a pipeline.
+
+### A check of the live site after each deploy
+
+A deploy that finishes is not yet a site that works for readers. `AnthusAI/Papyrus/.github/workflows/live-site-check.yml` is a reusable workflow a site calls as the last job of its deploy: it reads the pages the site names from their public addresses and fails the run when one does not answer 200 with HTML, when a Story page does not end with the marker of the version it was rendered from, or when a response header the site requires is missing. It only reads: every request is a GET with no credentials, and the job holds no cloud role and no secret. The pages, Story pages and required headers are the site's own settings (inputs `origin`, `pages`, `story-pages`, `required-headers`); the workflow's header shows a caller. The same check runs from a checkout with `python infra/pipeline/check_live_site.py --origin https://news.example --story-page /articles/...`.
+
+### Actions are pinned to commits
+
+Every action a Papyrus workflow runs from outside this repository is named by a full commit, with its version in a trailing comment, never by a tag or a branch its owner can move (`src/papyrus_content/workflow_action_pins_test.py` refuses anything else). To raise one, take the commit of the new version's tag from the action's own repository and change the commit and the comment together.
 
 ### Private sites: the LeftBlock receipt gate
 

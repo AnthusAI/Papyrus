@@ -305,10 +305,11 @@ class StaffStoryCommands:
     def story_cancel_schedule(self, principal, *, lineageId) -> dict:
         return self._schedule_call("schedule", {"storyLineageId": lineageId, "clear": True})
 
-    def story_publish(self, principal, *, lineageId, expectedCurrentVersionId, publicCorrection=None, publicEvidenceUrl=None, publicEvidenceLabel=None) -> dict:
+    def story_publish(self, principal, *, lineageId, expectedCurrentVersionId, publicCorrection=None, publicEvidenceUrl=None, publicEvidenceLabel=None,
+                      noFactualChange=None) -> dict:
         return self._story_operation(principal, "publish", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,
                                                            "publicCorrection": publicCorrection, "publicEvidenceUrl": publicEvidenceUrl,
-                                                           "publicEvidenceLabel": publicEvidenceLabel})
+                                                           "publicEvidenceLabel": publicEvidenceLabel, "noFactualChange": noFactualChange})
 
     def story_suppress_history(self, principal, *, lineageId, correctionId, assetSha256=None) -> dict:
         return self._story_operation(principal, "suppress_history", {"lineageId": lineageId, "correctionId": correctionId, "assetSha256": assetSha256})

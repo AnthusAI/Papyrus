@@ -47,6 +47,28 @@ papyrus system config set-publish-approval --approval required        # or not_r
 
 It is stored on the `EditorialCheckSettings` row with the id `publish-gate` (editors can read it, only admins write it), so changing it needs no deploy. Review requests are described in [review-requests.md](review-requests.md#the-publish-gate).
 
+### Every published version says whether someone approved it
+
+Under either value of the setting, each publish stores an approval record in two parts.
+
+- **What anyone may read**, on the published version's metadata under `publishApproval`: the site's rule at that moment (`siteRule`), whether a person, an agent or nobody approved (`approval` is `person`, `agent` or `nobody_asked`), and when (`at`). It never carries a name, an email address, an account id or a review request's id.
+- **What signed-in editors read**, on the Story's own row under `publishRecordForEditors`, which is never copied to the published version: who published (`publishedBy`, the label as recorded), who approved (`approvedBy`), the review request that let the publish through when there was one (`reviewRequestId`), and who stated what kind of change it was.
+
+The published version's `versionPublishedBy` follows the same label rule as `reviewedBy` (published_reviewer.py): it carries a person's name, and nothing when the recorded label is not one. The Story's own version row keeps the label as recorded.
+
+When the rule is `not_required` and no editor's session published, the record says so in plain words: `approval` is `nobody_asked`. Nothing is left blank to be guessed later, so a reader of the record can tell an approved version from one that went live on an agent's own action.
+
+## A site can require a note on every change to a live Story
+
+Beside publish approval, each site has a **live change note** setting, stored in the same record. It has two values:
+
+- `optional` (the default, and what a site has when nothing is stored): a new version of a live Story publishes with or without a note.
+- `required`: a new version of a live Story publishes only when the publish says what kind of change it is. Either `--public-correction "..."`, which publishes a dated correction readers can see (it needs story history, see [story-spimes.md](story-spimes.md)), or `--no-factual-change`, the declaration that no fact changed (wording, layout, a typo). A publish with neither is refused with the code `live-change-note-required` and nothing public changes.
+
+The rule is the same for a person and for an agent. The published version keeps the kind of the statement in its metadata under `liveChange` (`public_correction` or `no_factual_change`); who made it is kept with the editors' record of the publish, never in public. A first publish needs no note, and neither does publishing the same version again. A translation follows its original, and a wiki page or a newsletter issue's landing page is not an editor's Story, so none of the three is asked.
+
+Set it with `papyrus system config set-publish-approval --live-change-note required|optional`, which leaves publish approval as it was; `--approval` may be given in the same call. An agent may turn the requirement on when it quotes a person's instruction, and only a person turns it off.
+
 ## Images
 
 Add an image by uploading it in the newsroom. The system prepares the smaller sizes and modern formats it needs in the first seconds after the upload. You can save an article that uses the image straight away; if the sizes are not ready yet, that first save takes a little longer but still works.
