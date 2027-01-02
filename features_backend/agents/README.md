@@ -19,6 +19,7 @@ This group covers what a definition holds, how a deploy registers it and how pro
 - [Tactus procedures ship in the wheel and are found by their kind](packaged-procedures.feature)
 - [A deploy registers every core and site procedure](procedures-registered-on-deploy.feature)
 - [The procedure runner is deployed by the release for every site](procedure-runner-in-the-pipeline.feature)
+- [A procedure can sign in to OpenAI with the runner's own identity instead of a stored key](openai-federation.feature)
 - [The translation agent is a core definition bound to the translation automation](translation-agent-definition.feature)
 
 ## A person sets how far each agent may go

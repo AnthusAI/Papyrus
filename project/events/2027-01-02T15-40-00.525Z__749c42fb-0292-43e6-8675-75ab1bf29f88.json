@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "749c42fb-0292-43e6-8675-75ab1bf29f88",
+  "issue_id": "PPY-617f751a-0c8c-47e2-a0b1-9548cbdddf17",
+  "event_type": "field_updated",
+  "occurred_at": "2027-01-02T15:40:00.525Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "assignee": {
+        "from": null,
+        "to": "unknown"
+      }
+    }
+  }
+}

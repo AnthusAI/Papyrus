@@ -115,6 +115,22 @@ For each request, the runner does these steps:
 
 The runner signs its AppSync calls with its own role. The procedure tools in the child process do the
 same (`PAPYRUS_GRAPHQL_AUTH=iam`). The OpenAI key comes from the publication's Amplify secret in SSM. The site's record names the parameter: the site's `agents.openAiKeyParameter` ([releasing](releasing.md#the-agents-model-key-the-parameter-a-site-names-ppy-8a374e-ppy-6af46b)). The runner's role may read only the parameters its template names (`AgentModelKeyParameters`); with none named the run has no key and fails closed.
+
+**Signing in to OpenAI without a stored key** (PPY-c62354; `src/papyrus_content/openai_sign_in.py`, spec `features_backend/agents/openai-federation.feature`). A procedure named in the SSM parameter
+`/papyrus/openai/federation` signs in with the runner's own role: AWS STS issues a five-minute token for the role (`sts:GetWebIdentityToken`, audience `https://api.openai.com/v1`), and OpenAI exchanges it for an
+access token that lives at most an hour. The parameter holds identifiers, never a secret:
+
+```json
+{"identityProviderId": "idp_...", "serviceAccountId": "...", "procedureKeys": ["<site>.story-localize"]}
+```
+
+Every other procedure, and every procedure when the parameter does not exist, uses its site's stored key. A federated sign-in that fails stops the run; the stored key is never tried instead. Each run logs
+`openaiSignIn` (`federation` or `stored_key`), and a federated one logs the token's lifetime and how long the sign-in took. Jobs started through the staff door, and workloads outside the runner, still use stored keys.
+
+It needs two things once per AWS account: outbound identity federation switched on (`aws iam enable-outbound-web-identity-federation`, which returns the issuer URL), and, in OpenAI's dashboard (Organization settings,
+Security, Workload Identity Provider), a provider with that issuer and the audience above, with a service account mapping whose `sub` is the runner's role ARN (the stack output `RunnerRoleArn`). To move a procedure, add its key
+to the parameter; to move it back, remove the key. The runner reads the parameter at most once a minute, so neither needs a release.
+
 The runner keeps no state of its own. A failure never starts a second run: the wake key's run record is created once,
 and a second delivery of the same wake only finds it (`duplicate`).
 

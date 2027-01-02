@@ -21,7 +21,7 @@ from decimal import Decimal
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
-from . import (agent_context, agent_wakes, job_kinds, model_usage, request_meter, run_continuation, run_outcomes, run_settle, run_sweep, site_runtime_record, spend_estimates, spend_ledger,
+from . import (agent_context, agent_wakes, job_kinds, model_usage, openai_sign_in, request_meter, run_continuation, run_outcomes, run_settle, run_sweep, site_runtime_record, spend_estimates, spend_ledger,
                unusual_cost, wake_keys)
 from .agent_gate import review_answers, run_context, run_end, story_write_gate
 from .cloud_procedures import (
@@ -248,6 +248,14 @@ def refuse_run(client, run_id: str, error: Exception, request: dict, *, now: Cal
         "automationId": trigger.get("automationId"), **run_outcomes.run_subject(trigger),
         "startedAt": stamp, "finishedAt": stamp, "errorSummary": str(error)[:MAX_SUMMARY_CHARACTERS],
         "error": {"message": str(error)}, "attempt": 1, **kept_wake(request)})
+
+
+def stored_model_key(request: dict) -> str:
+    import boto3  # provided by the Lambda image
+
+    stored = boto3.client("ssm").get_parameter(Name=request["openaiKeyParameter"], WithDecryption=True)["Parameter"]
+    print_model_key_age(stored.get("LastModifiedDate"), request)
+    return stored["Value"]
 
 
 def print_model_key_age(key_stored_at, request: dict) -> None:
@@ -866,9 +874,10 @@ def run_wake(event, context):
         request = validate_request(request)
         openai_api_key = None
         if request["openaiKeyParameter"]:
-            stored_model_key = boto3.client("ssm").get_parameter(Name=request["openaiKeyParameter"], WithDecryption=True)["Parameter"]
-            openai_api_key = stored_model_key["Value"]
-            print_model_key_age(stored_model_key.get("LastModifiedDate"), request)
+            try:
+                openai_api_key = openai_sign_in.openai_credential(request, lambda: stored_model_key(request))
+            except openai_sign_in.FederatedSignInFailed as failed:
+                raise ProcedureNotRunnable(f"The run could not sign in to OpenAI by federation, and the stored key is never tried instead: {failed}") from failed
         serve_the_requests_site(request)
         client = PapyrusGraphQLAuthoringClient()
         run_sweep.settle_expired_runs(client, now=time.time(), stamp=utc_now)   # closes runs past their time that no router row holds (PPY-e9f21f); never raises

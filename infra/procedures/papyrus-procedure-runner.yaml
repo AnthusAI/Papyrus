@@ -122,6 +122,21 @@ Resources:
                   - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/shipped/openai-api-key"
                   # The decision model's key (TYPESAFE_API_KEY) the section agent's site cyclotron decides with (PPY-fa51b5): the one shared key every routed site uses.
                   - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/shared/typesafe-api-key"
+              # Which procedures sign in to OpenAI with this role's own identity instead of a stored key (openai_sign_in.py, PPY-617f75). Identifiers only, read only.
+              - Sid: OpenAiFederationSetting
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/openai/federation"
+              # A token that says who this role is, for OpenAI and nobody else, for at most five minutes. The action has no resource to name, so the audience is the limit.
+              - Sid: IdentityTokenForOpenAi
+                Effect: Allow
+                Action: sts:GetWebIdentityToken
+                Resource: "*"
+                Condition:
+                  ForAllValues:StringEquals:
+                    "sts:IdentityTokenAudience": https://api.openai.com/v1
+                  NumericLessThanEquals:
+                    "sts:DurationSeconds": 300
               # Where each site is: its endpoint, tenant, bucket and key parameter names, written by the site's own deploy (site_runtime_record.py). The runner
               # reads the record of the site whose queue delivered the wake, and refuses a message that disagrees with it.
               - Sid: SiteRuntimeRecords
