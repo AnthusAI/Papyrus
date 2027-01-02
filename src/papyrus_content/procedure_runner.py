@@ -250,6 +250,28 @@ def refuse_run(client, run_id: str, error: Exception, request: dict, *, now: Cal
         "error": {"message": str(error)}, "attempt": 1, **kept_wake(request)})
 
 
+def print_model_key_age(key_stored_at, request: dict) -> None:
+    """Each run that reads a stored model key prints the key's age, so the site is warned before a key with a fixed lifetime ends (agent_alarms.py)."""
+    from . import agent_alarms
+
+    site = str(request.get("publicationId") or "")
+    if isinstance(key_stored_at, datetime) and site:
+        print(agent_alarms.model_key_age_line(site, key_stored_at, datetime.now(key_stored_at.tzinfo or timezone.utc)))
+
+
+def print_model_credit_refusal(error_text: str | None, request: dict, run_id: str) -> None:
+    """A failed run whose error says a paid model account is out of credit, or refused the key itself, prints the matching metric line, which the site's alarms watch (agent_alarms.py)."""
+    from . import agent_alarms
+
+    account_out_of_credit = agent_alarms.paid_model_account_out_of_credit(error_text)
+    site = str(request.get("publicationId") or "")
+    if account_out_of_credit and site:
+        print(agent_alarms.model_credit_refused_line(site, account_out_of_credit, run_id))
+    account_that_refused_its_key = agent_alarms.paid_model_account_that_refused_its_key(error_text)
+    if account_that_refused_its_key and site:
+        print(agent_alarms.model_key_refused_line(site, account_that_refused_its_key, run_id))
+
+
 def child_timeout(request: dict, seconds_available: float) -> float:
     """The child's deadline: what the Lambda has left less the recording margin, or the request's own limit if shorter."""
     room = seconds_available - SECONDS_KEPT_FOR_RECORDING
@@ -559,6 +581,8 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
         ended = run_outcomes.finished_outcome(bool(outcome.get("success")), {**output, **gate.declaration} if gate and gate.declaration else output, outcome.get("error"))
     ended = continue_or_fail(ended, output, request, run_id, schedule_continuation)
     succeeded = ended["runStatus"] == "completed"
+    if not succeeded:
+        print_model_credit_refusal(ended.get("error"), request, run_id)
     usage, cost_usd = usage_record(outcome)
     trigger = request.get("trigger") or {}
     record = {
@@ -842,8 +866,9 @@ def run_wake(event, context):
         request = validate_request(request)
         openai_api_key = None
         if request["openaiKeyParameter"]:
-            openai_api_key = boto3.client("ssm").get_parameter(Name=request["openaiKeyParameter"],
-                                                               WithDecryption=True)["Parameter"]["Value"]
+            stored_model_key = boto3.client("ssm").get_parameter(Name=request["openaiKeyParameter"], WithDecryption=True)["Parameter"]
+            openai_api_key = stored_model_key["Value"]
+            print_model_key_age(stored_model_key.get("LastModifiedDate"), request)
         serve_the_requests_site(request)
         client = PapyrusGraphQLAuthoringClient()
         run_sweep.settle_expired_runs(client, now=time.time(), stamp=utc_now)   # closes runs past their time that no router row holds (PPY-e9f21f); never raises

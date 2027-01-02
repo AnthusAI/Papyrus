@@ -42,7 +42,8 @@ def test_raise_list_show_answer_and_steering_round_trip(run, monkeypatch):
     timers = RecordedTimers()
     monkeypatch.setattr(review_deadline_timers.ReviewDeadlineTimers, "from_environment", classmethod(lambda cls, environment, **_: timers))
     out = run("raise", "--subject-type", "batch", "--subject-id", "w43", "--mode", "soft_review", "--reason", "3 new story ideas to review",
-              "--raised-by", "idea-pipeline", "--deadline-days", "7", "--id", "rr-w43")
+              "--raised-by", "idea-pipeline", "--deadline-days", "7", "--id", "rr-w43",
+              "--links", json.dumps([{"label": "idea 1", "type": "story", "id": "idea-1"}]))
     assert out.startswith("reviews\trr-w43\tsoft_review\topen\tbatch:w43\tproceeds ")
     assert [request_id for request_id, due in timers.synced if due] == ["rr-w43"], "the deadline is a follow-up timer"
     assert "rr-w43" in run("list", "--state", "open")

@@ -49,6 +49,16 @@ TRACKING_PARAMETERS = frozenset({
 TRACKING_PREFIXES = ("utm_", "mc_", "hsa_", "elq", "vero_", "sg_", "oly_", "pk_")
 
 
+#: Parameters that change how one host shows a page and never which document it is. Listed for each host, because the same name can pick a document elsewhere.
+PAGE_VIEW_PARAMETERS_OF_HOST = {
+    "huggingface.co": frozenset({"hardware", "inference_provider", "inference_api", "library", "local-app"}),
+}
+
+
+def is_page_view_parameter(host: str | None, name: str) -> bool:
+    return name.lower() in PAGE_VIEW_PARAMETERS_OF_HOST.get((host or "").lower().removeprefix("www."), frozenset())
+
+
 def is_tracking_parameter(name: str) -> bool:
     lowered = name.lower()
     return lowered in TRACKING_PARAMETERS or lowered.startswith(TRACKING_PREFIXES)
@@ -66,7 +76,7 @@ def canonical_url(value: str) -> str:
     if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password:
         raise ValueError("An HTTP(S) source URL without credentials is required")
     query = without_session_junk([(k, v) for k, v in parse_qsl(url.query, keep_blank_values=True)
-                                  if not is_tracking_parameter(k)])
+                                  if not is_tracking_parameter(k) and not is_page_view_parameter(url.hostname, k)])
     return urlunsplit((url.scheme.lower(), url.netloc.lower(), _SESSION_PATH_PARAMETER.sub("", url.path) or "/", urlencode(query), ""))
 
 
