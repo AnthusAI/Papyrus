@@ -179,7 +179,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "schedule", STAFF, "story_schedule_publish", {**VERSION, "at": STRING}, **_STORY_NEW),
     _command("stories", "clear-schedule", STAFF, "story_cancel_schedule", LINEAGE, **_STORY_NEW),
     _command("stories", "publish", STAFF, "story_publish", VERSION,
-             {"publicCorrection": STRING, "publicEvidenceUrl": STRING, "publicEvidenceLabel": STRING}, **_STORY_NEW),
+             {"publicCorrection": STRING, "publicEvidenceUrl": STRING, "publicEvidenceLabel": STRING, "noFactualChange": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "history-suppress", STAFF, "story_suppress_history", {**LINEAGE, "correctionId": STRING}, {"assetSha256": STRING}, **_STORY_NEW),
     _command("stories", "unpublish", STAFF, "story_unpublish", {**VERSION, "reason": REASON}, **_STORY_NEW),
     _command("stories", "page-refresh", STAFF, "story_refresh_page", LINEAGE, {"confirm": {"type": "boolean"}}, **_STORY_NEW),

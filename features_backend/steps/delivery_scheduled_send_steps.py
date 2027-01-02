@@ -187,7 +187,7 @@ def release_moves(context, release):
 
 
 def site_with_clean_copy_edit(context) -> None:
-    patcher = patch("papyrus_content.announcements.x_delivery.copy_edit_for", lambda client: lambda row, posts: [])
+    patcher = patch("papyrus_content.announcements.x_delivery.copy_edit_for", lambda client: lambda row, posts: list(getattr(context, "copy_edit_problems", [])))
     patcher.start()
     context.add_cleanup(patcher.stop)
 
@@ -374,6 +374,24 @@ def handed_words(context, text):
 @then("Caducus was handed nothing")
 def handed_nothing(context):
     assert context.x.events == {}, context.x.events
+
+
+@given('the copy edit holds the words with the problem "{problem}"')
+def copy_edit_holds(context, problem):
+    context.copy_edit_problems = [problem]
+
+
+@then("the Delivery is held by the copy edit")
+def held_by_the_copy_edit(context):
+    row = delivery(context)
+    assert row["state"] == "blocked" and str(row.get("blockedReason") or "").startswith("copy edit found problems"), row
+    assert len(json.loads(row["attempts"]) if isinstance(row["attempts"], str) else row["attempts"]) == 1, row
+
+
+@then("the Delivery is ready and approved and has a time for its next attempt")
+def ready_approved_and_due(context):
+    row = delivery(context)
+    assert row["state"] == "ready" and row.get("approvedVersion") == row["version"] and row.get("nextAttemptAt") and row.get("dueAt") == row["nextAttemptAt"], row
 
 
 @then('the Delivery is "{state}"')

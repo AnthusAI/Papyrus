@@ -97,3 +97,10 @@ def test_a_failed_request_may_be_asked_for_again(sent_post):
 def test_a_withdrawal_wake_is_one_wake_for_one_request(sent_post):
     first = withdraw_wake.wake_request(sent_post.current(), "ellie", ENVIRONMENT)
     assert first["wakeKey"] == withdraw_wake.wake_request(sent_post.current(), "bea", ENVIRONMENT)["wakeKey"]
+
+
+def test_a_withdrawal_by_an_agent_in_a_persons_session_says_an_agent_did_it(sent_post):
+    agent_in_ellies_session = Caller(kind="agent", subject="ellie", is_admin=False)
+    answer = withdraw(sent_post.backend, {"delivery": sent_post.row["id"]}, agent_in_ellies_session, None, MemoryDeliveryFiles(sent_post.backend), environ=ENVIRONMENT)
+    assert answer.result["withdrawnBy"] == "ellie via an agent"
+    assert sent_post.sent_wakes[0]["withdrawPost"]["by"] == "ellie via an agent"

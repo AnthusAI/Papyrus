@@ -913,7 +913,7 @@ class StaffReads(
             if subject.get("type") != "story" or not subject.get("id"):
                 raise ToolForbidden("Review has no scoped Story.")
             self._story_current(principal, lineageId=subject["id"])
-        return {key: review[key] for key in ("id", "subject", "mode", "reason", "ask", "raisedBy", "raisedAt", "deadline", "state", "answer", "updatedAt", "outcome")}
+        return {key: review[key] for key in ("id", "subject", "mode", "reason", "ask", "raisedBy", "raisedAt", "deadline", "state", "answer", "links", "updatedAt", "outcome")}
 
     def review_get(self, principal: Principal, *, id: str) -> dict:
         if principal.is_operator:
@@ -999,7 +999,8 @@ class StaffReads(
             if kind == "publish-approval":
                 found = {"reviews": [row for row in found["reviews"] if row.get("raisedBy") == PUBLISH_GATE_RAISER]}
             return found
-        if kind != "publish-approval":
+        names_no_subject = subjectType is None and subjectId is None
+        if kind != "publish-approval" and not (names_no_subject and self._sees_every_open_review_on_today(principal)):
             for name, missing in (("subjectType", subjectType is None), ("subjectId", subjectId is None)):
                 if missing:
                     raise InvalidArgument(f"Missing required argument: {name}.", field=name)
@@ -1015,7 +1016,7 @@ class StaffReads(
         def about_the_subject(row: dict) -> bool:
             if kind == "publish-approval":
                 return row.get("raisedBy") == PUBLISH_GATE_RAISER and (subjectType is None or about(row, subjectType, subjectId))
-            return about(row, subjectType, subjectId)
+            return subjectType is None or about(row, subjectType, subjectId)
 
         def about(row: dict, wanted_type: str | None, wanted_id: str | None) -> bool:
             subject = read_review(row).get("subject")
@@ -1027,6 +1028,15 @@ class StaffReads(
         page = matching[offset:offset + limit]
         following = str(offset + limit) if offset + limit < len(matching) else None
         return {"reviews": [self._scope_review(principal, row) for row in page], "nextToken": following}
+
+    def _sees_every_open_review_on_today(self, principal: Principal) -> bool:
+        """Whether the site itself shows this caller every open review: the backend answers Today only for an editor or admin of this site, so its answer is the
+        authority here, never the caller's own claims. Anything but an answer (refused, unreachable, another tenant) means no, and the caller names a record as before."""
+        try:
+            self.today(principal)
+        except Exception:  # noqa: BLE001 - whatever the reason, the site did not show this caller its open reviews
+            return False
+        return True
 
     def _handoffs_as_reviews(self, principal: Principal, *, subjectType: str | None, subjectId: str | None) -> dict:
         """``reviews list --kind handoff``: the handoffs (Assignments asking an agent for work) in place of review requests, which a handoff is not."""

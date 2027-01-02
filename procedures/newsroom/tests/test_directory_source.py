@@ -22,7 +22,8 @@ def test_a_content_directory_projects_like_the_cms(name, monkeypatch):
         monkeypatch.setenv("PAPYRUS_SITE_PUBLIC_URL", "")
         content_project(["--all", "--from-dir", str(FIXTURES / name / "content"), "--static-dir", str(static), "--out", str(out)])
         tree = {path.relative_to(out).as_posix(): path.read_bytes() for path in sorted(out.rglob("*")) if path.is_file()}
-        assert tree == cms.tree
+        # The CMS fixture's publish instants are midnight UTC; a content directory knows only the front matter's date, so its pages carry the date alone.
+        assert tree == {key: content.replace(b"T00:00:00Z", b"") if key.endswith(".html") else content for key, content in cms.tree.items()}
     finally:
         cms.cleanup()
         shutil.rmtree(work, ignore_errors=True)

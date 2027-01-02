@@ -578,11 +578,25 @@ A finished run needs a person when its outcome is `failed` or `unknown` and nobo
 
 - `papyrus procedures list-attention` lists the runs that need a person, oldest first: one indexed read.
 - `papyrus procedures acknowledge-run --run RUN_ID` (a dry run unless `--apply`) clears both fields and records `acknowledgedBy` and `acknowledgedAt`; the run stays in the history. Acknowledging a run that needs nobody changes nothing and says why.
+- `papyrus procedures list-failed-runs [--day YYYY-MM-DD]` shows what the daily list of failed runs would say for yesterday or a named day of the site. It reads only.
+- `papyrus procedures acknowledge-failed-runs --before DATE --reason WHY` takes every failed run that finished before DATE off the attention list in one step. Run it with `--dry-run` first: it names the same runs and groups and writes nothing. It never takes a run whose outcome is unknown. The site keeps a record of each one (who, when, why, the groups by cause and every run id), and `papyrus procedures list-acknowledgements [--id ID]` shows them.
 - No code path lists the whole `ProcedureRun` table: the procedure list reads each definition's ten latest runs from the procedure index, and the priming export reads a monitor's runs through the definitions of its procedure key and the procedure index.
 - The second index of the design (`automationId` + `requestedAt`, an agent's runs in one query) is added in the release after this one: a deploy adds one index to a table.
 - Release order: the site backend (it carries the fields and the index) before the runner image and the CLI, which write and read them. A runner that writes `attentionKey` to a backend that lacks it is refused.
 
 Specs: `features_backend/agents/run-indexes.feature`.
+
+### The daily list of failed runs
+
+A site can send the people it names, once a day, the runs that failed the day before and still need a person. The list groups them by cause with Today's own grouping (`today_attention.failure_groups`), so a broken agent reads as one line with a count, and it says how many older failed runs still wait. A day with no failure says so in the subject.
+
+- The settings are per site (`papyrus procedures set-failed-runs-list [--enabled true|false] [--recipients a@x,b@y] [--hour 0-23]`; with no setting named it shows them): whether the list is sent, who receives it, and the hour of the site's day after which it goes (7 unless set). Nothing stored means switched off.
+- Only a person switches it on, because it sends email, and it cannot be on with no recipient. An agent may change the hour or the recipients of a list.
+- `failed_runs_list.send_daily_list` is safe to call every hour: it sends at most once for a day and marks the day before it mails, so a crash costs that day's list and never sends one twice.
+- The module decides what the list says and whether it goes. It holds no mailer and no schedule: the caller passes the mailer. Until a schedule calls it on a site, switching the list on sends nothing.
+- A site with a long tail of old failures clears them with `acknowledge-failed-runs` before its first list.
+
+Specs: `features_backend/agents/failed-runs-list.feature`.
 
 ## Console
 

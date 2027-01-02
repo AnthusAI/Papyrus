@@ -56,3 +56,34 @@ def test_the_health_function_prints_the_metric_line_for_its_site_and_needs_a_sit
     assert result["oldestMinutes"] == 40.0
     with pytest.raises(RuntimeError, match="brand id"):
         module.handler({}, None, client=index, environment={}, now=NOW)
+
+
+def test_a_credit_refusal_names_the_account_that_refused():
+    assert agent_alarms.paid_model_account_out_of_credit('litellm.RateLimitError: OpenAIException - {"code": "credit_balance_exhausted", "type": "insufficient_quota"}') == agent_alarms.OPENAI_ACCOUNT
+    assert agent_alarms.paid_model_account_out_of_credit("POST https://api.typesafe.ai/v1/systemone: 402 Your organization has no available TypeSafe API credits.") == agent_alarms.TYPESAFE_ACCOUNT
+    assert agent_alarms.paid_model_account_out_of_credit("the model service answered 429: credit_balance_exhausted") == agent_alarms.OTHER_MODEL_ACCOUNT
+    for error_that_is_not_about_credit in (None, "", "Task timed out after 15.00 seconds", "RateLimitError: too many requests, retry in 2 s"):
+        assert agent_alarms.paid_model_account_out_of_credit(error_that_is_not_about_credit) is None
+
+
+def test_a_credit_refused_line_carries_the_metric_of_its_account():
+    line = json.loads(agent_alarms.model_credit_refused_line("machines", agent_alarms.TYPESAFE_ACCOUNT, "run-1"))
+    assert line["Site"] == "machines" and line["TypeSafeCreditRefused"] == 1 and line["modelCreditRefused"] == {"account": "TypeSafe", "runId": "run-1"}
+    assert set(agent_alarms.CREDIT_REFUSED_METRIC_OF_ACCOUNT) == {agent_alarms.OPENAI_ACCOUNT, agent_alarms.TYPESAFE_ACCOUNT, agent_alarms.OTHER_MODEL_ACCOUNT}
+
+
+def test_a_refused_key_names_the_account_and_is_not_mistaken_for_missing_credit():
+    invalidated_key_error = 'litellm.AuthenticationError: AuthenticationError: OpenAIException - {"message": "Your API key has been invalidated.", "code": "token_invalidated", "status": 401}'
+    assert agent_alarms.paid_model_account_that_refused_its_key(invalidated_key_error) == agent_alarms.OPENAI_ACCOUNT
+    assert agent_alarms.paid_model_account_out_of_credit(invalidated_key_error) is None
+    assert agent_alarms.paid_model_account_that_refused_its_key("credit_balance_exhausted") is None
+    line = json.loads(agent_alarms.model_key_refused_line("shipped", agent_alarms.OPENAI_ACCOUNT, "run-2"))
+    assert line["ModelKeyRefused"] == 1 and line["modelKeyRefused"] == {"account": "OpenAI", "runId": "run-2"}
+
+
+def test_the_age_of_a_stored_key_is_printed_in_whole_days_with_the_days_left():
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime(2026, 12, 31, 21, 26, tzinfo=timezone.utc)
+    line = json.loads(agent_alarms.model_key_age_line("shipped", now - timedelta(days=29, hours=23, minutes=55), now))
+    assert line["ModelKeyAgeDays"] == 29 and line["modelKeyAge"] == {"days": 29, "daysLeft": 1}

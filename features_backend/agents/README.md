@@ -166,4 +166,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 - [A person starts a job on their own sign-in and the site's runner does it](parity-jobs.feature)
 - [People stop a job from the command line and the hosted tools](parity-j00-job-cancel.feature)
 - [The intake agent is a core agent definition that starts nothing until a site turns it on](intake-agent-definition.feature)
+- [A site can send a daily list of the runs that failed, and clear its old failures in one step](failed-runs-list.feature)
 <!-- /generated:chapter-features -->

@@ -41,7 +41,7 @@ jobs:
       reused: ${{ steps.check.outputs.reused }}
     steps:
       # Default checkout: the merge ref on pull_request, which is exactly what the heavy jobs test, so its tree is the key.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - id: check
         run: python3 infra/pipeline/reuse_green_tests.py
         env:
@@ -65,7 +65,7 @@ jobs:
     # Pinned: ubuntu-24.04 moved to 26.04, where Playwright cannot install Chromium (2026-10-31).
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/node-deps
         with:
           app-shell: "true"
@@ -96,7 +96,7 @@ jobs:
     if: needs.reuse.outputs.reused != 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/node-deps
       # Reader routes enumerate published editions from AppSync at build time. Staging drafts
       # mode skips that enumeration, so the build needs no deployed backend and no secrets.
@@ -110,7 +110,7 @@ jobs:
     if: needs.reuse.outputs.reused != 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # full history and tags: the GSI ledger check reads the schema sources at the last release tag
       - uses: ./.github/actions/node-deps
@@ -159,7 +159,7 @@ jobs:
         shard: [0, 1, 2]
     name: ts-test (shard ${{ matrix.shard }} of 3)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/node-deps
         with:
           app-shell: "true"
@@ -207,7 +207,7 @@ jobs:
     if: needs.reuse.outputs.reused != 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/python-deps
       - name: Biblicus is the released PyPI package
         run: |
@@ -237,7 +237,7 @@ jobs:
         shard: [0, 1]
     name: python-unit (shard ${{ matrix.shard }} of 2)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/python-deps
       - uses: ./.github/actions/node-deps
       - name: MCP private services and domain behavior
@@ -277,7 +277,7 @@ jobs:
         shard: [0, 1, 2]
     name: python-behave (shard ${{ matrix.shard }} of 3)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/python-deps
       - uses: ./.github/actions/node-deps
       - name: Run this shard of the backend features

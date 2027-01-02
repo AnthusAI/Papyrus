@@ -29,6 +29,13 @@ def _rule_text(rule) -> str:
 IDENTITY_LISTING_FIELDS = "id corpusId versionState versionNumber lineageId sourceUri captureState curationStatus createdAt"
 
 
+def references_stored_at_exactly(address: str, matching_references: list[dict]) -> list[dict]:
+    """Of several References that are one page under today's address rules, the ones stored at the page's own address, when they are one lineage.
+    References saved under an older, narrower rule (the same page under a host's page controls) then stop a new arrival no longer."""
+    stored_at_the_address = [row for row in matching_references if row.get("sourceUri") == address]
+    return stored_at_the_address if len({row.get("lineageId") for row in stored_at_the_address}) == 1 else []
+
+
 class ReferenceListing:
     """Every Reference row of a backend, read once and kept for the deliveries of one run.
 
@@ -192,6 +199,8 @@ class ReferenceIntake:
                 same = False
             if same:
                 matches.append(row)
+        if len({row.get("lineageId") for row in matches}) > 1:
+            matches = references_stored_at_exactly(item.canonical_url, matches) or matches
         if len({row.get("lineageId") for row in matches}) > 1:
             raise ValueError("Multiple canonical Reference lineages match; editorial resolution is required")
         identity_match = None

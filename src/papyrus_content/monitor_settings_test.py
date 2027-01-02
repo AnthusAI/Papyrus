@@ -393,3 +393,22 @@ def test_a_preview_while_a_write_is_running_starts_no_second_one(roster):
         return {"state": "working"}
     answer = handle(roster, who(("editor",)), "prime-rubric", {"id": "feed-mine"}, invoke_prime_rubric=invoke)
     assert answer["rubricState"] == "writing" and calls == [True]
+
+
+def test_an_exact_rubric_text_is_an_admins_even_to_preview_and_reaches_the_function_unchanged(roster):
+    monitor_routed_to_the_callers_site(roster)
+    calls = []
+    text = "Exact words.\n\nNot relevant: a plan.\n"
+    editor = handle(roster, who(("editor",)), "prime-rubric", {"id": "feed-mine", "text": text}, invoke_prime_rubric=prime_rubric_fake(calls))
+    assert editor["error"] == "forbidden" and calls == []
+    empty = handle(roster, who(("admin",)), "prime-rubric", {"id": "feed-mine", "text": "  \n"}, invoke_prime_rubric=prime_rubric_fake(calls))
+    assert empty["error"] == "invalid" and calls == []
+    replaces_alone = handle(roster, who(("admin",)), "prime-rubric", {"id": "feed-mine", "replaces": "abc"}, invoke_prime_rubric=prime_rubric_fake(calls))
+    assert replaces_alone["error"] == "invalid" and calls == []
+    previewed = handle(roster, who(("admin",)), "prime-rubric", {"id": "feed-mine", "text": text, "replaces": " abc "}, invoke_prime_rubric=prime_rubric_fake(calls))
+    assert previewed["sent"] is False and "exactly the text you gave" in previewed["hint"]
+    assert calls == [{"monitorId": "feed-mine", "publicationId": "mine", "send": False, "suppliedRubric": text, "expectedReplacedFingerprint": "abc"}]
+    sent = handle(roster, who(("admin",)), "prime-rubric", {"id": "feed-mine", "text": text, "send": True, "reason": "the rule"},
+                  invoke_prime_rubric=prime_rubric_fake(calls, {"rubric": text, "fingerprint": "f", "state": "sent", "outcome": "replaced", "revision": 5}))
+    audit = [i for i in roster.table.scan()["Items"] if i["sk"].startswith("AUDIT#") and i["op"] == "prime-rubric"]
+    assert sent["outcome"] == "replaced" and audit[-1]["after"] == {"outcome": "replaced", "revision": 5, "fingerprint": "f", "suppliedText": True}
