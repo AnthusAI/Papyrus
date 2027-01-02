@@ -14,6 +14,7 @@ import { resolveSitePublication } from "./publication/default-publication";
 import { readDraftPreviews } from "./publication/redirect-rules";
 import { REPROJECT_ON_DEPLOY_TIMEOUT_SECONDS, addReprojectOnDeploy, reprojectDeployToken } from "./publication/reproject-on-deploy";
 import { contentActionsCodeFingerprint, renderFingerprint } from "./publication/render-fingerprint";
+import { signInOrigins } from "./publication/reader-security-headers";
 import { addProjectionRetries, addS3ProjectionPublication, type S3ProjectionPublication } from "./publication/s3-projection";
 import { addProjectionDeadLetterGrowthAlarm, addPublishedPagesFreshness } from "./publication/freshness-alarms";
 import { addScheduledPublishing, MAXIMUM_SITE_ID_LENGTH, PUBLICATION_TIME_ZONE_ENV } from "./publication/scheduled-publishing";
@@ -761,7 +762,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     s3ProjectionPublication = addS3ProjectionPublication(backend.createStack("s3-projection"), publication, {
       mediaBucket: storageBucket,
       renditions: renditionsPlan,
-    }, { sharedEdgeOrigin: readSiteProductionUrl(publication.staticDir) });
+    }, { sharedEdgeOrigin: readSiteProductionUrl(publication.staticDir), signInOrigins: signInOrigins(siteAuthRedirectUrls(authConfig)) });
     (contentActionsLambda.node.defaultChild as CfnFunction).memorySize = publicationPlan.contentActionsMemorySize;
     if (publication.reprojectOnDeploy === true) {
       (contentActionsLambda.node.defaultChild as CfnFunction).timeout = REPROJECT_ON_DEPLOY_TIMEOUT_SECONDS;

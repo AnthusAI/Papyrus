@@ -18,8 +18,9 @@ const stack = new Stack(new App(), "CorsStack", { env: { account: "123456789012"
 addS3ProjectionPublication(stack, { kind: "s3-projection", distribution: { create: true } });
 const template = Template.fromStack(stack);
 const policies = Object.entries(template.findResources("AWS::CloudFront::ResponseHeadersPolicy"));
-assert.equal(policies.length, 1);
-const [policyId, policy] = policies[0];
+assert.equal(policies.length, 2); // the cross-origin one for machine files, and the reader security headers on the default behavior
+const [policyId, policy] = policies.find(([, p]: [string, any]) => p.Properties.ResponseHeadersPolicyConfig.CorsConfig !== undefined)!;
+const [readerPolicyId] = policies.find(([, p]: [string, any]) => p.Properties.ResponseHeadersPolicyConfig.CorsConfig === undefined)!;
 const cors = policy.Properties.ResponseHeadersPolicyConfig.CorsConfig;
 assert.deepEqual(cors.AccessControlAllowOrigins.Items, ["*"]);
 assert.deepEqual(cors.AccessControlAllowMethods.Items, ["GET", "HEAD"]);
@@ -27,7 +28,7 @@ assert.equal(cors.AccessControlAllowCredentials, false);
 assert.equal(cors.OriginOverride, false);
 assert.equal(cors.AccessControlMaxAgeSec, 86400);
 const config = Object.values(template.findResources("AWS::CloudFront::Distribution"))[0].Properties.DistributionConfig;
-assert.equal(config.DefaultCacheBehavior.ResponseHeadersPolicyId, undefined);
+assert.deepEqual(config.DefaultCacheBehavior.ResponseHeadersPolicyId, { Ref: readerPolicyId }); // not the cross-origin policy
 assert.deepEqual(config.CacheBehaviors.map((b: { PathPattern: string }) => b.PathPattern), patterns);
 for (const behavior of config.CacheBehaviors) {
   assert.deepEqual(behavior.ResponseHeadersPolicyId, { Ref: policyId });
