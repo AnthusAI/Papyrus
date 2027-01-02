@@ -74,9 +74,10 @@ Feature: A block of Stories that features one is drawn as a newspaper front
     And the front's script marks a shown brief's blurb whole only while every shown brief still fits
     And a feature in the main column sits on a panel
 
-  Scenario: Blurbs are one colour and no text on a front is set below 14px
+  Scenario: Blurbs are body text in one colour and no text on a front is set below 14px
     Then a brief's blurb sets no colour of its own
-    And every font size in the front's layout rules is at least 14px, and a brief's blurb is 16.5px
+    And every font size in the front's layout rules is at least 14px
+    And a blurb is set at the size and line height of an article's own text in every tier, and a brief's headline is no smaller
 
   Scenario: A site with no ratings carries no front, no layout rules and no script
     When the prominence site is projected

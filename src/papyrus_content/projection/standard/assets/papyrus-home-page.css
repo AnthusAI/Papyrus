@@ -37,7 +37,7 @@
 .home-page-anchor a { color: inherit; }
 .home-page-thread-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin: 0; font-size: .8125rem; color: var(--home-page-muted, color-mix(in srgb, currentColor 70%, transparent)); }
 .home-page-count { display: inline-flex; align-items: center; gap: .375rem; font-weight: 600; }
-.home-page-excerpt { margin: 0; font-size: .9375rem; line-height: 1.45; overflow-wrap: anywhere; }
+.home-page-excerpt { margin: 0; font-size: var(--papyrus-text-body-size, 1.125rem); line-height: var(--papyrus-text-body-line, 1.6); overflow-wrap: anywhere; }
 .home-page-author { margin: 0; font-size: .8125rem; font-weight: 600; color: var(--home-page-muted, color-mix(in srgb, currentColor 70%, transparent)); }
 .home-page-thread-page { max-width: 46rem; margin: 0 auto 2rem; }
 .home-page-thread-header { display: flex; flex-direction: column; gap: .75rem; margin: 0 0 1.5rem; }
