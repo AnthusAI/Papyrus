@@ -21,7 +21,8 @@ GUEST_READABLE_MODELS = {
     "PublishedCategorySet",
     "PublishedCategory",
 }
-PUBLIC_METADATA_KEYS = {"frontMatterYaml", "source", "sourceContentHash", "projection"}
+# "publishApproval" is the public record of a publish: the site's rule, whether a person, an agent or nobody approved, and when; never who (publish_gate.public_approval).
+PUBLIC_METADATA_KEYS = {"frontMatterYaml", "source", "sourceContentHash", "projection", "publishApproval"}
 MODEL_START = re.compile(r"^  ([A-Za-z]+): a$", re.MULTILINE)
 
 

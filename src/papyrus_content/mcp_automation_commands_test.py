@@ -325,6 +325,98 @@ def test_review_answer_records_a_person_as_a_person_and_an_agent_as_an_agent():
         assert updates[-1] == expected
 
 
+def the_site_shows_today(principal, **arguments):
+    return {"state": "ready"}
+
+
+def today_refused_by_the_site_with(status_code, message):
+    from .operator_errors import GraphQLRequestError
+
+    def graphql_refuses(variables):
+        raise GraphQLRequestError(message, status_code=status_code)
+
+    return Client(TodayOverview=graphql_refuses)
+
+
+THREE_OPEN_REVIEWS = ("rr-publish-1", "rr-2", "rr-3")
+
+
+def site_with_three_open_reviews(monkeypatch, client=None, **named):
+    from . import review_requests
+    from .publish_gate import RAISED_BY
+
+    rows = [review("rr-publish-1", raisedBy=RAISED_BY), review("rr-2", mode="soft_review"), review("rr-3", mode="flag")]
+    monkeypatch.setattr(review_requests, "rows_in_state", lambda client, state: rows if state == "open" else [])
+    return staff(client, _story_current=lambda principal, lineageId: {}, **named)
+
+
+@pytest.mark.parametrize("editor_or_admin", [PERSON, AGENT])
+def test_an_editor_or_admin_of_the_site_lists_its_open_reviews_with_no_subject(monkeypatch, editor_or_admin):
+    adapter = site_with_three_open_reviews(monkeypatch, today=the_site_shows_today)
+    everything_open = as_tool(editor_or_admin, "reviews_list", {"state": "open"}, adapter)
+    assert sorted(row["id"] for row in everything_open["reviews"]) == sorted(THREE_OPEN_REVIEWS)
+    open_flags = as_tool(editor_or_admin, "reviews_list", {"kind": "flag", "state": "open"}, adapter)
+    assert [row["id"] for row in open_flags["reviews"]] == ["rr-3"]
+    with pytest.raises(command_runner.InvalidArgument, match="subjectType"):   # a subject id still needs its type
+        as_tool(editor_or_admin, "reviews_list", {"subjectId": "story-1"}, adapter)
+
+
+def test_the_role_that_lets_a_caller_list_every_review_is_the_sites_answer_to_today_not_the_callers_claims(monkeypatch):
+    asked = []
+    adapter = site_with_three_open_reviews(monkeypatch, today=lambda principal, **arguments: asked.append(principal) or {"state": "ready"})
+    as_tool(PERSON, "reviews_list", {"state": "open"}, adapter)
+    assert asked == [PERSON]
+    asked.clear()
+    as_tool(PERSON, "reviews_list", {"subjectType": "story", "subjectId": "story-1"}, adapter)
+    assert asked == []   # a caller who names a record is not checked against Today, as before
+
+
+@pytest.mark.parametrize("caller, the_sites_refusal", [
+    ("a curator", (403, "Not Authorized to access todayOverview on type Query")),
+    ("a signed-in account with no group", (401, "Unauthorized")),
+    ("a delegated token without the editor role", (403, "Not Authorized to access todayOverview on type Query")),
+    ("an outside token", (401, "UnauthorizedException")),
+    ("an editor of another tenant", (403, "forbidden: the token names another tenant")),
+])
+def test_a_caller_the_site_does_not_show_today_must_still_name_a_record(monkeypatch, caller, the_sites_refusal):
+    adapter = site_with_three_open_reviews(monkeypatch, client=today_refused_by_the_site_with(*the_sites_refusal))
+    for arguments in ({}, {"state": "open"}, {"kind": "flag"}, {"mode": "soft_review"}):
+        with pytest.raises(command_runner.InvalidArgument, match="Missing required argument: subjectType"):
+            as_tool(PERSON, "reviews_list", arguments, adapter)
+    scoped = as_tool(PERSON, "reviews_list", {"kind": "soft-review", "subjectType": "story", "subjectId": "story-1"}, adapter)
+    assert [row["id"] for row in scoped["reviews"]] == ["rr-2"]
+
+
+def test_a_site_that_cannot_answer_today_shows_nobody_every_review(monkeypatch):
+    def today_is_unreachable(principal, **arguments):
+        raise command_runner.Unavailable("Today could not be read.")
+
+    adapter = site_with_three_open_reviews(monkeypatch, today=today_is_unreachable)
+    with pytest.raises(command_runner.InvalidArgument, match="Missing required argument: subjectType"):
+        as_tool(PERSON, "reviews_list", {"state": "open"}, adapter)
+
+
+def test_reading_a_review_returns_the_links_that_say_what_it_asks_about(monkeypatch):
+    from . import review_requests
+
+    links_of_the_weekly_records_review = [{"label": "river-ai/River-1-Base (reference-1)", "url": "https://huggingface.co/river-ai/River-1-Base"}]
+    rows = [review("rr-monitor-records-shipped-2026-w53", mode="soft_review", subject=json.dumps({"type": "batch", "id": "monitor-records-shipped-2026-W53"}),
+                   links=json.dumps(links_of_the_weekly_records_review))]
+    monkeypatch.setattr(review_requests, "rows_in_state", lambda client, state: rows if state == "open" else [])
+    adapter = staff(_story_current=lambda principal, lineageId: {}, today=the_site_shows_today)
+    listed = as_tool(AGENT, "reviews_list", {"state": "open"}, adapter)
+    assert listed["reviews"][0]["links"] == links_of_the_weekly_records_review
+    printed = review_requests.review_lines(review_requests.read_review(rows[0]))
+    assert "link\triver-ai/River-1-Base (reference-1)\thttps://huggingface.co/river-ai/River-1-Base" in printed
+
+
+def test_a_soft_review_of_a_batch_is_refused_when_it_names_nothing():
+    from . import review_requests
+
+    with pytest.raises(review_requests.ReviewError, match="names what it asks about"):
+        review_requests.raise_review(Client(), subject={"type": "batch", "id": "ratings-2026-11-27"}, mode="soft_review", reason="1 rating suggested", raised_by="agent:rate")
+
+
 def test_reviews_list_kind_filters_publish_approvals_and_lists_handoffs(monkeypatch):
     from . import review_requests
     from .publish_gate import RAISED_BY

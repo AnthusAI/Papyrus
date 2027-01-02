@@ -19,7 +19,8 @@ from .authors import author_names
 from .machine_writes import apply_stamp
 from .markus_renderer.derive import BodyError, derive_body
 from .projection.stored import PROJECTION_METADATA_KEY, projection_metadata
-from .published_reviewer import REVIEWED_BY_KEY, reviewed_by_for_publish
+from .publish_gate import LIVE_CHANGE_KEY, PUBLISH_APPROVAL_KEY, PUBLISH_RECORD_FOR_EDITORS_KEY, public_approval, public_live_change, record_for_editors
+from .published_reviewer import REVIEWED_BY_KEY, public_reviewer_name, reviewed_by_for_publish
 from .record_helpers import compact_dict, content_hash_for, slugify, to_aws_json
 from .content_item_lifecycle import UNTYPED_ITEM_TYPE, head_stage_fields, is_story_item_type
 from .item_stars import assert_no_item_stars
@@ -371,6 +372,8 @@ def project_item_to_published(
     version_number: int,
     reviewed_by: dict | None = None,
     legacy_paths: dict[str, str] | None = None,
+    publish_approval: dict | None = None,
+    live_change: dict | None = None,
 ) -> tuple[dict, list[dict]]:
     lineage_id = item.get("lineageId") or item["id"]
     published_id = published_item_id_for(lineage_id)
@@ -384,6 +387,14 @@ def project_item_to_published(
     metadata.pop(REVIEWED_BY_KEY, None)
     if reviewed_by:
         metadata[REVIEWED_BY_KEY] = reviewed_by
+    # Who approved and who stated the kind of change are for signed-in editors (the Story's own row); the published record says only what anyone may read.
+    metadata.pop(PUBLISH_RECORD_FOR_EDITORS_KEY, None)
+    metadata.pop(PUBLISH_APPROVAL_KEY, None)
+    if publish_approval:
+        metadata[PUBLISH_APPROVAL_KEY] = public_approval(publish_approval, at=version_published_at)
+    metadata.pop(LIVE_CHANGE_KEY, None)
+    if live_change:
+        metadata[LIVE_CHANGE_KEY] = public_live_change(live_change)
     # The Story's frozen pre-switch page keys, from its claim (public_id_claims.LEGACY_PATHS_KEY): never carried over from an Item's own metadata, so only a
     # Story published before its site switched to id addresses keeps a page at its old slug-only address.
     metadata.pop(LEGACY_PATHS_KEY, None)
@@ -412,7 +423,7 @@ def project_item_to_published(
         "dateline": item.get("dateline"),
         "publishedAt": published_at,
         "versionPublishedAt": version_published_at,
-        "versionPublishedBy": version_published_by,
+        "versionPublishedBy": public_reviewer_name(version_published_by),   # the published record names its publisher by the same label rule as its reviewer; the Story's own row keeps the label as recorded
         "sortTitle": item.get("sortTitle"),
         "pullQuotes": [],
         "layout": to_aws_json({"source": "cms"}),
@@ -478,7 +489,7 @@ def claim_public_id_for_publish(client, item: dict, metadata: dict, previous_pub
 
 def publish_item(
     client, item_id: str, *, actor: str, now: str | None = None, approved_by: str | None = None,
-    publication_activity=None, correction: dict | None = None, without_editorial_checklist: bool = False,
+    publication_activity=None, correction: dict | None = None, without_editorial_checklist: bool = False, no_factual_change: bool = False,
 ) -> PublishResult:
     """Publish an item. ``approved_by`` names the signed-in person whose action this is (the console editor); a site that requires
     approval (see ``publish_gate``) refuses every publish that has neither that nor an approved review request for this version.
@@ -527,12 +538,17 @@ def publish_item(
         claim_public_id_for_publish(client, item, metadata, existing, now)   # the words are live already; a changed pinned id still moves the claim
         return PublishResult(False, item_id, published_id, existing.get("versionNumber"), public_event_id=public_event_id)
     from .localization_publish import original_of, require_publishable
-    from .publish_gate import ensure_publish_approval
+    from .publish_gate import ensure_publish_approval, live_change_record
     from .story_checklist import ChecklistError, require_checklist_closed
 
     original = original_of(client, item)
     if original is not None:
         require_publishable(client, item, original)   # a translation is published only while its original is, and a hold on it is cleared (localization_publish.py)
+    # The note on a change to live words is an editor's statement about a Story: a translation follows its original, and a wiki page or a page no editor writes has no such statement to make.
+    is_an_editors_story = original is None and item.get("type") != WIKI_PAGE_ITEM_TYPE and not without_editorial_checklist
+    change_of_live_words = live_change_record(
+        client, replaces_a_live_version=existing is not None and not already_projected, has_public_correction=bool(correction),
+        no_factual_change=no_factual_change, declared_by=approved_by or actor) if is_an_editors_story else None
     if approved_by:   # a person's approval is the one touchpoint: their review and the stars they confirm are recorded before the checklist is read (publish_touchpoint.py)
         from .publish_touchpoint import settle
 
@@ -542,7 +558,7 @@ def publish_item(
         skipped_steps = [] if without_editorial_checklist else require_checklist_closed(client, item) or []   # the checklist of this lineage (a Story's or a language's): every required step done, or skipped / not applicable with a reason
     except ChecklistError as error:
         raise PublishError("checklist-open", str(error), details={"openSteps": error.open_steps}) from error
-    ensure_publish_approval(client, item, approved_by=approved_by, actor=actor)
+    approval_of_this_publish = ensure_publish_approval(client, item, approved_by=approved_by, actor=actor)
     legacy_paths = claim_public_id_for_publish(client, item, metadata, existing, now)   # the first write of a publish: after every check and the gate
     if item.get("type") == WIKI_PAGE_ITEM_TYPE:
         # A concept's own page is served in every language the site serves, so the concept's name is needed in each (a note in the work list; nothing is named now).
@@ -571,6 +587,8 @@ def publish_item(
         version_number=version_number,
         reviewed_by=reviewed_by,
         legacy_paths=legacy_paths,
+        publish_approval=approval_of_this_publish if isinstance(approval_of_this_publish, dict) else None,
+        live_change=change_of_live_words,
     )
 
     from .spime_media import retain_publication_media
@@ -590,6 +608,8 @@ def publish_item(
     else:
         public_event_id = publication_activity.commit(client, existing, published, at=now, correction=correction,
                                                      approved_label=(reviewed_by or {}).get("name"))
+    # Read again: a step of this publish (the approver's review and stars) may have written the Story's metadata since it was loaded.
+    metadata_as_stored_now = _parse_json_object((client.get_record("Item", item_id) or item).get("metadata"))
     client.update_record(
         "Item",
         {
@@ -602,6 +622,8 @@ def publish_item(
             "versionPublishedBy": actor,
             "versionState": "current",
             "bodyIr": to_aws_json(envelope),
+            "metadata": to_aws_json({**metadata_as_stored_now, PUBLISH_RECORD_FOR_EDITORS_KEY: record_for_editors(
+                approval_of_this_publish if isinstance(approval_of_this_publish, dict) else None, change_of_live_words, version_number=int(item["versionNumber"]) if item.get("versionNumber") is not None else None, at=now, published_by=actor)}),
             **head_stage_fields({"versionState": "current", "stage": "published"}),   # the published record is the head
         },
     )

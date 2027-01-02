@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "event_id": "15855ebc-1552-4ef9-b3e7-be5ce828aa11",
+  "issue_id": "PPY-09999689-e989-4f97-b8e6-ee8acff774f3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-31T21:50:15.731Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A review must name and link what it asks about",
+    "description": "Found 2026-12-31 while listing what waits for a person. rr-ratings-2026-11-27 on Machines on Machines says '1 rating suggested' and stores neither the Story nor the stars. rr-monitor-records-shipped-2026-w53 says '5 monitor records worth a look this week' and does not name the five. A person is asked to decide without being told what about. Wanted: every raiser stores a link for each thing the review is about (the Story with its suggested stars, each record with its name and address), raising a review about nothing nameable is refused, and Today and reviews show print them. Acceptance: for each kind of review a raiser makes (ratings, idea drafts, weekly records, hygiene flags), a scenario shows the review naming and linking each subject. Serves the goal of three outside newsrooms by January 31, 2027.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": [
+      "outside-editors"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2"
+    }
+  }
+}

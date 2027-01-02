@@ -26,6 +26,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from .published_reviewer import public_reviewer_name
 from .publishing import published_item_id_for
 
 DEFAULT_RATE = 5.0
@@ -62,9 +63,11 @@ def plan_story(published: dict[str, Any], versions: list[dict[str, Any]]) -> tup
     writes: list[dict[str, Any]] = []
     # The old meaning of publishedAt is exactly when the served version went live, so it is the source of versionPublishedAt wherever that is not yet recorded.
     version_fields: dict[str, Any] = {"versionPublishedAt": published.get("versionPublishedAt") or served.get("versionPublishedAt") or published.get("publishedAt")}
-    publisher = published.get("versionPublishedBy") or served.get("versionPublishedBy") or (served.get("versionCreatedBy") if served.get("changeReason") == "publish" else None)
+    # The Story's own row keeps the publisher's label as recorded; the published record names the publisher by the label rule of its reviewer (published_reviewer.py).
+    publisher = served.get("versionPublishedBy") or published.get("versionPublishedBy") or (served.get("versionCreatedBy") if served.get("changeReason") == "publish" else None)
     if publisher:
         version_fields["versionPublishedBy"] = publisher
+    publisher_on_the_published_record = published.get("versionPublishedBy") or public_reviewer_name(publisher)
 
     unclear = None
     first = published.get("publishedAt")
@@ -81,6 +84,9 @@ def plan_story(published: dict[str, Any], versions: list[dict[str, Any]]) -> tup
     targets = [("PublishedItem", published)] + [("Item", row) for row in versions if row["id"] == served["id"] or row.get("versionState") != "superseded"]
     for model, row in targets:
         wanted = {**first_fields, **(version_fields if row is published or row["id"] == served["id"] else {})}
+        if row is published and "versionPublishedBy" in wanted:
+            wanted = {name: value for name, value in wanted.items() if name != "versionPublishedBy"} | (
+                {"versionPublishedBy": publisher_on_the_published_record} if publisher_on_the_published_record else {})
         changes = {name: value for name, value in wanted.items() if row.get(name) != value}
         if changes:
             writes.append({"model": model, "id": row["id"], "lineageId": lineage_id, "updatedAt": row.get("updatedAt") if model == "Item" else None, "fields": changes})

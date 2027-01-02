@@ -158,3 +158,13 @@ def test_a_new_time_a_person_sets_after_a_refused_send_is_the_time_of_the_next_a
     assert moved["releaseAt"] == "2026-11-18T09:00:00Z" and moved["nextAttemptAt"] == "2026-11-18T09:00:00Z" and moved["dueAt"] == "2026-11-18T09:00:00Z"
     fresh = ready_after(deliveries, backend, [], approval="none")
     assert deliveries.move_release(fresh, "2026-11-18T09:00:00Z", by="ellie", now=LATER).get("nextAttemptAt") is None
+
+
+def test_a_person_retrying_a_failed_delivery_makes_it_due_at_once_and_only_when_every_attempt_was_refused():
+    backend, files, deliveries = make()
+    failed = ready_after(deliveries, backend, ["refused"], approval="none", state="failed")
+    assert failed.get("dueAt") is None
+    retried = deliveries.retry(failed, by="ellie", now=LATER)
+    assert retried["state"] == "ready" and retried["nextAttemptAt"] == LATER and retried["dueAt"] == LATER
+    with_a_sent_attempt = ready_after(deliveries, backend, ["refused", "sent"], approval="none", state="failed")
+    assert deliveries.retry(with_a_sent_attempt, by="ellie", now=LATER).get("nextAttemptAt") is None

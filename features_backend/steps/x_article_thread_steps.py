@@ -332,7 +332,7 @@ def _publish_article_given(context):
 
 @when("a person retries the X Delivery")
 def _retry(context):
-    operations.retry_delivery(services(context), x_row(context)["id"], by="ellie")
+    operations.retry_delivery(services(context), x_row(context)["id"], by="ellie", now=context.now)
 
 
 @when("a person reads the account and reconciles the {count:d} posts that are there")

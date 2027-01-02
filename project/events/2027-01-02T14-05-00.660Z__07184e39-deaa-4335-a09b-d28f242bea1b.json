@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "07184e39-deaa-4335-a09b-d28f242bea1b",
+  "issue_id": "PPY-91e2af1d-6889-4837-966d-c378a0a0ad19",
+  "event_type": "issue_created",
+  "occurred_at": "2027-01-02T14:05:00.660Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Index pages and article pages use one body text size",
+    "description": "Ryan, 2027-01-02: body text is a different size on the article index pages and the article pages. The article size is correct; index pages should use it, in as general a way as possible and by default on every Papyrus site. Blurbs on home, section and list pages take the article body size and line height in every prominence tier. Papyrus PR 3305, Machines on Machines PR 729.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

@@ -13,12 +13,13 @@
 /* On a phone the briefs follow the featured cards in one column: the first six candidates */
 @media (max-width: 39.99rem) { .papyrus-front-rail > .papyrus-slot[data-tier="minimum"]:nth-child(n+7) { display: none; } }
 
-/* Type: the lead's headline the largest, then a feature's, then a brief's. Blurbs are the same colour at every size (no muted grey for briefs) and larger
-   than a plain card's: 19.5px on the lead, 18px on a feature, 16.5px on a brief. */
+/* Type: the lead's headline the largest, then a feature's, then a brief's. The tier shows in the headline
+   and the picture, never in the blurb: a blurb is body text, the size and line height of an article's own paragraphs (--papyrus-text-body-size and
+   --papyrus-text-body-line, which a site with its own article type sets once), and one colour in every tier. */
 .papyrus-slot[data-tier="lead"] .markus-card-title { font-size: 1.75rem; line-height: 1.2; }
-.papyrus-slot[data-tier="lead"] .markus-card-summary { font-size: 1.21875rem; line-height: 1.4; }
+.papyrus-slot[data-tier="lead"] .markus-card-summary { font-size: var(--papyrus-text-body-size, 1.125rem); line-height: var(--papyrus-text-body-line, 1.6); }
 .papyrus-slot[data-tier="feature"] .markus-card-title { font-size: 1.375rem; line-height: 1.25; }
-.papyrus-slot[data-tier="feature"] .markus-card-summary { font-size: 1.125rem; line-height: 1.4; }
+.papyrus-slot[data-tier="feature"] .markus-card-summary { font-size: var(--papyrus-text-body-size, 1.125rem); line-height: var(--papyrus-text-body-line, 1.6); }
 @media (min-width: 56rem) {
   .papyrus-slot[data-tier="lead"] .markus-card-title { font-size: 2.25rem; line-height: 1.15; }
   .papyrus-slot[data-tier="feature"] .markus-card-title { font-size: 1.5rem; line-height: 1.2; }
@@ -30,9 +31,9 @@
 .markus-brief-media { display: block; width: 4rem; }
 .markus-brief-media .markus-card-image { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--papyrus-radius-md, 0.5rem); }
 .markus-brief-text { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
-.markus-brief .markus-card-title { margin: 0; font-size: 1.0625rem; line-height: 1.3; }
+.markus-brief .markus-card-title { margin: 0; font-size: var(--papyrus-text-body-size, 1.125rem); line-height: 1.3; }
 .markus-brief .markus-byline { margin: 0; font-size: 0.875rem; }
-.papyrus-brief-blurb { margin: 0; font-size: 1.03125rem; line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.papyrus-brief-blurb { margin: 0; font-size: var(--papyrus-text-body-size, 1.125rem); line-height: var(--papyrus-text-body-line, 1.6); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .papyrus-brief-blurb[data-whole] { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
 
 @media (min-width: 40rem) {
@@ -66,7 +67,7 @@
    the first larger and a card alone beside its picture; a post is a cover (16:9 picture above its headline), a featured card (a large picture beside a large
    headline) or a line. Colours, radii and fonts come from the site's theme tokens; the markup has no picture box when the Story has no picture. */
 .markus-card--lead .markus-card-title, .markus-card--large.markus-card--first .markus-card-title { font-size: 1.75rem; line-height: 1.2; }
-.markus-card--lead .markus-card-summary { font-size: 1.21875rem; line-height: 1.4; }
+.markus-card--lead .markus-card-summary { font-size: var(--papyrus-text-body-size, 1.125rem); line-height: var(--papyrus-text-body-line, 1.6); }
 .markus-card--lead .markus-card-image, .markus-card--large .markus-card-image, .markus-card--feature .markus-card-image { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--papyrus-radius-md, 0.5rem); }
 .markus-card--cover, .markus-card--featured { display: flex; flex-direction: column; gap: 0.5rem; }
 .markus-card--cover .markus-brief-media, .markus-card--featured .markus-brief-media { display: block; width: 100%; }
@@ -92,8 +93,8 @@
    and the blurb. */
 .papyrus-slot[data-tier="lead"] .home-page-tile--lead .home-page-title { font-size: 1.75rem; line-height: 1.2; }
 .papyrus-slot[data-tier="feature"] .home-page-tile--feature .home-page-title { font-size: 1.375rem; line-height: 1.25; }
-.papyrus-slot[data-tier="lead"] .home-page-summary { margin: 0; font-size: 1.21875rem; line-height: 1.4; }
-.papyrus-slot[data-tier="feature"] .home-page-summary { margin: 0; font-size: 1.125rem; line-height: 1.4; }
+.papyrus-slot[data-tier="lead"] .home-page-summary { margin: 0; font-size: var(--papyrus-text-body-size, 1.125rem); line-height: var(--papyrus-text-body-line, 1.6); }
+.papyrus-slot[data-tier="feature"] .home-page-summary { margin: 0; font-size: var(--papyrus-text-body-size, 1.125rem); line-height: var(--papyrus-text-body-line, 1.6); }
 .home-page-brief { display: grid; grid-template-columns: 4rem minmax(0, 1fr); column-gap: 0.75rem; align-items: start; }
 .home-page-brief:not(:has(.home-page-brief-media)) { grid-template-columns: minmax(0, 1fr); }
 .home-page-brief-media { display: block; width: 4rem; }

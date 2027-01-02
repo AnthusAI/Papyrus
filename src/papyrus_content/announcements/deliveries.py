@@ -599,7 +599,10 @@ class Deliveries:
 
             hint = f" {next_step(row)}" if row.get("state") == BLOCKED else ""
             raise RecordError(f"{row['id']} is {row.get('state')}; only a failed Delivery is tried again.{hint}")
-        return self._change(row, {"state": READY}, by=by, note="tried again by a person", now=now)
+        changes: dict[str, Any] = {"state": READY}
+        if self.refused_before_and_waiting_for_nothing(row, READY) and not row.get("nextAttemptAt"):
+            changes.update(nextAttemptAt=utc(now or now_iso()), waitingFor=None)
+        return self._change(row, changes, by=by, note="tried again by a person", now=now)
 
     def block_draft(self, row: Mapping[str, Any], *, by: str, note: str, now: str | None = None) -> dict[str, Any]:
         """The checks on a draft's words failed: it is blocked before any attempt, and nothing about it is pending (no time, so it is never overdue). A person's answer, or a

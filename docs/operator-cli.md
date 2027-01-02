@@ -453,7 +453,7 @@ Requests for a person's judgment, and the answers.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus reviews list [--subject-type VALUE] [--subject-id VALUE] [--state VALUE] [--mode VALUE] [--kind flag|soft-review|hard-gate|publish-approval|handoff] [--limit N] [--next-token VALUE]` | List review requests about one record, or of one kind. | editorial | MCP and CLI |
+| `papyrus reviews list [--subject-type VALUE] [--subject-id VALUE] [--state VALUE] [--mode VALUE] [--kind flag|soft-review|hard-gate|publish-approval|handoff] [--limit N] [--next-token VALUE]` | List review requests: all of a state or kind, or those about one record. | editorial | MCP and CLI |
 | `papyrus reviews show <id>` | Read one review request with its revision. | editorial | MCP and CLI |
 | `papyrus reviews answer <id> --revision VALUE --decision VALUE [--feedback VALUE] [--steer VALUE] [--on-instruction-of VALUE] [--quote VALUE]` | Answer a review request. | editorial | MCP and CLI |
 | `papyrus reviews reopen <id> [--note VALUE] [--on-instruction-of VALUE] [--quote VALUE]` | Put an answered hard gate back to waiting. | editorial | MCP and CLI |
@@ -509,7 +509,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories check-lenses <id> [--lens people|agents|search|social] [--no-network]` | Check a Story's audience lenses. | editorial | MCP and CLI |
 | `papyrus stories import-translation <id> --language VALUE --body TEXT --written-by VALUE --reason VALUE [--front-matter VALUE] [--drafting-by-ai] [--dry-run] [--include-text]` | Attach finished copy as a published Story's translation. | editorial | MCP and CLI |
 | `papyrus stories request-publish <id> --version-id VALUE` | Request publication; it publishes where no approval is needed. | editorial | MCP and CLI |
-| `papyrus stories publish <id> --version-id VALUE [--public-correction VALUE] [--public-evidence-url VALUE] [--public-evidence-label VALUE]` | Publish a Story’s current version under the site’s approval rules. | editorial | MCP and CLI |
+| `papyrus stories publish <id> --version-id VALUE [--public-correction VALUE] [--public-evidence-url VALUE] [--public-evidence-label VALUE] [--no-factual-change]` | Publish a Story’s current version under the site’s approval rules. | editorial | MCP and CLI |
 | `papyrus stories history suppress <id> --correction-id VALUE [--asset-sha256 VALUE]` | Withhold all snapshots preceding a dated correction. | editorial | MCP and CLI |
 | `papyrus stories unpublish <id> --version-id VALUE --reason VALUE` | Take a published Story's page down. | editorial | MCP and CLI |
 | `papyrus stories page refresh <id> [--confirm]` | Make a Story's page show its latest text now. | editorial | MCP and CLI |
@@ -641,6 +641,10 @@ Procedures, their runs and agents.
 | `papyrus procedures update-automation --id VALUE [--title VALUE] [--description VALUE] [--procedure VALUE] [--enabled VALUE] [--input VALUE] [--kind VALUE] [--monitor VALUE] [--publication VALUE] [--config VALUE] [--on-stage VALUE] [--next-stage VALUE] [--timeout-seconds VALUE] [--max-concurrent VALUE] [--max-hops VALUE] [--serial-by VALUE] [--dry-run] [--json]` | Change an automation record. | operator | CLI only |
 | `papyrus procedures list-attention [--json]` | List the runs that need a person. | cli | CLI only |
 | `papyrus procedures acknowledge-run --run VALUE [--dry-run] [--json]` | Take one run off the attention list. | cli | CLI only |
+| `papyrus procedures list-failed-runs [--day VALUE] [--json]` | List one day's failed runs by cause, as the daily list says it. | cli | CLI only |
+| `papyrus procedures set-failed-runs-list [--enabled VALUE] [--recipients VALUE] [--hour VALUE] [--dry-run] [--json]` | Show or change the settings of the daily list of failed runs. | cli | CLI only |
+| `papyrus procedures acknowledge-failed-runs --before VALUE --reason VALUE [--dry-run] [--json]` | Take every failed run before a date off the attention list. | cli | CLI only |
+| `papyrus procedures list-acknowledgements [--id VALUE] [--json]` | List the bulk acknowledgements of failed runs. | cli | CLI only |
 | `papyrus procedures skip-trigger --monitor VALUE --source VALUE --reason VALUE [--procedure VALUE] [--dry-run] [--json]` | Close a monitor's waiting item so it is never started. | editorial | MCP and CLI |
 | `papyrus procedures runs cancel <run> --reason VALUE [--on-instruction-of VALUE] [--quote VALUE]` | Cancel a job that was started and is not finished. | editorial | MCP and CLI |
 <!-- /generated:commands:procedures -->
@@ -661,7 +665,7 @@ What monitors collect.
 | `papyrus monitors run <id> [--mode VALUE] [--reason VALUE] [--scope publication|all]` | Run a monitor now, in the background. | editorial | MCP and CLI |
 | `papyrus monitors enable <id> [--reason VALUE] [--scope publication|all]` | Let a monitor run. | editorial | MCP and CLI |
 | `papyrus monitors disable <id> [--reason VALUE] [--scope publication|all]` | Stop a monitor from running. | editorial | MCP and CLI |
-| `papyrus monitors prime-rubric <id> [--send] [--reason VALUE]` | Show, or send, the rubric that primes your site's classifier. | editorial | MCP and CLI |
+| `papyrus monitors prime-rubric <id> [--send] [--reason VALUE] [--body TEXT] [--replaces VALUE]` | Show, or send, the rubric that primes your site's classifier. | editorial | MCP and CLI |
 | `papyrus monitors pause <publication> [--monitor VALUE] [--dry-run] [--reason VALUE] [--scope publication|all]` | Stop one site's deliveries from a monitor, or from every monitor. | editorial | MCP and CLI |
 | `papyrus monitors resume <publication> [--monitor VALUE] [--dry-run] [--reason VALUE] [--scope publication|all]` | Let a site receive deliveries from a monitor again. | editorial | MCP and CLI |
 | `papyrus monitors show <id>` | Read one monitoring feed. | editorial | MCP and CLI |
@@ -1095,7 +1099,7 @@ Deployments, costs and site settings.
 | `papyrus system deployments upload-preview --dir VALUE [--bucket VALUE] [--prefix VALUE] [--json]` | Upload a built preview folder to the preview bucket. | operator | CLI only |
 | `papyrus system config start-spime-history [--on-instruction-of VALUE] [--quote VALUE]` | Record when this site starts showing detailed story history. | editorial | MCP and CLI |
 | `papyrus system config set-spime-mode <mode> [--on-instruction-of VALUE] [--quote VALUE]` | Set site-wide story history to off, published or full. | editorial | MCP and CLI |
-| `papyrus system config set-publish-approval --approval required|not_required [--dry-run] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Set whether publishing needs a person's approval. | editorial | MCP and CLI |
+| `papyrus system config set-publish-approval [--approval required|not_required] [--live-change-note required|optional] [--dry-run] [--json] [--on-instruction-of VALUE] [--quote VALUE]` | Set publish approval and the note a live Story's change needs. | editorial | MCP and CLI |
 | `papyrus system config check-access` | Check that the site's GraphQL API and the AWS identity can be reached. | editorial | MCP and CLI |
 | `papyrus system config check-schema [--type VALUE] [--fields VALUE] [--field VALUE]` | Check that a GraphQL type has the named fields. | editorial | MCP and CLI |
 | `papyrus system content list-published` | List the published articles. | editorial | MCP and CLI |

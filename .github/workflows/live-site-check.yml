@@ -1,0 +1,87 @@
+# Reusable workflow: read a live site after a deploy and fail when what readers get is wrong.
+#
+# It only reads. Every request is a GET of a public address. The job holds no cloud role and no secret, and its token can read this repository's contents and nothing else.
+#
+# Caller: the last job of a site repository's own deploy workflow, e.g.
+#   jobs:
+#     deploy: ...
+#     live-site-check:
+#       needs: deploy
+#       permissions: { contents: read }
+#       uses: AnthusAI/Papyrus/.github/workflows/live-site-check.yml@<papyrus tag>
+#       with:
+#         papyrus-ref: <the same tag>
+#         origin: https://news.example
+#         pages: |
+#           /
+#           /articles/
+#         story-pages: |
+#           /articles/a-published-story-1a2b3c4d/
+#         required-headers: |
+#           strict-transport-security
+#           x-content-type-options
+#
+# The addresses and the headers are the site's own settings: nothing is checked that the caller did not name, except the home page when no page is named.
+# A Story page must end with the marker of the version it was rendered from, which an error page answering 200 does not carry. See infra/pipeline/check_live_site.py.
+name: live-site-check
+
+on:
+  workflow_call:
+    inputs:
+      origin:
+        description: The site's public origin, such as https://news.example
+        required: true
+        type: string
+      pages:
+        description: Paths that must answer 200 with HTML, one per line (the home page when empty and no Story page is named)
+        required: false
+        type: string
+        default: ""
+      story-pages:
+        description: Paths of published Stories, one per line; each must also carry its source version marker
+        required: false
+        type: string
+        default: ""
+      required-headers:
+        description: Response headers every checked page must carry, one per line
+        required: false
+        type: string
+        default: ""
+      papyrus-ref:
+        description: Papyrus tag or branch that holds check_live_site.py (pin the same tag as the uses line)
+        required: false
+        type: string
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  live-site-check:
+    name: live-site-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: AnthusAI/Papyrus
+          ref: ${{ inputs.papyrus-ref }}
+          path: .papyrus-tool
+          persist-credentials: false
+          sparse-checkout: infra/pipeline/check_live_site.py
+          sparse-checkout-cone-mode: false
+      - name: Read the live site
+        env:
+          SITE_ORIGIN: ${{ inputs.origin }}
+          PAGES: ${{ inputs.pages }}
+          STORY_PAGES: ${{ inputs.story-pages }}
+          REQUIRED_HEADERS: ${{ inputs.required-headers }}
+        run: |
+          set -euo pipefail
+          arguments=(--origin "$SITE_ORIGIN")
+          while IFS= read -r line; do [ -n "${line// /}" ] && arguments+=(--page "$line"); done <<< "$PAGES"
+          while IFS= read -r line; do [ -n "${line// /}" ] && arguments+=(--story-page "$line"); done <<< "$STORY_PAGES"
+          while IFS= read -r line; do [ -n "${line// /}" ] && arguments+=(--required-header "$line"); done <<< "$REQUIRED_HEADERS"
+          python3 .papyrus-tool/infra/pipeline/check_live_site.py "${arguments[@]}"

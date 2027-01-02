@@ -123,6 +123,17 @@ Feature: A Delivery under soft review posts by itself at its scheduled time
     And nothing was posted to X
     And announcements are paused because the budget was reached
 
+  Scenario: A Delivery the copy edit held at sending goes again when a person releases it
+    Given the Delivery links to "https://machines.example/articles/who-benefits-from-an-ai-cryptography-scare/?utm_source=x&utm_medium=social&utm_campaign=announcement"
+    And the site's sitemap lists "/articles/who-benefits-from-an-ai-cryptography-scare/" for Story "who-benefits-from-an-ai-cryptography-scare" and its page answers HTTP 200
+    And the copy edit holds the words with the problem "Name who did what."
+    And an X Delivery drafted at "2026-11-22T09:00:00Z" under "soft" review, released and locked at "2026-11-22T10:00:00Z"
+    When the time "2026-11-22T10:00:00Z" arrives and each wake reaches the runner
+    Then the Delivery is held by the copy edit
+    And Caducus was handed nothing
+    When the person "ada" releases the Delivery through the announcements write door at "2026-11-22T10:30:00Z"
+    Then the Delivery is ready and approved and has a time for its next attempt
+
   Scenario: A guessed security path is stopped when the sitemap publishes a different route
     Given the Delivery links to "https://machines.example/security/who-benefits-from-an-ai-cryptography-scare.html?utm_source=x&utm_medium=social&utm_campaign=announcement"
     And the site's sitemap lists "/articles/who-benefits-from-an-ai-cryptography-scare/" for Story "who-benefits-from-an-ai-cryptography-scare" and its page answers HTTP 404

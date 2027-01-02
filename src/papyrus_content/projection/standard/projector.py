@@ -430,6 +430,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             changes: dict = {"ranking_day": max(original_day, summary_recency_day(summary)) if authored else original_day}
             if original.published_at:
                 changes["published_at"] = original.published_at
+                changes["own_published_at"] = summary.published_at
             if original.front_matter.get("date") and not summary.front_matter.get("date"):
                 changes["front_matter"] = {**summary.front_matter, "date": original.front_matter["date"]}
             rating = site.story_stars.get(original.lineage_id or "")

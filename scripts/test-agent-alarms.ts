@@ -13,6 +13,10 @@ import {
   AGENT_HEALTH_API_FIELDS,
   AGENT_METRIC_NAMESPACE,
   BUDGET_REACHED_METRIC,
+  MODEL_CREDIT_ALARMS,
+  MODEL_KEY_AGE_DAYS_METRIC,
+  MODEL_KEY_REFUSED_METRIC,
+  MODEL_KEY_WARNING_AGE_DAYS,
   FEED_LAG_THRESHOLD_SECONDS,
   SITE_DIMENSION,
   UNKNOWN_RUN_MINUTES_METRIC,
@@ -56,13 +60,20 @@ const alarmsOf = (t: Template) => Object.entries(t.findResources("AWS::CloudWatc
 const health = template((scope) => agentHealthPiece(SITE, { graphqlUrl: "https://example123456789012345678.appsync-api.us-east-1.amazonaws.com/graphql", apiId: "exampleapiid" }).add(scope));
 health.resourceCountIs("AWS::Lambda::Function", 1);
 health.resourceCountIs("AWS::Events::Rule", 1);
-health.resourceCountIs("AWS::CloudWatch::Alarm", 2);
+health.resourceCountIs("AWS::CloudWatch::Alarm", 4 + MODEL_CREDIT_ALARMS.length);
 health.hasResourceProperties("AWS::Events::Rule", { ScheduleExpression: "rate(15 minutes)" });
 health.hasResourceProperties("AWS::Lambda::Function", { Environment: { Variables: { PAPYRUS_AGENT_PUBLICATION_ID: SITE, PAPYRUS_GRAPHQL_AUTH: "iam" } } });
 const policy = JSON.stringify(Object.values(health.findResources("AWS::IAM::Policy")));
 for (const field of AGENT_HEALTH_API_FIELDS) assert.ok(policy.includes(`types/${field}`), `the check may read ${field}`);
 for (const forbidden of ["dynamodb:", "sqs:", "Mutation/fields", "s3:", "lambda:Invoke"]) assert.ok(!policy.includes(forbidden), `the health check must not hold ${forbidden}`);
-const [[unknownId, unknown], [budgetId, budget]] = alarmsOf(health);
+const healthAlarms = alarmsOf(health);
+const alarmOfConstruct = (construct: string) => {
+  const found = healthAlarms.find(([id]) => id.includes(construct));
+  assert.ok(found, `${construct} is in the health piece`);
+  return found;
+};
+const [unknownId, unknown] = alarmOfConstruct("UnknownRunAlarm");
+const [budgetId, budget] = alarmOfConstruct("BudgetReachedAlarm");
 assert.match(unknownId, /UnknownRunAlarm/);
 assert.equal(unknown.Properties.Namespace, AGENT_METRIC_NAMESPACE);
 assert.equal(unknown.Properties.MetricName, UNKNOWN_RUN_MINUTES_METRIC);
@@ -76,6 +87,31 @@ assert.equal(budget.Properties.Statistic, "Sum");
 assert.equal(budget.Properties.Threshold, 1);
 assert.equal(budget.Properties.Period, 3600);
 assert.deepEqual(budget.Properties.Dimensions, [{ Name: SITE_DIMENSION, Value: SITE }]);
+const modelCreditAlarmIds = MODEL_CREDIT_ALARMS.map((modelCreditAlarm) => {
+  const [modelCreditAlarmId, synthesisedAlarm] = alarmOfConstruct(modelCreditAlarm.construct);
+  assert.equal(synthesisedAlarm.Properties.Namespace, AGENT_METRIC_NAMESPACE);
+  assert.equal(synthesisedAlarm.Properties.MetricName, modelCreditAlarm.metricName);
+  assert.equal(synthesisedAlarm.Properties.Statistic, "Sum");
+  assert.equal(synthesisedAlarm.Properties.Threshold, 1);
+  assert.equal(synthesisedAlarm.Properties.Period, 3600);
+  assert.deepEqual(synthesisedAlarm.Properties.Dimensions, [{ Name: SITE_DIMENSION, Value: SITE }]);
+  assert.ok(alarmsSource.includes(`"${modelCreditAlarm.metricName}"`), `the runner prints ${modelCreditAlarm.metricName}`);
+  return modelCreditAlarmId;
+});
+const [modelKeyAgingAlarmId, modelKeyAgingAlarm] = alarmOfConstruct("ModelKeyAgingAlarm");
+assert.equal(modelKeyAgingAlarm.Properties.MetricName, MODEL_KEY_AGE_DAYS_METRIC);
+assert.equal(modelKeyAgingAlarm.Properties.Statistic, "Maximum");
+assert.equal(modelKeyAgingAlarm.Properties.Threshold, MODEL_KEY_WARNING_AGE_DAYS);
+assert.deepEqual(modelKeyAgingAlarm.Properties.Dimensions, [{ Name: SITE_DIMENSION, Value: SITE }]);
+assert.ok(alarmsSource.includes(`"${MODEL_KEY_AGE_DAYS_METRIC}"`), "the runner prints the key-age metric");
+assert.ok(alarmsSource.includes(`= 30, ${MODEL_KEY_WARNING_AGE_DAYS}`), "the warning age is the same on both sides");
+const [modelKeyRefusedAlarmId, modelKeyRefusedAlarm] = alarmOfConstruct("ModelKeyRefusedAlarm");
+assert.equal(modelKeyRefusedAlarm.Properties.Namespace, AGENT_METRIC_NAMESPACE);
+assert.equal(modelKeyRefusedAlarm.Properties.MetricName, MODEL_KEY_REFUSED_METRIC);
+assert.equal(modelKeyRefusedAlarm.Properties.Statistic, "Sum");
+assert.equal(modelKeyRefusedAlarm.Properties.Threshold, 1);
+assert.deepEqual(modelKeyRefusedAlarm.Properties.Dimensions, [{ Name: SITE_DIMENSION, Value: SITE }]);
+assert.ok(alarmsSource.includes(`"${MODEL_KEY_REFUSED_METRIC}"`), "the runner prints the key-refused metric");
 
 // The feed-lag alarm: the function's own iterator age, in milliseconds.
 const feedStack = new Stack(new App(), "feed", { env: { account: "123456789012", region: "us-east-1" } });
@@ -129,9 +165,9 @@ const [[droppedId]] = alarmsOf(schedule);
 assert.match(droppedId, /DroppedTickAlarm/);
 
 // Every alarm of the stack names its construct in the runbook list, and the list holds no alarm the stack does not have. None has an action: the operator listener hears them all.
-const built = [deadId, unknownId, budgetId, droppedId, ...alarmsOf(Template.fromStack(feedStack)).map(([id]) => id)];
+const built = [deadId, unknownId, budgetId, ...modelCreditAlarmIds, modelKeyAgingAlarmId, modelKeyRefusedAlarmId, droppedId, ...alarmsOf(Template.fromStack(feedStack)).map(([id]) => id)];
 const listed = [...alarmsSource.matchAll(/AgentAlarm\(\s*"([A-Za-z]+)"/g)].map((match) => match[1]);
-assert.deepEqual([...listed].sort(), ["BudgetReachedAlarm", "DroppedTickAlarm", "FeedLagAlarm", "UnknownRunAlarm", "WakeDeadLetterAlarm"]);
+assert.deepEqual([...listed].sort(), ["BudgetReachedAlarm", "DroppedTickAlarm", "FeedLagAlarm", "ModelKeyAgingAlarm", "ModelKeyRefusedAlarm", "OpenAiCreditAlarm", "OtherModelCreditAlarm", "TypeSafeCreditAlarm", "UnknownRunAlarm", "WakeDeadLetterAlarm"]);
 for (const construct of listed) assert.ok(built.some((id) => id.includes(construct)), `${construct} is in a template`);
 for (const id of built) assert.ok(listed.some((construct) => id.includes(construct)), `${id} has a runbook line`);
 for (const t of [health, wake, schedule, Template.fromStack(feedStack)]) {
