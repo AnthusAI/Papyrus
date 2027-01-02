@@ -4453,3 +4453,38 @@ def test_a_send_with_no_saved_rubric_sends_nothing_and_says_to_preview_first(tab
     reading = mr.stored_model_rubric_writer(store, "hn", now=6000, read_sources=lambda p: SOURCES_FOR_TEST, allow_model=False, spend_factory=lambda: FakeRubricSpend())
     answer = mr.prepare_rubric_for_publication(store, config, client, monitor_id="hn", publication_id="anth-us", send=True, now=6000, write_rubric=reading)
     assert "run `papyrus monitors prime-rubric hn` first" in answer["error"] and cyclotron.prime_rubric_bodies == []
+
+
+SUPPLIED_RUBRIC_TEXT = "Only shipped things count.\n\nNot relevant: a plan that cannot be used today.\n"
+
+
+def test_a_supplied_text_is_previewed_and_sent_exactly_with_no_model_and_no_reading_of_the_sites_texts(table):
+    from papyrus_content.cyclotron_rubric import text_fingerprint
+    store, cyclotron = setup_router(table)
+    cyclotron.prime_rubric_answers["anth-us"] = (200, LAB_FILLED_ANSWER)
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    never_read = lambda publication: (_ for _ in ()).throw(AssertionError("the site's texts must not be read"))
+    ask = lambda send: mr.prepare_rubric_for_publication(store, config, client, monitor_id="hn", publication_id="anth-us", send=send, now=6000,
+                                                         write_rubric=never_read, supplied_rubric=SUPPLIED_RUBRIC_TEXT)
+    previewed = ask(False)
+    assert previewed["rubric"] == SUPPLIED_RUBRIC_TEXT and previewed["fingerprint"] == text_fingerprint(SUPPLIED_RUBRIC_TEXT) and cyclotron.prime_rubric_bodies == []
+    sent = ask(True)
+    assert cyclotron.prime_rubric_bodies[0][1]["payload"] == {"output": "anth-us-relevance", "rubric": SUPPLIED_RUBRIC_TEXT}
+    assert sent["state"] == "sent" and sent["outcome"] == "filled"
+
+
+def test_a_supplied_text_replaces_only_the_rubric_papyrus_last_sent_when_the_caller_names_it(table):
+    from papyrus_content.cyclotron_rubric import text_fingerprint
+    store, cyclotron = setup_router(table)
+    cyclotron.prime_rubric_answers["anth-us"] = (200, LAB_FILLED_ANSWER)
+    prepare(table, store, cyclotron, send=True)
+    config = validate_router_config(table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
+    client = CyclotronClient(config, sign=lambda m, u, b: {}, http=cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
+    ask = lambda expected: mr.prepare_rubric_for_publication(store, config, client, monitor_id="hn", publication_id="anth-us", send=True, now=7000,
+                                                             supplied_rubric=SUPPLIED_RUBRIC_TEXT, expected_replaced_fingerprint=expected)
+    sends_before = len(cyclotron.prime_rubric_bodies)
+    refused = ask("0" * 64)
+    assert "not the " + "0" * 64 in refused["error"] and text_fingerprint(RUBRIC_WRITTEN_BY_TEST) in refused["error"] and len(cyclotron.prime_rubric_bodies) == sends_before
+    accepted = ask(text_fingerprint(RUBRIC_WRITTEN_BY_TEST))
+    assert accepted["state"] in ("sent", "unchanged") and len(cyclotron.prime_rubric_bodies) == sends_before + 1
