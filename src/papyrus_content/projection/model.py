@@ -47,6 +47,9 @@ class ItemSummary:
     #: The slug-only page key this Story had in its language before the site switched to id addresses (``metadata.legacyPaths``, frozen at the switch by
     #: ``record-pre-switch-addresses``); the projector keeps the same page there. None for a Story first published after the switch.
     legacy_key: str | None = None
+    #: On a language edition, a translation's own publication time: ``published_at`` there is its original's, for ranking and the card's date
+    #: (``StandardMarkusProjector._edition_view``); a page's machine-readable dates follow the translation's own versions. None outside that view.
+    own_published_at: str | None = None
 
 
 @dataclass(frozen=True)
