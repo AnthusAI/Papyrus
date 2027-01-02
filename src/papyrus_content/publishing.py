@@ -623,7 +623,7 @@ def publish_item(
             "versionState": "current",
             "bodyIr": to_aws_json(envelope),
             "metadata": to_aws_json({**metadata_as_stored_now, PUBLISH_RECORD_FOR_EDITORS_KEY: record_for_editors(
-                approval_of_this_publish if isinstance(approval_of_this_publish, dict) else None, change_of_live_words, version_number=item.get("versionNumber"), at=now, published_by=actor)}),
+                approval_of_this_publish if isinstance(approval_of_this_publish, dict) else None, change_of_live_words, version_number=int(item["versionNumber"]) if item.get("versionNumber") is not None else None, at=now, published_by=actor)}),
             **head_stage_fields({"versionState": "current", "stage": "published"}),   # the published record is the head
         },
     )

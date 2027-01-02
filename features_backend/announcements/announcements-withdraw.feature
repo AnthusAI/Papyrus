@@ -85,7 +85,7 @@ Feature: Withdrawing a Delivery takes it back where it can be taken back, and sa
     Given the Article is retired
     When the announce agent withdraws the X Delivery from the signed-in command line
     Then the withdrawal went through and the X Delivery reads "Withdrawn"
-    And the X Delivery's history says it was withdrawn by "announce"
+    And the X Delivery's history says it was withdrawn by "announce via an agent"
 
   Scenario: An agent may delete the post of a retired Story through the site's own channel
     Given the X Delivery was sent and Caducus posted it for $0.20
