@@ -3,9 +3,9 @@
   "title": "Spike: one Lambda calls OpenAI with workload identity federation",
   "description": "Prove the AWS path end to end on one low-risk workload: IAM outbound identity federation (sts:GetWebIdentityToken) for its role, OpenAI federation trust for that role and audience, token exchange to a short-lived OpenAI access token, a Responses call; measure latency and token lifetime; confirm the OpenAI SDK accepts the exchanged token. Everything from code.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
-  "assignee": null,
+  "assignee": "unknown",
   "creator": null,
   "parent": "PPY-c6235408-3ec8-4501-b257-1516db102f17",
   "labels": [],
@@ -31,12 +31,23 @@
       "text": "2026-12-13 Ryan created the OpenAI Workload Identity Provider for cyclotron-production: provider id idp_539ddd94ae92bfb8ac3d0dd7, service account id user-6e16ed513903df821523d01a, mapping sub = the cyclotron-retraining-task role. Next: merge Cyclotron #216, then after the 12-13 14:51 retrain deploy the lab stack with OpenAIAuthMode=workload_identity and these two ids; verify the image's botocore has get_web_identity_token first.",
       "created_at": "2026-12-13T14:31:48.880562Z",
       "comment_type": "default"
+    },
+    {
+      "id": "12c88f3a-fea5-48aa-a239-374fb6f9a305",
+      "author": "unknown",
+      "text": "2027-01-02 Ryan: 'Okay so start work on federation then.' First Papyrus test: story translation only, in the shared procedure runner. Branch feat/openai-workload-identity-for-the-procedure-runner. The runner exchanges its role's STS token for a short-lived OpenAI access token when its procedure key is named in the SSM parameter /papyrus/openai/federation; every other procedure keeps its stored key, and a failed exchange never falls back. Still needed after release: the OpenAI provider and mapping for papyrus-production (issuer URL and RunnerRoleArn), then the parameter.",
+      "created_at": "2027-01-02T15:40:00.940625Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-13T11:45:20.922871Z",
-  "updated_at": "2026-12-13T14:31:48.881239Z",
+  "updated_at": "2027-01-02T15:40:00.950509Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-6"
+  }
 }

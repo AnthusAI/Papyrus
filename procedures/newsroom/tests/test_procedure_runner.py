@@ -505,8 +505,9 @@ def test_the_runner_never_retries_and_stops_inside_its_lambda_timeout():
         "Logs", "FailedInvocations", "PublicationOpenAiKeys", "AgentModelKeyParameters", "TriggerOutcomes", "StageTriggerRows", "SiteDeployJobsRead",
         "ReadWakeQueues", "PutWakes", "PublicationNewsrooms", "SiteAgentPolicyBody", "SpendLedger", "ContinuationTimers", "PassSchedulerRole", "SiteBroadcastFunctions",
         "AgentRuntimeLogs", "AgentRuntimeSwitch", "RunWakesOnTheAgentRuntime", "SiteCyclotronStore", "ListSiteCyclotronStore", "SiteListsDocument", "WakeDeadLetterQueuesRead",
-        "SiteRuntimeRecords", "StartKnowledgeRuns", "ReadKnowledgeRunsOfJobs", "StopKnowledgeRunsOfJobs"}
-    assert all("*" != statement["Resource"] for statement in statements)
+        "SiteRuntimeRecords", "StartKnowledgeRuns", "ReadKnowledgeRunsOfJobs", "StopKnowledgeRunsOfJobs",
+        "OpenAiFederationSetting", "IdentityTokenForOpenAi"}
+    assert all("*" != statement["Resource"] for statement in statements if statement["Sid"] != "IdentityTokenForOpenAi"), "an identity token has no resource to name; its audience is limited instead"
     by_sid = {statement["Sid"]: statement for statement in statements}
     start, read, stop = by_sid["StartKnowledgeRuns"], by_sid["ReadKnowledgeRunsOfJobs"], by_sid["StopKnowledgeRunsOfJobs"]
     states_arn = "arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:"
