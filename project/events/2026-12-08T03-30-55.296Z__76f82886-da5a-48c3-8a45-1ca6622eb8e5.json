@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "76f82886-da5a-48c3-8a45-1ca6622eb8e5",
+  "issue_id": "PPY-08bb30b4-6f38-4906-9b06-1f054c949bfb",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T03:30:55.296Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Knowledge base curation proposals, Concepts, and Sections via CLI & MCP",
+    "description": "## User story\nAs an editor running automated knowledge base curation procedures that generate proposals for changes, I want CLI and MCP commands to inspect and process those curation proposals—and to adopt, merge, or reject Concepts, Sections, and relations—so my agents can help me keep the knowledge base clean.\n\n## Requirements & acceptance criteria\n1. **Curation proposals workflow**:\n   - `knowledge proposals list` (filterable by status/type, e.g., pending concept adoptions, merges, section suggestions, relation proposals)\n   - `knowledge proposals show <id>` (evidence, rationale, affected stories/references)\n   - `knowledge proposals approve <id>` / `knowledge proposals reject <id> [--reason ...]`\n2. **Concepts & Sections management**:\n   - `knowledge concepts search | show | related | adopt | merge`\n   - `knowledge sections list | show | create`\n   - `knowledge relations` / wiki sync inspection as needed for editorial curation.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+    "labels": [
+      "mcp",
+      "cli"
+    ]
+  }
+}

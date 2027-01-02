@@ -1,0 +1,42 @@
+{
+  "id": "PPY-c9b8aa65-575d-4441-8f45-9de207288a81",
+  "title": "Apply site-wide disclosure rules automatically at publication",
+  "description": "Implement deterministic eligibility for development history under Full story spime. Show all eligible retained contributions and revisions through the currently published version, including records predating activation and the public-history rollout, after ordinary publication, without any additional editorial action. Keep later unpublished work, private notes, ratings, prompts and confidential source information out of public history. Apply the same coverage rules to every story. Preserve existing withdrawal, correction and sensitive-material suppression behavior. Verify that mode downgrades and suppression remove material from public outputs and retained rendition links. Provide no per-story approval, version picker or visibility override.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-7a647a59-c1f7-414e-9610-d36600a223ff",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-2ec88980-25ce-4435-9d74-27fa7175cdc2",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-761116ba-4899-4e9e-a6e6-49c9a4f6bd7b",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "944ae1a1-d47c-467e-ba61-918d833c22c9",
+      "author": "ryan",
+      "text": "The projector now applies the site policy automatically at ordinary publication. The regression suite checks the private-draft boundary and existing suppression behavior. Live rollout is tracked separately in PPY-89d65f.",
+      "created_at": "2026-12-09T12:37:08.713485Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T11:53:00.727188Z",
+  "updated_at": "2026-12-09T12:37:08.798911Z",
+  "closed_at": "2026-12-09T12:37:08.798895Z",
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6.2 Sol",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

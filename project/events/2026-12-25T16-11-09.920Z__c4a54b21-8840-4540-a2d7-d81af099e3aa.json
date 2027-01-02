@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "c4a54b21-8840-4540-a2d7-d81af099e3aa",
+  "issue_id": "PPY-65c25f4b-f778-4e38-baf2-8caaa50f7e76",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T16:11:09.920Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "[A17] Analysis and Cyclotron reads: profiles, reindex preview, entity graph checks, examples, promotion check",
+    "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key A17, phase 2, kind group, parallel group P2.\n\nVerbs (9): system analysis list-profiles, system analysis validate-profiles, system analysis preview-reindex, system analysis check-entity-graph-run, system analysis list-graph-artifacts, system analysis check-entity-graph, system analysis create-reindex-assignment, system cyclotron export-examples, system cyclotron evaluate-promotion\n\nMay touch: src/papyrus_content/parity/A17.py; src/papyrus_content/parity/A17_test.py; src/papyrus_content/data/cli_only/A17.json; features_backend/knowledge/parity-A17.feature; features_backend/steps/parity_A17_steps.py\nMust not touch: src/papyrus_content/command_registry.py; src/papyrus_content/command_runner.py; src/papyrus_content/grammar_cli.py; src/papyrus_content/mcp_tools.py; src/papyrus_content/hosted_commands.py; src/papyrus_content/registry_automation.py; src/papyrus_content/images/operations.py; src/papyrus_content/grammar/*.py (existing group modules); src/papyrus_content/data/cli_only/* of other items; amplify/data/schema.ts; amplify/data/resource.ts; amplify/site-backend.ts; amplify/functions/content-actions/handler.py; docs/operator-cli.md and every generated region; AGENTS.md; features_backend/*/README.md; project/ (the board); app/, components/, lib/ (web front end); the implementation modules of its verbs, except through a shim in its own parity file (a needed change is listed in the hand-off for the integrator)\n\nAcceptance: On a fake site that enforces the schema's group rules, with boto3 poisoned: each verb runs from the CLI signed in (no --auth iam) and from the papyrus/papyrus_write tool, both through run_command and the same function; the answer is the same on both; a caller below the stated role is refused with one plain message; the record of who acted names the person (and the agent, with onInstructionOf when given). The item's ledger file is deleted and cli_only_commands_test passes.\n\nRisk: Exports of people's decisions leave the site as an answer: editor may already read each row.\nDepends on: GW3, GW4",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity",
+      "phase-2"
+    ]
+  }
+}

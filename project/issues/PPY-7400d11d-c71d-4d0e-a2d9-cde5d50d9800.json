@@ -1,0 +1,81 @@
+{
+  "id": "PPY-7400d11d-c71d-4d0e-a2d9-cde5d50d9800",
+  "title": "M5: Cut dataparade.io/articles over to the new account",
+  "description": "As a reader, I want dataparade.io/articles to keep working through the move, so that nothing visible changes.\n\nPlan sections 5 and 6. Freeze the old newsroom (needs M3a), final delta copy, second run plans zero, re-project, one reviewed change set on stack dataparade-domain-edge-sam changing only the articles origin domain parameter, verify, open the new console. Hand-run change set is the landing team practice today (their AGENTS.md); read the diff before executing. Rollback: copy back, set the parameter to the old host, lift the hold.\n\nFeature: The origin swap is invisible to readers\n  Scenario: The change set is one parameter\n    Given the landing team prepared the change set\n    When it is described\n    Then it modifies only the origin domain of the articles origin and replaces nothing\n  Scenario: Readers keep their pages\n    Given the origin was swapped\n    When /articles/, an article, /posts/old-slug, the feeds and /articles/_data/latest.json are requested through dataparade.io\n    Then each answers as before from the new account\n  Scenario: Rollback is available\n    Given the swap has happened within the rollback window\n    When the parameter is set back and the hold lifted\n    Then the old origin serves again and edits made on the new side were copied back first",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "labels": [
+    "m5"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-22b3b28d-bd38-42f2-a52a-23eca21e02ec",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-5dc555af-9229-4e6c-a7f3-a02cf022c212",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-2aadcced-fafc-4249-95ba-fe8d46ae9740",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "8a92e1bb-49da-416f-82bb-8ed915882695",
+      "author": "home",
+      "text": "M0 finding: before the freeze, hold the HN router for data-parade (Anthus-side router config change through that account's pipeline) and repoint it after cutover (PPY-6ec4db). The landing repo's landing/next.config.ts also rewrites /articles to the old host (dev-time rewrite): change it in the landing repo with the cutover.",
+      "created_at": "2026-11-30T19:45:11.569015Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "m0-reader"
+      }
+    },
+    {
+      "id": "39ed6d8f-e8c4-4c10-9f2c-d16a469ae6e7",
+      "author": "home",
+      "text": "2026-12-09 12:20 PM ET: cutover done. Final copy: the old newsroom's rows are byte-identical to last night's copy manifests (no new rows; the dry run's updates are the 5.92 migrations on the new side, not applied). Pages first came out noindex with articles.dataparade.io canonical and no GA4, because a created distribution always took its first alias as public origin; fixed in Papyrus 5.182.0 (publication.distribution.publicOrigin, PR 2334), DataParade bumped to 5.182.0 with publicOrigin https://dataparade.io (commit 32e664a, Amplify job 14). Crawl compare old vs new origin: 33 pages (sitemap, feeds, latest.json) equal on status, canonical, robots, GA4, title, h1; Markdown twin and styled 404 work. Change set articles-origin-to-new-account on dataparade-domain-edge-sam: one Modify of the landing distribution, Origins/2/DomainName dataparade.anth.us -> articles.dataparade.io, no replacement; executed by Ryan's go, UPDATE_COMPLETE. Through dataparade.io: all 6 latest stories 200 from the new origin (asset version c5bbea26940e), canonical dataparade.io, images 200, /posts redirect, 404 for missing pages, home 200. No write hold existed (G1 open); the old newsroom stays up untouched for rollback (the same change set with the old host). Rollback window two weeks.",
+      "created_at": "2026-12-09T17:24:15.761382Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f28bf292-7581-4c1c-b139-97de06eddb5d",
+      "author": "home",
+      "text": "2026-12-10 status: the swap is live and verified (see above), but this story stays open. Its freeze step and the rollback scenario need the write hold M3a (PPY-5dc555), which does not exist yet. Read of the old backend at 08:40 ET today: no row in Item, Reference, Message, PublishedItem, ModelAttachment, SemanticRelation, KnowledgeImportRun, ReferenceAttachment, MediaAsset, EditorialCheckRun or ReviewRequest has updatedAt after 2026-12-09 12:00 UTC, so nothing was written there after the final copy. M3a design under way.",
+      "created_at": "2026-12-10T08:42:46.114964Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "07767f47-ed3c-43c7-9f07-335e29a003ff",
+      "author": "home",
+      "text": "2026-12-10 4:41 AM ET: the old newsroom is frozen with papyrus system newsroom hold on (Papyrus v6.1.0): all 51 tables and both buckets refuse writes; its pages still read. Rollback: hold off on the old backend, copy back any edits made on the new side, then set ArticlesOriginDomainName back to dataparade.anth.us with the same change set. Remaining before closing: copy-backend from the held old source must plan zero against the new target (needs a dataparade-prod sign-in).",
+      "created_at": "2026-12-10T09:42:44.253731Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "ea364c0d-8894-48c0-8537-250d40cb96cd",
+      "author": "home",
+      "text": "2026-12-10 7:30 AM ET: old DataParade is now under the write hold (since 7:17 AM ET; the earlier 4:41 AM hold was on the p.apyr.us stack by mistake, see PPY-5dc555). Dry-run copy-backend old -> new with the same 18 models and newsroom/, media/: 0 creates, and the source and target manifests are byte-identical to the 12-09 10:07 final-check manifests. Updates (SemanticRelation 2588, Item 15, PublishedItem 2, KnowledgeRawPayload 1, ModelAttachment 1) are all rows where the new side is newer: sampled rows differ only by the 12-09 backfills (language, languageGroupId, checklist metadata, newsroomFeedKey semanticRelations), so they stay unapplied. Freeze step done. Remaining blockers: M4 PPY-22b3b2, M3a PPY-5dc555 (console check), M3d PPY-2aadcc.",
+      "created_at": "2026-12-10T12:22:24.426686Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-30T18:17:11.294207Z",
+  "updated_at": "2026-12-10T12:22:24.426926Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "planning-session"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

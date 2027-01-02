@@ -1,0 +1,19 @@
+{
+  "item": "A06",
+  "non_local_cli_flags": {
+    "knowledge proposals list": {
+      "flags": [
+        "all"
+      ],
+      "reason": "These flags are accepted on the command line only and are not files of this machine (all lists proposals of every state.) Work item A06 gives the connector the same inputs.",
+      "tracked": "PPY-70a8bd"
+    },
+    "knowledge relations list": {
+      "flags": [
+        "all"
+      ],
+      "reason": "These flags are accepted on the command line only and are not files of this machine (all lists relations of every state.) Work item A06 gives the connector the same inputs.",
+      "tracked": "PPY-70a8bd"
+    }
+  }
+}

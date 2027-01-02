@@ -1,0 +1,56 @@
+{
+  "id": "PPY-949d68e0-8315-4f78-80b7-65af715e23ae",
+  "title": "Newsletter plugin: subscriber store, double opt-in signup and confirmation email",
+  "description": "amplify/plugins/newsletter: KMS-encrypted plugin table (not an Amplify model), HMAC address ids, signed expiring single-use confirm tokens, consent evidence (wording, confirmedAt, IP, UA), rate limits and honeypot, POST /api/newsletter/subscribe and confirm page as CMS Next routes, optional Prospectus siteSubject, papyrus-newsletter web component. Done when a reader subscribes on a site, receives a confirmation email and confirms.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-08dbd8c7-9cc1-4e7e-9fe7-e36eb86effe3",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "fb33a3cc-4bd3-447f-9e2b-7cefe2d33c8b",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/532 merged to develop (CI green: python, ts, smoke). Newsletter plugin foundation: table + KMS + generated key + Python Lambda (CMS compute role only), routes /api/newsletter/subscribe and /confirm, the version 1 papyrus-newsletter web component, docs/newsletter.md. Verified: typecheck, lint, test-newsletter-plugin (config, manifest/schema, synth), test-newsletter-api, pytest (moto), behave newsletter-double-opt-in (18 scenarios), bundle import check. Not yet enabled on a site; story stays open until it works on Shipped.",
+      "created_at": "2026-10-22T04:36:57.729552Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "178e5a71-a996-4598-b63a-47153418ea4c",
+      "author": "home",
+      "text": "Board reconciliation 2026-10-22 (live checks 10:30-10:45Z). Released in 5.21.0 (#532) and live on Shipped. Kept in progress: the double opt-in retest with a real inbox has not passed; the confirm page defect reported in the retest is being fixed by the email lead.",
+      "created_at": "2026-10-22T10:45:14.545586Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "c56f95b8-9f56-488f-af05-3e5d2c131a09",
+      "author": "home",
+      "text": "Shipped bug: Confirm subscription landed on the site 404. Cause: the newsletter pages sent Referrer-Policy no-referrer, so the browser posted Origin: null; the route's same-origin check answered 403 and CloudFront's origin 403/404 to /404.html mapping showed it as the styled 404 (reproduced in headless Chrome on shipped.anth.us; preferences and delete flows had the same exposure). Fix in PR #556, merged to develop (07811ee1): pages say same-origin; the check accepts the site Origin or a matching Referer, never null; refusals answer a styled 400. Also: with the newsletter plugin the standard projector writes a noindex chrome shell at _plugins/newsletter-shell/index.html, and the routes render confirm, preferences, unsubscribe and delete pages inside the site's header, footer and theme (self-contained fallback if the shell is missing). Deploy needs a full projection to write the shell. Verified: browser test in light and dark in CI, simulator subscriber erased.",
+      "created_at": "2026-10-22T11:02:08.929981Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "7835be1c-4a57-489b-9a20-40b974c09ce3",
+      "author": "home",
+      "text": "Clean human-facing URLs landed on develop: PR https://github.com/AnthusAI/Papyrus/pull/567 (merged, CI green). Rule: people never land on or are sent to /api; /api is machine-only (form POST targets, RFC 8058 one-click, JSON). Newsletter pages are now static projected pages at <base>/newsletter/{confirm,confirmed,preferences,unsubscribe,unsubscribed,expired}/ filled by an external pages script; /api/newsletter/* POSTs answer 303 to them, legacy GETs 302, one-click stays 200, JSON state at /api/newsletter/state. Emails link to clean URLs (one_click_url only in List-Unsubscribe). Plugin setting basePath added. Reader sign-in callback failures redirect to the site with sign_in_error; reader Sign in control is a POST form. Deploy needs a full re-projection of sites with the newsletter plugin (and the CMS and function deploys). Docs: docs/newsletter.md, AGENTS.md.",
+      "created_at": "2026-10-22T12:22:51.113311Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f688c375-8d77-4f25-8bbb-1b4f271b69ed",
+      "author": "home",
+      "text": "Verified live on Shipped (2026-10-22/23): double opt-in through clean /newsletter/* pages (simulator retest 10/10 on 5.26.0; Ryan's own confirmation recorded 16:14:13Z with consent fields); branded alert REAX 1.1 delivered to the only subscriber (SES 010001a165670336-dad65713-bce2-46e3-b052-7be7aa408aad-000000, queued 1 sent 1 delivered 1); RFC 8058 one-click POST tested server-side with Ryan's approval: 200, no redirect, body Unsubscribed.; alerts-decisions unsubscribed at 2026-10-23T05:44:57Z (profile history 'unsubscribed:alerts-decisions', byList count 0, COUNT row 0 confirmed / 1 unsubscribed) while weekly, alerts-shipped and alerts-open-weights stay subscribed. Server side proven; the mail client's own Unsubscribe button was not exercised. Simulator bounce/complaint suppression, pause alarms OK, sending enabled.",
+      "created_at": "2026-10-23T05:45:27.254370Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-22T02:43:35.917559Z",
+  "updated_at": "2026-10-23T05:45:27.290408Z",
+  "closed_at": "2026-10-23T05:45:27.290351Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

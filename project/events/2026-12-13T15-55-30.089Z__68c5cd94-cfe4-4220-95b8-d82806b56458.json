@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "68c5cd94-cfe4-4220-95b8-d82806b56458",
+  "issue_id": "PPY-6482fbfc-65fd-4213-b8e7-73b907a8dae8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T15:55:30.089Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Concept index: document the feature on the Papyrus marketing site [S]",
+    "description": "Size: S. Repo: ~/Projects/Papyrus-web (p.apyr.us; content PRs merge freely). Document-features-on-marketing-site standing task. Read the epic PPY-ad2321 comment \"Design\" first.\n\nAdd the Concept page index to the Papyrus product site's feature list (PPY-b9b038 keeps the list): what a reader sees (a Concept page is an index of the Stories and References about it, ranked and sized like the news index), what an editor does (tag a Story or a Reference with a Concept, rate it; nothing else), and Machines on Machines as the live proof with a link to a real Concept page (`https://machines-on-machines.anth.us/wiki/<slug>/`, pick one after the release; log it as a MoM-first feature per the publicize-MoM rule). No star counts, windows or tier names. Do not claim anything before the release is live.\nAcceptance: the page is merged and live; the link works; the epic is not closed before this is published.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-ad23216f-dc93-4bc5-b03d-00208bf1ae5f",
+    "labels": []
+  }
+}

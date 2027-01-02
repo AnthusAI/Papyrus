@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "d1e58ead-789e-450f-bb15-f89520b72e53",
+  "issue_id": "PPY-36678a81-e9a6-4d64-88fc-399e902b86eb",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T21:00:47.795Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Release Papyrus; MoM PR bumps pins and sets urls.storyAddress id; snapshot; deploy; verify-addresses; DeployRenderDrift; record frozen redirect count; spot-check X, newsletter and Spanish links; GA4 note and story_id dimension. (PPY-461dbb)",
+        "to": "Release Papyrus; MoM PR bumps pins and sets urls.storyAddress id; deploy; verify-addresses (every Story's id URL serves 200 with the right papyrus-source-version); DeployRenderDrift; spot-check X, newsletter and Spanish links (they name the id URL); GA4 note and story_id dimension. No redirect writes and no 301 checks: old addresses answer not found. (PPY-461dbb)"
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "PPY-c5332d05-5eb0-4c58-86d2-ace93fd524ed",
+  "title": "Private-site CI receipt gate reads an SSM parameter instead of a GitHub token (ci.receipt aws-ssm)",
+  "description": "Opt-in site.json ci.receipt: github-status (default) or aws-ssm. With aws-ssm the app-shell stack creates no github-status-token parameter and grants the Amplify build role ssm:GetParameter on /papyrus/<siteId>/ci-receipts/* only; the build gate reads /papyrus/<siteId>/ci-receipts/$AWS_COMMIT_ID and passes only when result is success and sha equals the commit. LeftBlock writes the receipt (ci.receipt_store: aws-ssm:<prefix>) in a separate PR. Spec: infra/amplify-app-shell/features/ci-receipt-gate.feature. Docs: docs/site-hosting.md, DataParade move plan step 10.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "f2c859d9-854f-4a88-8d7f-ff5f8baf25ee",
+      "author": "home",
+      "text": "Done on develop: feat: opt-in aws-ssm CI receipt for private-site deploy gates (no GitHub token) (#2102) (dc8989a26).",
+      "created_at": "2026-12-08T21:24:31.482187Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-06T17:45:53.104304Z",
+  "updated_at": "2026-12-08T21:24:31.870525Z",
+  "closed_at": "2026-12-08T21:24:31.870211Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

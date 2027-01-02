@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "ce7b836b-be25-477a-a479-59a40d6d7576",
+  "issue_id": "PPY-202b4060-a791-4484-845c-4b439ad9907b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T12:57:50.830Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "WordPress publish target",
+    "description": "Planned 2026-12-13, not started (Ryan: too much WIP now). Background: Papyrus-worktrees/competitive-lessons.md. Learn from Edisource (publishes to WordPress, Ghost, Drupal, Brightspot, Parameter1) and Pubilot ('works with any CMS'; its FAQ admits custom systems need a quoted integration). WordPress REST API with an application password or OAuth; posts, updates, corrections, unpublish; featured image and alt text; categories from Sections. Same shared publish-target contract as the webhook.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-c09ff15d-fed3-4045-80fc-b3e4384c1d46",
+    "labels": []
+  }
+}

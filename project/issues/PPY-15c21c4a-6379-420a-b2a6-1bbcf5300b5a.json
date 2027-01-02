@@ -1,0 +1,23 @@
+{
+  "id": "PPY-15c21c4a-6379-420a-b2a6-1bbcf5300b5a",
+  "title": "[D02] Delete finished Story and Assignment migrations",
+  "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key D02, phase 4, kind delete, parallel group P4.\n\nVerbs (11): stories backfill-checklists, stories backfill-head-index, stories backfill-languages, stories backfill-decks, stories backfill-published-dates, stories backfill-reference-links, assignments backfill-section-indexes, assignments backfill-content-items, assignments demote-undrafted-content-items, assignments migrate-content-item-stages, assignments cleanup-automatic\n\nMay touch: src/papyrus_content/story_commands.py; src/papyrus_content/assignments_commands.py; src/papyrus_content/grammar/stories.py; src/papyrus_content/grammar/stories_extra.py; src/papyrus_content/grammar/assignments.py; src/papyrus_content/data/cli_only/D02.json; features_backend/platform/operator-backfills.feature (its scenarios for these verbs); the guides and docs that name these verbs\nMust not touch: src/papyrus_content/command_registry.py; src/papyrus_content/command_runner.py; amplify/; project/\n\nAcceptance: Each verb, its function, its tests and its mentions in guides, skills and docs are gone; docs/releasing.md lists it under 'retired migrations' with the last version that had it. The ledger file is deleted and the ceiling lowered. Nothing else imports the removed functions (the suite passes).\n\nRisk: A site that later upgrades from a version older than the migration would need the old package to run it; the retired list says which version.\nDepends on: DC3, GW7",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity",
+    "phase-4"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T16:11:35.389895Z",
+  "updated_at": "2026-12-25T16:11:35.390723Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

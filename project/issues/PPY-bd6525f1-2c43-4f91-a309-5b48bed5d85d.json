@@ -1,0 +1,28 @@
+{
+  "id": "PPY-bd6525f1-2c43-4f91-a309-5b48bed5d85d",
+  "title": "The name check flags ordinary capitalized phrases as missing names",
+  "description": "The translation name check (localize/checks.py, name rules, NAME_RULES_VERSION) treats any capitalized phrase in the English as a name that must appear in the translation. Ordinary capitalized phrases are flagged, for example: 'The name “Many Americans” is missing from the translation as written. If es-419 has an established form of it, that is right; if not, the name was lost.' A correct translation (Muchos estadounidenses) is told a name was lost.\n\nEffect: the policy is names-adapted, severity warn, never blocking, so the agent may leave them, but long articles end with 33 to 47 name warnings unresolved (seen on Machines on Machines, papyrus-newsroom 5.156.0). Warnings the agent can only dismiss or ignore are noise that hides the real ones, and every one costs the agent a look.\n\nExpected: only real names (people, organizations, places, products, titles) are checked; sentence-initial words and ordinary noun phrases such as 'Many Americans' are not. Measure the rule's precision on the stored provenance records before changing it, bump NAME_RULES_VERSION, and ship a Gherkin scenario with the example above (a correct translation of 'Many Americans' gets no names finding) plus a real name that is dropped still gets one.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-376e8515-5591-481a-b0a3-1be5294dd787",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "a8e1eb99-a3cf-4366-8de7-8bcfe1aaeb2c",
+      "author": "home",
+      "text": "2026-12-08 re-check on develop (995d6bb34 plus board merges), no AWS: BlockChecker parity lane via humanus.check with source 'Many Americans say that politics is broken.' and target 'Muchos estadounidenses dicen que la política está rota.' (es-419, empty glossary), then reconsider_name_findings (89f519978). Output still has finding names-adapted: 'The name “Many Americans” is missing from the translation as written. If es-419 has an established form of it, that is right; if not, the name was lost.' The finding comes from Humanus's name detector (it is now advice, not an error, but still raised); 89f519978 only drops findings the glossary or a title explains. Still open.",
+      "created_at": "2026-12-08T21:36:32.166089Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-30T08:51:01.708110Z",
+  "updated_at": "2026-12-08T21:36:32.166386Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

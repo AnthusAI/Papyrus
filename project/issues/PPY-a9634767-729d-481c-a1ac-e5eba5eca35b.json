@@ -1,0 +1,42 @@
+{
+  "id": "PPY-a9634767-729d-481c-a1ac-e5eba5eca35b",
+  "title": "Images saved with stories save-version --images can't be published on a tenant site: stored path and page builder disagree",
+  "description": "2026-11-04, Machines on Machines. save-version --images stored each picture at media/<tenant>/assets/<slug>/<file> (story_images.py uses tenant_stored_media_path), while the saved body says src=assets/<slug>/<file>. The renditions function takes the source from the key by dropping media/ (renditions.source_from_media_key), so renditions would land under responsive/<tenant>/assets/..., and the projector looks for responsive/assets/... . Publish then fails with MissingRenditionsError, and its suggested command can't fix it, since it maps the source to media/assets/..., where no object exists. So on a tenant site, pictures saved this way can never publish. Save and publish must agree on one path. A publish should also check for renditions before writing published data (see PPY-49eef4). Also: --images needs --bucket and --identity-pool-id (PPY-83e413), and ops content renditions needs an AWS login with --media-bucket and --function-name, against the rule that Papyrus operations go through the signed-in CLI.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "d1545392-d862-4928-a9a8-9670fc5aed2b",
+      "author": "home",
+      "text": "Live on Machines on Machines 2026-11-04 with 5.86.0: repair copied 12 objects and updated 30 rows; the image function made 112 renditions. Not yet proven: publishing the Story with them.",
+      "created_at": "2026-11-04T20:56:18.720365Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "2e0bfc2f-a8d3-4407-8874-5d136edf5a38",
+      "author": "home",
+      "text": "Done on develop: PR #1192 (9a5d5ff98) stores tenant story pictures where renditions are looked up; the 11-04 comment shows the repair live on MoM.",
+      "created_at": "2026-12-08T21:20:32.781867Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "ab3df371-7fd6-44e4-a621-19f3a8541ce4",
+      "author": "home",
+      "text": "Done on develop: PR #1192 (9a5d5ff98) stores tenant story pictures where renditions are looked up; the 11-04 comment shows the repair live on MoM.",
+      "created_at": "2026-12-08T21:20:49.348040Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-04T18:33:27.698767Z",
+  "updated_at": "2026-12-08T21:20:49.348310Z",
+  "closed_at": "2026-12-08T21:20:32.896779Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "8d726ac3-65f4-4a8a-b027-46cbfbeaccfb",
+  "issue_id": "PPY-b6cc8180-5cb5-4534-a329-9a6ea3ca05d8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T21:08:39.139Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "?drafts on index pages: drafts file, script, DRAFT pill, urls.draftIndex",
+    "description": "Slice 1. Static index pages; papyrus-drafts.json written by the projector, read by an inline script only when the address has ?drafts. Off unless urls.draftIndex. Spec: features_backend/site/draft-previews.feature. Home story: PPY-afcd94 (see its 2026-12-14 comment for Ryan's words and the design decisions).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+    "labels": []
+  }
+}

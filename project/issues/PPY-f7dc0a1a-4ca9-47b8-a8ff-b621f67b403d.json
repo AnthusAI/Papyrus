@@ -1,0 +1,33 @@
+{
+  "id": "PPY-f7dc0a1a-4ca9-47b8-a8ff-b621f67b403d",
+  "title": "::tweet live verification after release",
+  "description": "Post with ::tweet on a MoM site in both themes and three languages; no requests to x.com at page load. Ryan runs after the release.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "a3b87b91-7e0a-48d2-b038-6b9aebcbab54",
+      "author": "unknown",
+      "text": "Checked 2026-12-24 with headless Chromium against https://machines-on-machines.anth.us/posts/c1836be9/vibe-3d-printing-claude-3d-builds/ (HTTP 200, public page only). Light and dark themes: the card renders with avatar, author, handle, text, photo, date and View on X, in both (screenshots looked at: light card on a light fill, dark card on a dark fill, text readable). Requests at page load in both themes went only to machines-on-machines.anth.us, fonts.googleapis.com, fonts.gstatic.com and www.googletagmanager.com: none to x.com, twitter.com or twimg.com, and the avatar and photo are served from /assets/responsive/tweets/<id>/. Spanish and Chinese were seen by the other chat at 00:01Z (not re-checked here). All three conditions met.",
+      "created_at": "2026-12-24T00:05:19.667679Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    }
+  ],
+  "created_at": "2026-12-14T18:08:58.712351Z",
+  "updated_at": "2026-12-24T00:05:20.685350Z",
+  "closed_at": "2026-12-24T00:05:20.684889Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

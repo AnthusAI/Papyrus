@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "event_id": "6fc58ad2-9671-4048-a210-5fec906c3fba",
+  "issue_id": "PPY-e05b8a8b-f377-473d-9fdb-caefad6c341c",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-11T20:45:11.050Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "",
+        "to": "Found in the PPY-09ee86 pass (2026-12-11), from the open choice in PR #2370. A person writes a thread for a Story that is already published. `story_thread.start` makes the X Delivery `drafted` unless the Story is published and posts were given in the same call. The usual flow starts with the link post alone (`threads create STORY`, or the Story editor's \"Write the X thread\"), then saves posts with `threads save-revision`. That Delivery stays `drafted` until the announce agent next wakes for the Story, which happens only on a re-publish or a rating change. So a thread written after publication does not go out at the time the person set, and nothing tells them.\n\nProposed default (Ryan to confirm): when the Story is already published, the first save that leaves a valid thread (two or more posts, checks passed) makes the Delivery `ready` under the publication's review (`story_thread.release`), at the release time the person set with `schedule` (or now). This is what publish does for a thread written before publication. Until it is ready, the Story editor and `versions list` say \"Waits for its first complete save\".\n\nGherkin: a thread started for a published Story with the link post alone, then saved with three posts, is ready at its scheduled time with the publication's review; a thread with one post stays a draft and says why; a published Story's thread never makes a second Announcement."
+      },
+      "labels": {
+        "from": [],
+        "to": [
+          "announcements"
+        ]
+      }
+    }
+  }
+}

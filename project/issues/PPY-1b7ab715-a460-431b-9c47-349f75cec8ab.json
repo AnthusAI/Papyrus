@@ -1,0 +1,20 @@
+{
+  "id": "PPY-1b7ab715-a460-431b-9c47-349f75cec8ab",
+  "title": "Send each site's written policy to its Cyclotron classifier",
+  "description": "Cyclotron PR 250 reads the classifier config's policy field at each retrain. Shared logic for every site: read the site's current policy from its doctrine, send it once per change through the lab's setPolicy operation, from the hourly cyclotron-status task. Off unless PAPYRUS_SEND_POLICY_TO_CYCLOTRON is on; a lab without the operation is 'not available yet' and stays quiet; a failure is recorded and retried and never blocks a policy edit. Needs the Cyclotron machine operation setPolicy (read config, change only policy, no retrain, no new revision for identical text) and criteria-apply keeping policy. No policy text is stored here.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-24T19:32:03.943762Z",
+  "updated_at": "2026-12-24T19:32:03.945866Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

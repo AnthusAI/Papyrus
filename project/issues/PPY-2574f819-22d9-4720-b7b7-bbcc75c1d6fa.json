@@ -1,0 +1,30 @@
+{
+  "id": "PPY-2574f819-22d9-4720-b7b7-bbcc75c1d6fa",
+  "title": "Drop redirects.exact from sites before they move to Papyrus 6.x",
+  "description": "Papyrus 6.0 (PR #2367, Ryan: no redirect mechanism) rejects projection.json redirects.exact and knowledgeRun.redirectsKvsArn. Sites still carrying redirects.exact (2026-12-09): Shipped-web (web/projection.json ~285), Threat-Intelligence (~99), DataParade-newsroom (~19), Distinctive-web (branch claude/funny-lamport-v9w917 ~116). When each site bumps to 6.x, remove the key in the same PR; those old addresses stop working, by design. MoM is already clean. No replacement redirects.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "9df6348a-bb5d-4333-8ce8-e5c4a66595f9",
+      "author": "home",
+      "text": "Verified 2026-12-11 and closed. No site carries redirects.exact any more: web/projection.json on main and develop of Machines on Machines, Shipped-web, Threat-Intelligence, DataParade-newsroom, Papyrus-web, Distinctive-web and Anth.us-web has no exact list, and every one is pinned to a 6.x release (6.8.0 to 6.11.0), which refuses the key. Still present by design of the current code: redirects.patterns on DataParade-newsroom (3 rules, / and /posts to /articles/) and Anth.us-web (/blog/ to /articles/ and more), carried as 301s by the viewer function. Whether pattern redirects stay is a question for Ryan (his rule is no redirects of any kind; decision 3 kept only the trailing-slash and www rules).",
+      "created_at": "2026-12-11T20:39:10.032708Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T23:54:07.984705Z",
+  "updated_at": "2026-12-11T20:39:10.203703Z",
+  "closed_at": "2026-12-11T20:39:10.203659Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

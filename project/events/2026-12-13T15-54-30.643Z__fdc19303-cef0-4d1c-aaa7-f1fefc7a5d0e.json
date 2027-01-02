@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "fdc19303-cef0-4d1c-aaa7-f1fefc7a5d0e",
+  "issue_id": "PPY-3e222a00-a275-4694-a6f6-db6abf062998",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T15:54:30.643Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Concept index: release, deploy and migrate the Concept pages (after Ryan approves) [M]",
+    "description": "Size: M. Owner: me (in charge of deployments). BLOCKED until Ryan has seen the LAN preview and said the layout is good, and the id switch for MoM is live. Read the epic PPY-ad2321 comment \"Design\" first.\n\nOne Papyrus release, one MoM deployment, then the Concept body migration.\n1. After Ryan's approval: PRs for the Papyrus branch (feat: title, `project/**` untouched except the board) and the MoM branch; merge to develop and fix there; release only from required checks (ts + python); `ci-local` on the release commit, `--admin` merge to main per the standing rule. A Papyrus release is what lets the MoM bump carry it.\n2. MoM: bump the Papyrus pin to the release in the MoM PR (one deploy per site change; bundle strings and CSS). Deploy through MoM's release path.\n3. Migration, after the MoM deploy is live: `papyrus knowledge wiki sync --apply` (dry run first: expect `layout-only: N` for every editor-concept page and no text change), then `papyrus knowledge wiki publish --all-drafts --apply` (CLI bundled with the release; check the CLI version rule in memory before using it). Use the Papyrus CLI, not the AWS CLI. Purge only the changed Concept pages.\n4. Verify live: `https://machines-on-machines.anth.us/wiki/<slug>/` for the preview's Concepts (description, Stories, Findings, neighbourhood, trend), the Spanish edition, the Markdown twin `/wiki/<slug>/index.md` (links, not an include line), `llms-full.txt`, every Story link is an id address.\n5. Close the epic's tasks and the epic only after the marketing page is live.\nAcceptance: the live checks pass and the epic comment records the release version, the MoM PR and the live URLs.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-ad23216f-dc93-4bc5-b03d-00208bf1ae5f",
+    "labels": []
+  }
+}

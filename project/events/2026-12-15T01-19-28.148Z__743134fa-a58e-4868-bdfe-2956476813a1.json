@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "743134fa-a58e-4868-bdfe-2956476813a1",
+  "issue_id": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-15T01:19:28.148Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "e093e1bf-d739-48be-ae52-fb0d4491d1dd",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "name": "board-sweep"
+    }
+  }
+}

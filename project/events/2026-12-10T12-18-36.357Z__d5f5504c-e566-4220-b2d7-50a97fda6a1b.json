@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "d5f5504c-e566-4220-b2d7-50a97fda6a1b",
+  "issue_id": "PPY-c128e79b-c596-4850-802c-4a50663e688a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T12:18:36.357Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Give TI a small design system and figure style like MoM's",
+    "description": "design/system tokens.json, brand book, tools/build_design_system.py, push on release; figures skill works for TI. Depends on the theme task.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-8f071066-8d31-4cc9-b385-95ae17107422",
+    "labels": [
+      "threat-intelligence"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "ti-assessment"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "70e683f2-b1c4-4ced-9c7f-241e47a8a38f",
+  "issue_id": "PPY-002ba6ea-b255-418d-be33-48236be15c69",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:55:24.673Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "X thread: start-thread --agent pins the link post as a person's, so the agent's save-thread cannot replace it and the saved thread breaks the link rule",
+    "description": "Papyrus 6.6.0, Machines on Machines, Story content-item-who-should-be-able-to-slow-down-ai-680dc2407a262204. Following papyrus guide x-threads (the writing-agent hand-off): start-thread --agent Claude created version 1 with one post (the Story link) recorded as owner human, pinned. save-thread --replaces 1 with five posts (lead text first, link last) saved version 2, but block 1 kept the pinned link text because 'an agent's save is laid over what a person pinned'. Result: post 1 is the bare link and post 5 also has it; preview-delivery reports FAILED link ('Post 1 has a link; only the last post carries the Story's link'). The agent cannot unpin (change-pinned-block refuses agents), so the documented agent flow cannot produce a valid thread without a person. Expected: the seed post that start-thread writes for an agent is not a person's pin (or save-thread lets the starting agent replace it). Also: save-thread is documented as refused unless the link is once in the last post, yet it saved this violating version 2 without error. And save-thread has no --agent, so version 2 is recorded as 'ryan@anth.us', owner machine, not '{person} via cli (agent)'.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

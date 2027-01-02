@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "d3b1ef61-6f81-4093-b3a1-9304d616011c",
+  "issue_id": "PPY-c1cbf1ed-630e-4ada-b625-4821f929184a",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-24T11:42:18.143Z",
+  "actor_id": "unknown",
+  "payload": {
+    "comment_id": "254e316a-6303-4d8d-ab26-c3631c85b3ad",
+    "comment_author": "unknown",
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "board-reconcile-2026-12-24"
+    }
+  }
+}

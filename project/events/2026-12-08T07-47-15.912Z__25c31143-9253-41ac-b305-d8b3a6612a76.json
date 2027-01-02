@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "25c31143-9253-41ac-b305-d8b3a6612a76",
+  "issue_id": "PPY-4eed9480-544b-4475-8da7-3e07e13d6193",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T07:47:15.912Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "References, knowledge and editorial operator commands on the unified grammar",
+    "description": "PR A of the legacy-routes plan: the 77 references and 23 knowledge legacy routes and the editorial group become verbs of the unified grammar (editorial folds into guidelines); the old dispatch for them is removed. New MCP verbs: references link-reference, guidelines show-editorial-context. references list honours --backend local|cloud.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+    "labels": []
+  }
+}

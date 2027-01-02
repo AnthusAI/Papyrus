@@ -1,0 +1,33 @@
+{
+  "id": "PPY-40e2280b-a7d4-4ad8-9de1-1b6f2c0ec50e",
+  "title": "Leave newsletter issues out of the shared-text check",
+  "description": "Stories were flagged for sharing text with the daily and weekly issues, which copy their openings by design. Issues (recognised by their issueKey) are no longer compared, in either direction, on every site. Reported from Machines on Machines.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "c6cabb90-c65a-44f9-b293-ec9ca78d08db",
+      "author": "home",
+      "text": "Pull requests: AnthusAI/Papyrus#3155 (leave newsletter issues out of the shared-text check; close copy-edit only on resolved flags) and AnthusAI/Papyrus#3157 (the copy-edit flags screen with Dismiss and a reason, stacked on 3155). 3155 merges first, then 3157; both go out in the same release.",
+      "created_at": "2026-12-25T21:30:59.812361Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-25T21:10:04.196322Z",
+  "updated_at": "2026-12-25T21:30:59.827353Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "Sonnet 5.5",
+    "name": "Papyrus project thread"
+  }
+}

@@ -1,0 +1,18 @@
+{
+ "item": "B02",
+ "verbs": {
+  "procedures sync-schedules": {
+   "category": "move",
+   "reason": "Not moved yet: it lists, creates, updates and deletes the site's EventBridge schedules, and no door holds those rights. The admin door needs grants 16 to 22 of the doors design (list, get, create, update and delete on the site's schedule group, pass the scheduler role, read Automations, the monitoring table, its name parameter and the site's list settings), and two the design leaves out: sqs:GetQueueUrl on the wake queue, and read and write of the site's runtime record parameter unless the door leaves that record to the deploy. It then moves as an admin's plan, which shows who last edited each row, and an apply by the plan's digest.",
+   "lane": "operator-write",
+   "tracked": "PPY-586928"
+  },
+  "procedures write-listeners": {
+   "category": "machine",
+   "reason": "The site build writes the listener index with the build's own role from the agent definition files in Git, and the site lets no signed-in person write that document, so listeners stay with the deploy.",
+   "defined_in": "src/papyrus/site_build.py",
+   "lane": "operator-write",
+   "tracked": "PPY-586928"
+  }
+ }
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "5ea9243c-5dfb-473d-b7da-58d4a688448e",
+  "issue_id": "PPY-eebd5830-e47c-4d9b-b0c0-db3477bda5c1",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T08:54:39.842Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "A whole-site re-render runs as one function invocation that cannot finish, and a template change leaves Concept pages stale",
+    "description": "MoM 6.27.0 (Amplify job 257): Concept pages (/wiki/<concept>/) kept the old template after the deploy. rerender --all ran project_all in one content-actions invocation and hit the 15 minute limit (request 69650617); the retry (e24811b0) met ProjectionLeaseHeld. Fix: --all writes listings then queues the resumable item-pages pass, --status follows that pass, operator invoke has no client retry.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

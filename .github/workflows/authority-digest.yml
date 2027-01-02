@@ -1,0 +1,39 @@
+# The daily record of what ran on delegated authority (PPY-964ed6, first slice): merges into develop and main whose required checks were not green at the
+# merge (an admin bypass), and edits to infra/pipeline/allowed-changes.json, for the last 24 hours. The local change sets and the agent-policy history
+# are read from the operator's machine and the site (`papyrus system authority digest --since 24h`), so this run says they were not read here.
+#
+# It is written to the run's job summary, not posted to the Kanbus issue: the board lives in the repository's project/ directory, so a comment is a commit
+# to develop, and only an admin's token may do that (the workflow token cannot). Posting needs a token we do not have; add one deliberately, never by default.
+name: authority-digest
+
+on:
+  schedule:
+    - cron: "15 11 * * *"   # 06:15 Eastern, once a day
+  workflow_dispatch:
+    inputs:
+      since:
+        description: "How far back: 24h, 2d, 1w or an ISO time"
+        default: "24h"
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: read
+  checks: read
+
+jobs:
+  digest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The digest, written to the job summary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SINCE: ${{ inputs.since || '24h' }}
+        run: PYTHONPATH=src python -m papyrus_content.authority_digest --since "$SINCE" --repo "${{ github.repository }}" --no-local | tee -a "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "b961c2d4-6d5c-408a-9019-4ffd5f005c4e",
+  "issue_id": "PPY-97e49f5e-06e2-4c83-840c-024121e6ef22",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-11T02:28:20.098Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "8c7ef10d-3019-4bfa-842c-a73d4f2dfd0b",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "name": "engineering-lead"
+    }
+  }
+}

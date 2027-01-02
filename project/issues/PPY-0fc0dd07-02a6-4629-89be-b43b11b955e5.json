@@ -1,0 +1,45 @@
+{
+  "id": "PPY-0fc0dd07-02a6-4629-89be-b43b11b955e5",
+  "title": "references add: make approve, stars and section durable and attach the preview on every site",
+  "description": "Follow-up to PPY-6e7950 (PR 2287). (1) The add applied approve, stars and section in later requests, so a client that died between them left the Reference pending and unrated. They now travel with the address as an approval on the intake item and are part of the creation write. (2) The preview was left to the queued enrichment, which needs cloud predictions on and a schedule reading the lane; on Machines on Machines the schedules are disabled and decisions are hold, so no preview was attached. The creation now schedules a reference-preview task of content-actions, once per new Reference.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [
+    "mcp",
+    "cli"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "6ba5e483-cc5c-4722-b57d-750074bc3c7e",
+      "author": "home",
+      "text": "Fixed in https://github.com/AnthusAI/Papyrus/pull/2294: approval, stars and section are written with the Reference; the preview is a content-actions reference-preview task on every site. Live check pending release.",
+      "created_at": "2026-12-09T03:01:05.421460Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "da0f9558-a8c2-4573-a878-475d9db2f6d5",
+      "author": "home",
+      "text": "Verified 2026-12-11 (Claude). #2294 (c44daf151) is in 6.12.0. Specs pass on origin/develop: reference-intake.feature, reference-preview-on-add.feature, reference-curation-grammar.feature, test_reference_intake.py, test_content_actions_reference_preview.py. Live on Machines on Machines (schedules off, decisions hold): References added through references add on 12-11 are accepted at version 1, with stars where given (for example ...url-ref-058f590ad89f31c5: accepted, 4 stars, versionNumber 1), so approval and stars travel with the creation write. MoM's content-actions function ran 21 reference-preview tasks in the last 48 hours and logged no failure for them (the only errors in that window are projection-lease waits, unrelated).\n",
+      "created_at": "2026-12-11T20:35:34.184807Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5"
+      }
+    }
+  ],
+  "created_at": "2026-12-09T02:40:16.868067Z",
+  "updated_at": "2026-12-11T20:35:34.185149Z",
+  "closed_at": "2026-12-11T20:35:26.683229Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

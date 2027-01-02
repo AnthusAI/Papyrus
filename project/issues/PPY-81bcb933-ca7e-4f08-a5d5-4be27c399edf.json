@@ -1,0 +1,22 @@
+{
+  "id": "PPY-81bcb933-ca7e-4f08-a5d5-4be27c399edf",
+  "title": "Show each agent's runbook on the newsroom rung board",
+  "description": "Follow-up to PR #2713 (PPY-7b05f7). The runbook is generated (agent_runbook.runbook) and offered on the CLI and hosted MCP. Add it to the newsroom's rung board: have console_rungs.rung_board carry each agent's runbook sections and show them under the rung control (components/agent-rung-control.tsx). This changes the layout, so it NEEDS Ryan's local design review (LAN preview) before any release. Acceptance: the runbook the newsroom shows equals papyrus procedures runbook show; words and marks, no colour alone; Gherkin scenario for the board payload.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-b05940e6-e99f-4919-a398-a39df6e99bff",
+  "labels": [
+    "always-on-agents"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T13:39:01.698452Z",
+  "updated_at": "2026-12-13T13:39:01.698485Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

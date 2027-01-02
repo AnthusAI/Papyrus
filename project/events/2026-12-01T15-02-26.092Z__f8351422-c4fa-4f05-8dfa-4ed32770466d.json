@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "f8351422-c4fa-4f05-8dfa-4ed32770466d",
+  "issue_id": "PPY-86b39cd0-385c-4c5d-8e55-c70c4cd246ab",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-01T15:02:26.092Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "S9: Every apply leaves a record in the site repo",
+        "to": "S9: Every apply, including a no-change run, leaves a record in the site repo"
+      },
+      "description": {
+        "from": "As the owner, I want a record of what was applied, when, who approved, and from which versions, so that the account's history is not terminal scrollback and chat (M1).\n\nPlan section 9, slice 9. Recommended: one JSON file per run on a dedicated account-records branch of the site repo, written by the CLI through a git worktree so the operator's checkout stays clean. No account id, ARN, email or secret; discovered values appear as a name, a count and a hash.\n\nFeature: Every apply is recorded\n  Scenario: A successful run writes a record\n    Then the record names the run, UTC times, Papyrus version, site commit, each stack, its change set name, the digest approved, the result and the approver label and approval mode\n  Scenario: A failed or stopped run writes a record too\n    Then it says where it stopped and why\n  Scenario: The record leaks nothing\n    Then it holds no account id, ARN, email, secret or discovered resource id\n  Scenario: Records are append-only\n    Then the CLI never rewrites an earlier record and status reports the age of the last one against the site's commit\n\nAcceptance: record schema with tests; sentinel scan; the records branch is written without touching the working tree.",
+        "to": "As the owner, I want a record of what was applied, when, who approved, and from which versions, so that the account's history is not terminal scrollback and chat (M1).\n\nPlan: docs/plans/account-operator-experience.md. Recommended: one JSON file per run on a dedicated account-records branch of the site repo, written by the CLI through a git worktree so the operator's checkout stays clean. No account id, ARN, email or secret; discovered values appear as a name, a count and a hash.\n\nFeature: Every apply is recorded\n  Scenario: A successful run writes a record\n    Then the record names the run, UTC times, Papyrus version, site commit, each stack, its change set name, the digest approved, the result and the approver label and approval mode\n  Scenario: A failed or stopped run writes a record too\n    Then it says where it stopped and why\n  Scenario: The record leaks nothing\n    Then it holds no account id, ARN, email, secret or discovered resource id\n  Scenario: Records are append-only\n    Then the CLI never rewrites an earlier record and status reports the age of the last one against the site's commit\n\nAcceptance: record schema with tests; sentinel scan; the records branch is written without touching the working tree."
+      }
+    }
+  }
+}

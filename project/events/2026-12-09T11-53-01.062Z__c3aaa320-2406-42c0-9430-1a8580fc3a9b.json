@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "c3aaa320-2406-42c0-9430-1a8580fc3a9b",
+  "issue_id": "PPY-89d65fb0-30ba-469f-9fc3-f51e1042998c",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T11:53:01.062Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Prove all three modes and release through the standard deployment",
+    "description": "Test a complete fixture from early drafts through first publication and subsequent corrections, with human, interactive AI and autonomous AI edits, metadata changes and image uploads. Verify migrations, visibility across outputs, permissions, caching and mode downgrades with legacy and cross-tenant cases. Validate performance on long histories and confirm the existing post-publication experience on Machines on Machines. Demonstrate full mode on an approved story or test publication before any production full-history opt-in.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-7a647a59-c1f7-414e-9610-d36600a223ff",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6.2 Sol",
+      "name": "Codex"
+    }
+  }
+}

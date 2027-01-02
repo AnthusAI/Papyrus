@@ -1,0 +1,20 @@
+{
+  "id": "PPY-ae42259a-a910-4ab6-bd6e-c7485fa8a2bc",
+  "title": "Remove the second deploy a new site needs before its server doors exist",
+  "description": "A brand-new site's first deploy skips the staff and admin doors (model group serverDoors) to stay under the CloudFormation resource limit; the doors arrive on the second deploy, so hosted commands that need a door answer unavailable until then. The first deploy now says so and docs/site-hosting.md names it (parity integration 3). Remove the extra step: cut resources elsewhere (e.g. fewer per-door resources, shared roles that keep editor and admin rights apart) or split the stack so the doors come in the first deploy. Decided by the coordinator 2026-12-25: fine for now, must not be a surprise.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T20:59:45.691721Z",
+  "updated_at": "2026-12-25T20:59:45.693036Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

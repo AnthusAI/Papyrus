@@ -1,0 +1,20 @@
+{
+  "id": "PPY-80f495be-7349-45e2-b79f-5d3383753be8",
+  "title": "Status page on p.apyr.us: live, built and off, planned",
+  "description": "From the competitive review 2026-12-13 (Papyrus-worktrees/competitive-lessons.md; Ryan asked for it). After SGit's dated 'shipped' page: per capability, live on MoM / built and off / planned, dated. Add a desk price once Always-on is live.",
+  "type": "story",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-1f1489f6-e3bf-4564-83b8-4e0f9513f545",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T12:33:43.623813Z",
+  "updated_at": "2026-12-13T12:33:43.623848Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

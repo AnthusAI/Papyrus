@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "163e46ee-82b5-49fb-9411-c554d9a9b282",
+  "issue_id": "PPY-b73995ce-811c-4235-a5cf-4804e643204f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T13:46:51.777Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "MoM newsletter assembly and X announcements: wakes carried no public origin; hard floor could not read a stored check",
+    "description": "Findings 12-14. (1) Run wake-1f058f93 (schedule tick) failed 'Set SITE_ORIGIN to the site's public address so a blurb can link to the Story': schedules.wake_request, change_feeds (Reference/Review/Message/Delivery feed) and automations.run_now never put siteOrigin on the wake; only the Item change feed did and follow-up timers copy the setting run's SITE_ORIGIN. The same gap held two X Deliveries on 12-08 (reviews attempt-3c204c2c, attempt-30b6ff27: 'configured public origin is not a plain HTTPS site address'). (2) Run wake-8c3e24b1 failed KeyError 'EditorialCheckRun': announcements.eligibility._doubts calls client.get_record('EditorialCheckRun', id) and GET_DEFINITIONS (derived from LIST_DEFINITIONS) had no entry because the model has no list field. Design: one source, the deploy's own PAPYRUS_SITE_ORIGIN (from cms.siteOrigin or cms.domainName via the app-shell template), named by amplify/agents/site-origin.ts on both feeds and automation-view, read by sync-schedules through papyrus_content/site_origin.py; a list tick is refused at deploy without it (no silent fallback, no hand-set value). Fix is PR AnthusAI/Papyrus#2756; needs a Papyrus release, a MoM pin bump and a MoM deploy (sync-schedules rewrites the tick entries, which differ by Input). Spec: features_backend/agents/site-public-origin.feature.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

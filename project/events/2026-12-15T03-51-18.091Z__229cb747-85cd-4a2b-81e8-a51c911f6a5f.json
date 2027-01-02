@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "229cb747-85cd-4a2b-81e8-a51c911f6a5f",
+  "issue_id": "PPY-986dd0da-7665-4c25-bf4e-0e9fc5cc46b1",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T03:51:18.091Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "An agent signed in as an editor finishes a Story by itself",
+    "description": "Ryan 2026-12-15: \"an agent can rate and publish a story end to end with no person in the loop.\" Ryan 2026-12-14 (standing, repeated): an agent with his sign-in can do anything he can on the CLI and MCP; never add or keep agent-vs-person refusals. Why: the gates were written when an agent was a stranger; a signed-in agent is the editor. The only limit left is an unattended scheduled run under the site's agent policy (Caller.has_session_authority is False when a gate_run is present). Delegated accountability is out of scope. Items: ratings, publish path, publish approval, direction/research/outline, Concept merge and change-kind, reinstating rejected links, check-lenses/import-translation on MCP, stale refusal text.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

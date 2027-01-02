@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "4a8eb2b9-f226-438a-89f7-37fafe3ff2d2",
+  "issue_id": "PPY-57d844d7-ed9e-417f-bada-1ae01eb553a3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T20:44:39.328Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "papyrus (read tool) validates missing flags before rejecting [write] commands with wrong_tool",
+    "description": "## User impact\nCalling `papyrus(command=\"stories set-rating item-gaming-roblox-build-tests-playability --stars 3\")` returned:\n\n`{\"ok\": false, \"error\": {\"code\": \"missing_argument\", \"message\": \"Missing --version-id.\", \"usage\": \"papyrus stories set-rating ...\"}}`\n\ninstead of `wrong_tool` telling the agent to use `papyrus_write`. An agent will add `--version-id` and retry on `papyrus`, wasting a turn before finally being told to switch to `papyrus_write`.\n\nBy contrast, `papyrus_write(command=\"stories show ...\")` correctly returned `wrong_tool` immediately.\n\n## Expected behavior (Product / User acceptance)\n1. Check the read/write tool boundary **before** validating command flags so any `[write]` command sent to `papyrus` immediately returns `{\"code\": \"wrong_tool\", \"message\": \"... writes. Run it with papyrus_write.\", \"usage\": \"...\"}`.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+    "labels": [
+      "mcp"
+    ]
+  }
+}

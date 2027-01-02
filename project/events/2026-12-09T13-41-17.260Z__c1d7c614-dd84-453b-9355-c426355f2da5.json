@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "c1d7c614-dd84-453b-9355-c426355f2da5",
+  "issue_id": "PPY-a7d948fc-7901-4866-a78c-3e3dc4221949",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T13:41:17.260Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Registry routes use the grammar's words (11 mismatches, one handler spelling)",
+    "description": "## Problem\n`Verb.route` points at a `RegisteredCommand` whose group:command differs from the words people type. Inventory (script over `command_registry.GRAMMAR`, 2026-12-09):\n- references:decide → `references approve` and `references reject` (one route, two verbs)\n- references:set-stars → `references set-rating`; references:clear-stars → `references clear-rating`\n- stories:versions → `stories list-versions`; stories:save-draft → `stories save-revision`; stories:set-stars → `stories set-rating`; stories:evidence → `stories list-evidence`; stories:next → `stories next-steps`\n- references:concept-search → `knowledge concepts search`; references:concept-get → `knowledge concepts show`\n- today:show → `today` (keep: a top-level verb with no sub-word)\nHandler names add a third spelling (story_star, reference_star, reference_decide).\n\n## Change\n- Files: `src/papyrus_content/command_registry.py` (REGISTRY entries), `src/papyrus_content/registered_commands.py` (handlers), `src/papyrus_content/grammar/stories.py`, `grammar/references.py`, the knowledge grammar module, and `command_registry_test.py`.\n- Rename each registry entry to `<noun>:<sub-noun-verb joined by ->` of its Verb (e.g. `stories:set-rating`, `knowledge:concepts-search`). Split references:decide into `references:approve` and `references:reject`. Both may call one handler with a `fixed` decision argument, using the existing `Verb.fixed`.\n- Rename handlers to the route with `_` (story_set_rating, reference_approve…).\n- Routes are internal (only grammar modules, registered_commands.py and the test name them), so no aliases are needed.\n\n## Acceptance\n- A new test in command_registry_test.py: for every Verb with a route, the route equals noun + \":\" + \"-\".join(sub_noun, verb), except the allowlisted `today:show`. The handler name equals the route with \":\" and \"-\" replaced by \"_\".\n- No route is shared by two verbs.\n- Full `command_registry_test.py`, `features_backend/mcp/*.feature` and `features_backend/cli/*.feature` pass.\n- `chore:` or `refactor:` commit (no user-visible change, no release).",
+    "issue_type": "sub-task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-94766fdd-cc2c-426d-afb3-7424d4cb0a8d",
+    "labels": [
+      "mcp",
+      "cli"
+    ]
+  }
+}

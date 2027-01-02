@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "a626300c-243a-4e11-82f3-69467b668df9",
+  "issue_id": "PPY-bf5480b2-6d21-4757-9863-42b31979e960",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T12:57:51.402Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Private one-beat trial with no CMS migration",
+    "description": "Planned 2026-12-13, not started (Ryan: too much WIP now). Background: Papyrus-worktrees/competitive-lessons.md. Learn from Pubilot: a 10-day trial where the prospect names sources, gets a private newsroom, nothing is published and no CMS access is needed (pubilot.com; EUR 299/month for 15 sources, EUR 250 onboarding). Add what nobody publishes: measurement (editor agreement, missed updates, wrongly skipped leads, review time; Stuff's 20->13 minutes release-to-draft is the only number in the field). Rehearse on Machines on Machines first, using the daily summary list (PPY-3b928d) as the daily desk sheet. Depends on Always-on and on the archive import (story under PPY-c09ff1). Open question for Ryan: does a time-boxed trial conflict with 'no free tier' (PPY-89c4f0)? Pricing note: competitors price per monitored source; avoid article caps and feeds that stop at a credit limit (Edisource), which conflict with no-arbitrary-limits.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

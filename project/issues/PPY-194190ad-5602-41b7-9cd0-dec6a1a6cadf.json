@@ -1,0 +1,28 @@
+{
+  "id": "PPY-194190ad-5602-41b7-9cd0-dec6a1a6cadf",
+  "title": "Data model: ContentShape records and a shape field on content items",
+  "description": "Add a ContentShape model (id/key, title, description, sortOrder, enabled, typicalLength, shelfLifeDays, pinnable, hasOwnPage, defaultSectionIds, writerGuidance, classifierGuidance, boardColor, boardIcon, audit fields) with Administration-style authorization (editors read, admins write; IAM/authoring role for operators), and an optional shape key on Item/content item versions (and assignments where useful). Include the GraphQL indexes needed to list shapes in order and stories by shape. No seed YAML; an empty table means no shapes.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-cf5e4ccb-184e-469c-870f-1aca9572dc10",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "d5ab66fe-90a2-4c11-a872-174390f4d652",
+      "author": "home",
+      "text": "Superseded by 'Story types belong to the site' (Ryan 2026-12-08).",
+      "created_at": "2026-12-09T00:14:32.160487Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-21T01:08:01.048320Z",
+  "updated_at": "2026-12-09T00:14:32.274978Z",
+  "closed_at": "2026-12-09T00:14:32.274943Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

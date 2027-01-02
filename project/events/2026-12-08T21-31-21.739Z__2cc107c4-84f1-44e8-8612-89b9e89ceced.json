@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "2cc107c4-84f1-44e8-8612-89b9e89ceced",
+  "issue_id": "PPY-382f80ab-f950-4674-a724-0b1f25e4eb7e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T21:31:21.739Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Close an issue in the same PR that delivers it",
+    "description": "Ryan approved 2026-12-08, after the open-issue review found 1,348 open issues, many already done: an issue is closed in the PR that delivers it, so the board stays current without sweeps. (1) A rule in the repo's agent instructions (AGENTS.md / CLAUDE.md and the planning skills): a PR that delivers an issue closes it in the same PR, with a comment naming the PR; a PR that delivers part of one says what remains. (2) A CI check on PRs: a PR whose title, body or branch names a PPY id that its own board changes leave open fails with a message saying to close it or to state what remains (an explicit opt-out phrase for partial work). Start after the open-issue review (agent run of 2026-12-08) finishes.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

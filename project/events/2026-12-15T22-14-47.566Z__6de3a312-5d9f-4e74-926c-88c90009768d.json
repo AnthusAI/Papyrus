@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "6de3a312-5d9f-4e74-926c-88c90009768d",
+  "issue_id": "PPY-889aeccb-9f23-42c5-955a-75a485960268",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T22:14:47.566Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "The X facts check treats a sentence's capitalised first word as a name the Story must contain",
+    "description": "With an AI at hand, people stopped saying I don't know (MoM, 12-15 15:17Z) was blocked: 'This claim is not in the Story: Paying for accuracy helped only a little.' The Story says 'Money helped only a little.' and describes the paid versions. fact_check.literal_check took 'Paying' (capitalised only by position) for a name and refused it before the judge could agree (unmatched [{Paying, name}]). literal_check already has a prose mode for model sentences; check_claims did not pass it. Fix: check_claims(prose=True) from drafting.check_draft. Art Basel (12-11): the check was right (an unattributed homeowner estimate of 20 to 30 cars and 'best' for 'most talked-about'); the draft was wrong.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+    "labels": []
+  }
+}

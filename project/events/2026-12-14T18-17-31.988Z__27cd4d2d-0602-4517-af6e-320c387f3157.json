@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "27cd4d2d-0602-4517-af6e-320c387f3157",
+  "issue_id": "PPY-7165d213-f536-48d4-9275-c5d54f353bd6",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-14T18:17:31.988Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "48f34458-15a6-4df3-8e85-c00ab4b9b6e2",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude_code",
+      "model": "Claude Opus 5.5",
+      "name": "board-stages"
+    }
+  }
+}

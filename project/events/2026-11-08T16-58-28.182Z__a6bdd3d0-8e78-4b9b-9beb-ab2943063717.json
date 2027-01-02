@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "a6bdd3d0-8e78-4b9b-9beb-ab2943063717",
+  "issue_id": "PPY-8a374e41-ca94-41ab-a6cd-b832810e049e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-08T16:58:28.182Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Step runner: Item stream, per-site FIFO queue, dispatcher, coalescing window",
+    "description": "Fire steps when a checklist step becomes ready, including console board moves. Stream on the Item table, one FIFO group per Story, idempotent run claims per Story version, window shorter after a person acts. No whole-table reads (today every delivery reads the Automation table).",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-959e413e-13c6-4d29-b429-9ef49d3e7ddc",
+    "labels": []
+  }
+}

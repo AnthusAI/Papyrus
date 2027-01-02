@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "765fb2ca-386c-49bf-8f3e-b8710f876ef1",
+  "issue_id": "PPY-6af9d503-2259-4717-9ce1-1e24d63198d1",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T16:52:39.548Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Story reads refuse lineages whose version index spans several pages",
+    "description": "_story_versions and reference_get raise 'too many versions to resolve safely' whenever listItemsByLineageAndVersion returns a nextToken. DynamoDB ends a page at 1 MB, so a Story with long bodies (17 versions of a long article) hits it, and stories show, procedure show, versions list, steps complete and citations record all fail on that Story. Fix: follow nextToken up to a fixed page cap (50 pages).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "id": "PPY-ddc67a07-f99d-4b8c-bafb-e1cb5cb81744",
+  "title": "Concepts checklist step passes only when a tag shows on the live page",
+  "description": "Ryan 2026-12-15 want 3. Stored data only; names the tags that will not show and the command to fix each.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-e8c509ca-4a0e-41f8-b6f7-86ca30a21ced",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "357c57d7-d69e-482d-93fa-26d288868d81",
+      "author": "home",
+      "text": "Built on feat/concept-connector, PR #2808 (CI queued, not merged). Tests: pytest concept_connector_test.py plus Gherkin concept-management-connector.feature; 1070 regression passed. Post-release live check is in the PR body.",
+      "created_at": "2026-12-15T03:27:36.704375Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "17a85a14-0afc-4570-923f-4be73dcacc67",
+      "author": "home",
+      "text": "Built on feat/concept-connector, PR #2808 (CI queued, not merged). Tests: pytest concept_connector_test.py plus Gherkin concept-management-connector.feature; 1070 regression passed. Post-release live check is in the PR body.",
+      "created_at": "2026-12-15T03:27:50.834129Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a3c7fc72-af1b-4b20-bd34-87c248f67dc6",
+      "author": "home",
+      "text": "home (mom-close / claude-code / claude-sonnet-5-5): MoM 6.32.2 rollout 2026-12-15. NOT closed. Read-only checks on 6.32.2: 'knowledge concepts search/show' answer (379 accepted Concepts; Google organization--google publicPage true, 12 Stories), create/describe/accept-description/set-page/publish-page are all editorial-lane. The PR's live check is not provable yet: Story https://machines-on-machines.anth.us/articles/8ea00a9e/bitcoin-has-no-locksmith/ is tagged Google and Stanford (stories show) but their tags do not show on the page, because the page has not been re-rendered since 04:38Z. Blocker: the deploy's item-pages drain (content-actions 'drain', one part about every 13 min, started 11:43Z) holds the site projection lease back to back, so a single-Story update-live waits 120 s and fails with ProjectionLeaseHeld (CLI shows a 120 s read timeout), and no Story page has been re-rendered since the 6.32.2 deploy (the newest article page is last-modified 12-14). No write check made: the only way to prove create/tag needs a new or healed public Concept page, and the instructions forbid junk Concepts.",
+      "created_at": "2026-12-15T12:56:50.353271Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "333f0baa-64b7-413d-ab1b-eda7c41599c5",
+      "author": "home",
+      "text": "Verified 2026-12-15 on MoM (Papyrus 6.33.0) after stories page refresh item-idea-0011976625727c7c (Who Can Change Bitcoin's Locks?, https://machines-on-machines.anth.us/articles/8ea00a9e/bitcoin-has-no-locksmith/). The Concepts section shows the #Google (/wiki/organization-google/) and #Stanford (/wiki/organization-stanford/) tags, linked to their Concept pages.",
+      "created_at": "2026-12-15T15:56:50.418079Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-15T02:53:12.571469Z",
+  "updated_at": "2026-12-15T15:56:50.883912Z",
+  "closed_at": "2026-12-15T15:56:50.883877Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

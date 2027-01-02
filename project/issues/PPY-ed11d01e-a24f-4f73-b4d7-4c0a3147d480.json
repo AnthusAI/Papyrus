@@ -1,0 +1,33 @@
+{
+  "id": "PPY-ed11d01e-a24f-4f73-b4d7-4c0a3147d480",
+  "title": "Today groups repeated failed runs by cause",
+  "description": "Done in PR feat/announcements-today-failure-groups: failureGroups, FAILING text, console Failing section.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "6db790a6-75d6-4505-aa87-3017f810481c",
+      "author": "unknown",
+      "text": "Closing 2026-12-24 (board reconcile): merged as #2778 (6.29.0): Today's failureGroups groups failed runs by responsibility, reason and cause, with count, first and last time and the command to open the newest.",
+      "created_at": "2026-12-24T05:16:30.553454Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    }
+  ],
+  "created_at": "2026-12-14T22:12:45.258524Z",
+  "updated_at": "2026-12-24T05:16:31.082272Z",
+  "closed_at": "2026-12-24T05:16:31.081988Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

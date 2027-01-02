@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "91d8aafa-3a99-4fdd-9c66-d72c5089a329",
+  "issue_id": "PPY-485490d8-3d38-4acf-a16b-0dbdccf9b906",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T15:15:26.798Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "A metadata-only version should not reopen the full publish checklist",
+    "description": "A new Story version that changes only front matter (body unchanged) should not reopen the full publish checklist (fact-check and the other steps).\n\nEvidence (2026-12-10, Distinctive): to move the decision date from front matter `date` to `decisionDate` on 13 published rulings I saved a new version of each with `stories save-revision-from-files` (body byte-identical, only one front matter key renamed). `stories publish` was then refused for all 13: \"Fact-check the draft (fact_check): no citation check is recorded for this version\" and the other checklist steps. The agent lane is also refused (`A verified editor is required.`). The migration was dropped; the 13 draft versions remain, because there is no command to discard a draft version (stories delete removes the whole Story and is refused while published).\n\nWanted: when the body hash of the new version equals the published version's, carry the checklist records forward (or require none), so a metadata-only change publishes with one confirmation. Related gap: a way to discard an unpublished draft version.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 4,
+    "assignee": null,
+    "parent": null,
+    "labels": [
+      "distinctive"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "Claude Code"
+    }
+  }
+}

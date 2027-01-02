@@ -1,0 +1,17 @@
+{
+  "parametersRead": [
+    "notifications/recipient-key"
+  ],
+  "parametersReadAndWritePrefixes": [
+    "announcements/linkedin/"
+  ],
+  "tablesNamed": [
+    "notifications-table",
+    "connection-table"
+  ],
+  "environmentNamesBeyondTheRouters": [
+    "LINKEDIN_CONNECTION_TABLE",
+    "LINKEDIN_REFRESH_LEASE_SECONDS",
+    "PAPYRUS_TENANT_ID"
+  ]
+}

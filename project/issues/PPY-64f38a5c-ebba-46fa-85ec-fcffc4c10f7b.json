@@ -1,0 +1,42 @@
+{
+  "id": "PPY-64f38a5c-ebba-46fa-85ec-fcffc4c10f7b",
+  "title": "Enable newsletters on Shipped end to end",
+  "description": "Shipped-web: pin bump, newsletter plugin config, signup component on the roundup page, roundup archive at /roundup/. Verify with a test inbox Ryan controls. Tracks ship-7e99a6.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-08dbd8c7-9cc1-4e7e-9fe7-e36eb86effe3",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "4a50da62-fa3b-4309-8078-d5e0589d9805",
+      "author": "home",
+      "text": "Shipped is live with the newsletter plugin (AnthusAI/Shipped-web PR #30, Amplify job 29 SUCCEED; plugin stack created: table, KMS key, key parameter, functions papyrus-newsletter-shipped and papyrus-newsletter-send-shipped, send queue plus DLQ, weekly draft schedule, two alarms, SNS subscriptions). Verified with the SES mailbox simulator, no real address mailed: form on /roundup/ (screenshots 1280 and 390), subscribe 202, honeypot stores nothing, invalid email/list 400, confirm 303 with confirmedAt/IP/UA, preferences 200, one-click unsubscribe 200, re-subscribe, bounce and complaint suppressed via SNS (SUPP rows, EVENTS rows), alarms OK, configuration set still sending; simulator subscribers erased. Finding for core: /api/* inherits the edge's distribution-level custom error responses (403 and 404 -> /404.html with 404), so the route's 403 origin_mismatch reaches a browser as the site 404 page (the origin does return 403 JSON); harmless for security, worth knowing for debugging. Waiting for the human test (Ryan subscribes with his own inbox, confirms, receives a test issue, one-click unsubscribe). Left open.",
+      "created_at": "2026-10-22T07:48:14.710374Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "9ba33e5b-7303-48d1-b4c9-2bcac70f9352",
+      "author": "home",
+      "text": "Board reconciliation 2026-10-22 (live checks 10:30-10:45Z). Blocked. Shipped is live with the newsletter plugin and /roundup/ signup (Shipped-web #30, #33). Waiting on: (1) the email lead's fix to the confirmation page (reported unstyled and a 404 after submit), then (2) Ryan's real-inbox test of confirm, a test alert and one-click unsubscribe. Close when that passes.",
+      "created_at": "2026-10-22T10:45:14.056988Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "5bd36373-7cd5-4dfc-b6b8-032f07da1ebd",
+      "author": "home",
+      "text": "Verified live on Shipped (2026-10-22/23): double opt-in through clean /newsletter/* pages (simulator retest 10/10 on 5.26.0; Ryan's own confirmation recorded 16:14:13Z with consent fields); branded alert REAX 1.1 delivered to the only subscriber (SES 010001a165670336-dad65713-bce2-46e3-b052-7be7aa408aad-000000, queued 1 sent 1 delivered 1); RFC 8058 one-click POST tested server-side with Ryan's approval: 200, no redirect, body Unsubscribed.; alerts-decisions unsubscribed at 2026-10-23T05:44:57Z (profile history 'unsubscribed:alerts-decisions', byList count 0, COUNT row 0 confirmed / 1 unsubscribed) while weekly, alerts-shipped and alerts-open-weights stay subscribed. Server side proven; the mail client's own Unsubscribe button was not exercised. Simulator bounce/complaint suppression, pause alarms OK, sending enabled.",
+      "created_at": "2026-10-23T05:45:27.590874Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-22T02:43:40.960263Z",
+  "updated_at": "2026-10-23T05:45:27.623754Z",
+  "closed_at": "2026-10-23T05:45:27.623718Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

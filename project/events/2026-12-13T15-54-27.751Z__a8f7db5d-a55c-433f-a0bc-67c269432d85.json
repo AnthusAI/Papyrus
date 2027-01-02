@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "a8f7db5d-a55c-433f-a0bc-67c269432d85",
+  "issue_id": "PPY-5066fec0-ea11-4136-bdf6-596af3076dfa",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T15:54:27.751Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Concept index: new editor-concept page body and a stamp-keeping migration in wiki sync [M]",
+    "description": "Size: M. Depends on: the block task. Read the epic PPY-ad2321 comment \"Design\" first.\n\nChange what a Concept page body says, and move the existing pages to it without losing their review.\n\nToday `knowledge_wiki/pages.py` `entity_body(...)` (line ~58) writes: `# Name`, description, `trend` block, `neighbourhood` block, `## Related coverage`, `knowledge-entity part=\"related\"` (a list of titles and urls baked into the snapshot at build time). New body for an entity whose kind is `editor_concept` ONLY:\n```\n# {name}\n\n{description}\n\n::include{kind=\"block\" name=\"knowledge-concept-index\" key={key}}\n\n::include{kind=\"block\" name=\"knowledge-entity\" key={key} part=\"neighbourhood\"}\n\n::include{kind=\"block\" name=\"knowledge-entity\" key={key} part=\"trend\"{annotation}}\n```\nIndex first; Concept-to-Concept links (neighbourhood) and the metric chart (trend) after it. The old \"Related coverage\" heading and `part=\"related\"` line are gone for Concepts (the block draws its own headings). Other kinds (maker, model, ...) keep today's body byte for byte (pass `kind` into `entity_body`, which already receives it, and branch on `kind == \"editor_concept\"`; note the page's `key` for an editor concept is the bare slug).\n\nMigration (no language model, no new text): `knowledge_wiki/sync.py` decides `same` at line ~125 by comparing front matter and `bodyMarkus`; a changed body on a published page makes a pending revision whose review stamp is removed (line ~312 to 330), and `wiki publish` would then stamp it as AI-edited and replace \"Reviewed by an editor\". A layout-only change must not do that. Add a rule in `sync.py`: when the existing page's text part is unchanged (same description text, same title and front matter) and only the body template differs, the new version keeps the existing `review` front matter (it still attests the same words) and is written as a pending revision that `wiki publish --all-drafts` publishes with that stamp intact (read `papyrus_content/wiki_stamp.py` `stamp_problems` and `wiki publish` to confirm a kept human or AI stamp passes; if it cannot, stop and tell Ryan before changing the stamp rule). Report in the sync summary a new line: `layout-only: N` pages.\nFiles: `src/papyrus_content/knowledge_wiki/pages.py`, `sync.py`, their tests, `features_backend/knowledge/` scenario for the sync (\"a layout-only body change keeps the review stamp\"; \"other kinds keep their body\"), `docs/public-wiki.md` \"Front matter of an entity page\" body paragraph.\nDo NOT run the sync against any site in this task. Applying it is part of the release task, after Ryan approves the layout.\nAcceptance: unit and Gherkin scenarios pass; a dry run of `papyrus knowledge wiki sync` on a fixture shows `layout-only: N` and writes nothing; a maker page's body is identical to before.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-ad23216f-dc93-4bc5-b03d-00208bf1ae5f",
+    "labels": []
+  }
+}

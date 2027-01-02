@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "5bb96d37-ef44-4f4d-9ca6-648443cb231b",
+  "issue_id": "PPY-2f158ae8-0430-4fa8-98f9-a35b818f3061",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-08T17:25:11.531Z",
+  "actor_id": "ryan",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Use a shared typed provenance object plus authenticated principal. Cover direct humans, interactive and autonomous AI, legacy unknowns and unavailable model fields. Verify all four AI fields separately and prevent copied version metadata impersonating a previous actor. Integration tests prove self-report cannot confer authorization or a human approval.",
+        "to": "Use a shared typed provenance object plus authenticated principal. Cover direct humans, interactive and autonomous AI, legacy unknowns and unavailable model fields. Verify all four AI fields separately and prevent copied version metadata impersonating a previous actor. Integration tests prove self-report cannot confer authorization or a human approval. An undisclosed model version is explicitly unavailable. Show the interactive AI product/model and the human’s approved public display name when available."
+      }
+    }
+  }
+}

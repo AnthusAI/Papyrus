@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "3628ec58-c041-404b-9614-afce8d32fd97",
+  "issue_id": "PPY-00ad0046-262a-488a-835c-9cb65058aa7e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T18:11:15.701Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Rewrite cli/operator-cli.feature in the operator's words, after the CLI grammar changes land",
+    "description": "27 scenarios speak of stdout, stderr and exit codes and chain several When and Then blocks in one scenario. After PPY-142601 and PPY-97e49f: one behaviour per scenario, named actor (an operator), outcomes as what the operator sees (the list of commands, a refusal with its reason) with the exit code checked inside the step. Also turn the 430 first-person 'I run' steps in 49 backend features into named actors as each area adopts the shared steps.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-0361b58d-66a5-47b3-b3e2-4dbe9f5dd3e8",
+    "labels": []
+  }
+}

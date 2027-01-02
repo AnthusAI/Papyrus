@@ -1,0 +1,137 @@
+{
+ "item": "L01",
+ "verbs": {
+  "doctor": {
+   "category": "local",
+   "reason": "Checks this machine's installed tools and sign-in files, so it has nothing on a site to run against.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "knowledge topics write-config": {
+   "category": "local",
+   "reason": "Writes a configuration file into this checkout and never reaches a site or AWS.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "knowledge topics write-sandbox-steering-config": {
+   "category": "local",
+   "reason": "Writes a configuration file into this checkout and never reaches a site or AWS.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "login": {
+   "category": "local",
+   "reason": "Opens a browser sign-in on this machine and stores the token in the person's own home directory, so it reaches no site and no AWS.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "logout": {
+   "category": "local",
+   "reason": "Deletes the stored sign-in token from this machine, so it reaches no site and no AWS.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "monitors collect-local": {
+   "category": "local",
+   "reason": "Reads or writes the monitor's checkpoint files on this machine and never reaches AWS.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "monitors show-checkpoint": {
+   "category": "local",
+   "reason": "Reads or writes the monitor's checkpoint files on this machine and never reaches AWS.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "pods build": {
+   "category": "local",
+   "reason": "Builds, checks or loads a local pod directory on this machine and never reaches a site or AWS.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "pods check": {
+   "category": "local",
+   "reason": "Builds, checks or loads a local pod directory on this machine and never reaches a site or AWS.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "pods create": {
+   "category": "local",
+   "reason": "Builds, checks or loads a local pod directory on this machine and never reaches a site or AWS.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "pods generate-ids": {
+   "category": "local",
+   "reason": "Builds, checks or loads a local pod directory on this machine and never reaches a site or AWS.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "pods load": {
+   "category": "local",
+   "reason": "Builds, checks or loads a local pod directory on this machine and never reaches a site or AWS.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "procedures check-backend-node-scripts": {
+   "category": "local",
+   "reason": "Checks or runs procedure definition files in this checkout and never reaches AWS.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "procedures execute-tactus": {
+   "category": "local",
+   "reason": "Checks or runs procedure definition files in this checkout and never reaches AWS.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "procedures validate-definitions": {
+   "category": "local",
+   "reason": "Checks or runs procedure definition files in this checkout and never reaches AWS.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "references add-to-local-pod": {
+   "category": "local",
+   "reason": "Works on local catalog, pod or capture files on this machine and hands its result to a registered command to reach a site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "references capture-transcripts": {
+   "category": "local",
+   "reason": "Works on local catalog, pod or capture files on this machine and hands its result to a registered command to reach a site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "references make-catalog": {
+   "category": "local",
+   "reason": "Works on local catalog, pod or capture files on this machine and hands its result to a registered command to reach a site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "references prepare-catalog": {
+   "category": "local",
+   "reason": "Works on local catalog, pod or capture files on this machine and hands its result to a registered command to reach a site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "system account write-stacks-file": {
+   "category": "local",
+   "reason": "Writes the stacks file of this checkout and never reaches AWS.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "videos render": {
+   "category": "local",
+   "reason": "Renders video files with a media tool installed on this machine and never reaches AWS.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "videos render-lead-stories": {
+   "category": "local",
+   "reason": "Renders video files with a media tool installed on this machine and never reaches AWS.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  }
+ }
+}

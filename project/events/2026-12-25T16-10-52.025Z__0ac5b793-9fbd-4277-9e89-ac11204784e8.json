@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "0ac5b793-9fbd-4277-9e89-ac11204784e8",
+  "issue_id": "PPY-1eb75d5f-c18e-4fea-b86b-62c1928ac5ff",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T16:10:52.025Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "[GW3] Adapter: a wrapped command runs unchanged as a registered command on the caller's own token",
+    "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key GW3, phase 0, kind groundwork, parallel group P0-b.\n\nVerbs (0): \n\nMay touch: src/papyrus_content/parity/adapter.py; src/papyrus_content/parity/adapter_test.py; src/papyrus_content/graphql_authoring.py (the create_authoring_client seam only); features_backend/cli/parity-adapter.feature; features_backend/steps/parity_adapter_steps.py\nMust not touch: src/papyrus_content/command_registry.py; amplify/; the implementation modules of the wrapped commands\n\nAcceptance: For a verb named in a parity module's MOVED: the registered command's schema is built from the wrapped verb's own options, positionals and required; run_wrapped gives the function the caller's client through one context seam in create_authoring_client (never the environment), captures what it prints and its exit code, and answers {text, exitCode, json when --json parses}. The CLI prints the same bytes as before the move. On the hosted tools: --auth, --backend, --site, --tenant, --endpoint and --profile are refused; a declared file input is filled from body or a named argument and a declared file output comes back in the answer (size-capped); the call stops with a plain 'still running, continue with --after TOKEN' answer before the function's time limit where the function pages, and is refused as too long where it does not. Two calls for two tenants in one warm process never share a client (test).\n\nRisk: The adapter adds no server rights: the site API judges the caller's own token exactly as it does for the console. What it adds is packaged bulk actions for whoever holds the role; the role is declared per verb and defaults to admin.\nDepends on: GW2",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity",
+      "phase-0"
+    ]
+  }
+}

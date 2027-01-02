@@ -1,0 +1,23 @@
+{
+  "id": "PPY-940caa44-dfe8-4ea2-8e0e-9613f79d53c2",
+  "title": "[J04] Proofs and recordings: priming, sections, relevance recording, star suggestion",
+  "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key J04, phase 4, kind group, parallel group P4.\n\nVerbs (9): references freeze-priming-held-out, references freeze-priming-cross-validation, references prove-priming, references prove-priming-cross-validated, references prove-site-sections, references export-relevance-recording, stories quality teach, stories quality prove, system cyclotron export-priming\n\nMay touch: src/papyrus_content/parity/J04.py; src/papyrus_content/parity/J04_test.py; src/papyrus_content/data/cli_only/J04.json; features_backend/references/parity-J04.feature; features_backend/steps/parity_J04_steps.py; src/papyrus_content/job_kinds/J04.py\nMust not touch: src/papyrus_content/command_registry.py; src/papyrus_content/command_runner.py; src/papyrus_content/grammar_cli.py; src/papyrus_content/mcp_tools.py; src/papyrus_content/hosted_commands.py; src/papyrus_content/registry_automation.py; src/papyrus_content/images/operations.py; src/papyrus_content/grammar/*.py (existing group modules); src/papyrus_content/data/cli_only/* of other items; amplify/data/schema.ts; amplify/data/resource.ts; amplify/site-backend.ts; amplify/functions/content-actions/handler.py; docs/operator-cli.md and every generated region; AGENTS.md; features_backend/*/README.md; project/ (the board); app/, components/, lib/ (web front end); the implementation modules of its verbs, except through a shim in its own parity file (a needed change is listed in the hand-off for the integrator)\n\nAcceptance: Starting the job from the CLI (signed in) and from papyrus_write returns a run id at once; the run is listed by procedures runs list/show on both; it runs under the runner's role with the site's AI budget checked before any paid call; a second start while one runs is refused; a caller below the stated role is refused. boto3 is poisoned in the caller's process for the whole test.\n\nRisk: These read people's decisions and stored texts and call models. As jobs they write their proof to the site's bucket, where stories quality show already reads it.\nDepends on: GW4, GW6",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity",
+    "phase-4"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T16:11:25.654858Z",
+  "updated_at": "2026-12-25T16:11:25.655499Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

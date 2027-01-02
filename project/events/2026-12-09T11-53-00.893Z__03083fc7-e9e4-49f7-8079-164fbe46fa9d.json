@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "03083fc7-e9e4-49f7-8079-164fbe46fa9d",
+  "issue_id": "PPY-696122cf-0c44-4256-92f8-16a4ef8022b8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T11:53:00.893Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Show the development timeline and attributable comparisons to readers",
+    "description": "Extend standard templates and public projection to present approved pre-publication versions and milestones, clearly distinguish first publication from editorial changes, and keep public version numbers stable. Show date/time, actor and model details, and before/after copy, public metadata and media. Provide accessible disclosures and responsive comparisons, with clear coverage and withheld-version labels. Keep summary and detailed as presentation modes within the allowed publication policy. Verify that first publication and Updated retain their existing meanings.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-7a647a59-c1f7-414e-9610-d36600a223ff",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6.2 Sol",
+      "name": "Codex"
+    }
+  }
+}

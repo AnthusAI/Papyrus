@@ -1,0 +1,157 @@
+/* The standard front layout (front_layout.py; Ryan, 2026-12-21): the page composition of Machines on Machines' index pages as a Papyrus feature. A page that uses
+   ::include{kind="top"} or a listing with layout="front" carries these rules once, after the prominence rules they build on. Theme it with the custom properties
+   below, set on :root or any ancestor; each has a default taken from the site's tokens. Flat tones, no borders. Text is never set below 14px.
+   One column on a phone; from 56rem the lead takes two thirds and the side column one, like every section's front under it. */
+.papyrus-layout {
+  --_gap: var(--papyrus-layout-gap, 1.5rem);                          /* between columns and between the parts of the top */
+  --_section: var(--papyrus-layout-section-gap, 3.5rem);              /* above each section */
+  --_radius: var(--papyrus-layout-picture-radius, var(--papyrus-radius-xl, 1rem));
+  --_ratio: var(--papyrus-layout-picture-ratio, 16 / 9);
+  --_panel: var(--papyrus-front-panel, color-mix(in srgb, currentColor 6%, transparent));
+  --_quiet: var(--papyrus-layout-quiet, color-mix(in srgb, currentColor 72%, transparent));   /* dates */
+  --_kicker: var(--papyrus-layout-kicker, var(--_quiet));             /* the label over a headline */
+  --_brief: var(--papyrus-layout-brief-picture, 6rem);                /* the width of a brief's picture */
+  --_brief-ratio: var(--papyrus-layout-brief-ratio, 1);
+  --papyrus-rows-gap: var(--_gap);
+  min-width: 0;
+}
+
+/* Section headings: large, the section's name linked to its page, the link to the rest under the Stories */
+.papyrus-layout.papyrus-group, .papyrus-layout + .papyrus-layout { margin-top: var(--_section); }
+.papyrus-layout .papyrus-group-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1.5rem; margin: 0 0 1.25rem; }
+.papyrus-layout .papyrus-group-title { margin: 0; font-family: var(--papyrus-layout-heading-font, inherit); font-size: var(--papyrus-layout-heading-size, clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem)); font-weight: var(--papyrus-layout-heading-weight, 800); line-height: 1.1; }
+.papyrus-layout .papyrus-group-title a { color: inherit; text-decoration: none; }
+.papyrus-layout .papyrus-group-title a:hover, .papyrus-layout .papyrus-group-title a:focus-visible { text-decoration: underline; }
+.papyrus-layout .papyrus-group-more, .papyrus-layout .papyrus-group-onward { font-size: 0.875rem; font-weight: 700; }
+.papyrus-layout .papyrus-group-onward { margin: 1.25rem 0 0; }
+.papyrus-layout .papyrus-group-onward a { display: inline-flex; align-items: center; gap: 0.375rem; }
+.papyrus-layout .papyrus-rows { margin: 0; }
+
+/* Cards: picture, kicker, headline, date, blurb. The whole card is its headline's link. */
+.papyrus-layout .markus-card { position: relative; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.papyrus-layout .markus-card:not(.markus-brief, .markus-card--cover, .markus-card--featured, .markus-card--line) { display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; }
+.papyrus-layout .markus-card:not(.markus-brief) > .markus-card-image { margin-bottom: 0.25rem; }
+.papyrus-layout .markus-card-title { margin: 0; text-wrap: balance; overflow-wrap: break-word; }
+.papyrus-layout .markus-card-title a { color: inherit; text-decoration: none; }
+.papyrus-layout .markus-card-title a::after { content: ""; position: absolute; inset: 0; }
+.papyrus-layout .markus-card-title a:hover, .papyrus-layout .markus-card-title a:focus-visible { text-decoration: underline; text-underline-offset: 0.15em; }
+.papyrus-layout .markus-card-summary, .papyrus-layout .markus-byline { margin: 0; }
+.papyrus-layout .markus-byline { font-size: 0.875rem; line-height: 1.4; color: var(--_quiet); }
+.papyrus-layout .papyrus-card-kicker { margin: 0; font-size: 0.875rem; line-height: 1.4; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--_kicker); }
+
+/* Pictures: a stored cover or the site's own drawing, in the same frame. A drawing's outermost element fills the frame. */
+.papyrus-layout .markus-card-image { display: block; box-sizing: border-box; width: 100%; aspect-ratio: var(--_ratio); object-fit: cover; border-radius: var(--_radius); }
+.papyrus-card-drawing { overflow: hidden; }
+.papyrus-card-drawing > * { box-sizing: border-box; width: 100%; height: 100%; margin: 0; }
+.papyrus-card-drawing > svg { display: block; }
+.papyrus-layout .markus-brief > .markus-brief-media .markus-card-image { aspect-ratio: var(--_brief-ratio); border-radius: min(var(--_radius), 0.75rem); }
+.papyrus-layout .markus-brief { grid-template-columns: var(--_brief) minmax(0, 1fr); column-gap: 1rem; }
+.papyrus-layout .markus-brief:not(:has(.markus-brief-media)) { grid-template-columns: minmax(0, 1fr); }
+.papyrus-layout .markus-brief-media { width: 100%; }
+
+/* The three sizes of a headline, read apart at a glance */
+.papyrus-layout .papyrus-slot[data-tier="lead"] .markus-card-title { font-size: var(--papyrus-layout-lead-size, clamp(1.75rem, 1.3rem + 1.9vw, 2.75rem)); line-height: 1.1; }
+.papyrus-layout .papyrus-slot[data-tier="feature"] .markus-card-title { font-size: var(--papyrus-layout-feature-size, clamp(1.375rem, 1.15rem + 0.8vw, 1.75rem)); line-height: 1.15; }
+.papyrus-layout .papyrus-slot[data-tier="minimum"] .markus-card-title { font-size: var(--papyrus-layout-brief-size, 1.125rem); line-height: 1.25; }
+
+/* The top: the lead over two thirds, the side column beside it, the latest posts under both */
+.papyrus-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--_gap); }
+.papyrus-top > .papyrus-group-head { margin-bottom: 0; }
+.papyrus-top-lead, .papyrus-top-side { min-width: 0; }
+.papyrus-top .papyrus-top-lead .markus-card-title { font-family: var(--papyrus-layout-heading-font, inherit); font-size: var(--papyrus-layout-top-size, clamp(2rem, 1.3rem + 2.9vw, 3.5rem)); line-height: 1.05; }
+.papyrus-top .papyrus-top-lead .markus-card-summary { font-size: 1.21875rem; line-height: 1.4; }
+.papyrus-top-side { display: flex; flex-direction: column; gap: var(--_gap); }
+.papyrus-top-posts { min-width: 0; padding: clamp(1rem, 2vw, 1.5rem); box-sizing: border-box; border-radius: var(--papyrus-radius-xl, 1rem); background: var(--_panel); }
+.papyrus-top-posts .papyrus-group-title { font-size: var(--papyrus-layout-panel-heading-size, clamp(1.375rem, 1.2rem + 0.6vw, 1.75rem)); }
+.papyrus-top-posts-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem 1.5rem; }
+.papyrus-top-posts-list > .markus-card--cover { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 1rem; align-items: center; }
+.papyrus-top-posts-list > .markus-card--cover:not(:has(.markus-card-image)) { grid-template-columns: minmax(0, 1fr); }
+.papyrus-top-posts-list .markus-card-title { font-size: 1.0625rem; line-height: 1.3; }
+.papyrus-top-posts-list .markus-card-image { border-radius: min(var(--_radius), 0.75rem); }
+/* Whole rows at every width: three posts on a phone, then rows of two, three and four. One to three posts take as many columns as there are; a row that the
+   posts cannot fill is not drawn (the panel links to them all) */
+.papyrus-top-posts-list > :nth-child(n+4) { display: none; }
+@media (min-width: 40rem) {
+  .papyrus-top-posts-list:not([data-count="1"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .papyrus-top-posts-list > :nth-child(3):not(:last-child), .papyrus-top-posts-list > :nth-child(4) { display: grid; }
+  .papyrus-top-posts-list[data-count="3"] > :nth-child(3) { display: none; }
+}
+@media (min-width: 56rem) {
+  .papyrus-top-posts-list:not([data-count="1"], [data-count="2"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .papyrus-top-posts-list > :nth-child(4) { display: none; }
+  .papyrus-top-posts-list[data-count] > :nth-child(3) { display: grid; }
+  .papyrus-top-posts-list:has(> :nth-child(6)) > :nth-child(-n+6) { display: grid; }
+}
+@media (min-width: 72rem) {
+  .papyrus-top-posts-list:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .papyrus-top-posts-list:has(> :nth-child(4)) > :nth-child(n+5) { display: none; }
+  .papyrus-top-posts-list:has(> :nth-child(4)) > :nth-child(4), .papyrus-top-posts-list:has(> :nth-child(8)) > :nth-child(-n+8) { display: grid; }
+}
+
+@media (min-width: 56rem) {
+  .papyrus-top[data-shape="lead-side"] { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); column-gap: calc(var(--_gap) * 1.25); }
+  .papyrus-top > .papyrus-group-head, .papyrus-top-posts { grid-column: 1 / -1; }
+  /* The last block of the side takes the height the lead leaves, so the column ends level with it */
+  .papyrus-top-side > :last-child { flex: 1 1 auto; }
+  /* A lead with no side column takes the width: its picture beside its words */
+  .papyrus-top[data-shape="lead"] .markus-card--lead:has(.markus-card-image) { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: 1fr repeat(3, auto) 1fr; column-gap: calc(var(--_gap) * 1.5); row-gap: 0.75rem; }
+  .papyrus-top[data-shape="lead"] .markus-card--lead > * { grid-column: 2; }
+  .papyrus-top[data-shape="lead"] .markus-card--lead:has(.markus-card-image) > :is(.markus-card-image, .markus-card-image-day, .markus-card-image-night) { grid-column: 1; }
+  .papyrus-top[data-shape="lead"] .markus-card--lead .markus-card-image { grid-column: 1; grid-row: 1 / -1; align-self: center; }
+  .papyrus-top[data-shape="lead"] .markus-card--lead > .papyrus-card-kicker { align-self: end; }
+  .papyrus-top[data-shape="lead"] .markus-card--lead > .markus-card-summary { align-self: start; }
+}
+
+/* A section's front. A feature sits on a panel, its picture beside its words from a tablet up */
+.papyrus-layout .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .markus-card { background: var(--_panel); border-radius: var(--papyrus-radius-xl, 1rem); padding: 1rem; }
+.papyrus-layout .papyrus-slot[data-tier="feature"] > .markus-card .markus-card-image { border-radius: min(var(--_radius), 0.75rem); }
+@media (min-width: 40rem) {
+  .papyrus-layout .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .markus-card:not(.markus-card--featured):has(.markus-card-image) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; column-gap: 1.25rem; row-gap: 0.375rem; align-items: start; }
+  .papyrus-layout .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .markus-card:not(.markus-card--featured) > * { grid-column: 2; }
+  .papyrus-layout .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .markus-card:not(.markus-card--featured) > .markus-card-image,
+  .papyrus-layout .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .markus-card:not(.markus-card--featured) > span > .markus-card-image { grid-column: 1; grid-row: 1 / -1; }
+}
+/* A post drawn as a feature: its picture column first, its words beside it */
+.papyrus-layout .papyrus-front-main > .papyrus-slot > .markus-card--featured:has(.markus-card-image) > .markus-brief-media { grid-column: auto; }
+.papyrus-layout .papyrus-front-main > .papyrus-slot > .markus-card--featured:has(.markus-card-image) > .markus-brief-text { grid-column: auto; }
+/* A tablet's side column is narrow: a smaller picture, so a headline is not broken inside its words */
+@media (min-width: 40rem) and (max-width: 55.99rem) {
+  .papyrus-layout .papyrus-front-rail { --_brief: min(var(--papyrus-layout-brief-picture, 6rem), 3.5rem); }
+  .papyrus-layout .papyrus-front-rail .markus-brief { column-gap: 0.75rem; }
+  .papyrus-layout .papyrus-front-rail > .papyrus-slot[data-tier="minimum"] .markus-card-title { font-size: 1.0625rem; }
+}
+/* One or two briefs beside a tall lead are drawn with their picture over their words, so the side column is not a small card over a hole. The column is as tall as
+   the main one and never decides its height (its size is contained), so its own height can choose the shape. */
+@media (min-width: 40rem) {
+  .papyrus-layout .papyrus-front-rail { container: papyrus-rail / size; }
+}
+@container papyrus-rail (min-height: 25rem) {
+  .papyrus-front-rail > .papyrus-slot:only-child > .markus-brief { display: flex; flex-direction: column; align-items: stretch; gap: 0.75rem; }
+  .papyrus-front-rail > .papyrus-slot:only-child > .markus-brief .markus-card-image { aspect-ratio: var(--_ratio); border-radius: var(--_radius); }
+  .papyrus-front-rail > .papyrus-slot:only-child > .markus-brief .markus-card-title { font-size: var(--papyrus-layout-feature-size, clamp(1.375rem, 1.15rem + 0.8vw, 1.75rem)); line-height: 1.15; }
+}
+@container papyrus-rail (min-height: 28rem) {
+  .papyrus-front-rail:has(> .papyrus-slot:nth-child(2):last-child) > .papyrus-slot > .markus-brief:has(.markus-brief-media) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .papyrus-front-rail:has(> .papyrus-slot:nth-child(2):last-child) > .papyrus-slot > .markus-brief .markus-card-title { font-size: calc(var(--papyrus-layout-brief-size, 1.125rem) * 1.15); }
+}
+@container papyrus-rail (min-height: 46rem) {
+  .papyrus-front-rail:has(> .papyrus-slot:nth-child(2):last-child) > .papyrus-slot > .markus-brief { display: flex; flex-direction: column; align-items: stretch; gap: 0.75rem; }
+  .papyrus-front-rail:has(> .papyrus-slot:nth-child(2):last-child) > .papyrus-slot > .markus-brief .markus-card-image { aspect-ratio: var(--_ratio); border-radius: var(--_radius); }
+}
+/* Nothing beside the featured Stories: they take the width, not two thirds of it with a hole. One alone draws its picture beside its words */
+.papyrus-layout .papyrus-front-top:not(:has(> .papyrus-front-rail > *)) { grid-template-columns: minmax(0, 1fr); }
+.papyrus-layout .papyrus-front-top:not(:has(> .papyrus-front-rail > *)) > .papyrus-front-rail { display: none; }
+@media (min-width: 56rem) {
+  .papyrus-layout .papyrus-front-top:not(:has(> .papyrus-front-rail > *)) .papyrus-slot[data-tier="lead"] > .markus-card--lead:has(.markus-card-image) { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: auto auto 1fr; column-gap: calc(var(--_gap) * 1.5); align-items: start; }
+  .papyrus-layout .papyrus-front-top:not(:has(> .papyrus-front-rail > *)) .papyrus-slot[data-tier="lead"] > .markus-card--lead > * { grid-column: 2; }
+  .papyrus-layout .papyrus-front-top:not(:has(> .papyrus-front-rail > *)) .papyrus-slot[data-tier="lead"] > .markus-card--lead .markus-card-image { grid-column: 1; grid-row: 1 / -1; }
+}
+/* A section with nothing featured: a grid of briefs, three across. One or two briefs share the width instead of leaving a column empty, and draw a larger picture */
+@media (min-width: 40rem) {
+  .papyrus-layout .papyrus-front-grid:has(> .papyrus-slot:nth-child(2):last-child), .papyrus-layout .papyrus-front-grid:has(> .papyrus-slot:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .papyrus-layout .papyrus-front-grid:has(> .papyrus-slot:only-child) { grid-template-columns: minmax(0, 1fr); }
+  .papyrus-layout .papyrus-front-grid:has(> .papyrus-slot:only-child) .markus-brief:has(.markus-brief-media) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: var(--_gap); }
+  .papyrus-layout .papyrus-front-grid:has(> .papyrus-slot:nth-child(2):last-child) .markus-brief:has(.markus-brief-media) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .papyrus-layout .papyrus-front-grid:is(:has(> .papyrus-slot:only-child), :has(> .papyrus-slot:nth-child(2):last-child)) .markus-card-image { aspect-ratio: var(--_ratio); border-radius: var(--_radius); }
+  .papyrus-layout .papyrus-front-grid:is(:has(> .papyrus-slot:only-child), :has(> .papyrus-slot:nth-child(2):last-child)) .markus-card-title { font-size: var(--papyrus-layout-feature-size, clamp(1.375rem, 1.15rem + 0.8vw, 1.75rem)); line-height: 1.15; }
+}

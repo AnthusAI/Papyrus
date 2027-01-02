@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "9dab781c-501d-4c31-a9b0-cdb94e7f3393",
+  "issue_id": "PPY-7e770e88-d1be-4491-8c53-2f33585bcab1",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T21:08:39.324Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Docs: repo feature page, CLI reference, public docs page with screenshot",
+    "description": "Slice 1 definition of done (Ryan 12-14). docs/draft-previews.md linked from docs/README.md, generated command docs, public page in Papyrus-web (PR) explaining previews and ?drafts with a screenshot. Home story: PPY-afcd94 (see its 2026-12-14 comment for Ryan's words and the design decisions).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+    "labels": []
+  }
+}

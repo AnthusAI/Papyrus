@@ -1,0 +1,28 @@
+{
+  "id": "PPY-48e69a49-d248-453e-a8e8-ea5bec9ba25a",
+  "title": "The help flag always prints help and never runs the command",
+  "description": "Reported 2026-11-05 through Ryan: 'papyrus ops content list articles --help' printed the article list instead of help, and 'papyrus ops content --help' said unsupported command. Earlier today, --help on several 'references' and 'knowledge entities' commands printed nothing. Because mutation commands write by default, --help on a write command could perform the write. Every command and group answers --help and -h with its usage and does nothing else.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "5a6fed44-914a-45cf-8ef1-d01efd6d6020",
+      "author": "home",
+      "text": "Done on develop: --help prints help and never runs the command; the retired `ops content list` answers with its new name (`system content list-published`) and usage.",
+      "created_at": "2026-12-08T21:39:41.858428Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-06T01:36:07.262195Z",
+  "updated_at": "2026-12-08T21:39:41.979419Z",
+  "closed_at": "2026-12-08T21:39:41.979389Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

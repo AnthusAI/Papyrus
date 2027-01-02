@@ -1,0 +1,45 @@
+{
+  "id": "PPY-dbf408ec-bac6-463b-a762-25df9d43679d",
+  "title": "Find what still invokes the monitoring router while every schedule is paused",
+  "description": "## What we saw\n\nOn 2026-12-10, with every monitoring schedule DISABLED and `DecisionCollectionState=DISABLED`, `papyrus-monitoring-router` was still invoked 70-130 times an hour. Its cost is negligible, about $0.01/day.\n\n## Task\n\nFind what invokes it (the operator flush or reconcile rules, which are always ENABLED, email intake, or something else) and confirm it is intended under the blanket pause. If not, tie it to the same switch. Record the answer here.",
+  "type": "chore",
+  "status": "closed",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-9ff95ba9-0007-412d-9901-7a5c397a69bd",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "0a76f401-2b97-463a-9df2-5ca87f3e2adb",
+      "author": "home",
+      "text": "Status 2026-12-10 3:58 PM ET: the premise is out of date. All 33 papyrus-monitoring schedules have been ENABLED since today's re-activation (twice daily, 3 AM and 3 PM ET), so router calls now are expected. An agent is checking CloudWatch invocations and logs for the paused period this issue describes, to name the caller, and will fix it if it's a mistake.",
+      "created_at": "2026-12-10T21:04:35.300409Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus PM session"
+      }
+    },
+    {
+      "id": "17b3e844-18c9-4a06-be88-a616d434cfd3",
+      "author": "home",
+      "text": "Answer (2026-12-10). The caller is the decision collector, and it is intended:\n- papyrus-monitoring-hn-router-collect (EventBridge Scheduler, rate 2 minutes): 30 invocations an hour.\n- papyrus-monitoring-held-router-collect (rate 15 minutes): 4 an hour, each fanning out to one async invocation per held monitor (10), so 44 an hour.\nThat is exactly the 74 an hour seen from 12-08 8 PM to 12-10 7 AM ET (CloudWatch Invocations, and Logs Insights by monitorId: hn 34, nine web/papers monitors 4 each, collect 4).\n\nThe premise that DecisionCollectionState was DISABLED was out of date. f8f30d219 (12-08 7:48 PM ET, deployed 8:10 PM) turned the collector back on. Only ScheduleState was DISABLED, and the template keeps collection separate on purpose: collect posts nothing and only delivers decisions on Cyclotron jobs already posted. Every collect in the paused window examined 0.\nThe rise on 12-10 (107-128 an hour mid-morning, 542 in the 3 PM hour) is the monitor schedules re-enabled at 9:47 AM and the new twice-daily 3 PM run (#2385).\nNo change: about $0.01 a day. The only redundancy is that hn is collected by both schedules.",
+      "created_at": "2026-12-10T21:44:45.208324Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-10T20:53:33.941441Z",
+  "updated_at": "2026-12-10T21:44:45.615991Z",
+  "closed_at": "2026-12-10T21:44:45.615551Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-5",
+    "name": "Chatticus cost review"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

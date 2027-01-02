@@ -1,0 +1,20 @@
+{
+  "id": "PPY-0361b58d-66a5-47b3-b3e2-4dbe9f5dd3e8",
+  "title": "BDD spec suite and docs as one narrative",
+  "description": "Goal: a newcomer, person or agent, can read the specifications in order and learn what Papyrus is and how to use it, and every feature is findable from the documentation and the other way round.\n\nMeasured on 2026-12-10 (develop at 36f69fe5d): backend 683 features in 17 areas, 7,125 scenarios, 32,471 step lines, 16,006 step definitions in 581 step files; console 122 features, 1,025 scenarios; infra 15 features, 137 scenarios. 72 percent of step definitions are used once and 93.6 percent by one feature only. 36 percent of features (292 of 821) were cited by any documentation page. 38 feature files (22 console, 15 infra, 1 amplify; about 336 scenarios) are run by no runner.\n\nDone on 2026-12-10 (pull requests 2425, 2426, 2427, 2428): ticket ids out of every feature directory with a wider guard; 69 unused step definitions and one duplicated scenario removed; a chapter page per area that lists every feature once in reading order, guarded; a By product area map in docs/README.md, a Specifications pointer on each area's main page, and a guard on cited features; two worked rewrites (publish-item, gsi-ledger).\n\n## Design decisions and the reasoning behind them\n\n1. The 17 product areas of features_backend are the shared skeleton for specs and docs. Reason: a test already enforces them, and they name what the product does (stories, references, ideas and so on), while the docs index grew by task and technology and has three overflow sections. The docs gain a map onto the areas; doc files are not moved, because their addresses are cited from code, tests and the public site.\n2. Reading order lives in a chapter page per area (features_backend/<area>/README.md), not in file names or numbered prefixes. Reason: renaming 683 files would break package.json scripts, CI timing data and 227 path citations, and an order kept in one page can be changed in one diff. A guard makes placement compulsory, so the chapter cannot rot.\n3. Docs say why and how; features are the examples that run. Each side points at the other at the level of area and chapter, and pages cite single features where one proves a specific claim. Reason: a link per feature in both directions would be 800 links to maintain by hand.\n4. Scenario titles are kept even when several scenarios share a shape. Reason: in files like pods/pod-check each title states a distinct rule; folding them into an Examples table saves lines and loses the rules. The count of same-shape scenarios (325) overstates what should be folded; only mechanical repeats belong in a table.\n5. Ticket ids, dates and incident history do not belong in a feature's text. Reason: a spec says what is true now; the why and the history go in the docs page for the area, and the feature points there (gsi-ledger is the worked example).\n6. A shared step vocabulary is the largest open item and is done area by area, never as one rewrite. Reason: 16,006 definitions cannot be converged safely in one change, and three sessions are changing the CLI and MCP specs now.\n7. A feature file that no runner executes is either bound to steps or turned into a documentation page. Reason: Gherkin that nothing runs reads as proof and proves nothing.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T18:11:03.859027Z",
+  "updated_at": "2026-12-10T18:11:03.859088Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "f6eb8429-7726-42b2-86ad-1e50c5695b50",
+  "issue_id": "PPY-27175f6b-fc4c-41d1-b6a8-75b7944fd893",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T18:42:02.161Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "X monitor writes Findings: one trends call plus one small news ask a day",
+    "description": "Rework the x-news collector run to the design in PPY-596f35: personalized trends (one call) plus one publication-wide news search for the top 5-10 stories; each topic becomes a Finding with its Section fit; no References filed. Meter both calls; target pennies a day. Manual test on MoM, then Ryan re-enables news-mom.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "coordinator"
+    }
+  }
+}

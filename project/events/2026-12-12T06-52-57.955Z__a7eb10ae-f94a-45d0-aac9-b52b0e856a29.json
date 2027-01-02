@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "a7eb10ae-f94a-45d0-aac9-b52b0e856a29",
+  "issue_id": "PPY-bbb4d0af-079c-4528-8729-416337972b80",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-12T06:52:57.955Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "Reference index by source date and section (no whole-table reads)",
+        "to": "Reference index by Section and source date, so a scope is read without a whole-table read"
+      },
+      "description": {
+        "from": "One GSI per table per deploy. Query References by publication, section tag and source date range; page by page. Ratchet test stays green.",
+        "to": "Milestone 2 of PPY-2bb2a9.\n\nA topic analysis reads the ready References of one Section, or of the whole publication, inside a period on the source publication date. The Reference table has no index on `curationSectionId` or `sourcePublishedAt` (amplify/data/resource.ts), so without this the read is a whole-table read.\n\nScope:\n- One sparse index on Reference: key `topicScopeKey` = `<corpusId>#<sectionId>`, sort key `sourcePublishedAt`. The key is set only on a current, accepted, unarchived Reference that has a source date, and cleared otherwise. A Reference with no Section uses a fixed \"no section\" value.\n- A Section and period is one range query. The whole publication is one range query per Section, merged.\n- Projection: keys, lineage id, version id and content hash, so drawing a sample reads index pages, not rows.\n- The key is kept by the code that keeps the other feed keys, and carried to a new version.\n- Existing rows get the key from the existing one-time command `papyrus references backfill-feed-keys` (it reports how many keys it set). Running it against production is a write Ryan approves.\n- One new index on one table in this deploy. The ratchet test stays green.\n\nWhy the key holds acceptance and not the vector: acceptance is on the row; the vector is not. The scope read checks the vector when it draws the sample (PPY-5e07e7).\n\nAcceptance criteria:\n- A request-count test shows a scope read makes index queries only, in proportion to the scope, never to the table.\n- A Reference that is rejected, archived or superseded leaves the index; one that changes Section moves partition.\n- The backfill is idempotent and a second run writes nothing.\n\n```gherkin\nFeature: References are read by Section and source date\n\n  Scenario: A Section and period is one range query\n    Given accepted References in Security dated across two years\n    When Security is read for one quarter\n    Then only that quarter's References are returned\n    And the Reference table is not listed\n\n  Scenario: The publication is every Section\n    When the publication is read for the same quarter\n    Then References from every Section and from no Section are returned\n\n  Scenario: Only current accepted References are indexed\n    Given a pending Reference, a rejected one and an archived one\n    Then none of them has the key\n\n  Scenario: A change of Section moves the Reference\n    When an accepted Reference moves from Security to Policy\n    Then it is read under Policy and no longer under Security\n\n  Scenario: A Reference with no source date is in no period\n    Given an accepted Reference with no source date\n    Then it has no key and no period read returns it\n\n  Scenario: The backfill sets the key once\n    Given accepted References written before the index existed\n    When the backfill runs twice\n    Then the first run sets their keys and the second writes nothing\n```"
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "aeb7b1d8-a93e-483b-b39d-7047fe525856",
+  "issue_id": "PPY-60ea8b10-cc84-491f-88ef-c69d90751c0d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T21:41:06.168Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Deploy render reports 349 Spanish (es/) orphan pages on every run and never resolves them",
+    "description": "drift.orphanPages lists es/articles/index.html, es/concepts/index.html, es/reference-lists/findings/untagged/<id>/... on every deploy, deleted 0. Determine whether the check miscounts valid localized pages or the pages are stale; fix the check or have the platform remove provable orphans. No manual S3 deletion.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-3d905dde-4a01-467b-95b8-53abe6f9e1ef",
+    "labels": []
+  }
+}

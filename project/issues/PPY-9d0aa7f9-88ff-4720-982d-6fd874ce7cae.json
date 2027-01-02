@@ -1,0 +1,20 @@
+{
+  "id": "PPY-9d0aa7f9-88ff-4720-982d-6fd874ce7cae",
+  "title": "Take dates, names and incident history out of feature openings",
+  "description": "1,325 lines in 157 features carry a date, 284 lines in 68 features name Ryan, 185 lines in 94 features say will, planned or later, and 28 openings are longer than 300 words. For each, keep the rule in the feature and move the history and the reasoning to the area's documentation page (worked example: platform/gsi-ledger.feature and docs/releasing.md). Then extend test_feature_organization.py to fail on a date or on 'Ryan' in a feature opening, and cap an opening at 250 words. The 55 ticket ids in 42 step files go in the same pass.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-0361b58d-66a5-47b3-b3e2-4dbe9f5dd3e8",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T18:11:16.342234Z",
+  "updated_at": "2026-12-10T18:11:16.342292Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

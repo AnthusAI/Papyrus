@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "c804cc36-2fcb-411b-9196-ae3bf5866403",
+  "issue_id": "PPY-fc07f4ca-80b0-44e5-bf1f-e7b2b2d48736",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T17:22:39.896Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "06 · Assemble an authorized chronological Spine",
+    "description": "Read a tenant and lineage using bounded queries. Merge versions with existing durable trail and new events. Group only records of the same operation, keep repeated independent edits, stabilize ordering for ties and page boundaries. Apply approved disclosure before public serialization. Test legacy gaps, unpublished and withdrawn stories, alternate-language lineages, private notes, cross-tenant IDs and repeated publish cycles.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6",
+      "name": "Codex"
+    }
+  }
+}

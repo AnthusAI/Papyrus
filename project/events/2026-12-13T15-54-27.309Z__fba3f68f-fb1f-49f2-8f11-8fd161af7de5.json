@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "fba3f68f-fb1f-49f2-8f11-8fd161af7de5",
+  "issue_id": "PPY-f0ec8f7a-d544-42a9-8ff8-94f0755b4949",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T15:54:27.309Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Concept index: interface strings required in every public language [S]",
+    "description": "Size: S. Depends on: the block task (it names the strings). Read the epic PPY-ad2321 comment \"Design\" first.\n\nInterface strings for the Concept index, required in every public language so no English leaks onto a Spanish page.\n\nKeys (flat, in `strings/<tag>.json` of a site, as `src/papyrus_content/projection/standard/interface_strings.py` documents): `concept.stories` (default words: \"Stories\"), `concept.references` (\"References\"), `concept.empty` (\"Nothing is filed under this concept yet.\"). Add them to `interface_strings.required_keys` (the derivation list at the top of that module and `missing_keys`) ONLY for a site that has a wiki section, i.e. when `standard.wiki.types` has an entry type with at least one section in `urls.sections` named `wiki` (check how `section.<name>.label` keys are derived for the same condition and mirror it), so a site with no wiki is not asked for new keys and keeps its digest. Update the docstring list at the top of the module. The primary language's file must name them too (the site's own words; Papyrus provides the defaults only in docs and in `features_backend` fixtures, never as a code fallback: a missing key is the existing \"language is not public until complete\" error).\nGherkin: scenario 10 (a Spanish edition) and one new scenario \"a public language missing `concept.stories` is refused naming the key\" (add it to the feature file).\nFiles: `src/papyrus_content/projection/standard/interface_strings.py`, its test, `features_backend/site/concept-page-index.feature`.\nAcceptance: a fixture site with wiki and `es-419` lacking the keys fails with the language and key names; with them the Spanish Concept page headings are Spanish.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-ad23216f-dc93-4bc5-b03d-00208bf1ae5f",
+    "labels": []
+  }
+}

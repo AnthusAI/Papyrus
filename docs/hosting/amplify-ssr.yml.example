@@ -1,0 +1,29 @@
+# Amplify Hosting — platform WEB_COMPUTE (SSR Pretext / Papyrus)
+#
+# REFERENCE ONLY for amplify-ssr + pretext pairings (p.apyr.us, Threat Intelligence).
+# The live Papyrus root amplify.yml is the canonical copy; keep this example in sync
+# when that file changes.
+#
+# Do NOT use this file in a Markus static publication repo.
+
+version: 1
+backend:
+  phases:
+    build:
+      commands:
+        - npm install --cache .npm --prefer-offline
+        - npx ampx pipeline-deploy --debug --branch $AWS_BRANCH --app-id $AWS_APP_ID
+frontend:
+  phases:
+    build:
+      commands:
+        - env | grep -e '^PAPYRUS_CONTENT_SOURCE=' -e '^PAPYRUS_EDITION_SLUG=' -e '^PAPYRUS_REVALIDATE_SECRET_PARAMETER=' -e '^PAPYRUS_SITE_ORIGIN=' -e '^PAPYRUS_PROSPECTUS_' -e '^PAPYRUS_CURATION_' >> .env.production
+        - npm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - .next/cache/**/*
+      - .npm/**/*

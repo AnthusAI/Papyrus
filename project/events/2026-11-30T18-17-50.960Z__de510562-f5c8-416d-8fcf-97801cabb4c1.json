@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "de510562-f5c8-416d-8fcf-97801cabb4c1",
+  "issue_id": "PPY-82ad9d4c-d85e-4b62-8e95-307aff5403e7",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-30T18:17:50.960Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Decisions from Ryan: hosts, minutes, bootstrap policy, windows, entitlement",
+    "description": "Collect Ryans answers on the plan Needs Ryan list: hostnames (console, articles origin, sending identity), private repo and Actions minutes, narrowed CDK execution policy or administrator, Prospectus entitlement and cost tags, G1 write hold before cutover or one-time agreement, rollback window (proposed two weeks), old host redirect length (proposed 30 days), cutover date and editors downtime hours. Record each answer as a comment.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+    "labels": [
+      "m0"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "planning-session"
+    }
+  }
+}

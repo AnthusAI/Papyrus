@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "12836b00-7701-4e7d-9ba7-96b804b6946c",
+  "issue_id": "PPY-151d6e33-982e-45ed-8bf2-6904dddc3db9",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T17:47:49.958Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Console: edit and preview an X thread post by post, and schedule it",
+    "description": "## Behaviour (Ryan, 2026-12-09)\n- The Delivery draft editor shows a thread as a list of post cards: edit text in place, add a post after any card, delete, move up or down, attach, replace or remove a picture from the Story illustrations with editable alt text. One Save makes one version.\n- Preview looks like X: posts stacked and numbered 1/N with a reply connector, weighted length meter, picture thumbnail with alt badge, per-post checks; whole-thread checks and estimated total cost at the top.\n- A date and time picker on the Delivery sets its send time (person-only), with the same refusals as the schedule command.\n## Acceptance\nCucumber/Playwright scenarios for edit, reorder, picture change, preview and schedule. Builds on the structured posts story.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+    "labels": [
+      "PPY-3a265b"
+    ]
+  }
+}

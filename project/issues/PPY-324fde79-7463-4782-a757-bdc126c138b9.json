@@ -1,0 +1,30 @@
+{
+  "id": "PPY-324fde79-7463-4782-a757-bdc126c138b9",
+  "title": "Group 3: assignments, Story operations, ideas and editions without AWS",
+  "description": "assignments claim/release/complete/cancel/reopen, stories fire-triggers/repair-versions/link-references, ideas, editions.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "86350ea1-4e5a-4af2-a2a6-d964e3bf34a7",
+      "author": "unknown",
+      "text": "Replaced by the 59 work items of plan-v2 under PPY-fd60dc.",
+      "created_at": "2026-12-25T16:11:54.982795Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-25T15:41:47.791362Z",
+  "updated_at": "2026-12-25T16:11:55.157699Z",
+  "closed_at": "2026-12-25T16:11:55.157396Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

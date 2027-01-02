@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "b81d03be-e9cb-463c-8562-1362e222df0c",
+  "issue_id": "PPY-123314be-5d02-4034-b00f-456a3b64aa5d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T03:46:58.663Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Associations in the writing procedures, guides, skills and docs",
+    "description": "",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-cc6c666c-0597-4377-9e1d-857cb9acbf2a",
+    "labels": []
+  }
+}

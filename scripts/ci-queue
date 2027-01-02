@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# The queue for runs of the suite on our own hardware: status, mark, enqueue <pr> (PPY-403a15). See infra/pipeline/ci_queue.py.
+exec python3 "$(cd "$(dirname "$0")/.." && pwd)/infra/pipeline/ci_queue.py" "$@"

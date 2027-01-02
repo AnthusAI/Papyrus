@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "fdf335a8-1d80-42ad-9376-f16b2e372818",
+  "issue_id": "PPY-c4ac1afd-3b4f-4c93-9834-790af482b808",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-08T17:25:12.519Z",
+  "actor_id": "ryan",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Configure once per session, require explicit human or AI mode for new clients and preserve authenticated identity. Exercise CLI including file saves, MCP storyCommand and dedicated draft/rating paths, browser edits and jobs. Every new mutation persists its true execution context, reads create no events, and help and agent instructions explain unavailable values.",
+        "to": "Configure once per session, require explicit human or AI mode for new clients and preserve authenticated identity. Exercise CLI including file saves, MCP storyCommand and dedicated draft/rating paths, browser edits and jobs. Every new mutation persists its true execution context, reads create no events, and help and agent instructions explain unavailable values. An AI client may explicitly report its model version as unavailable."
+      }
+    }
+  }
+}

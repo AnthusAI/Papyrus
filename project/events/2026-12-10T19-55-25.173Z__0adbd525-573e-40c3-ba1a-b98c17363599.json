@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "0adbd525-573e-40c3-ba1a-b98c17363599",
+  "issue_id": "PPY-cea7f5c5-1c8f-4dc2-a371-497c3a5201e5",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:55:25.173Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "X thread: show-thread lists no illustrations for a published Story that has three figures and a cover",
+    "description": "Papyrus 6.6.0. show-thread for content-item-who-should-be-able-to-slow-down-ai-680dc2407a262204 prints illustrations: [] although the published article shows a cover (sorcerers-apprentice-cover) and three figures with alt text (two-doors-out and two others under assets/who-should-be-able-to-slow-down-ai/). An agent therefore cannot attach any picture to the thread. Expected: the Story's published illustrations, with alt text, listed for the thread.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

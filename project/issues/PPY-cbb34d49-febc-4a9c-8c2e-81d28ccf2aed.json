@@ -1,0 +1,28 @@
+{
+  "id": "PPY-cbb34d49-febc-4a9c-8c2e-81d28ccf2aed",
+  "title": "Give the idea writer what the newsroom knows and ask what the item adds",
+  "description": "",
+  "type": "sub-task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-3ccdcbfd-7420-49a5-8aef-d5b41c7e5d7b",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "ab790c26-11ce-44d5-9598-15e6893226f8",
+      "author": "home",
+      "text": "Done on develop: PR #1042 (99368140a) the idea writer is asked what the item adds beyond its summary, under the one standard (docs: idea-context-packs section 9).",
+      "created_at": "2026-12-08T22:04:51.092148Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-02T07:04:34.743009Z",
+  "updated_at": "2026-12-08T22:04:51.216650Z",
+  "closed_at": "2026-12-08T22:04:51.216616Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

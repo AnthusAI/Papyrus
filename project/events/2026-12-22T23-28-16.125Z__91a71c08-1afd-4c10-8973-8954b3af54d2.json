@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "91a71c08-1afd-4c10-8973-8954b3af54d2",
+  "issue_id": "PPY-3147e808-9e62-4224-ac8c-9117095e5989",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T23:28:16.125Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Moving a Story to another stage erases its front matter: sources, cover and authorship",
+    "description": "Ryan, 2026-12-22: 'It's pretty common for agents to screw up the content of a story and to leave it broken, so that the preview in the newsroom UI says Fix the errors to see a preview.' The agents did not do it. A stage move over the CLI or MCP (stories move-stage, spike) writes the version's metadata straight to DynamoDB as text, where the row holds a map. The checklist refresh that follows cannot read it, takes it for empty and saves the empty one: front matter (citations, cover, authorship), citation check and outline are gone, and the body's [@key] markers point at nothing. In the code since 2026-12-08 (#2209). The tests missed it because their database stand-in stored updates as given. Damaged now: 5 Threat Intelligence Stories in review, 9 spiked and 1 published on Machines on Machines; each previous version is whole. Fix: write the map; a change to metadata refuses a row it cannot read instead of replacing it. Then restore the 15 from their previous versions, on Ryan's word. Saves already refuse text that does not render.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "PPY-074e8cce-bdb1-4305-8c69-865aea59941c",
+    "labels": []
+  }
+}

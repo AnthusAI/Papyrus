@@ -1,0 +1,47 @@
+{
+  "id": "PPY-71f4d3d6-206b-4e90-94e7-fd5123103961",
+  "title": "Rail: all linked References minus the citations list, shared stars-and-recency order",
+  "description": "site_relations reads uses_evidence References of any role (accepted only) with a private stars map; projector._related_references drops those already in the Story's citations: list and orders with quality_ranking.rank_in_buckets; entry gains role.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-dd24cce6-8945-4b48-8e1f-46130f837ce0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "0116d457-c034-4862-90c3-501417e6faf3",
+      "author": "home",
+      "text": "PR #2804 (feature/unify-reference-links), enqueued.",
+      "created_at": "2026-12-15T02:05:15.834444Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "3a9a1974-2a81-44b0-862f-64855f2f938b",
+      "author": "home",
+      "text": "home (mom-close / claude-code / claude-sonnet-5-5): MoM 6.32.2 rollout 2026-12-15. NOT closed. Live rail lists References of every role (cited, consulted, based_on) on https://machines-on-machines.anth.us/articles/8ea00a9e/bitcoin-has-no-locksmith/, but that page predates 6.31: it still repeats the cited Khattar reference both in the References list and in Related findings, so the citations-list exclusion is not proven. Blocker: the deploy's item-pages drain (content-actions 'drain', one part about every 13 min, started 11:43Z) holds the site projection lease back to back, so a single-Story update-live waits 120 s and fails with ProjectionLeaseHeld (CLI shows a 120 s read timeout), and no Story page has been re-rendered since the 6.32.2 deploy (the newest article page is last-modified 12-14). Recheck after the drain.",
+      "created_at": "2026-12-15T12:56:49.403516Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "ec4277a2-ec24-4f91-bcb2-745bad9e4d6b",
+      "author": "home",
+      "text": "Verified 2026-12-15 on MoM (Papyrus 6.33.0) after stories page refresh item-idea-0011976625727c7c (Who Can Change Bitcoin's Locks?, https://machines-on-machines.anth.us/articles/8ea00a9e/bitcoin-has-no-locksmith/). Related findings rail lists 9 linked References (arXiv Gidney, Gidney+Ekera, Mosca, Global Risk Institute, IOSCO, NSA, great-money, others) and none of them appears in the page's own citations list (0 overlap of 16 citation links vs 9 rail links).",
+      "created_at": "2026-12-15T15:56:47.526212Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-15T01:48:38.999312Z",
+  "updated_at": "2026-12-15T15:56:47.847238Z",
+  "closed_at": "2026-12-15T15:56:47.847203Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "Sonnet 5.5",
+    "name": "unify-reference-links"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

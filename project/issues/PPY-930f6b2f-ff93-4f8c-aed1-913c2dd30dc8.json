@@ -1,0 +1,35 @@
+{
+  "id": "PPY-930f6b2f-ff93-4f8c-aed1-913c2dd30dc8",
+  "title": "The translation agent: a core definition bound to the site's translation automation",
+  "description": "",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-462d6ecc-1198-4e24-9709-c950df248026",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "5e4400db-1ec8-469e-9911-eb44a609df1e",
+      "author": "home",
+      "text": "Done on develop: Merge pull request #1928 from AnthusAI/feature/PPY-930f6b-translate-agent (09c1baaa3).",
+      "created_at": "2026-12-08T21:24:33.207184Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "cabeae52-f720-474a-831a-be8098b2628a",
+      "author": "ryan",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/1928 (branch feature/PPY-930f6b-translate-agent). Verified: behave over features_backend/agents, features_backend/translation and operator-cli; pytest for agent_definitions, images, agent_policy, agent_gate, change feeds, guidelines and localize. Ryan adopted the MoM story-localize automation as translate.",
+      "created_at": "2026-12-08T21:32:57.991456Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-29T19:37:35.477257Z",
+  "updated_at": "2026-12-08T21:32:57.991832Z",
+  "closed_at": "2026-12-08T21:24:33.325202Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

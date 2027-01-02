@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "6c708ced-f9cf-492c-9b01-583c09536ff4",
+  "issue_id": "PPY-a084a815-72b5-4ea4-bf58-6434dac1e81f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-24T13:26:15.493Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Read only the one Story and its relations when drawing its pages (lazy site index)",
+    "description": "PR 3044 still reads the site's listing, relations and ratings once for a one-Story refresh. Read only the one Story and its relations instead (a lazy site index). Priority to be decided from the live request count after 3044 is released. Meant to sit under PPY-5e1d47, which is not on develop.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "board-reconcile-2026-12-24"
+    }
+  }
+}

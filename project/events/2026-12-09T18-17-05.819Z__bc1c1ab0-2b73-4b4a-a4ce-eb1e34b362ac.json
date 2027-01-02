@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "bc1c1ab0-2b73-4b4a-a4ce-eb1e34b362ac",
+  "issue_id": "PPY-158a0ded-cf1f-4580-a825-24d12f052a41",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T18:17:05.819Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "URL 1. Story public id (8 hex from the language group lineage)",
+    "description": "story_public_id.py + TS twin: hash_stable(languageGroupId or lineageId)[:8]; computed, never stored; translations share it; metadata.publicId override; collision refused at projection and publish; must not equal an old slug. Gherkin: same id across versions and translations; collision refused. (PPY-461dbb)",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+    "labels": [
+      "PPY-461dbb"
+    ]
+  }
+}

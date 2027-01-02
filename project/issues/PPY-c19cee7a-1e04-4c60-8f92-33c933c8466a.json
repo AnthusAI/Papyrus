@@ -1,0 +1,35 @@
+{
+  "id": "PPY-c19cee7a-1e04-4c60-8f92-33c933c8466a",
+  "title": "10. MoM: home and section fronts adopt prominence",
+  "description": "MoM card hook maps lead, feature, minimum; every card has a 16:9 image and blurb (PlaceholderArt). home.md uses prominence groups; section.template.md and sync_section_pages.py use streamRows. CSS keeps the 4px rhythm, 75% scale, text floors, no hairlines. Develop with tools/preview_production.py --papyrus-src. MoM Gherkin: section with an in-dwell 5-star, one with only a 4-star, an all-3-star section.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "7cca122b-bf6f-448b-9c32-3f943505744a",
+      "author": "home",
+      "text": "MoM PR https://github.com/AnthusAI/Machines-on-Machines/pull/476 (branch ppy-3c4b68-prominence). Card hook takes tier (lead, feature, minimum). Home groups use prominence=group streamRows=1 per=8. Section fronts use section-lead and section-stories blocks over page.prominent (streamRows in web/sections.json and sync_section_pages.py replace articleCards; generated pages synced). Rows CSS in site-theme.src.css, assets synced. Gherkin: features/prominence.feature (in-window five-star, only a four-star, all three-star, expired five-star). Needs the Papyrus release carrying #2345 and a pin bump before merge; pins not changed.",
+      "created_at": "2026-12-09T17:36:57.921446Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "fb1fb2be-ee98-48ef-8359-761117a47a39",
+      "author": "home",
+      "text": "Closed 2026-12-10 per Ryan (\"I'm happy with the layouts for the moment. Any new refinements will be future issues\"). Evidence: Papyrus #2343 (v5.182.0), #2345 (v6.0.0), #2379, #2386, #2390 (v6.0.0-next.4, in 6.x); MoM #476, #488, #490 merged 12-10; live on MoM: https://machines-on-machines.anth.us/ serves mom-front-rail. MoM PR #476 carries home and section fronts adopting prominence; #488/#490 moved to the core newspaper front.",
+      "created_at": "2026-12-10T15:32:00.239186Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T15:52:03.891943Z",
+  "updated_at": "2026-12-10T15:32:00.358476Z",
+  "closed_at": "2026-12-10T15:32:00.358443Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

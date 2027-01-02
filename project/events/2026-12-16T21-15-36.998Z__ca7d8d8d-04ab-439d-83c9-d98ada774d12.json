@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "ca7d8d8d-04ab-439d-83c9-d98ada774d12",
+  "issue_id": "PPY-f4f0fd81-d44f-47ac-b738-3ba906fc9033",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-16T21:15:36.998Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "8496e11a-5940-41a2-aba8-6840ce42d90f",
+    "comment_author": "home",
+    "agent": {
+      "platform": "codex",
+      "model": "gpt-6-luna",
+      "name": "Papyrus closeout"
+    }
+  }
+}

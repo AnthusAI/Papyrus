@@ -1,0 +1,20 @@
+{
+  "id": "PPY-748d4e38-0bd3-47b5-8022-70d77fc12114",
+  "title": "Regroup the docs index under the product areas and archive finished records",
+  "description": "docs/README.md has 15 sections, three of them overflow ('... more'). Now that the By product area table exists, fold the per-page lists under the same 17 areas plus Operate, Hosting and Records, so the index and the specs share one order. Move finished dated records to docs/archive: release-5-130-plan.md (cited by name in amplify/agents/admin-policy-grant.ts, scripts/test-admin-agent-policy-grant.ts and src/papyrus_content/doc_commands_test.py, which must change with it), handoffs/2026-10-27-private-newsroom-chat.md, chatticus-chat-implementation-status.md, and distinctive-bump-plan.md once Distinctive is past 5.130. Refresh the AGENTS.md rules tables, last checked on 2026-10-23. Pods have no documentation page of their own: write docs/pods.md.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-0361b58d-66a5-47b3-b3e2-4dbe9f5dd3e8",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T18:11:16.914919Z",
+  "updated_at": "2026-12-10T18:11:16.914982Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

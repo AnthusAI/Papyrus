@@ -1,0 +1,23 @@
+{
+  "id": "PPY-46d9419d-0d40-43cd-b8b8-fc13c21f20d2",
+  "title": "[A15] Session and system reads: links, whoami, access and schema checks, published list, address check, guards",
+  "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key A15, phase 1, kind group, parallel group P1.\n\nVerbs (8): links, whoami, system config check-access, system config check-schema, system content list-published, system pages verify-addresses, procedures check-wake-guard, procedures check-reference-action-contract\n\nMay touch: src/papyrus_content/parity/A15.py; src/papyrus_content/parity/A15_test.py; src/papyrus_content/data/cli_only/A15.json; features_backend/cli/parity-A15.feature; features_backend/steps/parity_A15_steps.py\nMust not touch: src/papyrus_content/command_registry.py; src/papyrus_content/command_runner.py; src/papyrus_content/grammar_cli.py; src/papyrus_content/mcp_tools.py; src/papyrus_content/hosted_commands.py; src/papyrus_content/registry_automation.py; src/papyrus_content/images/operations.py; src/papyrus_content/grammar/*.py (existing group modules); src/papyrus_content/data/cli_only/* of other items; amplify/data/schema.ts; amplify/data/resource.ts; amplify/site-backend.ts; amplify/functions/content-actions/handler.py; docs/operator-cli.md and every generated region; AGENTS.md; features_backend/*/README.md; project/ (the board); app/, components/, lib/ (web front end); the implementation modules of its verbs, except through a shim in its own parity file (a needed change is listed in the hand-off for the integrator)\n\nAcceptance: On a fake site that enforces the schema's group rules, with boto3 poisoned: each verb runs from the CLI signed in (no --auth iam) and from the papyrus/papyrus_write tool, both through run_command and the same function; the answer is the same on both; a caller below the stated role is refused with one plain message; the record of who acted names the person (and the agent, with onInstructionOf when given). The item's ledger file is deleted and cli_only_commands_test passes.\n\nRisk: None of these write. links and whoami become answers the hosted tools give too (the console address of a record; who the server thinks you are and your groups). check-access keeps its AWS identity line only on the machine lane.\nDepends on: GW3, GW4",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity",
+    "phase-1"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T16:11:08.163443Z",
+  "updated_at": "2026-12-25T16:11:08.164105Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

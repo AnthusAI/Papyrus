@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "bdae48c1-b99d-42c5-93ac-d45c58c8cde1",
+  "issue_id": "PPY-e6734e2f-82c3-436f-b5aa-0afc6c59db2b",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-12T06:53:16.989Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "1f1d6a7f-784e-4054-8a98-e1b604865e72",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "distinctive lead"
+    }
+  }
+}

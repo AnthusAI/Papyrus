@@ -1,0 +1,45 @@
+{
+  "id": "PPY-7f1406b6-5e32-4948-a289-0c5cb5ba0dd4",
+  "title": "monitors migrate crashes in the installed CLI: config/web-monitors.json is not packaged",
+  "description": "Found 2026-12-15 while rolling out PPY-480dea on MoM: the installed papyrus-newsroom 6.30.0 CLI cannot run 'papyrus monitors migrate' (or anything importing monitoring_web_queries / monitoring_web_publications). src/papyrus_content/monitoring_web_publications.py:21 reads Path(__file__).resolve().parents[2] / \"config\" / \"web-monitors.json\", which is the repository's config/ directory; in the wheel that path is lib/python3.12/config/ and does not exist: FileNotFoundError. Fix: ship the JSON as package data (importlib.resources) and add a test that imports the module from an installed wheel. Blocks the monitors migration on MoM (PPY-480dea, PPY-42bb4d).",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "652e9819-bfad-426a-b3fa-65bd92475a35",
+      "author": "home",
+      "text": "PR opened: https://github.com/AnthusAI/Papyrus/pull/2822 (web-monitors.json shipped as package data, loaded via importlib.resources; CI queued)",
+      "created_at": "2026-12-15T06:37:25.555449Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "de78f4ab-9ee9-404d-bab8-ab26af9b4b48",
+      "author": "home",
+      "text": "Verified fixed in released papyrus-newsroom 6.32.2: #2822 merged commit 71c687ac is an ancestor of tag v6.32.2. Downloaded the exact wheel from PyPI; isolated import loaded monitoring_web_publications.py and its packaged web-monitors.json from that wheel. PPY-480dea independently records the 6.32.2 wheel completing dry run and apply with 13 MoM roster additions. Closes the missing resource only; remaining monitor migration and SSM work stay open.",
+      "created_at": "2026-12-16T14:33:31.014127Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "flight-coverage"
+      }
+    }
+  ],
+  "created_at": "2026-12-15T06:32:14.178341Z",
+  "updated_at": "2026-12-16T14:33:31.153239Z",
+  "closed_at": "2026-12-16T14:33:31.153216Z",
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-sonnet-5-5",
+    "name": "mom-rollout"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

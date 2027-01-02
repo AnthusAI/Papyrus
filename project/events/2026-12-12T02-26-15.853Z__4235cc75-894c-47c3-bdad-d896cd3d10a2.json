@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "4235cc75-894c-47c3-bdad-d896cd3d10a2",
+  "issue_id": "PPY-4d70c728-7792-43b0-8282-b0767f4a239b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T02:26:15.853Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Picture fetches from Wikimedia are refused with 429 from the hosted image function",
+    "description": "Found 12-11 in the live picture trial on Machines on Machines (Papyrus 6.13.0). The tenant fix works: images candidates create now reaches the fetch. But upload.wikimedia.org answers 429 Too Many Requests to the image function, for the original and the 1280px thumb. From a desktop the same URL answers 200. The fetcher sends User-Agent 'PapyrusPictureFetch/1' (safe_fetch.py CLIENT_NAME). Wikimedia's User-Agent policy asks for a name, version and a contact URL, and limits non-compliant agents hardest from cloud addresses. Fix: send a compliant agent string, 'PapyrusPictureFetch/<package version> (+https://p.apyr.us/)', and say in the refusal that the host refused the fetch, with the --file and upload-box route. Verify live on MoM with the checkers photo.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+    "labels": []
+  }
+}

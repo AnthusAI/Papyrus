@@ -1,0 +1,50 @@
+{
+  "id": "PPY-1ef7bb57-7253-4bc8-867d-6425f19c4a8d",
+  "title": "Coverage lookup: published Stories and drafts related to a lead",
+  "description": "One read operation (shared op registry, CLI + MCP), e.g. papyrus stories coverage --text/--reference/--url: returns a short ranked list of published Stories and active drafts with links and what each covers (dek/summary), with the evidence for each hit: keyword match, shared References (Story-Reference links), topic cluster (the lead's summary vector placed into the latest finished topic analysis; Stories linked to that cluster's members, any age, any Section). Each source reports checked / not checked (with the error); a failed source never reads as no coverage. Indexes and vector queries, no scans.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f6ee8838-7398-4bba-8f08-7e10aed12629",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "c78442e0-69e7-4101-9603-420536de7a60",
+      "author": "home",
+      "text": "Implemented in PR 2704 (branch feat/coverage-check): papyrus stories coverage (src/papyrus_content/mcp_coverage.py, story_coverage.py, search_document/related.py), registered in the shared command registry so the CLI and the hosted papyrus tool both get it. Keyword (rarity-weighted over the search document), shared References (Story-Reference links) and topic cluster (stored cluster context, topic_context.place) sources, each checked or NOT CHECKED with its error. Free text has no stored summary vector and nothing is embedded here, so its topic source is NOT CHECKED with that reason. Specs: features_backend/stories/existing-coverage-lookup.feature. Docs: docs/story-coverage.md. Not merged; needs an engine release and a site deploy for the hosted tools.",
+      "created_at": "2026-12-13T11:36:03.906818Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "2145846d-45af-481c-a782-3b5bd5585541",
+      "author": "home",
+      "text": "Merged to develop 2026-12-13 as #2704 (pitch-stage only, never a publish gate; free-text leads embedded for the topic check). Ships in 6.25.",
+      "created_at": "2026-12-13T12:33:43.966065Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "1bf3c8f5-8d5c-40be-8ba9-6b5aa02ab773",
+      "author": "home",
+      "text": "Closed 2026-12-22 as finished (backlog cleanup Ryan approved; checked against the released code, 6.44.2). `papyrus stories coverage` exists on the CLI and the hosted tools, ranks related Stories and drafts with keyword, shared-Reference and topic-cluster evidence, and reports each source as checked or not checked. Released in 6.25.0. Evidence: PR #2704 merged (v6.25.0). docs/operator-cli.md:540 `papyrus stories coverage` (MCP and CLI); src/papyrus_content/mcp_coverage.py, story_coverage.py; features_backend/stories/existing-coverage-lookup.feature (13 scenarios: keyword, shared References and topic-cluster sources, each reported checked or not checked, a failed source never reads as no coverage, reader refused).",
+      "created_at": "2026-12-23T02:21:48.357518Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
+  "created_at": "2026-12-13T10:49:16.644163Z",
+  "updated_at": "2026-12-23T02:21:48.493401Z",
+  "closed_at": "2026-12-23T02:21:48.493375Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

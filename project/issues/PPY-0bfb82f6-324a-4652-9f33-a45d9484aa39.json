@@ -1,0 +1,28 @@
+{
+  "id": "PPY-0bfb82f6-324a-4652-9f33-a45d9484aa39",
+  "title": "Console links: papyrus links and console rows (agents hand the editor a link to the item)",
+  "description": "Task A route table in docs/console-links.md. papyrus links, console rows on stories create/save-version/show and references show, console_url in /.well-known/papyrus-site.json. Branch feat/console-links.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "e4337481-953e-4e96-becf-eb922b7662fd",
+      "author": "home",
+      "text": "Done on develop: feat: papyrus links and console rows give an editor the console link of the item an agent worked on (#1356) (4ff9f0e97).",
+      "created_at": "2026-12-08T21:31:08.295942Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-10T01:08:42.777695Z",
+  "updated_at": "2026-12-08T21:31:08.427729Z",
+  "closed_at": "2026-12-08T21:31:08.427693Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

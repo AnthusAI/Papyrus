@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "5f89827f-d2fc-41c7-ae93-7d080e2a20af",
+  "issue_id": "PPY-6e1a9555-2770-40dd-b516-e26f08e02a88",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-23T19:59:47.276Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Turn the Cyclotron daily retraining check back on once the speed fix is proven",
+    "description": "Ryan said yes on 2026-12-23 to pause. The EventBridge rule cyclotron-console-RetrainingCheckSchedule-wDJKJ1hvq3zw (cyclotron-production, rate 15 minutes) is DISABLED since 2026-12-23 about 20:00Z. Re-enable it with 'aws events enable-rule' after Cyclotron PR 231 (parallel scoring, merged) is deployed and one supervised retrain finishes well inside the 4-hour limit, and after Ryan has seen the topic-model results. Also: web-distinctive router decisions changed hold -> direct on 2026-12-23 (backup in the thread scratchpad); Distinctive has no Cyclotron yet.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

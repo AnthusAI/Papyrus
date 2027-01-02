@@ -1,0 +1,20 @@
+{
+  "id": "PPY-688f895f-b3a2-4c76-9b9e-4dfbd8c384ec",
+  "title": "Distinctive corpus knowledge-corpus-distinctive reports catalog_not_readable",
+  "description": "**Finding (UX acceptance test 2026-12-10).** `papyrus system corpora status` on Distinctive reports `knowledge-corpus-distinctive` as `catalog_not_readable`: there is no `metadata/catalog.json` for the corpus. Possibly related to the site having no tenant; not confirmed. Investigate after the tenant fix ships: if it persists, find which step writes the catalog for a dedicated site and why Distinctive has none.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-b7cebe53-5d4f-4ad4-b67c-d7afb6eb6fa6",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T21:26:35.855171Z",
+  "updated_at": "2026-12-10T21:26:35.855204Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

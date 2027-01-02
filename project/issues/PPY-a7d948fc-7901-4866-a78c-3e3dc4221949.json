@@ -1,0 +1,45 @@
+{
+  "id": "PPY-a7d948fc-7901-4866-a78c-3e3dc4221949",
+  "title": "Registry routes use the grammar's words (11 mismatches, one handler spelling)",
+  "description": "## Problem\n`Verb.route` points at a `RegisteredCommand` whose group:command differs from the words people type. Inventory (script over `command_registry.GRAMMAR`, 2026-12-09):\n- references:decide → `references approve` and `references reject` (one route, two verbs)\n- references:set-stars → `references set-rating`; references:clear-stars → `references clear-rating`\n- stories:versions → `stories list-versions`; stories:save-draft → `stories save-revision`; stories:set-stars → `stories set-rating`; stories:evidence → `stories list-evidence`; stories:next → `stories next-steps`\n- references:concept-search → `knowledge concepts search`; references:concept-get → `knowledge concepts show`\n- today:show → `today` (keep: a top-level verb with no sub-word)\nHandler names add a third spelling (story_star, reference_star, reference_decide).\n\n## Change\n- Files: `src/papyrus_content/command_registry.py` (REGISTRY entries), `src/papyrus_content/registered_commands.py` (handlers), `src/papyrus_content/grammar/stories.py`, `grammar/references.py`, the knowledge grammar module, and `command_registry_test.py`.\n- Rename each registry entry to `<noun>:<sub-noun-verb joined by ->` of its Verb (e.g. `stories:set-rating`, `knowledge:concepts-search`). Split references:decide into `references:approve` and `references:reject`. Both may call one handler with a `fixed` decision argument, using the existing `Verb.fixed`.\n- Rename handlers to the route with `_` (story_set_rating, reference_approve…).\n- Routes are internal (only grammar modules, registered_commands.py and the test name them), so no aliases are needed.\n\n## Acceptance\n- A new test in command_registry_test.py: for every Verb with a route, the route equals noun + \":\" + \"-\".join(sub_noun, verb), except the allowlisted `today:show`. The handler name equals the route with \":\" and \"-\" replaced by \"_\".\n- No route is shared by two verbs.\n- Full `command_registry_test.py`, `features_backend/mcp/*.feature` and `features_backend/cli/*.feature` pass.\n- `chore:` or `refactor:` commit (no user-visible change, no release).",
+  "type": "sub-task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-94766fdd-cc2c-426d-afb3-7424d4cb0a8d",
+  "labels": [
+    "mcp",
+    "cli"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "79c9a040-6287-4851-98a0-476631bf4375",
+      "author": "home",
+      "text": "Branch refactor/PPY-a7d948-registry-routes, PR https://github.com/AnthusAI/Papyrus/pull/2335. Routes renamed and tested; the handler-wide rule is not met (106 handlers differ, 40 share run_operation); see PR body.",
+      "created_at": "2026-12-09T15:16:05.570842Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "50e8e023-b736-4a1e-bb26-37fe53e147fa",
+      "author": "home",
+      "text": "PR #2335 merged to develop 2026-12-09 (checks green, clean merge). Not yet released.",
+      "created_at": "2026-12-09T15:37:46.752635Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "58e1a7ca-95b1-466a-907f-58dcd7bcec48",
+      "author": "home",
+      "text": "Merged to develop via #2335 (f6db2f5eb), not released. Handler rule narrowed to the 11 renamed routes by PO decision; other handler names are internal and stay.",
+      "created_at": "2026-12-09T15:45:07.629319Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T13:41:17.260617Z",
+  "updated_at": "2026-12-09T15:45:07.629617Z",
+  "closed_at": "2026-12-09T15:37:46.887283Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,45 @@
+{
+  "id": "PPY-34499102-232e-405d-96b8-bb9183a1fc0a",
+  "title": "A scheduled newsletter run finds no Stories, and does not say why",
+  "description": "Found 2026-12-22 on MoM. The 7:00 AM scheduled run of the daily answered 'no items reached the list's bar' although Stories in its window qualified. Its EventBridge entry (agent-list-daily, last written 2026-12-14) carries siteOrigin and no siteUrls, so no Story has a page address and qualified_stories drops each one silently. A run woken by a Story event carries siteUrls and works. The deploy step (sync-schedules) reads SITE_URLS_JSON, which nothing sets in the build.\n\nEffect: a day with no new publish or rating makes no issue, and earlier unreleased issues are not cancelled.\n\nFix, in PR #2933 (caecb587f): the deploy step reads the urls of the checkout's projection.json, and the assembler fails with the reason when it was given no addresses.\n\nDone when: after MoM's next deploy both agent-list entries carry siteUrls, and the next 7:00 AM run makes or fills the coming issue.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "717c55b9-e548-4b03-b54a-ecc1a35c5e65",
+      "author": "home",
+      "text": "Fixed and live, 2026-12-22: released in Papyrus 6.42.1 (#2933) and deployed to Machines on Machines. The 8:11 AM Eastern deploy rewrote both newsletter schedules, and each now carries siteUrls. One check left, a natural event: the December 23, 7:00 AM daily run should make or fill the coming issue, or fail with its reason, and should cancel the daily issues of December 16, 17, 18 and 22 if nobody approved them.",
+      "created_at": "2026-12-22T13:22:11.818494Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "b4b254b8-534c-42b9-8e84-fb436b829437",
+      "author": "home",
+      "text": "2026-12-23, 7:01 AM Eastern: the natural check passed. The scheduled daily run on Machines on Machines acted and made the December 24 issue with two Stories. The December 23 issue holds the same two; it was made by Story events on December 22 at 4:53 PM and stays open for a late approval until December 24, 7:00 AM, by design. The expected cancelling of the December 16, 17 and 18 drafts did not happen; that is a separate cause, filed as its own bug.",
+      "created_at": "2026-12-23T12:20:56.231617Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
+  "created_at": "2026-12-22T12:16:09.315107Z",
+  "updated_at": "2026-12-23T12:20:56.379225Z",
+  "closed_at": "2026-12-23T12:20:56.379189Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

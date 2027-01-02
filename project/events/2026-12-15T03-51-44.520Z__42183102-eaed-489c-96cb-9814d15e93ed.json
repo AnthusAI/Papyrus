@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "42183102-eaed-489c-96cb-9814d15e93ed",
+  "issue_id": "PPY-2bde86e0-f6f7-476b-8c01-7b4f5fb22f22",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T03:51:44.520Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "retire --undo republishes; check-lenses and import-translation on MCP; stale refusal text removed",
+    "description": "",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-986dd0da-7665-4c25-bf4e-0e9fc5cc46b1",
+    "labels": []
+  }
+}

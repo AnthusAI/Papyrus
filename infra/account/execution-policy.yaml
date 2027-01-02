@@ -1,0 +1,768 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Papyrus newsroom CDK execution policy (PPY-5d24eb, gap G6). Customer-managed policies for `cdk bootstrap --cloudformation-execution-policies`, so a
+  newsroom deploy through CloudFormation can change only the newsroom's resources in an account that also runs a product. Allow-lists by service,
+  scoped by name stem; an explicit deny on the product's names; roles only with the permissions boundary this template also creates.
+  Applied once by a person from this file (docs/account-pipeline.md, "Narrowed execution policy"). Tested by procedures/newsroom/tests/test_execution_policy.py.
+
+# Why six policies and not one: IAM caps a managed policy at 6144 characters, and the allow-list for a whole newsroom does not fit. A role may hold
+# ten managed policies, and `--cloudformation-execution-policies` takes a comma-separated list, so the output ExecutionPolicyArns names the five
+# that the CloudFormation execution role carries. The sixth, the boundary, is not attached to anything: the roles the deploy creates carry it.
+#
+# Names. The newsroom owns three name stems and nothing else:
+#   <Prefix>-*                 what the deployment names itself (site id, SES configuration set, SNS topics, the app shell stack and its roles)
+#   papyrus-<BrandId>-*        what Papyrus names from the brand id (agent wake queue, scheduler group and role)
+#   amplify-<AmplifyAppId>-*   what Amplify Gen 2 names (stacks, functions, buckets), set after the app exists; `*` before that
+# Amplify's DynamoDB tables are named <Model>-<api id>-NONE, which no prefix controls; the policy allows `table/*-NONE` and the explicit deny
+# names the product's tables. A bare product prefix (for example `acme-*`) is never allowed anywhere: Prefix must have two or more parts.
+
+Parameters:
+  Prefix:
+    Type: String
+    Description: The newsroom's name prefix, two or more parts, for example acme-news. The policy allows <Prefix>-* and never anything shorter.
+    AllowedPattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)+$"
+    ConstraintDescription: Lower-case parts joined by hyphens, at least two parts (a bare product prefix is refused).
+    MaxLength: 40
+  BrandId:
+    Type: String
+    Description: The brand id the Papyrus backend names its resources from (papyrus-<BrandId>-*).
+    AllowedPattern: "^[a-z][a-z0-9-]*[a-z0-9]$"
+    MaxLength: 30
+  AmplifyAppId:
+    Type: String
+    Default: "*"
+    Description: The Amplify app id of the newsroom, once it exists. `*` (the default) before that, which allows any app id; set it on the next apply.
+    AllowedPattern: "^(\\*|[a-z0-9]{8,20})$"
+  ZoneId:
+    Type: String
+    Description: The Route 53 hosted zone the newsroom may change records in. Nothing else in Route 53 is allowed.
+    AllowedPattern: "^Z[A-Z0-9]{8,32}$"
+  RecordNamePatterns:
+    Type: CommaDelimitedList
+    Description: >-
+      The record names the newsroom may create, change or delete in the zone, lower-case, `*` allowed, for example
+      newsroom.example.com,*.newsroom.example.com,news.example.com,*.news.example.com. Any change to another name in the zone is denied.
+    AllowedPattern: "^[a-z0-9*_][a-z0-9*._-]*$"
+  SesIdentityDomain:
+    Type: String
+    Description: The one SES sending identity the newsroom manages (the domain only, for example news.example.com).
+    AllowedPattern: "^[a-z0-9][a-z0-9.-]*\\.[a-z]{2,}$"
+  ProductNamePrefixes:
+    Type: CommaDelimitedList
+    Description: >-
+      The name patterns of the other tenants of this account (the product), each ending in `*`, for example
+      acme-backend-sam-*,acme-prod-*,acme-lambda-role*. They feed the explicit deny on Lambda, S3, DynamoDB, SNS, SQS, log group, IAM, EventBridge, SSM, Step Functions and CloudWatch names. At most 12 patterns of at most 30 characters, 260 characters in all (each is repeated once per service in the boundary, and a managed policy holds 6144 characters; a shorter Prefix, BrandId or AmplifyAppId leaves room for a longer list, and the release test checks the worst case).
+      A pattern must not cover this newsroom's own names (do not list `acme-*` if the prefix is acme-news).
+    AllowedPattern: "^[a-z0-9][a-z0-9._-]*\\*$"
+  ProductDistributionIds:
+    Type: CommaDelimitedList
+    Description: The ids of the product's CloudFront distributions (they have no names to match). Write `none` when the account has none.
+    AllowedPattern: "^[A-Za-z0-9]+$"
+  ProductUserPoolIds:
+    Type: CommaDelimitedList
+    Description: The ids of the product's Cognito user pools (they have no names to match), Write `none` when the account has none.
+    AllowedPattern: "^[A-Za-z0-9_-]+$"
+
+Resources:
+  # ---- The permissions boundary: a ceiling for every role a newsroom deploy creates. Attached to no role by this template. ----
+  Boundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub "${Prefix}-boundary"
+      Description: Ceiling for every role the newsroom deploy creates; no IAM, EC2, RDS, ECR or Route 53 administration, and no product resource.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: NewsroomRuntimeServices
+            Effect: Allow
+            Action:
+              - "dynamodb:*"
+              - "s3:*"
+              - "lambda:Invoke*"
+              - "lambda:Get*"
+              - "lambda:List*"
+              - "logs:*"
+              - "sqs:*"
+              - "sns:*"
+              - "events:*"
+              - "scheduler:*"
+              - "states:*"
+              - "ssm:Get*"
+              - "ssm:Describe*"
+              - "ssm:PutParameter"
+              - "ssm:DeleteParameter"
+              - "ssm:DeleteParameters"
+              - "acm:RequestCertificate"
+              - "acm:DescribeCertificate"
+              - "acm:DeleteCertificate"
+              - "acm:AddTagsToCertificate"
+              - "cloudformation:Describe*"
+              - "cloudformation:Get*"
+              - "cloudformation:List*"
+              - "ses:*"
+              - "appsync:GraphQL"
+              - "appsync:Get*"
+              - "appsync:List*"
+              - "cognito-idp:*"
+              - "cognito-identity:*"
+              - "cloudwatch:*"
+              - "cloudfront:CreateInvalidation"
+              - "cloudfront:Get*"
+              - "cloudfront:List*"
+              - "amplify:StartJob"
+              - "amplify:UpdateBranch"
+              - "amplify:Get*"
+              - "amplify:List*"
+              - "backup:*"
+              - "kms:Encrypt"
+              - "kms:Decrypt"
+              - "kms:ReEncrypt*"
+              - "kms:GenerateDataKey*"
+              - "kms:DescribeKey"
+              - "xray:Put*"
+              - "sts:GetCallerIdentity"
+            Resource: "*"
+          # What the newsroom's own roles need beyond the runtime services above (PPY-1f63e8, gap G7). Every role the CDK apps create carries this boundary,
+          # the Amplify build service role and the backend's functions included, so an action a role is built to use that the boundary lacks is denied at
+          # run time, after a deploy that looked fine. The release test (test_execution_policy.py) reads every action of every role policy of the synthesized
+          # dedicated newsroom, and of what the Amplify build's role may do, and fails naming any action this boundary does not allow.
+          # Scoped as the allow-list is: the CDK bootstrap roles of the account, the newsroom's stacks, the one zone, the account's key-value stores,
+          # the newsroom's name stems. Certificates and stack reads have no narrower resource than the account.
+          - Sid: CdkRoles
+            Effect: Allow
+            Action: "sts:AssumeRole"
+            Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-*"
+          - Sid: Stacks
+            Effect: Allow
+            Action: "cloudformation:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:stack/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:stack/amplify-${AmplifyAppId}-*"
+          - Sid: OneZone
+            Effect: Allow
+            Action:
+              - "route53:ChangeResourceRecordSets"
+              - "route53:GetChange"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:route53:::hostedzone/${ZoneId}"
+              - !Sub "arn:${AWS::Partition}:route53:::change/*"
+          - Sid: KeyValueStores
+            Effect: Allow
+            Action: "cloudfront-keyvaluestore:*"
+            Resource: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:key-value-store/*"
+          - Sid: VectorIndexes
+            Effect: Allow
+            Action:
+              - "s3vectors:GetIndex"
+              - "s3vectors:*Vectors"
+            Resource: !Sub "arn:${AWS::Partition}:s3vectors:*:${AWS::AccountId}:bucket/*"
+          - Sid: PassOnlyNewsroomRoles
+            Effect: Allow
+            Action: "iam:PassRole"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/amplify-${AmplifyAppId}-*"
+          # IAM refuses a wildcard in the service field of an ARN ("Resource vendor must be fully qualified and cannot contain regexes"), so one
+          # `arn:*:*:*:*:*<name>` shape cannot cover every service. Each service gets its own literal shape, with the product's name patterns after it.
+          # The partition is the literal `aws` (a wildcard partition is not used; a test refuses any non-literal service). Log groups and parameters
+          # are prefixed (`/aws/lambda/<function>`, `/<app>/...`), so their shapes put a wildcard before the name.
+          # One statement for the product's names in every service the boundary allows (a statement's actions are only ever evaluated against the resources of
+          # their own service, so this denies exactly what seven statements did, in fewer characters of the 6144 a managed policy may hold).
+          - Sid: NeverTheProduct
+            Effect: Deny
+            Action:
+              - "lambda:*"
+              - "s3:*"
+              - "dynamodb:*"
+              - "sns:*"
+              - "sqs:*"
+              - "logs:*"
+              - "ssm:*"
+            Resource: !Split
+              - ","
+              - !Join
+                - ","
+                -
+                  - !Join ["", ["arn:aws:lambda:*:*:function:", !Join [",arn:aws:lambda:*:*:function:", !Ref ProductNamePrefixes]]]
+                  - !Join ["", ["arn:aws:s3:::", !Join [",arn:aws:s3:::", !Ref ProductNamePrefixes]]]
+                  - !Join ["", ["arn:aws:dynamodb:*:*:table/", !Join [",arn:aws:dynamodb:*:*:table/", !Ref ProductNamePrefixes]]]
+                  - !Join ["", ["arn:aws:sns:*:*:", !Join [",arn:aws:sns:*:*:", !Ref ProductNamePrefixes]]]
+                  - !Join ["", ["arn:aws:sqs:*:*:", !Join [",arn:aws:sqs:*:*:", !Ref ProductNamePrefixes]]]
+                  - !Join ["", ["arn:aws:logs:*:*:log-group:*", !Join [",arn:aws:logs:*:*:log-group:*", !Ref ProductNamePrefixes]]]
+                  - !Join ["", ["arn:aws:ssm:*:*:parameter/*", !Join [",arn:aws:ssm:*:*:parameter/*", !Ref ProductNamePrefixes]]]
+
+  # ---- Allow, part 1: data and compute services, each scoped by the three name stems ----
+  AllowDataAndCompute:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub "${Prefix}-cfn-exec-data-compute"
+      Description: CloudFormation execution, part 1 of 5 - Lambda, DynamoDB, S3, S3 Vectors, Logs, SQS, SNS, EventBridge, Scheduler, Step Functions, SSM, SES, CloudWatch on newsroom names.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          # Names CDK and Amplify generate, which carry no newsroom stem (the first dedicated build, 2026-12-08): BucketDeployment's AwsCliLayer is named
+          # from its logical id, Amplify's AmplifyTableWaiterStateMachine is <logical id>-<random>, and Amplify Data's per-model roles are
+          # <Model>IAMRole<hash>-<apiId>-NONE, the shape its tables already have (table/*-NONE). An unnamed log group is <stack>-<logical id>-<random>, with no
+          # leading slash, so the Logs statement also has log-group:amplify-<app>-*.
+          - Sid: Lambda
+            Effect: Allow
+            Action: "lambda:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:*AwsCliLayer*"
+          - Sid: LambdaEventSourceMappingsOfNewsroomFunctions
+            Effect: Allow
+            Action:
+              - "lambda:CreateEventSourceMapping"
+              - "lambda:UpdateEventSourceMapping"
+              - "lambda:DeleteEventSourceMapping"
+              - "lambda:GetEventSourceMapping"
+            Resource: !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:event-source-mapping:*"
+            Condition:
+              ArnLike:
+                "lambda:FunctionArn":
+                  - !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:${Prefix}-*"
+                  - !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:papyrus-${BrandId}-*"
+                  - !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:amplify-${AmplifyAppId}-*"
+          - Sid: DynamoDb
+            Effect: Allow
+            Action: "dynamodb:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:dynamodb:*:${AWS::AccountId}:table/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:dynamodb:*:${AWS::AccountId}:table/papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:dynamodb:*:${AWS::AccountId}:table/amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:dynamodb:*:${AWS::AccountId}:table/*-NONE"
+          - Sid: S3
+            Effect: Allow
+            Action: "s3:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:s3:::papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:s3:::amplify-${AmplifyAppId}-*"
+          - Sid: CdkAssetsRead
+            Effect: Allow
+            Action: "s3:GetObject"
+            Resource: !Sub "arn:${AWS::Partition}:s3:::cdk-*-assets-${AWS::AccountId}-*/*"
+          - Sid: S3Vectors
+            Effect: Allow
+            Action: "s3vectors:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3vectors:*:${AWS::AccountId}:bucket/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:s3vectors:*:${AWS::AccountId}:bucket/papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:s3vectors:*:${AWS::AccountId}:bucket/amplify-${AmplifyAppId}-*"
+          - Sid: Logs
+            Effect: Allow
+            Action: "logs:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:*/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:*/papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:*/amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:/aws/appsync/apis/*"
+          - Sid: SqsAndSns
+            Effect: Allow
+            Action:
+              - "sqs:*"
+              - "sns:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:sqs:*:${AWS::AccountId}:${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:sqs:*:${AWS::AccountId}:papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:sqs:*:${AWS::AccountId}:amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:sns:*:${AWS::AccountId}:${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:sns:*:${AWS::AccountId}:papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:sns:*:${AWS::AccountId}:amplify-${AmplifyAppId}-*"
+          - Sid: EventsSchedulerStates
+            Effect: Allow
+            Action:
+              - "events:*"
+              - "scheduler:*"
+              - "states:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:events:*:${AWS::AccountId}:rule/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:events:*:${AWS::AccountId}:rule/papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:events:*:${AWS::AccountId}:rule/amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:events:*:${AWS::AccountId}:rule/*/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:events:*:${AWS::AccountId}:rule/*/papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:events:*:${AWS::AccountId}:event-bus/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:events:*:${AWS::AccountId}:event-bus/papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:scheduler:*:${AWS::AccountId}:schedule-group/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:scheduler:*:${AWS::AccountId}:schedule-group/papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:scheduler:*:${AWS::AccountId}:schedule/${Prefix}-*/*"
+              - !Sub "arn:${AWS::Partition}:scheduler:*:${AWS::AccountId}:schedule/papyrus-${BrandId}-*/*"
+              - !Sub "arn:${AWS::Partition}:states:*:${AWS::AccountId}:stateMachine:${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:states:*:${AWS::AccountId}:stateMachine:papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:states:*:${AWS::AccountId}:stateMachine:amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:states:*:${AWS::AccountId}:stateMachine:AmplifyTableWaiterStateMachine*"
+          - Sid: SsmParameters
+            Effect: Allow
+            Action: "ssm:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/${Prefix}/*"
+              - !Sub "arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/papyrus/${Prefix}/*"
+              - !Sub "arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/papyrus/${BrandId}/*"
+              - !Sub "arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/amplify/${AmplifyAppId}/*"
+          - Sid: CdkBootstrapVersionRead
+            Effect: Allow
+            Action: "ssm:GetParameters"
+            Resource: !Sub "arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/cdk-bootstrap/*/version"
+          - Sid: SesIdentityAndConfigurationSets
+            Effect: Allow
+            Action: "ses:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:ses:*:${AWS::AccountId}:identity/${SesIdentityDomain}"
+              - !Sub "arn:${AWS::Partition}:ses:*:${AWS::AccountId}:configuration-set/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:ses:*:${AWS::AccountId}:contact-list/${Prefix}-*"
+          - Sid: CloudWatchAlarmsAndDashboards
+            Effect: Allow
+            Action: "cloudwatch:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:cloudwatch:*:${AWS::AccountId}:alarm:${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:cloudwatch:*:${AWS::AccountId}:alarm:papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:cloudwatch:*:${AWS::AccountId}:alarm:amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:cloudwatch::${AWS::AccountId}:dashboard/${Prefix}-*"
+
+  # ---- Allow, part 2: identity, edge, DNS, IAM and nested stacks ----
+  AllowEdgeIdentityAndIam:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub "${Prefix}-cfn-exec-edge-iam"
+      Description: CloudFormation execution, part 2 of 5 - AppSync, Cognito, Amplify, CloudFront, ACM, Route 53 records in one zone, nested stacks, and IAM roles only with the boundary.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: NestedStacksOfTheNewsroom
+            Effect: Allow
+            Action: "cloudformation:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:stack/${Prefix}-*/*"
+              - !Sub "arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:stack/amplify-${AmplifyAppId}-*/*"
+          - Sid: AppSync
+            Effect: Allow
+            Action: "appsync:*"
+            Resource: !Sub "arn:${AWS::Partition}:appsync:*:${AWS::AccountId}:apis/*"
+          - Sid: CognitoUserAndIdentityPools
+            Effect: Allow
+            Action:
+              - "cognito-idp:*"
+              - "cognito-identity:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:cognito-idp:*:${AWS::AccountId}:userpool/*"
+              - !Sub "arn:${AWS::Partition}:cognito-identity:*:${AWS::AccountId}:identitypool/*"
+          - Sid: AmplifyApps
+            Effect: Allow
+            Action: "amplify:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:amplify:*:${AWS::AccountId}:apps/${AmplifyAppId}"
+              - !Sub "arn:${AWS::Partition}:amplify:*:${AWS::AccountId}:apps/${AmplifyAppId}/*"
+          - Sid: CloudFront
+            Effect: Allow
+            Action: "cloudfront:*"
+            Resource: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:*"
+          - Sid: CloudFrontListsAndReads
+            Effect: Allow
+            Action:
+              - "cloudfront:List*"
+              - "cloudfront:Get*"
+              - "cloudfront:Describe*"
+            Resource: "*"
+          - Sid: CertificatesRequestAndRead
+            Effect: Allow
+            Action:
+              - "acm:RequestCertificate"
+              - "acm:DescribeCertificate"
+              - "acm:ListCertificates"
+              - "acm:GetCertificate"
+              - "acm:AddTagsToCertificate"
+              - "acm:ListTagsForCertificate"
+            Resource: "*"
+          - Sid: CertificatesDeleteOnlyThoseAStackMade
+            Effect: Allow
+            Action:
+              - "acm:DeleteCertificate"
+              - "acm:UpdateCertificateOptions"
+              - "acm:RemoveTagsFromCertificate"
+            Resource: !Sub "arn:${AWS::Partition}:acm:*:${AWS::AccountId}:certificate/*"
+            Condition:
+              StringLike:
+                "aws:ResourceTag/aws:cloudformation:stack-name":
+                  - !Sub "${Prefix}-*"
+                  - !Sub "amplify-${AmplifyAppId}-*"
+          - Sid: DnsRecordsInTheOneZone
+            Effect: Allow
+            Action:
+              - "route53:ChangeResourceRecordSets"
+              - "route53:ListResourceRecordSets"
+              - "route53:GetHostedZone"
+            Resource: !Sub "arn:${AWS::Partition}:route53:::hostedzone/${ZoneId}"
+          - Sid: DnsChangeStatus
+            Effect: Allow
+            Action: "route53:GetChange"
+            Resource: !Sub "arn:${AWS::Partition}:route53:::change/*"
+          - Sid: HostedZoneLookup
+            Effect: Allow
+            Action:
+              - "route53:ListHostedZones"
+              - "route53:ListHostedZonesByName"
+            Resource: "*"
+          - Sid: BackupVaultsAndPlansOfTheNewsroom
+            Effect: Allow
+            Action:
+              - "backup:*"
+              - "backup-storage:*"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:backup:*:${AWS::AccountId}:backup-vault:${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:backup:*:${AWS::AccountId}:backup-vault:papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:backup:*:${AWS::AccountId}:backup-plan:*"
+          - Sid: IamRolesWithTheBoundaryOnly
+            Effect: Allow
+            Action:
+              - "iam:CreateRole"
+              - "iam:PutRolePolicy"
+              - "iam:AttachRolePolicy"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/*-NONE"
+            Condition:
+              StringEquals:
+                "iam:PermissionsBoundary": !Ref Boundary
+          - Sid: IamRoleUpkeepOfNewsroomRoles
+            Effect: Allow
+            Action:
+              - "iam:DeleteRole"
+              - "iam:DeleteRolePolicy"
+              - "iam:DetachRolePolicy"
+              - "iam:UpdateRole"
+              - "iam:UpdateRoleDescription"
+              - "iam:UpdateAssumeRolePolicy"
+              - "iam:TagRole"
+              - "iam:UntagRole"
+              - "iam:GetRole"
+              - "iam:GetRolePolicy"
+              - "iam:ListRolePolicies"
+              - "iam:ListAttachedRolePolicies"
+              - "iam:ListRoleTags"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/*-NONE"
+          - Sid: IamPassNewsroomRolesToServices
+            Effect: Allow
+            Action: "iam:PassRole"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/papyrus-${BrandId}-*"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/amplify-${AmplifyAppId}-*"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/*-NONE"
+            Condition:
+              StringEquals:
+                "iam:PassedToService":
+                  - "lambda.amazonaws.com"
+                  - "appsync.amazonaws.com"
+                  - "amplify.amazonaws.com"
+                  - "scheduler.amazonaws.com"
+                  - "events.amazonaws.com"
+                  - "states.amazonaws.com"
+                  - "backup.amazonaws.com"
+                  - "cloudformation.amazonaws.com"
+                  - "cognito-idp.amazonaws.com"
+                  - "cognito-identity.amazonaws.com"
+          # CloudFormation passes the role it runs as to every nested stack it creates (AWS::CloudFormation::Stack), so the cfn-exec role passes itself, to
+          # CloudFormation only. `cdk-*` takes the bootstrap qualifier as the boundary's CdkRoles and the CdkAssetsRead statement do (a parameter would
+          # be one more stack parameter to keep in step in every account definition); the name stays that of the CloudFormation execution role of this
+          # account and region. The permissions boundary does not cap this role (the bootstrap InputPermissionsBoundary is empty, and the boundary is
+          # attached only to the roles a deploy creates), so only this identity statement is needed.
+          - Sid: IamPassCdkExecRoleToCloudFormation
+            Effect: Allow
+            Action: "iam:PassRole"
+            Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-*-cfn-exec-role-${AWS::AccountId}-${AWS::Region}"
+            Condition:
+              StringEquals:
+                "iam:PassedToService": "cloudformation.amazonaws.com"
+          # Cognito user pools check iam:PassRole for a group's RoleArn without the iam:PassedToService key, so the condition above never matches it (the
+          # first dedicated build, 2026-12-08, with cognito-idp listed, still failed at the admin, editor and curator groups). Only the group roles,
+          # whose names carry "Group" (CDK keeps it within the 64 characters for every Papyrus group), may be passed without the key.
+          - Sid: IamPassGroupRolesToCognito
+            Effect: Allow
+            Action: "iam:PassRole"
+            Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/amplify-${AmplifyAppId}-*Group*"
+            Condition:
+              StringEqualsIfExists:
+                "iam:PassedToService":
+                  - "cognito-idp.amazonaws.com"
+                  - "cognito-identity.amazonaws.com"
+          - Sid: IamManagedPoliciesOfTheNewsroom
+            Effect: Allow
+            Action:
+              - "iam:CreatePolicy"
+              - "iam:CreatePolicyVersion"
+              - "iam:DeletePolicy"
+              - "iam:DeletePolicyVersion"
+              - "iam:GetPolicy"
+              - "iam:GetPolicyVersion"
+              - "iam:ListPolicyVersions"
+              - "iam:TagPolicy"
+              - "iam:UntagPolicy"
+            Resource:
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/amplify-${AmplifyAppId}-*"
+          - Sid: IamServiceLinkedRolesForEdgeAndBackup
+            Effect: Allow
+            Action: "iam:CreateServiceLinkedRole"
+            Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/aws-service-role/*"
+            Condition:
+              StringEquals:
+                "iam:AWSServiceName":
+                  - "replicator.lambda.amazonaws.com"
+                  - "logger.cloudfront.amazonaws.com"
+                  - "ses.amazonaws.com"
+
+          # Tagging a mapping carries no lambda:FunctionArn (only aws:RequestTag, aws:ResourceTag and aws:TagKeys), so LambdaEventSourceMappingsOfNewsroomFunctions never allowed it
+          # and the first dedicated build (2026-12-08) failed creating a tagged mapping. Every resource of the Amplify backend carries amplify:app-id. (Here, not beside it, for the 6144 characters.)
+          - Sid: LambdaEventSourceMappingTagsOnCreate
+            Effect: Allow
+            Action: "lambda:TagResource"
+            Resource: !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:event-source-mapping:*"
+            Condition:
+              StringLike:
+                "aws:RequestTag/amplify:app-id": !Ref AmplifyAppId
+          - Sid: LambdaEventSourceMappingTagUpkeep
+            Effect: Allow
+            Action:
+              - "lambda:TagResource"
+              - "lambda:UntagResource"
+              - "lambda:ListTags"
+            Resource: !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:event-source-mapping:*"
+            Condition:
+              StringLike:
+                "aws:ResourceTag/amplify:app-id": !Ref AmplifyAppId
+  # ---- Deny: nothing below can be overridden by an allow. Shared services the allow-list opens, against what is not the newsroom's. ----
+  DenyNotTheNewsroom:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub "${Prefix}-cfn-exec-deny"
+      Description: CloudFormation execution, part 5 of 5 - explicit deny on the product's IAM role and policy names, its CloudFront distributions and user pools, on SES, Route 53 and role creation outside the newsroom, and on every service the newsroom never uses.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyProductNamesIam
+            Effect: Deny
+            Action:
+              - "iam:*"
+            Resource: !Split
+              - ","
+              - !Join
+                - ","
+                -
+                  - !Join ["", ["arn:aws:iam::*:role/", !Join [",arn:aws:iam::*:role/", !Ref ProductNamePrefixes]]]
+                  - !Join ["", ["arn:aws:iam::*:policy/", !Join [",arn:aws:iam::*:policy/", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductDistributions
+            Effect: Deny
+            Action: "cloudfront:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:cloudfront::*:distribution/", !Join [",arn:aws:cloudfront::*:distribution/", !Ref ProductDistributionIds]]]
+          - Sid: DenyProductUserPools
+            Effect: Deny
+            Action: "cognito-idp:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:cognito-idp:*:*:userpool/", !Join [",arn:aws:cognito-idp:*:*:userpool/", !Ref ProductUserPoolIds]]]
+          - Sid: DenySesBeyondTheNewsroomIdentity
+            Effect: Deny
+            Action: "ses:*"
+            NotResource:
+              - !Sub "arn:${AWS::Partition}:ses:*:${AWS::AccountId}:identity/${SesIdentityDomain}"
+              - !Sub "arn:${AWS::Partition}:ses:*:${AWS::AccountId}:configuration-set/${Prefix}-*"
+              - !Sub "arn:${AWS::Partition}:ses:*:${AWS::AccountId}:contact-list/${Prefix}-*"
+          - Sid: DenyRoute53OutsideTheZone
+            Effect: Deny
+            Action:
+              - "route53:Change*"
+              - "route53:Create*"
+              - "route53:Delete*"
+              - "route53:Update*"
+              - "route53:Associate*"
+              - "route53:Disassociate*"
+              - "route53:Activate*"
+              - "route53:Deactivate*"
+              - "route53:Enable*"
+              - "route53:Disable*"
+              - "route53:Get*"
+              - "route53:ListResourceRecordSets"
+            NotResource:
+              - !Sub "arn:${AWS::Partition}:route53:::hostedzone/${ZoneId}"
+              - !Sub "arn:${AWS::Partition}:route53:::change/*"
+          - Sid: DenyRecordNamesThatAreNotTheNewsrooms
+            Effect: Deny
+            Action: "route53:ChangeResourceRecordSets"
+            Resource: !Sub "arn:${AWS::Partition}:route53:::hostedzone/${ZoneId}"
+            Condition:
+              "ForAnyValue:StringNotLike":
+                "route53:ChangeResourceRecordSetsNormalizedRecordNames": !Ref RecordNamePatterns
+          - Sid: DenyZoneAdministration
+            Effect: Deny
+            Action:
+              - "route53:CreateHostedZone"
+              - "route53:DeleteHostedZone"
+              - "route53:UpdateHostedZoneComment"
+              - "route53:AssociateVPCWithHostedZone"
+              - "route53:DisassociateVPCFromHostedZone"
+              - "route53:CreateKeySigningKey"
+              - "route53:DeleteKeySigningKey"
+              - "route53:EnableHostedZoneDNSSEC"
+              - "route53:DisableHostedZoneDNSSEC"
+              - "route53:ChangeTagsForResource"
+            Resource: "*"
+          - Sid: DenyServicesNeverGranted
+            Effect: Deny
+            Action:
+              - "rds:*"
+              - "ec2:*"
+              - "ecr:*"
+              - "ecr-public:*"
+              - "organizations:*"
+              - "account:*"
+            Resource: "*"
+          - Sid: DenyEscapingTheBoundary
+            Effect: Deny
+            Action:
+              - "iam:DeleteRolePermissionsBoundary"
+              - "iam:PutRolePermissionsBoundary"
+              - "iam:CreatePolicyVersion"
+              - "iam:DeletePolicy"
+              - "iam:DeletePolicyVersion"
+              - "iam:SetDefaultPolicyVersion"
+            Resource:
+              - !Ref Boundary
+              - !Ref AllowDataAndCompute
+              - !Ref AllowEdgeIdentityAndIam
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/${Prefix}-boundary"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/${Prefix}-cfn-exec-*"
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/*"
+          - Sid: DenyRolesWithoutTheBoundary
+            Effect: Deny
+            Action: "iam:CreateRole"
+            Resource: "*"
+            Condition:
+              StringNotEquals:
+                "iam:PermissionsBoundary": !Ref Boundary
+
+  DenyProductNamesCompute:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub "${Prefix}-cfn-exec-deny-product-compute"
+      Description: CloudFormation execution, part 3 of 5 - explicit deny on the product's Lambda, S3, DynamoDB, SNS, SQS and log group names.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyProductNamesLambda
+            Effect: Deny
+            Action:
+              - "lambda:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:lambda:*:*:function:", !Join [",arn:aws:lambda:*:*:function:", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesS3
+            Effect: Deny
+            Action:
+              - "s3:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:s3:::", !Join [",arn:aws:s3:::", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesDynamodb
+            Effect: Deny
+            Action:
+              - "dynamodb:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:dynamodb:*:*:table/", !Join [",arn:aws:dynamodb:*:*:table/", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesSns
+            Effect: Deny
+            Action:
+              - "sns:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:sns:*:*:", !Join [",arn:aws:sns:*:*:", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesSqs
+            Effect: Deny
+            Action:
+              - "sqs:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:sqs:*:*:", !Join [",arn:aws:sqs:*:*:", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesLogs
+            Effect: Deny
+            Action:
+              - "logs:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:logs:*:*:log-group:*", !Join [",arn:aws:logs:*:*:log-group:*", !Ref ProductNamePrefixes]]]
+
+  DenyProductNamesControl:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub "${Prefix}-cfn-exec-deny-product-control"
+      Description: CloudFormation execution, part 4 of 5 - explicit deny on the product's CloudFront function, EventBridge, SSM, Step Functions and CloudWatch names, 
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyProductNamesCloudfrontFunctions
+            Effect: Deny
+            Action:
+              - "cloudfront:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:cloudfront::*:function/", !Join [",arn:aws:cloudfront::*:function/", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesEvents
+            Effect: Deny
+            Action:
+              - "events:*"
+            Resource: !Split
+              - ","
+              - !Join
+                - ","
+                -
+                  - !Join ["", ["arn:aws:events:*:*:rule/", !Join [",arn:aws:events:*:*:rule/", !Ref ProductNamePrefixes]]]
+                  - !Join ["", ["arn:aws:events:*:*:event-bus/", !Join [",arn:aws:events:*:*:event-bus/", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesSsm
+            Effect: Deny
+            Action:
+              - "ssm:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:ssm:*:*:parameter/*", !Join [",arn:aws:ssm:*:*:parameter/*", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesStates
+            Effect: Deny
+            Action:
+              - "states:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:states:*:*:stateMachine:", !Join [",arn:aws:states:*:*:stateMachine:", !Ref ProductNamePrefixes]]]
+          - Sid: DenyProductNamesCloudwatch
+            Effect: Deny
+            Action:
+              - "cloudwatch:*"
+            Resource: !Split
+              - ","
+              - !Join ["", ["arn:aws:cloudwatch:*:*:alarm:", !Join [",arn:aws:cloudwatch:*:*:alarm:", !Ref ProductNamePrefixes]]]
+
+Outputs:
+  PolicyVersion:
+    Description: Bumped in the same change as any statement. A site build refuses to run when the deployed value is older than this checkout's.
+    Value: "12"
+  ExecutionPolicyArns:
+    Description: The value for `cdk bootstrap --cloudformation-execution-policies` (comma-separated).
+    Value: !Join [",", [!Ref AllowDataAndCompute, !Ref AllowEdgeIdentityAndIam, !Ref DenyProductNamesCompute, !Ref DenyProductNamesControl, !Ref DenyNotTheNewsroom]]
+  BoundaryPolicyArn:
+    Description: The permissions boundary every role the newsroom deploy creates must carry.
+    Value: !Ref Boundary

@@ -1,0 +1,82 @@
+{
+ "item": "M01",
+ "verbs": {
+  "knowledge corpus export": {
+   "category": "machine",
+   "reason": "The knowledge pipeline's export stage runs it with the pipeline's own role, and a person starts that pipeline through a knowledge run instead.",
+   "defined_in": "infra/scheduled-jobs/lib/knowledge-run-config.ts",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "knowledge runs extract-concepts": {
+   "category": "machine",
+   "reason": "The typed-extraction stage of the knowledge pipeline runs it with the pipeline's own role and key, and a person starts that pipeline through a knowledge run instead.",
+   "defined_in": "infra/scheduled-jobs/lib/knowledge-pipeline.ts",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "knowledge runs run-cloud-stage": {
+   "category": "machine",
+   "reason": "It is the command the knowledge pipeline's cloud stages run under the pipeline's own role, and a person starts that pipeline through a knowledge run instead.",
+   "defined_in": "infra/scheduled-jobs/lib/knowledge-pipeline.ts",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "monitors run-worker": {
+   "category": "machine",
+   "reason": "The monitor worker runs it on its schedule with its own role, and no schedule file names it yet, so work item M01 must find or add one.",
+   "defined_in": "src/papyrus_content/monitoring_commands.py",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "procedures apply-definitions": {
+   "category": "machine",
+   "reason": "The site build applies the agent definitions with the build's own role when a site deploys.",
+   "defined_in": "src/papyrus_content/agent_definitions/release.py",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "system account apply": {
+   "category": "machine",
+   "reason": "The account pipeline runs it with the repository's own role, and no pipeline job is named yet, so work item M01 must name one.",
+   "defined_in": "src/papyrus/account/cli.py",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "system account plan": {
+   "category": "machine",
+   "reason": "The account pipeline runs it with the repository's own role, and no pipeline job is named yet, so work item M01 must name one.",
+   "defined_in": "src/papyrus/account/cli.py",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "system authority digest": {
+   "category": "machine",
+   "reason": "The authority-digest workflow runs it on a schedule with the repository's own role.",
+   "defined_in": ".github/workflows/authority-digest.yml",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "system content seed-edition": {
+   "category": "machine",
+   "reason": "The seed run starts a new site's first edition with the seed's own role.",
+   "defined_in": "amplify/seed/seed.ts",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "system deployments upload-preview": {
+   "category": "machine",
+   "reason": "The site build uploads the preview with the build's own role, and no person's trigger exists yet, so work item M01 must name one.",
+   "defined_in": "src/papyrus/site_build.py",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "system release verify": {
+   "category": "machine",
+   "reason": "The post-release checks run it with the pipeline's own role after every release.",
+   "defined_in": "infra/pipeline/post-release-checks.yaml",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  }
+ }
+}

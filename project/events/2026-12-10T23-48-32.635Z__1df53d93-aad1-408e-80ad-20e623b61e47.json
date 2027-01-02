@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "1df53d93-aad1-408e-80ad-20e623b61e47",
+  "issue_id": "PPY-b1edf1d0-3cbb-4cc4-badb-02d3b6a64782",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-10T23:48:32.635Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "db4eb20d-4b6a-41af-8f43-2b751413b134",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-opus-5-5",
+      "name": "TTAB fix agent"
+    }
+  }
+}

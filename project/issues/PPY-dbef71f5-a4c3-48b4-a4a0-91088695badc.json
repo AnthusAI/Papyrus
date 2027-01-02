@@ -1,0 +1,47 @@
+{
+  "id": "PPY-dbef71f5-a4c3-48b4-a4a0-91088695badc",
+  "title": "Papyrus marketing site: 'Built with Papyrus' showcase page with a logo wall",
+  "description": "Ryan, 2026-10-20: the Papyrus marketing site (p.apyr.us product site, not the Papyrus publication) gets a page that proudly lists every site built on Papyrus, as a logo wall for social proof. Sites with a logo show the logo; others show the name. Honest framing: today almost all are Anthus's own sites (say so); design partners get featured as they join, then paying customers. The list is data managed in the CMS (one record per site: name, logo, URL, kind = Anthus / design partner / customer, ordering), not hard-coded, so new logos can be added without code. Built on the standard front end (a core 'showcase/logo wall' component usable by any site).",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-bcfd2d11-540a-4ef7-ae33-92f46c4a78ed",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "bf002012-6760-419f-98c9-5da2f9d4b057",
+      "author": "home",
+      "text": "Done and live: https://p.apyr.us/built-with/ (core logo wall, data in content/showcase/*.md: name, logo or text fallback, url, kind, order). Lists 8 live sites (Papyrus, Anth.us, Pilobol.us, Distinctive Mark, Threat Intelligence, Prospectus, Markus docs, Biblicus docs), all 200 when checked; real logos from the repos for 5, text fallback for Pilobol.us and Markus docs. Linked from nav and footer. Hybrid sites (Chatticus, Cyclotron, Tactus) not listed: only part of their pages render through Papyrus; add a record to include them.",
+      "created_at": "2026-10-21T04:07:07.219054Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "9b51d5b9-0c94-449d-8792-515e6764850b",
+      "author": "home",
+      "text": "Showcase tiles now show name and optional description under the logo (Papyrus #451, #454; release 5.8.1 on npm and PyPI). Papyrus-web #12: description on every entry, nine more live sites added with real logos, pinned 5.8.1, deployed; verified at 1440 and 390.",
+      "created_at": "2026-10-21T13:06:26.246310Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "156c56a2-0214-46dd-8789-d2386f3c4dd6",
+      "author": "home",
+      "text": "Showcase tiles now show name and optional description under the logo (Papyrus #451, #454; release 5.8.1 on npm and PyPI). Papyrus-web #12: description on every entry, nine more live sites added with real logos, pinned 5.8.1, deployed; verified at 1440 and 390.",
+      "created_at": "2026-10-21T13:06:30.959386Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "Sonnet 5.5",
+        "name": "Claude"
+      }
+    }
+  ],
+  "created_at": "2026-10-21T00:52:43.796175Z",
+  "updated_at": "2026-10-21T13:06:30.959414Z",
+  "closed_at": "2026-10-21T04:07:07.254921Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

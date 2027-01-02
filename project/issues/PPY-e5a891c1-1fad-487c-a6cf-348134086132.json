@@ -1,0 +1,110 @@
+{
+  "id": "PPY-e5a891c1-1fad-487c-a6cf-348134086132",
+  "title": "Slice d: console Monitors screen generated from the type schemas",
+  "description": "List, enable/disable, edit settings, frequency, window, budget; status (last run, next run, spend); run now.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "64f6aae7-024b-4e09-a7a4-99fe91ba80ff",
+      "author": "home",
+      "text": "Console Monitors page built (components/monitors-panel.tsx, lib/monitors-client.ts, lib/monitor-form.ts, scripts/test-monitor-form.ts): list, create, edit settings from the served type table, enable/disable or pause for my site, run now, X news mode status. Server problems are shown as listed.",
+      "created_at": "2026-12-14T22:15:39.471009Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "b5344c8b-a215-49a9-8952-8b6212d87b6c",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Console Monitors page built in #2773 (6.29.0). Not live: console on the sites is 6.28.0. Close after the bump and a look at the page on MoM.",
+      "created_at": "2026-12-15T01:19:05.999716Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "d7db90fc-8278-4737-b7e2-b3bc7c45356b",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: the newsroom console bundle on MoM includes the monitors client (chunk 7148 names monitorsRead/monitorsChange), but the Monitors page needs a signed-in view and the monitors settings read fails for most monitors (PPY-42bb4d). Needs a person's look at the page.",
+      "created_at": "2026-12-15T05:20:26.986810Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "6e5b8976-bd5e-45bc-a29a-3be3d9618846",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: the newsroom console bundle on MoM includes the monitors client (chunk 7148 names monitorsRead/monitorsChange), but the Monitors page needs a signed-in view and the monitors settings read fails for most monitors (PPY-42bb4d). Needs a person's look at the page.",
+      "created_at": "2026-12-15T05:20:42.319796Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "836ba810-1049-4298-a9aa-0bb329adec0a",
+      "author": "home",
+      "text": "Checked 2026-12-15 (6.34.1, MoM). The API side of the Monitors screen is reachable and works through the CLI as a signed-in editor: 'papyrus monitors status hn' returns sourceType hn-rss, enabled, settings (limit, sourceUrl, intervalSeconds 900), routing; 'monitors list --section feeds' returns state ready with the router, usage and auto-accept blocks; 'monitors list --section runs' returns recent runs (papers-arxiv-ai, papers-huggingface, ...). One flaw seen: a bare 'papyrus monitors list' timed out at 15 s on this try (the overview request); sections answer. That covers the data and write path (enable, update, run) that the page calls. NOT verified: the page itself (list, enable/disable, edit settings, run now, X news mode status as rendered); it needs a signed-in browser view, so it is left for Ryan to open https://newsroom.machines-on-machines.anth.us/ and look at Monitors. Nothing else is left but that look.\n",
+      "created_at": "2026-12-15T19:20:58.376730Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-verify"
+      }
+    },
+    {
+      "id": "c74a73eb-b560-413a-87ac-61f05ec95e84",
+      "author": "home",
+      "text": "HANDOFF 2026-12-16 (Claude paused until Sat 12-19; overview in PPY-89ba1a). Waiting for Ryan to look at the Monitors page in the MoM newsroom. Close if it is fine.",
+      "created_at": "2026-12-16T05:44:49.467616Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "2c898d70-a2ed-41d0-b524-14a7b41be0c7",
+      "author": "home",
+      "text": "2026-12-17 12:08 UTC: signed-in API evidence now shows the MoM feeds configured with run status and X news explicitly disabled. The other two feeds omit settings when viewed in MoM because they route only to Shipped and Distinctive; both are configured and healthy at all-publication scope. Live browser controls and settings/status presentation still need a signed-in check; no settings or schedules changed.",
+      "created_at": "2026-12-17T12:08:40.506509Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "Papyrus overnight release"
+      }
+    },
+    {
+      "id": "3056fda6-cdaa-4452-b364-2dd962cdcb7e",
+      "author": "home",
+      "text": "Verified the deployed Machines on Machines Monitors screen on 2026-12-17 in a signed-in administrator browser, completing the previously outstanding visual acceptance. The list showed 11 monitors including X news explicitly Disabled. Hacker News detail showed Enabled/Shared, completed last run, next due, spend/token state, typed interval and schedule controls, and pause/run/save actions. No settings changed or runs triggered. The banner about scheduling is separate from the displayed history; this check is not a fresh scheduler run receipt.",
+      "created_at": "2026-12-17T15:23:08.080182Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "Papyrus overnight release"
+      }
+    }
+  ],
+  "created_at": "2026-12-14T21:53:34.375140Z",
+  "updated_at": "2026-12-17T15:23:08.232432Z",
+  "closed_at": "2026-12-17T15:23:08.232384Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

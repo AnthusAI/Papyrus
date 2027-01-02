@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "ca5a64da-d502-49a4-8e88-c58eb203a327",
+  "issue_id": "PPY-50d5d6e5-ee81-41e9-8740-5d49ee7f1b6a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T06:24:51.666Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Every checklist step up to the publish request has an automation (outline, editor review, four reviews, Concepts, related content, illustration, rating)",
+    "description": "Item 3. These steps have nothing running them, so stories skip them. Must follow the agreed design in epic PPY-959e41 (eight defaults approved 2026-11-08). Stop and ask Ryan before changing it.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-01853061-bccc-4dfd-a3ea-c37ecea3fba2",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "distinctive-automated-newsroom lead"
+    }
+  }
+}

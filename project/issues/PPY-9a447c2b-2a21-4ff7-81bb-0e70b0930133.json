@@ -1,0 +1,20 @@
+{
+  "id": "PPY-9a447c2b-2a21-4ff7-81bb-0e70b0930133",
+  "title": "Checklist says nothing blocks publishing while a placeholder slug would refuse it",
+  "description": "2026-12-21, Papyrus 6.38.2, Threat Intelligence: The Drawbridge Dilemma had slug draft-incidents-research-70d1149eaf113689. stories procedure show said 'nothing blocks it', next publish, but publish calls refuse_placeholder_slug (publish_commands.py:54, mcp_publish_request.py:68) and would refuse. Fix: name the placeholder slug under publishing blockedBy, with the stories update --slug hint, on CLI and connector; or give a Story a real slug from its title when it is first drafted. This Story now has the slug the-drawbridge-dilemma (v10).",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-22T04:33:14.035991Z",
+  "updated_at": "2026-12-22T04:33:14.036082Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

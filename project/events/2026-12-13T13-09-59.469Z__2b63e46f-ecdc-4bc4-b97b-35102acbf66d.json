@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "2b63e46f-ecdc-4bc4-b97b-35102acbf66d",
+  "issue_id": "PPY-074e8cce-bdb1-4305-8c69-865aea59941c",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T13:09:59.469Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Always-on: later",
+    "description": "Ryan 2026-12-13: moved out of PPY-a3fceb so the Always-on standard finishes sooner. Holds the deferred epics (Slack newsroom talk, announcements learning from edits, AgentCore move — another machine's project) and PPY-56e227, the deferred stories.",
+    "issue_type": "initiative",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

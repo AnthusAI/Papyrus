@@ -1,0 +1,29 @@
+{
+  "item": "A18",
+  "verbs": {
+    "assignments build-assignment-agent-context": {
+      "category": "move",
+      "reason": "Not moved: it reads through the newsroom module's own execute_graphql and client, which never see the caller's client.",
+      "lane": "operator-write",
+      "tracked": "PPY-324fde"
+    },
+    "assignments build-context": {
+      "category": "move",
+      "reason": "Not moved: its function starts `poetry run papyrus` as a subprocess, which signs in on its own and cannot run on the hosted tools.",
+      "lane": "operator-write",
+      "tracked": "PPY-324fde"
+    },
+    "assignments fact-check": {
+      "category": "move",
+      "reason": "Not moved: it makes one paid model call per claim by default and the hosted tools hold no model key; it moves with the paid-run route, not the caller's token.",
+      "lane": "operator-write",
+      "tracked": "PPY-324fde"
+    },
+    "assignments story-cycle-output": {
+      "category": "move",
+      "reason": "Not moved: it reads through the newsroom module's own execute_graphql and client, which never see the caller's client.",
+      "lane": "operator-write",
+      "tracked": "PPY-324fde"
+    }
+  }
+}

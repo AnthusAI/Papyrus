@@ -1,0 +1,22 @@
+{
+  "id": "PPY-12455954-2bf6-4b3b-83d4-c7c5da991b14",
+  "title": "Agent page: show promotion evidence (layout needs Ryan's local design review)",
+  "description": "The data is delivered by PPY-f735b3: the table operation agents_evidence (papyrus procedures evidence show ID, also on the hosted MCP tools) answers accepted, changed and rejected counts, agreement with its 95% interval, the verdict (ready to promote, too little evidence, below target, no decisions yet) and, for the rating agent, the breakdown by direction and by section. This story adds the section to the agent's page in the newsroom console: the same figures in words and marks, never colour alone. A new page layout needs Ryan's local design review before any release (LAN preview, npm run dev:preview), so it is filed separately and nothing was built for it. Gherkin: a console feature (features/) with narrative scenarios for each verdict and the empty state. Read path: call agents_evidence through the existing operation door; do not add a new Lambda-backed AppSync field.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-76781314-e642-4b7a-a69a-c5e24bf8f469",
+  "labels": [
+    "always-on-agents"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T13:50:50.674085Z",
+  "updated_at": "2026-12-13T13:50:50.674113Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

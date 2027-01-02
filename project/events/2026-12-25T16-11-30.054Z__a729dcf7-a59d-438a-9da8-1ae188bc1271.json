@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "a729dcf7-a59d-438a-9da8-1ae188bc1271",
+  "issue_id": "PPY-96d909b0-2eee-44df-8a2e-1a1fa8dd5a4f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T16:11:30.054Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "[J10] Analysis jobs: run a profile, run an analysis Assignment, graph snapshot and import",
+    "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key J10, phase 4, kind group, parallel group P4.\n\nVerbs (4): system analysis run-profile, system analysis run-assignment, system analysis publish-graph-snapshot, system analysis import-graph-artifact\n\nMay touch: src/papyrus_content/parity/J10.py; src/papyrus_content/parity/J10_test.py; src/papyrus_content/data/cli_only/J10.json; features_backend/knowledge/parity-J10.feature; features_backend/steps/parity_J10_steps.py; src/papyrus_content/job_kinds/J10.py\nMust not touch: src/papyrus_content/command_registry.py; src/papyrus_content/command_runner.py; src/papyrus_content/grammar_cli.py; src/papyrus_content/mcp_tools.py; src/papyrus_content/hosted_commands.py; src/papyrus_content/registry_automation.py; src/papyrus_content/images/operations.py; src/papyrus_content/grammar/*.py (existing group modules); src/papyrus_content/data/cli_only/* of other items; amplify/data/schema.ts; amplify/data/resource.ts; amplify/site-backend.ts; amplify/functions/content-actions/handler.py; docs/operator-cli.md and every generated region; AGENTS.md; features_backend/*/README.md; project/ (the board); app/, components/, lib/ (web front end); the implementation modules of its verbs, except through a shim in its own parity file (a needed change is listed in the hand-off for the integrator)\n\nAcceptance: Starting the job from the CLI (signed in) and from papyrus_write returns a run id at once; the run is listed by procedures runs list/show on both; it runs under the runner's role with the site's AI budget checked before any paid call; a second start while one runs is refused; a caller below the stated role is refused. boto3 is poisoned in the caller's process for the whole test.\n\nRisk: import-graph-artifact writes Concepts and relations for the whole site: admin, with the run recorded so knowledge runs undo covers it.\nDepends on: GW4, GW6",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity",
+      "phase-4"
+    ]
+  }
+}

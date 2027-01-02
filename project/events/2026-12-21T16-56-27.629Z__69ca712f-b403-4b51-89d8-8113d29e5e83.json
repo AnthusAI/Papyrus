@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "69ca712f-b403-4b51-89d8-8113d29e5e83",
+  "issue_id": "PPY-cd4e9686-ad63-43bc-915b-94716ffedad3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-21T16:56:27.629Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Story and item pages lost the site's default share image (og:image) when they have no picture of their own",
+    "description": "Found 2026-12-21 while moving Shipped to 6.37.1: since Papyrus commit 45caad7cc (in v6.33.0 or earlier) Story and item pages no longer carry the site's default og:image and twitter:image; they get twitter:card=summary unless the item has its own picture. The home page keeps the default card. Applies to every site on 6.33+ (MoM, Anth.us, TI, Shipped). Decide whether the default card should come back for pages without a picture (social posts of those pages now show no image); check the commit's reason before changing it.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

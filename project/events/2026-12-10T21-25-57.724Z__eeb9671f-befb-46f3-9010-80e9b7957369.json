@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "eeb9671f-befb-46f3-9010-80e9b7957369",
+  "issue_id": "PPY-da40f814-7b23-4183-a370-a632300d9da6",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T21:25:57.724Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Held announcement Deliveries read as overdue; agents hold instead of withdraw for 'don't announce'",
+    "description": "2026-12-10 on Machines on Machines: Ryan told ChatGPT Dot 'Website only' for 16 Stories. It used set-delivery-review (hard approval) instead of withdraw, so 16 X Deliveries sat in 'Waits for a person' and showed in 'Overdue' from about 1:43 to 2:52 PM ET. Ryan withdrew them himself at about 4:30 PM ET (agents can't withdraw a Delivery whose Story is live).\n\nFix:\n1. A Delivery deliberately held for a person shouldn't count as overdue. Show it as 'held' with who held it and why.\n2. The announcements guide and the set-delivery-review/withdraw help should tell agents that 'don't post this' means withdraw (and that a person runs it while the Story is live), not a hard hold.\n\nThe site's review policy (X story_published soft, with the one-hour grace) was correct throughout.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-opus-5-5",
+      "name": "Papyrus PM session"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "ab8ef586-f522-4f51-918e-7f4fff57322f",
+  "issue_id": "PPY-bd244a86-d935-4202-a31b-62c0c6369690",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T12:18:35.516Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Take the newspaper-front home from Papyrus core",
+    "description": "Do not copy MoM's _newspaper_fronts, .mom-front* CSS or fillFrontRails. When core ships the standard papyrus- layout, delete TI's _home/_showcase hooks and use it. Blocked on the parallel core task.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8f071066-8d31-4cc9-b385-95ae17107422",
+    "labels": [
+      "threat-intelligence"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "ti-assessment"
+    }
+  }
+}

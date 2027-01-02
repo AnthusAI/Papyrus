@@ -1,0 +1,25 @@
+{
+  "id": "PPY-0d86fa90-2ef8-4dff-8717-a5f2d8d0ebf6",
+  "title": "Topic dry run counted summary vectors ready by Message id, so MoM showed ready 0 of 133",
+  "description": "Cause: topic_dry_run counted a Reference ready only when its summary vector metadata held referenceSummaryMessageId. The vector writer (vector_index._base_reference_metadata) stores that id only for canonical summary Messages; the curation and preview summary-only vectors (every Reference with no extracted text) have none. Keys matched (reference_summary_vector_key); all 491 sampled MoM vectors and 500 sampled Anth.us vectors carry summary text and no Message id. The fit never needed the id (it reads referenceSummary/summary/text). Fix: PR 2667 shares summary_text between the dry run and the fit; left-out reasons are no vector and no text. After: MoM inScope 133, ready 126; the 7 left out have no summary text at all (no extracted text, curation summary or preview description), so nothing to embed. The router vector pass is the writer on change and its schedules are disabled on purpose (12-03). Anth.us needs papyrus login to re-run.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T20:16:13.756397Z",
+  "updated_at": "2026-12-12T20:16:19.274056Z",
+  "closed_at": "2026-12-12T20:16:19.273720Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet",
+    "name": "claude-code"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

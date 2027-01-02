@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "82d89bbe-79a0-4877-9ccd-487c8879d3d9",
+  "issue_id": "PPY-8f2ff612-2c55-40d4-a836-3081f7b67d10",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-08T04:25:04.703Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "9a9dc22e-7bec-4d6e-901f-5b086a783010",
+    "comment_author": "home",
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6.2 Sol",
+      "name": "link_gate"
+    }
+  }
+}

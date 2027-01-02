@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "event_id": "97061bdd-df32-4116-92c8-6217b0de6822",
+  "issue_id": "PPY-e18429a7-5b36-42d4-9cfa-a5be919834b9",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-23T17:28:24.903Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Reference decisions made on a person's instruction record it, so they teach the Cyclotron",
+    "description": "An accept, reject or rating through the hosted tools is stored as the agent's own vote, with no way to record that a person asked for it. The router sends the Cyclotron only a person's votes, so curation an editor directs through an agent teaches nothing. reference_vote.py already counts an agent's vote with a recorded instruction (onInstructionOf plus the words) as that person's; references approve, reject and set-rating need the optional --on-instruction-of and --quote flags that other commands have, and the site needs to store them. No backfill of earlier votes in this change.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-opus-5-6"
+    }
+  }
+}

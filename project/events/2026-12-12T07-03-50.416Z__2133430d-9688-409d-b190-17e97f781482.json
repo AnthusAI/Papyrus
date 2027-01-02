@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "2133430d-9688-409d-b190-17e97f781482",
+  "issue_id": "PPY-403a1522-2c11-44c8-96ce-c5f211d4281d",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-12T07:03:50.416Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "Required checks ts and python verify the receipt (ci-gate.yml)",
+        "to": "Pending status and queue position for a PR with no result yet"
+      },
+      "description": {
+        "from": "Add `.github/workflows/ci-gate.yml` with two jobs named exactly `ts` and `python`, trigger `pull_request_target`, no path filter, never skipped, running on the self-hosted light runner (Open question 3) with no PR code checked out. It asks the API for the merge commit's tree, computes the code tree with the same function as the reuse script, fetches `refs/receipts/<tree>` and the base branch's allowed_signers, and verifies. Missing receipt: fails with the tree, the queue position when known, and the exact enqueue command. The runner is restricted to this one workflow and runs it in a clean workspace. The `ts` and `python` jobs share one verification (two names, one result per group: `ts` needs the receipt's ts groups passed, `python` its python groups).\n\n## Acceptance criteria\n- The check names are exactly `ts` and `python`; the rulesets are not edited.\n- A PR with a valid receipt for its merge code tree gets both green within a minute.\n- A PR with no receipt, a tampered one, or a failed group is red, never skipped.\n- A board-only PR passes because its code tree equals the base's receipted tree.\n- The workflow checks out nothing from the PR head (checked in the workflow file by a test that greps the steps).\n\n## Gherkin\nFeature: The merge gate verifies a receipt\n  Scenario: A receipted pull request passes\n    Given a pull request whose merge code tree has a valid receipt\n    When the ts and python checks run\n    Then both pass and name the receipt\n  Scenario: A pull request with no receipt is blocked\n    Given a pull request whose merge code tree has no receipt\n    When the ts and python checks run\n    Then both fail and the message gives the enqueue command\n  Scenario: A failed group blocks only its check\n    Given a receipt whose python-behave group failed\n    When the checks run\n    Then ts passes and python fails naming python-behave\n  Scenario: A board-only pull request passes\n    Given a pull request that changes only project/\n    When the checks run\n    Then both pass from the base branch's receipt\n  Scenario: The gate is never skipped\n    Given a pull request that changes only documentation\n    When the pull request is opened\n    Then ts and python are reported, not skipped\n",
+        "to": "Replaces the verify-workflow task (no `ci-gate.yml`, no self-hosted runner, no `pull_request_target`). A PR with no finished run must never look green or skipped (PPY-173f00: a skipped check counts as passing). The worker posts `pending` for `ts` and `python` on the head sha as soon as it sees the PR, with the queue position in the description, and updates it when it starts. After a new push the old sha's statuses are irrelevant (the ruleset reads the head sha).\n\n## Acceptance criteria\n- Within one poll of opening a PR, `ts` and `python` are pending with a queue position.\n- A PR that never gets a worker run stays pending and cannot merge.\n- Pending turns to success or failure only from a finished run on that sha.\n\n## Gherkin\nFeature: A PR with no result is pending, never green\n  Scenario: A new PR is pending with a position\n    Given a pull request from this repository with no run\n    When the worker polls\n    Then ts and python are pending and show the queue position\n  Scenario: The worker is down\n    Given the worker has not run\n    When a pull request is opened\n    Then it cannot merge\n  Scenario: A docs-only PR is not skipped\n    Given a pull request that changes only documentation\n    When the worker polls\n    Then ts and python are posted, not skipped"
+      }
+    }
+  }
+}

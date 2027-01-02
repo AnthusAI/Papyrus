@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "72819f92-5d73-4435-8980-7a101b50164e",
+  "issue_id": "PPY-05a0951d-1783-40fa-8d5e-30e99e01dc03",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-08T16:58:28.536Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Corrections: visible notes for facts, silent for typos",
+    "description": "Revising a published Story that fixes a fact adds a visible correction note; typo fixes are silent.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-959e413e-13c6-4d29-b429-9ef49d3e7ddc",
+    "labels": []
+  }
+}

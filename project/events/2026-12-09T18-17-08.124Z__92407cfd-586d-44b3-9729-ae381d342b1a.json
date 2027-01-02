@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "92407cfd-586d-44b3-9729-ae381d342b1a",
+  "issue_id": "PPY-36678a81-e9a6-4d64-88fc-399e902b86eb",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T18:17:08.124Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "URL 12. Single release, MoM switch, production verification",
+    "description": "Release Papyrus; MoM PR bumps pins and sets urls.storyAddress id; snapshot; deploy; verify-addresses; DeployRenderDrift; record frozen redirect count; spot-check X, newsletter and Spanish links; GA4 note and story_id dimension. (PPY-461dbb)",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+    "labels": [
+      "PPY-461dbb"
+    ]
+  }
+}

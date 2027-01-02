@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "97abe903-4231-4d76-b677-4806e69772cc",
+  "issue_id": "PPY-b35f5388-bbc0-4365-ab71-2b85f4012756",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T12:28:13.716Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Opportunities search through MCP for an agent acting for a named admin",
+    "description": "Follow-up to PPY-676294 (#2708). The search runs only from an admin's granted signed-in command line; the hosted tools withhold it (COMMAND_LINE_ONLY). Add an MCP lane through established delegation (the agent names the admin and their words) and the same idempotent admission (REQUEST# row), never treating an MCP token as a person.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

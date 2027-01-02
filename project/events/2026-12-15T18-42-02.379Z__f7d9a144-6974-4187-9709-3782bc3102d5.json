@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "f7d9a144-6974-4187-9709-3782bc3102d5",
+  "issue_id": "PPY-a22bf560-cee5-484c-b467-892d1773e488",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T18:42:02.379Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Section brief for idea and research agents: X Findings, local trending Concepts, recent References, published Stories",
+    "description": "One context bundle per Section (extends knowledgeQuery context packs): recent Findings, trending Concepts from topic modeling, recent accepted References, recently published Stories. Story-idea agents and deep-research assignments read it. Design in PPY-596f35.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "coordinator"
+    }
+  }
+}

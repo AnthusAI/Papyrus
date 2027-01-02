@@ -1,0 +1,33 @@
+{
+  "id": "PPY-01dfb89a-9cc7-4812-a116-04097c837c88",
+  "title": "Give the Machines on Machines lists an issue Story type and archive section",
+  "description": "The landing page (PPY-0c1aac) is made only when a list sets both issueType and archiveSection. MoM sets neither, so its issues get no page and no closing line when Stories are left out for size. Choose the type and section, add them to the lists, and show Ryan an issue and its page.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "1a0858f8-f4c9-439f-b5b7-32ba30fae635",
+      "author": "unknown",
+      "text": "Checked read-only on Machines on Machines, 2026-12-24: announcements lists show (version 5) has issueType newsletter_issue and archiveSection issues on both the daily and the weekly list, and the weekly's issue Story exists in that section (\"The weekly: 2026-W53\", under /issues/, a draft). Ryan reviewed the daily and weekly test issues and found nothing to fix. Done.",
+      "created_at": "2026-12-24T15:02:06.066433Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
+    }
+  ],
+  "created_at": "2026-12-24T05:14:46.000000Z",
+  "updated_at": "2026-12-24T15:02:06.857700Z",
+  "closed_at": "2026-12-24T15:02:06.857380Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

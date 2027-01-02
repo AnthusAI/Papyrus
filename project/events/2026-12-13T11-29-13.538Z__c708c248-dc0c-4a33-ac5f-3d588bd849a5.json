@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "c708c248-dc0c-4a33-ac5f-3d588bd849a5",
+  "issue_id": "PPY-51212319-3de4-45c5-9dee-d072376b2268",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T11:29:13.538Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Find release announcements for quick rejection, per site",
+    "description": "Ryan 2026-12-13: 'We can get some easy rejections by looking for References that are only release announcements for some product or model or feature. Those are only relevant for MoM if there is some other angle relating them to some specific story or something but we don't care about press releases for that site. (We do for Shipped.)' Context: MoM editors recorded only 70 rejections (all Nov 2-6), so neither the Cyclotron, the auto-accept bar nor the neighbour relevance score (PPY-f41e27) has negatives; Ryan will reject more. Design: per-site setting (shared logic; MoM: release announcements unwanted unless tied to a story angle; Shipped: wanted; default off), a classifier pass over pending References that flags 'release announcement only' with a one-line reason and any angle it sees (link to an existing Story/cluster), computed once per Reference; a References filter in the console plus CLI/MCP list so an editor bulk-rejects after a glance — the rejection is the editor's own vote, so it teaches the Cyclotron. Agents never reject on this flag by themselves. Gherkin + docs.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
+    "labels": []
+  }
+}

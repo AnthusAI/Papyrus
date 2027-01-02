@@ -1,0 +1,27 @@
+{
+  "id": "PPY-f4bc4034-60bb-4004-81b0-58d1f76a59fe",
+  "title": "The newsroom has no button to approve a newsletter issue",
+  "description": "Found 2026-12-22: the issue's page in the console edits the words only. Approving is 'announcements release <issue>' on the CLI or the connector. An editor needs, on the page: who will get it and how many, when it goes, a test copy to myself, Approve, and Hold. The command's help is also wrong: it says release sends ahead of its time, but it approves and the issue goes at its time. Visible change: Ryan previews it first.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "cbbb2900-b60d-4270-b408-89b3a63b2077",
+      "author": "claude",
+      "text": "2026-12-24: brought under the newsletters story; the test-send command already exists on the CLI and MCP.",
+      "created_at": "2026-12-24T05:14:46.000000Z"
+    }
+  ],
+  "created_at": "2026-12-22T09:52:12.293597Z",
+  "updated_at": "2026-12-24T05:14:46.000000Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

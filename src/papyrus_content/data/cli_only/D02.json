@@ -1,0 +1,71 @@
+{
+ "item": "D02",
+ "verbs": {
+  "assignments backfill-content-items": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D02 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "assignments backfill-section-indexes": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D02 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "assignments cleanup-automatic": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D02 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "assignments demote-undrafted-content-items": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D02 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "assignments migrate-content-item-stages": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D02 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "stories backfill-checklists": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D02 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  },
+  "stories backfill-decks": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D02 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "stories backfill-head-index": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D02 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "stories backfill-languages": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D02 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "stories backfill-published-dates": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D02 removes once decision DC3 confirms it ran on every site.",
+   "lane": "cli",
+   "tracked": "PPY-cc018d"
+  },
+  "stories backfill-reference-links": {
+   "category": "delete",
+   "reason": "A one-off backfill or migration that work item D02 removes once decision DC3 confirms it ran on every site.",
+   "lane": "operator-write",
+   "tracked": "PPY-cc018d"
+  }
+ }
+}

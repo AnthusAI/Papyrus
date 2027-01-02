@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "782ac992-5f61-4ea6-8dff-3948660ccbed",
+  "issue_id": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T12:43:50.383Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Redesign index pages to weight and size Stories by their signals",
+    "description": "## Goal\nRefine how the standard Papyrus front end weights and displays Stories on index pages, now that most sections have realistic data: a mix of star ratings (quality) across many timestamps.\n\n## Problem\nRanking already uses both stars and recency. But how large an item is featured is decided mostly by how many items are available. That made sense with little content and is obsolete now.\n\n## Direction\n- Higher-rated items display larger; smaller items fill the margins around them.\n- Refine the algorithm (rank and size from signals) and the layouts together.\n- The work lands in the standard Papyrus front end, not in Machines On Machines specifically. MoM is the test site in development.\n- These layouts become the standard index layout, reused by the Concept pages epic.\n\n## Process\n- Develop against a local development server with MoM data. No iterative production deploys.\n- One Papyrus release and one MoM deployment at the end.\n- Gherkin specs for the ranking and sizing behaviour.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

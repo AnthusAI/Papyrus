@@ -1,0 +1,23 @@
+{
+  "id": "PPY-e533039d-2235-48f1-b323-6af632c5a966",
+  "title": "[J06] Assignment runs 2: packet review, copywriting, proposals, queue, story cycle",
+  "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key J06, phase 3, kind group, parallel group P3.\n\nVerbs (5): assignments review-reporting-packet, assignments run-copywriting, assignments process-proposals, assignments process-queue, assignments run-story-cycle\n\nMay touch: src/papyrus_content/parity/J06.py; src/papyrus_content/parity/J06_test.py; src/papyrus_content/data/cli_only/J06.json; features_backend/agents/parity-J06.feature; features_backend/steps/parity_J06_steps.py; src/papyrus_content/job_kinds/J06.py\nMust not touch: src/papyrus_content/command_registry.py; src/papyrus_content/command_runner.py; src/papyrus_content/grammar_cli.py; src/papyrus_content/mcp_tools.py; src/papyrus_content/hosted_commands.py; src/papyrus_content/registry_automation.py; src/papyrus_content/images/operations.py; src/papyrus_content/grammar/*.py (existing group modules); src/papyrus_content/data/cli_only/* of other items; amplify/data/schema.ts; amplify/data/resource.ts; amplify/site-backend.ts; amplify/functions/content-actions/handler.py; docs/operator-cli.md and every generated region; AGENTS.md; features_backend/*/README.md; project/ (the board); app/, components/, lib/ (web front end); the implementation modules of its verbs, except through a shim in its own parity file (a needed change is listed in the hand-off for the integrator)\n\nAcceptance: Starting the job from the CLI (signed in) and from papyrus_write returns a run id at once; the run is listed by procedures runs list/show on both; it runs under the runner's role with the site's AI budget checked before any paid call; a second start while one runs is refused; a caller below the stated role is refused. boto3 is poisoned in the caller's process for the whole test.\n\nRisk: process-queue works every open Assignment of a queue: admin.\nDepends on: GW4, GW6",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity",
+    "phase-3"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T16:11:27.237959Z",
+  "updated_at": "2026-12-25T16:11:27.238548Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

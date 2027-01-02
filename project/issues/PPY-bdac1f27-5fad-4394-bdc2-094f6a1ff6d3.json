@@ -1,0 +1,25 @@
+{
+  "id": "PPY-bdac1f27-5fad-4394-bdc2-094f6a1ff6d3",
+  "title": "Read one file of the stored design system over the hosted tools: worked example SVGs and component previews (PPY-74ef89)",
+  "description": "Part of PPY-74ef89. Gap found by PPY-f28b43 (2026-12-11).\n\nWhy: an agent connected only over MCP (no checkout, no shell) gets the design system with --with-design-system: roles in both themes, type roles, fonts by name, the guide and each worked example's figure.json. To keep that answer a sane size, the worked examples' figure.svg sources, the component previews (preview.html) and stylesheets are named, not inlined. The only way to read them today is figures download-design-system DIR, which writes a local folder and runs on the command line only. The figures skill tells the agent to open the example closest to what it will draw and copy its structure, which an MCP-only agent cannot do.\n\nBuild: a typed read on the hosted tools, for example figures design show --file examples/NAME/figure.svg, that returns one text file of the stored design system by its path (text files only; fonts stay by name). Refuse a path the design system does not hold. Gherkin spec; update the figures skill and docs/figures.md.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-74ef89b9-b85e-4bfa-b174-34d812df9bfe",
+      "type": "relates-to"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-11T13:16:35.472151Z",
+  "updated_at": "2026-12-11T13:16:53.264249Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,32 @@
+"""The stories commands were renamed (PPY-617c64): nothing still names a removed route."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from papyrus.operator.group_commands import COMMAND_USAGE as GROUP_USAGE
+from papyrus.operator.help_dispatch import route_tree
+
+from . import cli
+from .command_registry import GENERATED_CLI_ROUTES
+
+REMOVED = ("save-version", "save-draft", "set-stars", "versions", "next", "evidence", "move", "step", "set-slug", "set-type", "schedule", "withdraw",
+           "note", "agent-note", "schedule-list", "schedule-suggest", "pull", "check-links", "checklist-backfill", "lens-check", "fact-check", "measure", "outline", "draft",
+           "head-index", "languages", "decks")
+RETIRED = ("restore",)   # `stories unpublish` puts the version back to draft, so `stories publish` republishes it; the withdrawal library still prints the old word until its removal is decided
+STALE = re.compile(r"papyrus (?:--auth \w+ )?stories (%s)(?![\w-])" % "|".join(REMOVED))   
+ROOT = Path(__file__).resolve().parents[2]
+SCANNED = ("src", "docs", ".agents/skills", "skills", "lib", "scripts")
+SUFFIXES = {".py", ".md", ".ts", ".tsx", ".json", ".yaml", ".yml", ".txt", ".mjs", ".js"}
+
+
+def is_a_test(path: Path) -> bool:
+    return path.name.endswith("_test.py") or path.name.startswith(("test_", "test-")) or ".test." in path.name or "features" in path.parts
+
+
+def test_removed_routes_are_gone_from_every_cli_table():
+    removed = set(REMOVED) | set(RETIRED) | {"show", "create", "link-reference", "link-concept", "link-story", "localize", "retire"}
+    assert not removed & set(route_tree().get("stories", {}))
+    assert not {route for route in cli.PORTED_COMMANDS if route.split(":", 1)[0] == "stories" and route.split(":", 1)[1] in removed}
+    assert not {route for route in GENERATED_CLI_ROUTES if route.startswith("stories:")}
+    assert not [key for key in GROUP_USAGE if key[0] == "stories" and key[1] in removed]

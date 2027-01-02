@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "028696f8-eae9-46eb-bba1-4ee10c45d586",
+  "issue_id": "PPY-6aa656b8-03a7-4a1e-aed1-e49a2a0e1c3c",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T18:17:07.025Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "URL 7. Feeds keep guids stable",
+    "description": "Pre-switch items keep the old URL guid; new items isPermaLink=false with the id URL; Atom ids likewise. Gherkin: switch or slug change leaves guids unchanged. (PPY-461dbb)",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+    "labels": [
+      "PPY-461dbb"
+    ]
+  }
+}

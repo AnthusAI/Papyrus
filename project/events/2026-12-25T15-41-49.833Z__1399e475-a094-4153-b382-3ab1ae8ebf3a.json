@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "1399e475-a094-4153-b382-3ab1ae8ebf3a",
+  "issue_id": "PPY-cc018dab-e823-497a-a43f-a666fc51cfa0",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T15:41:49.833Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Decide the commands that keep AWS sign-in, and delete finished one-off migrations",
+    "description": "Ryan decides the KEEP-AWS candidates (deploy, infrastructure, secrets, site copy, corpus sync); finished one-off backfills (about 69 verbs) get deleted instead of moved.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity"
+    ]
+  }
+}

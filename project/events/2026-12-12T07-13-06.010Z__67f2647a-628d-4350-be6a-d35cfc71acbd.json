@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "67f2647a-628d-4350-be6a-d35cfc71acbd",
+  "issue_id": "PPY-ee027be2-3371-45c9-87df-99dfd5b50122",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-12T07:13:06.010Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Epic for PPY-a429d2: merges gated by checks computed on our own hardware. Revised 2026-12-12 after Ryan pointed at the private site repos: they run a local script (`npm run ci`, `scripts/ci-local.sh`) by written rule with workflows set to dispatch only and no GitHub-side gate. Papyrus reuses that and adds only what its public repo and rulesets need: commit statuses named `ts` and `python` posted from a queued run on one quiet fast machine, fork exclusion, and tree-keyed reuse. The story PPY-a429d2 holds the findings (with repo and file paths), the design and the why.",
+        "to": "Epic for PPY-a429d2: merges gated by checks computed on our own hardware. Revised 2026-12-12 after Ryan pointed at the private site repos: they run a local script (`npm run ci`, `scripts/ci-local.sh`) by written rule with workflows set to dispatch only and no GitHub-side gate. Papyrus reuses that and adds only what its public repo and rulesets need: commit statuses named `ts` and `python` posted from a queued run on whichever machine is the current coding machine (Ryan's answer; low priority, one run at a time, queue and lease on GitHub), fork exclusion, and tree-keyed reuse. The story PPY-a429d2 holds the findings (with repo and file paths), the design and the why."
+      }
+    }
+  }
+}

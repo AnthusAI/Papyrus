@@ -1,0 +1,44 @@
+{
+  "id": "PPY-dc0ae879-41c2-411e-856d-8e3852ce2fbc",
+  "title": "Announcement settings checks ask the caller's Caducus, so the CLI falsely refuses threads (PPY-3a265b)",
+  "description": "Belongs to PPY-3a265b (a story cannot have a bug child in this board's hierarchy, so the bug sits under that story's epic). papyrus announcements check-settings --article-threads (CLI 5.181.1, no caducus: it is in the notify extra) refuses 'The installed Caducus release cannot post a thread yet' although the deployed backend has Caducus 0.7.0. channel.thread_supported() imported caducus in the caller's process. Fix: announcementsXStatus now carries capabilities (articleThreads, nativeImageUpload) read from the Caducus that runs in the function; check-settings and update-settings read them from that status.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+  "labels": [
+    "PPY-3a265b"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "45a020e0-db0d-49e6-aad9-219f4cc21052",
+      "author": "home",
+      "text": "PR #2333 merged to develop 2026-12-09 10:01 AM Eastern. Release and MoM deploy in progress; close after check-settings answers from the backend's capabilities live.",
+      "created_at": "2026-12-09T15:37:47.015754Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "0e0fccb3-0d9c-4c96-9470-6b43d85908ac",
+      "author": "home",
+      "text": "PR #2368: root cause was the announcements function (serves announcementsXStatus) carrying no Caducus; it now installs the notifications pin (shared CADUCUS_REQUIREMENT), so the status reads the real THREAD_SUPPORTED. Tests: Gherkin + requirement test + bundle test. Awaiting merge/release, then verify show-settings on MoM.",
+      "created_at": "2026-12-09T21:16:00.260861Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "31fb9d5d-2561-4312-9199-f647945be867",
+      "author": "home",
+      "text": "Verified and closed 2026-12-11 (PPY-09ee86 owner pass). Code: PR #2333 (settings checks use the backend capabilities) and #2368 (the announcements function installs the notifications Caducus pin, CADUCUS_REQUIREMENT caducus[notify]==0.7.0, so announcementsXStatus reports the sender THREAD_SUPPORTED and NATIVE_IMAGE_UPLOAD_SUPPORTED). Both are in 6.11.0 (what MoM runs) and 6.12.0. The articleThreads setting and its check were removed by #2370, so the original refusal path is gone; the one remaining capability check, requireNativeImage, reads capabilities.nativeImageUpload from the backend status (operations._check_native_image_connection). Specs on develop: announcement-settings.feature (29), native-cover-announcement.feature, caducus_requirement_test.py and the announcements pytest suite (372) pass. Live on MoM (CLI 6.12.0, read-only): settings show reports connection.capabilities {articleThreads: true, nativeImageUpload: true} with the media scope granted. PR #2529 adds --require-native-image to settings check/update, with a scenario that the caller own Caducus is never asked.",
+      "created_at": "2026-12-11T20:55:51.170189Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T14:59:25.384707Z",
+  "updated_at": "2026-12-11T20:55:51.740954Z",
+  "closed_at": "2026-12-11T20:55:51.740660Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

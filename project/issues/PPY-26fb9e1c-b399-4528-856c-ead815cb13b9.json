@@ -1,0 +1,20 @@
+{
+  "id": "PPY-26fb9e1c-b399-4528-856c-ead815cb13b9",
+  "title": "Page status says running while every build of a Story fails; the version rebuild holds publishes for hours",
+  "description": "Split from PPY-a5ae2a (fixed in 6.39.0). 1) stories page status answered 'still-running, not a failure' for over 40 minutes on MoM, 2026-12-22, while each publish job for the Story was state failed with a MarkusValidationError, and the rerender job itself had failed at 1:24 AM on the projection lease. It must report the failure and its reason, and stories publish should too. 2) After a Papyrus update the site-wide __item-pages__ rebuild on MoM holds the one projection lease in 14-minute parts for about 2 hours; publishes and refreshes wait or fail with ProjectionLeaseHeld meanwhile. A publish should go ahead of the rebuild.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-22T07:29:49.395373Z",
+  "updated_at": "2026-12-22T07:29:49.395474Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

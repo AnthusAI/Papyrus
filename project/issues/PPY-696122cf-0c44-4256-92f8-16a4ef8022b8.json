@@ -1,0 +1,38 @@
+{
+  "id": "PPY-696122cf-0c44-4256-92f8-16a4ef8022b8",
+  "title": "Show the development timeline and attributable comparisons to readers",
+  "description": "Extend standard templates and public projection to present eligible development versions and milestones automatically under Full story spime. Distinguish first publication, development work and published revisions. Show time, actor, model and before/after copy, metadata and media. Keep publication numbering and Updated semantics stable. Provide accessible disclosures, responsive comparisons and explicit coverage gaps. Treat summary and detailed as template presentation choices within the site-wide policy.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-7a647a59-c1f7-414e-9610-d36600a223ff",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-c9b8aa65-575d-4441-8f45-9de207288a81",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "a8bc35e3-60b9-426a-99d1-f8b32f32b628",
+      "author": "ryan",
+      "text": "The reader comparison, theme hooks, date/time and attribution landed in #2318. Focused renderer tests and the full local spime behavior suite passed.",
+      "created_at": "2026-12-09T12:37:08.888792Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T11:53:00.893563Z",
+  "updated_at": "2026-12-09T12:37:08.977526Z",
+  "closed_at": "2026-12-09T12:37:08.977508Z",
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6.2 Sol",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

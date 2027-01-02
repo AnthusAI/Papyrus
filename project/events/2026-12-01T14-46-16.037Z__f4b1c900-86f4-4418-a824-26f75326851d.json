@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "f4b1c900-86f4-4418-a824-26f75326851d",
+  "issue_id": "PPY-23608b5c-1e80-4313-9f97-b09172e7c687",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-01T14:46:16.037Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "T2: Adopt in DataParade-newsroom: config, records, retire the hand-written M1 runbook",
+    "description": "After S8 and S9 ship, move AnthusAI/DataParade-newsroom to infra/account.yaml, run papyrus account status and plan against dataparade-prod (read-only), confirm the generated plan equals what M1 applied, take the first record from a real no-change run, and replace the M1 apply runbook in docs/plans/dataparade-newsroom-account-move.md with a pointer to papyrus account. Humorus (GitHub mode) adopts account.yaml for plan, status and docs only; its pipeline is unchanged. Does not touch M1 while it is being applied.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-0758a16e-fe9e-46e7-9313-12b8bc4312c1",
+    "labels": [
+      "account-operator"
+    ]
+  }
+}

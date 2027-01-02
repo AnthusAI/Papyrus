@@ -1,0 +1,110 @@
+{
+  "id": "PPY-ad864168-c8e4-4cd9-a8fa-b4e6785b5e72",
+  "title": "14 · Release the approved feature and verify production",
+  "description": "Only after explicit approval, publish the feature package, promote the pinned site release and verify public posts/articles, original and updated date, before/after media, tenant scope, withdrawal and suppression on controlled stories. Check operational logs, document rollback and record release/version evidence. Production cycle two.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-2d10bb32-b984-4cc9-bd2e-269627e4045f",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "54fc09c2-da9c-44fd-b1bb-bfbf38848ff3",
+      "author": "ryan",
+      "text": "Integration branch feature/PPY-f2bd73-spimes-local is in https://github.com/AnthusAI/Papyrus/pull/2273. Reconciled December 8 develop changes, passed 276 focused unit tests, 109 behavior scenarios, and the procedure synchronization check. Tracked publication integration is https://github.com/AnthusAI/Machines-on-Machines/pull/452. Release, site upgrade and deployed checkpoints are pending.",
+      "created_at": "2026-12-09T00:15:56.572562Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "c66a71a6-2874-4360-8bfa-c4a1adaa55bb",
+      "author": "ryan",
+      "text": "Papyrus 5.178.0 shipped through #2273 and #2276. Verified the published artifacts on npm and PyPI. Machines on Machines merged its package and templates through #452 and #454. The live publishing check will use a real story and changes supplied by Ryan, replacing the planning assumption of controlled production fixtures.",
+      "created_at": "2026-12-09T01:04:32.943200Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "7333a7dd-347c-48b6-8e2c-16c953be45fb",
+      "author": "ryan",
+      "text": "Production Amplify job 208 succeeded on site release commit 865e7a7, and site discovery reports Papyrus 5.178.0. Activated the production rollout at 2026-12-09T01:34:45.495Z and independently read that value from site settings. The article and post reader checks and the first owner-specified real edit are tracked here.",
+      "created_at": "2026-12-09T01:42:37.790767Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "4fe72b5c-4004-4701-844f-c01b0e1c3f8d",
+      "author": "ryan",
+      "text": "Chrome verified both public reader URLs after rollout. /articles/explainable-journalism/ returned HTTP 200 with open Story history, version 6 and November 19, 2026 as first publication. /posts/zero-retention-ai-prompt-link-company-chat/ returned 200 with open history, version 1 and December 7, 2026. Both dates match their pre-rollout publication metadata and neither timeline includes a per-entry link. Real editorial diffs await the owner-specified change.",
+      "created_at": "2026-12-09T01:44:28.905781Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "517d7a74-5b3a-4f64-bb6d-60264db7199b",
+      "author": "ryan",
+      "text": "Ryan selected The interview still gave you away for the production publishing check and delegated the editorial edit. Planning one body-copy clarification on the limits of the six matches.",
+      "created_at": "2026-12-09T01:49:12.784235Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "87e73cd8-4123-495e-afe3-72d9b1d3639c",
+      "author": "ryan",
+      "text": "First real production edit passed. The interview still gave you away published as public version 7 (authoring v10, event a48809c0-6aab-4d46-acb4-f183d4cf6460). Citation check passed for five passages and four sources. Verified canonical public HTML preserves November 12 and shows Updated, a collapsed revision, before version 6 and after version 7, and Interactive AI / OpenAI / Codex / GPT-6.2 Sol with model version unavailable. This exercised a body edit. Independent production metadata, media, correction and suppression cases were outside this article edit.",
+      "created_at": "2026-12-09T01:57:17.431013Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "a06514d5-2d2b-4223-aa1a-cb34dacb4d64",
+      "author": "ryan",
+      "text": "Ryan accepted the production result. Machines on Machines Amplify job 208 deployed Papyrus 5.178.0. Production body-copy verification landed on develop in https://github.com/AnthusAI/Papyrus/pull/2286. Metadata, media, corrections and suppression were verified locally during implementation. Production acceptance used a single real article edit and did not exercise those cases.",
+      "created_at": "2026-12-09T02:06:17.863473Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-08T17:22:42.941662Z",
+  "updated_at": "2026-12-09T02:06:18.161708Z",
+  "closed_at": "2026-12-09T02:06:18.161686Z",
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

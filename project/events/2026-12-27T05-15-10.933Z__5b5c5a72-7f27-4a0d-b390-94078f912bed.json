@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "5b5c5a72-7f27-4a0d-b390-94078f912bed",
+  "issue_id": "PPY-d6a678b1-6152-4de1-a0b8-69fff64be4da",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-27T05:15:10.933Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Hedging is AI slop: the writer's instructions ask for claims that are true as written",
+    "description": "Ryan, 2026-12-27: treat hedging as AI slop in Papyrus. The copywriter role and the writing contract told writers to keep a source's qualifications and to say what is unconfirmed or missing, so drafts carried disclaimers. Scope goes inside the claim, unconfirmed research is left out, and gaps go to the editor in the handoff. Humanus's new hedging policy checks it.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

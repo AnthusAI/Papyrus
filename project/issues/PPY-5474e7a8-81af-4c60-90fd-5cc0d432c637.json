@@ -1,0 +1,20 @@
+{
+  "id": "PPY-5474e7a8-81af-4c60-90fd-5cc0d432c637",
+  "title": "1. Prime rubrics, not policies (draft PR 3115)",
+  "description": "Replace the policy sender with primeRubric: only a rubric reaches Cyclotron; never overwrite a rubric learned from votes. Off by default per site. Prove decisions stay the same: nothing is sent while off; with it on, a classifier whose live rubric differs from the primed one is left alone (tests: empty, as primed, improved by votes, unchanged, lab without the operation).",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-be8bc5b7-9d36-42e1-bcc8-acf0a5aaab0c",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T15:26:50.723169Z",
+  "updated_at": "2026-12-25T15:26:50.723714Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

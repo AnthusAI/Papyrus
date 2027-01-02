@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "bc070139-0f22-4754-96ec-041a1d92697c",
+  "issue_id": "PPY-652f0bb2-f18b-4db8-b79d-4305e7aa406d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T22:21:59.922Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "p.apyr.us staging on a named host: https://staging.p.apyr.us (cms.stagingSiteOrigin, edge certificate, alias and DNS from code)",
+    "description": "Ryan chose https://staging.p.apyr.us on 2026-12-11. After p.apyr.us PR #130 (no Amplify domain, cms.siteOrigin https://p.apyr.us) the staging branch's PAPYRUS_SITE_ORIGIN and NEXT_PUBLIC_PAPYRUS_STAGING_URL fall back to the Amplify default domain, because Papyrus 6.9 has no staging-origin setting without an Amplify domain.\n\nDesign:\n- Papyrus: cms.stagingSiteOrigin in site.json, the staging counterpart of cms.siteOrigin (https origin; requires cms.siteOrigin and staging; differs from the site and console origins). The staging branch's PAPYRUS_SITE_ORIGIN, NEXT_PUBLIC_PAPYRUS_STAGING_URL and the StagingOrigin output use it; it joins the OAuth redirect list beside the staging Amplify default domain (mirrors cms.siteOrigin on production).\n- Edge (p.apyr.us infra/edge/p-apyr-us-edge.yaml, stack papyrus-edge-p-apyr-us): the stack owns a DNS-validated ACM certificate for staging.p.apyr.us with p-staging.apyr.us as a second name, the staging distribution (E28MOJ7T494DCX) answers both names with it, and the stack writes A/AAAA alias records for staging.p.apyr.us in the apyr.us zone. p-staging.apyr.us stays as a second alias serving the same staging site (no redirect); it can be dropped later.\n- Applied by Ryan through the local operator's typed change sets (edge stack, then app shell), after p.apyr.us is on 6.9.0 and a Papyrus release with stagingSiteOrigin has shipped.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-1f1489f6-e3bf-4564-83b8-4e0f9513f545",
+    "labels": []
+  }
+}

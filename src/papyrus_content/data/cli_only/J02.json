@@ -1,0 +1,47 @@
+{
+ "item": "J02",
+ "verbs": {
+  "references accept-automatically": {
+   "category": "move",
+   "reason": "Not moved yet: work item J02 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references assign-sections-automatically": {
+   "category": "move",
+   "reason": "Not moved yet: work item J02 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-70a8bd"
+  },
+  "references curate": {
+   "category": "move",
+   "reason": "Not moved yet: work item J02 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references curate-recent": {
+   "category": "move",
+   "reason": "Not moved yet: work item J02 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references decide-relevance": {
+   "category": "move",
+   "reason": "Not moved yet: work item J02 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references decide-site-sections": {
+   "category": "move",
+   "reason": "Not moved yet: work item J02 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references teach-site-sections": {
+   "category": "move",
+   "reason": "Not moved yet: work item J02 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  }
+ }
+}

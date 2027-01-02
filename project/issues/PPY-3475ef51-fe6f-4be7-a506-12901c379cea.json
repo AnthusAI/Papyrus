@@ -1,0 +1,36 @@
+{
+  "id": "PPY-3475ef51-fe6f-4be7-a506-12901c379cea",
+  "title": "A Story version lost its front matter (save timed out, then move-stage), breaking the newsroom preview",
+  "description": "## What happened\n2026-12-09, papyrus 5.181.1, Machines on Machines Story `content-item-who-should-be-able-to-slow-down-ai-680dc2407a262204`.\n\nVersion 13 was stored without its front matter: its `metadata` holds only `factCheckClaims` and `checklist`, with no `frontMatterYaml` (v12 and v14 have all three). The body cites `[@key]`, so the newsroom's Preview fails with \"Unknown citation key 'verge2026'. Declare it in the page's front-matter `citations:` block. Known keys: (none).\" The editor showed content errors and no preview.\n\nTwo things touched v13, and either may have dropped it:\n1. `stories save-revision <id> --body-file \u2026 --front-matter \u2026` returned \"GraphQL request failed: The read operation timed out\", but the version was created. A save that times out may have written the item before the front matter.\n2. `stories move-stage` (to copywriting) ran on v13 afterwards. If it rewrites `metadata` with the checklist, it may replace the whole map and drop `frontMatterYaml`.\n\nRe-saving the same text and front matter as v14 fixed it (v14's save also timed out client-side but stored everything).\n\n## Want\n- No write path stores or leaves a Story version without the front matter it was given: `metadata` updates merge, and a save is all-or-nothing.\n- `save-revision` does not time out client-side on a normal-sized article (about 2,800 words, 22 citations), or reports clearly whether the version was stored.\n\n## Done when\n- A scenario: move a Story's stage and its version keeps `frontMatterYaml`.\n- A scenario: a save interrupted after the item write leaves no version, or a complete one.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [
+    "cli",
+    "stories"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "63a55d47-ae99-4b4d-9e68-f9ec377b9e57",
+      "author": "unknown",
+      "text": "Second occurrence 2026-12-11, filed with details as a new bug alongside this one: on Story `content-item-art-basel-s-surprise-hit-was-a-waymo-flash-mob-b775da151ac97a56`, v9's front matter (citations and blurb) came back empty after `stories check-facts --record`. Neither a timed-out save nor move-stage was involved, which points at the shared checklist write: `story_checklist.refresh_summary` writes the whole metadata map back from the row it was handed.\n",
+      "created_at": "2026-12-11T21:55:32.742182Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T15:26:28.932972Z",
+  "updated_at": "2026-12-11T21:55:32.752325Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Opus 5.5",
+    "name": "Claude Code"
+  }
+}

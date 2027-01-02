@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "196c288e-e7dd-47ce-90b5-db5f33156ebb",
+  "issue_id": "PPY-5dd37723-4026-403f-8b48-04a210003420",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-23T12:20:57.382Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Distinctive Mark story leads are not written: the router may not read its vectors",
+    "description": "Found 2026-12-23, 3:30 AM Eastern router run: story leads not written for publication distinctive, AccessDeniedException on GetVectors. Machines on Machines leads were written (32). Likely the router's role lacks GetVectors on Distinctive Mark's vector index; check infra/monitoring/papyrus-monitoring.yaml.\n\nDone when: the daily router run writes Distinctive Mark's leads with no error.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

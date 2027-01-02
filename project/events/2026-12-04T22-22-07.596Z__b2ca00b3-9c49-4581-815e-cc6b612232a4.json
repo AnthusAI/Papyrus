@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "b2ca00b3-9c49-4581-815e-cc6b612232a4",
+  "issue_id": "PPY-1a322a50-7d71-4904-aa13-931b0b58c953",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-04T22:22:07.596Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "48bca042-ab63-4714-81b7-29d3bb3010e4",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "M1 Papyrus driver"
+    }
+  }
+}

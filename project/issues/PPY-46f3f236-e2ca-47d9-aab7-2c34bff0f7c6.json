@@ -1,0 +1,28 @@
+{
+  "id": "PPY-46f3f236-e2ca-47d9-aab7-2c34bff0f7c6",
+  "title": "Move published Stories to a new Story type in place (type_migration)",
+  "description": "Shipped (ship-500224) makes its 70 published signals Releases. Republishing each runs the publish gates (a person's rating and approval) for a one-field change, and there was no in-place path. type_migration plans by section through indexes, checks against projection.json that no page, listing or feed membership moves, and applies type and typeStatus in place with the rows' own updatedAt. Spec: features_backend/site/story-type-migration.feature.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "0690bcf5-4d1c-481f-90c5-e28d9b8ec2a1",
+      "author": "home",
+      "text": "Merged in #2543. Applied on Shipped 2026-12-11: 70 Stories, 140 rows, 0 page moves, verified.",
+      "created_at": "2026-12-12T00:44:20.310670Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T22:57:44.130597Z",
+  "updated_at": "2026-12-12T00:44:20.949251Z",
+  "closed_at": "2026-12-12T00:44:20.949210Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

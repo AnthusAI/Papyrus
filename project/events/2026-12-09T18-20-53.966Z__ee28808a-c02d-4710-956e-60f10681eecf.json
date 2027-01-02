@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "ee28808a-c02d-4710-956e-60f10681eecf",
+  "issue_id": "PPY-03519170-4983-438d-a7c9-647b2cafd748",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T18:20:53.966Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Show illustration changes with public credit and approval in the spime",
+    "description": "Keep retained image changes readable on expansion and surface verified public credit, attribution and recorded public approval for the corresponding image or version. Reuse existing illustration evidence and spime media suppression.\n\n```gherkin\nFeature: Show illustration changes with public credit and approval in the spime\n  Scenario: The reader can see recorded public evidence\n    Given an eligible story revision replaces a credited illustration with an approved one\n    When the reader opens its illustration comparison\n    Then the retained images appear with their available public credit and approval\n    And an illustration withheld from public history stays unavailable\n```",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-da2ad815-beb6-4665-983e-03bd1a802f1a",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6.2 Sol",
+      "name": "Codex"
+    }
+  }
+}

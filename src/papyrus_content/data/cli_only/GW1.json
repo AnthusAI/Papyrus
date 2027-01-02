@@ -1,0 +1,51 @@
+{
+ "item": "GW1",
+ "verbs": {},
+ "ceiling_of_move_and_delete_entries": 312,
+ "cli_unavailable_commands": {
+  "reader:comment": {
+   "reason": "A reader comments on the public site under the site's reader policy, which is not an operator task, so no operator command exists for it."
+  },
+  "reader:submit": {
+   "reason": "A reader submits a link on the public site under the site's reader policy, which is not an operator task, so no operator command exists for it."
+  }
+ },
+ "operator_branches": {
+  "papyrus_content/command_runner.py": {
+   "count": 8,
+   "reason": "Eight branches give an operator the newsroom's own notes, messages, claims and queue views that an editorial principal never carries; work items A01, A02 and A18 map each to a role."
+  },
+  "papyrus_content/mcp_automation_commands.py": {
+   "count": 2,
+   "reason": "Two branches let an operator on the AWS lane run automation commands that an editorial principal runs through the site; work item B01 maps them to a role."
+  },
+  "papyrus_content/mcp_discovery.py": {
+   "count": 1,
+   "reason": "One branch lets an operator see staff tools without holding a staff group claim; work item GW3 replaces it with the caller's own group."
+  },
+  "papyrus_content/mcp_knowledge.py": {
+   "count": 2,
+   "reason": "Two branches let an operator list across every site and use the AWS client for knowledge reads; work item A06 maps them to a role."
+  },
+  "papyrus_content/mcp_story_commands.py": {
+   "count": 1,
+   "reason": "One branch gives an operator on the AWS lane the newsroom's notes on a Story; work item A08 maps it to a role."
+  },
+  "papyrus_content/mcp_tools.py": {
+   "count": 1,
+   "reason": "One line builds the argument rule an operator sees, which includes the operator-only flags; work item GW3 keeps it until the lanes are removed."
+  },
+  "papyrus_content/staff_system.py": {
+   "count": 1,
+   "reason": "One branch lets an operator read the system commands that a site admin reads; work item A15 maps it to the admin role."
+  },
+  "papyrus_content/staff_visuals.py": {
+   "count": 1,
+   "reason": "One line treats an operator as a site admin for the picture commands; work item B11 maps it to the admin role."
+  },
+  "papyrus_content/parity/roles.py": {
+   "count": 1,
+   "reason": "The role gate of moved commands treats an operator principal as an admin, so the AWS lane and the signed-in admin lane see the same rule; GW3 removes the lane distinction."
+  }
+ }
+}

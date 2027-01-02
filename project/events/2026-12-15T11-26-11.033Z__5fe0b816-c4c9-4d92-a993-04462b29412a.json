@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "5fe0b816-c4c9-4d92-a993-04462b29412a",
+  "issue_id": "PPY-ed7d42bb-15f7-45d5-a366-d2440d4b2cbd",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T11:26:11.033Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Fuzzy near-duplicate warnings on Concept create, from an index (ConceptMatchKey)",
+    "description": "PR #2817 dropped the acronym, surname and containment duplicate rules from the signed-in create because they compared the name with every Concept of the kind. Restored from a new ConceptMatchKey index (docs/concept-fuzzy-duplicates.md): the SemanticNode stream consumer files each name of an accepted Concept under the keys the rules look under; a create queries the keys its own name looks under and asks the same DuplicateFinder. Both lanes use candidates_for_create. Rollout: deploy, then papyrus --auth iam knowledge concepts backfill-labels --apply.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-e8c509ca-4a0e-41f8-b6f7-86ca30a21ced",
+    "labels": []
+  }
+}

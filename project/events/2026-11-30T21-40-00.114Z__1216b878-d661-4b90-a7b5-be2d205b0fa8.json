@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "1216b878-d661-4b90-a7b5-be2d205b0fa8",
+  "issue_id": "PPY-815ed70e-5626-4c89-b451-2fc069806633",
+  "event_type": "comment_added",
+  "occurred_at": "2026-11-30T21:40:00.114Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "01bacb44-aa1e-4937-a29e-9a4b770d7f11",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "builder"
+    }
+  }
+}

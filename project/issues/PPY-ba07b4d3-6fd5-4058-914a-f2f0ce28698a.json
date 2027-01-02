@@ -1,0 +1,33 @@
+{
+  "id": "PPY-ba07b4d3-6fd5-4058-914a-f2f0ce28698a",
+  "title": "Hygiene sweep: due records with no wake (PPY-50445c) design",
+  "description": "Design in PPY-50445c comments: the sweep reads the due indexes once per day, skips Deliveries that ran and wait for a person (overdue.awaits_a_person), re-sends the wake of the rest with the original key, raises one flag per record and due time, reports its own line on Today. It needs the deploy-time wake queue grant and no new tables. Not built: it also covers dead-letter and deploy-job-log reads that are larger than this epic.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "99009958-4281-4cfb-af9d-5cd74df9f5d5",
+      "author": "unknown",
+      "text": "Board check 2026-12-24: the sweep this item designs is built: operations_hygiene.py and overdue.recover (PPY-50445c, closed) read the due indexes, skip Deliveries that wait for a person, re-send the wake with the original key, flag once per record and due time, and report on Today; the dead-letter and deploy-job reads are in too. What is left is turning it on: the agent is switched off and has never run on any site checked (PPY-12e3ce tracks it), and PR 3000 makes it leave Deliveries older than 48 hours alone.",
+      "created_at": "2026-12-24T06:39:10.683894Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-23"
+      }
+    }
+  ],
+  "created_at": "2026-12-14T22:12:46.674310Z",
+  "updated_at": "2026-12-24T06:39:11.663453Z",
+  "closed_at": "2026-12-24T06:39:11.663061Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

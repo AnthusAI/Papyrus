@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "7b817c71-a89f-42e1-927c-5274b78d0329",
+  "issue_id": "PPY-eab2cdf8-b481-4393-9774-61a12b5a14a3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-24T22:25:14.565Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Operator check applied consistently (6.55.0, PR 3073)",
+    "description": "Operator check applied consistently. Papyrus 6.55.0 (PR 3073): a signed-in account with no group is no longer treated as an operator by the curation caller check or the reference-neighbours read; both now require an editor, admin or operator identity. Tests added in the caller, delegation and neighbours suites. Live on all five sites.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

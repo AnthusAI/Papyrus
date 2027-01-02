@@ -1,0 +1,28 @@
+{
+  "id": "PPY-9f17ef6b-b919-4034-b29c-b67d39db73ef",
+  "title": "Invent a concept by typing a hashtag while curating",
+  "description": "Ryan 11-02: typing a new hashtag such as #fake-website-networks creates the concept and tags the Reference in one tap, with no setup UI. Add a description later on its page. Human concepts appear in suggestions and idea packs and are never retired by the knowledge run. Not published on the public wiki until an editor chooses.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2e906437-368b-49fa-b003-1369f1f7cae7",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "3728224c-b97f-4198-9d5a-27ee74bbb864",
+      "author": "home",
+      "text": "Done on develop: feat: invent a concept by typing its hashtag, tag in one step, describe it later (9ab07a6a7).",
+      "created_at": "2026-12-08T21:31:10.161869Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-02T23:09:17.241296Z",
+  "updated_at": "2026-12-08T21:31:10.293573Z",
+  "closed_at": "2026-12-08T21:31:10.293539Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

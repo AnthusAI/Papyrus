@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "5d997786-2240-499b-bf1f-fe9624aaff8e",
+  "issue_id": "PPY-558c0bda-1747-48be-9fce-c7182fcbeae1",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T18:08:57.410Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "::tweet translated gloss (slice 2)",
+    "description": "Gloss under the card in es-419 and zh-Hans behind the translation pipeline; post text held. Only after slice 1 is done.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
+    "labels": []
+  }
+}

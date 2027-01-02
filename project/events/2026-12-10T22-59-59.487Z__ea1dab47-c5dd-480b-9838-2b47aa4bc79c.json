@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "ea1dab47-c5dd-480b-9838-2b47aa4bc79c",
+  "issue_id": "PPY-a970e466-9adf-445e-84e6-a48c3ef53d11",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-10T22:59:59.487Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "f2ee145a-b5e8-40a6-9159-d3c3fd3b9ac0",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-opus-5-5",
+      "name": "Anth.us MCP enable"
+    }
+  }
+}

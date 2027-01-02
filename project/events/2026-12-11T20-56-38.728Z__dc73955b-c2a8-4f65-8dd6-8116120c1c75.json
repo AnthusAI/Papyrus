@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "event_id": "dc73955b-c2a8-4f65-8dd6-8116120c1c75",
+  "issue_id": "PPY-79ef41c7-6ce2-4349-8853-8080b0a780c3",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-11T20:56:38.728Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "",
+        "to": "Moved from PPY-a326aa (announcement audit trail) on 2026-12-11: that story cannot finish until the public revision history exists (this epic). When a publication shows revision histories and an announced Story is retired, `announcements/retirement.withdraw_for_story` withdraws its Deliveries (a post on X is deleted). The revision history then notes \"The announcement on X was withdrawn\" with the time. Posting an announcement is never noted. Gherkin: Given MoM shows revision histories, When an announced Article is retired and its post deleted, Then the revision history notes that the announcement was withdrawn; a Story announced and never retired has no announcement note."
+      },
+      "labels": {
+        "from": [],
+        "to": [
+          "announcements"
+        ]
+      }
+    }
+  }
+}

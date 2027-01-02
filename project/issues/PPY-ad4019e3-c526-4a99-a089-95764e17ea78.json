@@ -1,0 +1,69 @@
+{
+  "id": "PPY-ad4019e3-c526-4a99-a089-95764e17ea78",
+  "title": "Updating a Story's subtitle did not change the dek readers see",
+  "description": "The Story update surfaces (papyrus stories update --subtitle, MCP story_update, and the console Subtitle field which wrote front matter 'deck') wrote 'subtitle' or 'deck', while the page draws 'dek' (and 'dek' outranks 'deck'). Editing surface and rendered field must be one: 'dek' (subtitle read on the article page, flowing with the headline), distinct from 'blurb' (standalone summary for cards and indexes) per Ryan 11-10. Fix: renamed to --dek / dek everywhere with no subtitle alias (hard break); saving a dek drops a leftover deck key; console field is Dek; docs/story-reporting.md section and guide document dek versus blurb. Gherkin: features_backend/stories/story-dek-field.feature.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "5551a73e-7571-4f6f-9e4c-0b31e36ca132",
+      "author": "home",
+      "text": "Fix in PR #2769 (in the next batch).",
+      "created_at": "2026-12-14T21:54:53.556646Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "41842f18-59f3-4522-ae21-5a5740d3e3d7",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Fix is #2769, released in 6.29.0. Not live on sites: MoM and Anth.us on 6.28.0. Close after a bump and a live 'papyrus stories update --dek' check on a site.",
+      "created_at": "2026-12-15T01:19:23.487110Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "d5fe72f8-7f10-49f0-bb33-972a41daa81d",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: the check ('papyrus stories update --dek' on a site, then the dek shown on the page) is a write; this sweep was read-only. Needs one dek update on a MoM Story.",
+      "created_at": "2026-12-15T05:20:27.597021Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "15ca3801-7cb1-42ee-ba05-93da302f6c20",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: the check ('papyrus stories update --dek' on a site, then the dek shown on the page) is a write; this sweep was read-only. Needs one dek update on a MoM Story.",
+      "created_at": "2026-12-15T05:20:43.002915Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "e0c520f7-b723-499f-8fa3-7d9678a2b80f",
+      "author": "home",
+      "text": "Fixed by PR #2769 (merge abe713a19), released in v6.30.0 and live on MoM: one dek field everywhere (--dek, MCP story_update dek, console Dek); --subtitle removed with no alias (story-dek-field.feature). Closing.",
+      "created_at": "2026-12-15T14:32:36.794542Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-14T21:00:28.290972Z",
+  "updated_at": "2026-12-15T14:32:36.954679Z",
+  "closed_at": "2026-12-15T14:32:36.954646Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

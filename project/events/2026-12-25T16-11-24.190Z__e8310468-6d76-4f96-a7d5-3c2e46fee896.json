@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "e8310468-6d76-4f96-a7d5-3c2e46fee896",
+  "issue_id": "PPY-dc60abcf-2a2c-4d61-aa89-a7fffdf3de69",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T16:11:24.190Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "[J02] Curation decisions as jobs: curate, relevance, sections, automatic acceptance, teaching",
+    "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key J02, phase 1, kind group, parallel group P1.\n\nVerbs (7): references curate, references curate-recent, references decide-relevance, references decide-site-sections, references accept-automatically, references assign-sections-automatically, references teach-site-sections\n\nMay touch: src/papyrus_content/parity/J02.py; src/papyrus_content/parity/J02_test.py; src/papyrus_content/data/cli_only/J02.json; features_backend/references/parity-J02.feature; features_backend/steps/parity_J02_steps.py; src/papyrus_content/job_kinds/J02.py\nMust not touch: src/papyrus_content/command_registry.py; src/papyrus_content/command_runner.py; src/papyrus_content/grammar_cli.py; src/papyrus_content/mcp_tools.py; src/papyrus_content/hosted_commands.py; src/papyrus_content/registry_automation.py; src/papyrus_content/images/operations.py; src/papyrus_content/grammar/*.py (existing group modules); src/papyrus_content/data/cli_only/* of other items; amplify/data/schema.ts; amplify/data/resource.ts; amplify/site-backend.ts; amplify/functions/content-actions/handler.py; docs/operator-cli.md and every generated region; AGENTS.md; features_backend/*/README.md; project/ (the board); app/, components/, lib/ (web front end); the implementation modules of its verbs, except through a shim in its own parity file (a needed change is listed in the hand-off for the integrator)\n\nAcceptance: Starting the job from the CLI (signed in) and from papyrus_write returns a run id at once; the run is listed by procedures runs list/show on both; it runs under the runner's role with the site's AI budget checked before any paid call; a second start while one runs is refused; a caller below the stated role is refused. boto3 is poisoned in the caller's process for the whole test.\n\nRisk: These accept, reject and file References for a whole site and call paid models. A person who starts one is named on every decision it makes.\nDepends on: GW4, GW6",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity",
+      "phase-1"
+    ]
+  }
+}

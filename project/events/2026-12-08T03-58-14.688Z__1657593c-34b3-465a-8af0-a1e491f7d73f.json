@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "1657593c-34b3-465a-8af0-a1e491f7d73f",
+  "issue_id": "PPY-b46a5227-c663-47c2-81da-a7f7064aa7e7",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-08T03:58:14.688Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "8105304a-b7fc-44a8-a050-aa6f501fdbb0",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude_code",
+      "model": "Claude Opus 5.5",
+      "name": "ppy-b46a52"
+    }
+  }
+}

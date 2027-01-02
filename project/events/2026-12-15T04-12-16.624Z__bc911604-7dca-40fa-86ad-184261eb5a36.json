@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "bc911604-7dca-40fa-86ad-184261eb5a36",
+  "issue_id": "PPY-f3c88828-412f-42a0-b4bd-3665ee4734f7",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T04:12:16.624Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "A deploy render that finds the site's lease held is queued, never reported done; the IAM operator projection reads story history",
+    "description": "Found on the 2026-12-14 Machines on Machines deploy (navy text change never went live). Why: (1) run_deploy_render_task caught ProjectionLeaseHeld, logged {deployRender: {ok: true, skipped}} and answered ok, so CloudFormation recorded the new render fingerprint and a redeploy of the same commit would not render; the deploy went green with no static files or v= hash written. A skipped render counted as done. Fix: the render is queued as the __deploy-render__ job in the build queue the item-pages pass uses (task deploy-render-shell scheduled as backstop); a drain builds it first (before stories and the item-pages pass), the log and the custom resource answer say queued. Raising the lease wait was rejected: no workaround. (2) papyrus --auth iam system pages project --all failed on sites with story history: GraphQLRequestError A verified editor is required, from spime_source._events calling the storyActivityPage field, which only accepted a signed-in editor, while the Lambda reads the story-activity table directly. Fix: the field also accepts the account's own IAM principals (is_operator_of_this_account), with an optional tenantId for shared stacks; every other principal is still refused. Specs: features_backend/platform/deploy-render-queued.feature, features_backend/stories/spime-event-pages.feature.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

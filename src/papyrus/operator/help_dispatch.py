@@ -1,0 +1,218 @@
+"""`papyrus ... --help` / `-h`, answered before anything else runs.
+
+`route_tree()` is every command the `papyrus` entry point routes, as nested dicts (a leaf is `{}`). `answer_help` walks the
+words before the help flag down that tree and prints the usage of the node it ends on: a group lists its commands, a command
+prints its usage. It runs ahead of sign-in, the root guard, backend selection and every command, so no command (and no write,
+because mutation commands write by default) is reached by `--help`. A word the tree does not know is an unsupported command,
+printed with its group's usage.
+
+New commands join the tree from the same tables that route them, so they inherit this for free.
+"""
+from __future__ import annotations
+
+import re
+import sys
+
+from papyrus_content.command_help import HELP_FLAGS, ported_commands, wants_help
+
+Tree = dict[str, "Tree"]
+
+CONTENT_GROUPS: tuple[str, ...] = ()
+
+
+def _leaves(names) -> Tree:
+    return {name: {} for name in sorted(names)}
+
+
+def route_tree() -> Tree:
+
+    tree: Tree = {
+    }
+    for group in CONTENT_GROUPS:
+        tree[group] = _leaves(ported_commands(group))
+    return tree
+
+
+def all_routes() -> list[list[str]]:
+    """Every route, as the list of words that names it (groups and nested groups included)."""
+    routes: list[list[str]] = []
+
+    def visit(node: Tree, prefix: list[str]) -> None:
+        for name, child in node.items():
+            routes.append([*prefix, name])
+            visit(child, [*prefix, name])
+
+    visit(route_tree(), [])
+    return routes
+
+
+def _words_before_help(args: list[str]) -> list[str]:
+    words: list[str] = []
+    for token in args:
+        if token in HELP_FLAGS or token.startswith("-"):
+            break
+        words.append(token)
+    return words
+
+
+def _resolve(words: list[str]) -> tuple[list[str], str | None]:
+    """The words that name a node, and the first unknown word under a group (None when every word resolved)."""
+    tree = route_tree()
+    node = tree
+    resolved: list[str] = []
+    for word in words:
+        if resolved and not node:
+            break  # a command's own positional arguments
+        if word not in node:
+            return resolved, word
+        node = node[word]
+        resolved.append(word)
+    return resolved, None
+
+
+def _summary(path: list[str]) -> str:
+    """The one-line summary of the command the grammar names by `path`, or an empty string for a group or a word the grammar does not know."""
+    from papyrus_content.command_registry import BY_PATH
+
+    verb = BY_PATH.get(tuple(path))
+    return verb.summary if verb is not None else ""
+
+
+def group_text(path: list[str], node: Tree) -> str:
+    """`papyrus <group> [<subgroup>]`: its commands, each with a one-line description, the useful ones first."""
+    names = sorted(node, key=lambda name: (not _summary([*path, name]), name))
+    width = max((len(name) for name in names), default=0)
+    lines = [f"Usage: papyrus {' '.join(path)} <command> [options]", "", "Commands:"]
+    for name in names:
+        summary = _summary([*path, name])
+        if node[name]:
+            summary = summary or f"({', '.join(node[name])})"
+        lines.append(f"  {name.ljust(width)}  {summary}".rstrip())
+    lines.append("")
+    lines.append(f"`papyrus {' '.join(path)} <command> --help` prints a command's flags, its lane and whether it writes. "
+                 "Mutating commands write by default; pass --dry-run to preview. Tasks and exact recipes: `papyrus guide`.")
+    return "\n".join(lines)
+
+
+_group_text = group_text
+
+
+def _top_level_line(group: str) -> str:
+    from papyrus.operator.help_text import TOP_LEVEL_HELP
+
+    for line in TOP_LEVEL_HELP.splitlines():
+        if line.split(None, 1)[:1] == [group]:
+            return line.strip()
+    return ""
+
+
+def _command_text(path: list[str]) -> str:
+    from papyrus_content.command_registry import BY_PATH
+
+    verb = BY_PATH.get(tuple(path))
+    if verb is not None and verb.cli_function:
+        from papyrus_content.grammar_help import render_help
+        from papyrus_content.grammar_cli import cli_runnable
+
+        return "Usage: " + render_help(tuple(path), cli_runnable, surface="cli")
+
+    lines = [f"Usage: papyrus {' '.join(path)} [options]"]
+    if len(path) == 1 and _top_level_line(path[0]):
+        lines.append(f"  {_top_level_line(path[0])}")
+    return "\n".join(lines)
+
+
+def answer_help(args: list[str]) -> int | None:
+    """Print usage and return the exit status when `args` asks for help; None when it does not."""
+    if not wants_help(args):
+        return None
+    from papyrus.operator.help_text import TOP_LEVEL_HELP, print_group_help
+
+    words = _words_before_help(args)
+    if not words:
+        print(TOP_LEVEL_HELP)
+        return 0
+    resolved, unknown = _resolve(words)
+    if unknown is not None:
+        if resolved:
+            node = route_tree()
+            for word in resolved:
+                node = node[word]
+            print(_group_text(resolved, node), file=sys.stderr)
+            raise ValueError(f"Unsupported papyrus command: {' '.join([*resolved, unknown])}")
+        print(TOP_LEVEL_HELP, file=sys.stderr)
+        raise ValueError(f"Unsupported papyrus group: {unknown}")  # no site hint: that reads the sign-in registry
+    node = route_tree()
+    for word in resolved:
+        node = node[word]
+    if node:
+        if len(resolved) == 1:
+            print_group_help(resolved[0])
+        else:
+            print(_group_text(resolved, node))
+        return 0
+    print(_command_text(resolved))
+    return 0
+
+
+REQUIRED_ARGUMENT_ERROR = re.compile(r"\b(required?|requires?|needs?|missing|exactly one|pass --)\b", re.IGNORECASE)
+
+
+def _leaf_path(args: list[str]) -> list[str] | None:
+    """The words that name a command (not a group) when `args` is that command followed by nothing else or by its flags."""
+    words = list(args)
+    while words[:1] and (words[0] in {"--site", "--auth"} or words[0].startswith(("--site=", "--auth="))):
+        words = words[2:] if words[0] in {"--site", "--auth"} else words[1:]   # the leading flags that apply to the whole command
+    named: list[str] = []
+    for word in words:
+        if word.startswith("-"):
+            break
+        named.append(word)
+    if not named:
+        return None
+    node = route_tree()
+    resolved: list[str] = []
+    for word in named:
+        if resolved and not node:
+            break  # the command's own positional arguments
+        if word not in node:
+            return None
+        node = node[word]
+        resolved.append(word)
+    return resolved if not node else None
+
+
+_USAGE_SHOWN: list[tuple[str, ...]] = []
+
+
+# --- operator and session groups (PPY-6326a5): a wrapped verb of the grammar (pods check, login) is not in the old route tree; its usage is still printed with its error ---
+def _grammar_wrapped_path(args: list[str]) -> list[str] | None:
+    from papyrus_content.command_registry import BY_PATH
+
+    words = list(args)
+    while words[:1] and (words[0] in {"--site", "--auth"} or words[0].startswith(("--site=", "--auth="))):
+        words = words[2:] if words[0] in {"--site", "--auth"} else words[1:]
+    named: list[str] = []
+    for word in words:
+        if word.startswith("-"):
+            break
+        named.append(word)
+    for size in (3, 2, 1):
+        verb = BY_PATH.get(tuple(named[:size])) if len(named) >= size else None
+        if verb is not None and verb.cli_function:
+            return list(verb.path)
+    return None
+# --- end operator and session groups ---
+
+
+def print_usage_for_error(args: list[str], error: BaseException) -> None:
+    """Print the command's usage to standard error (once per run) when it is about to fail, or has failed, for missing or wrong arguments."""
+    if not REQUIRED_ARGUMENT_ERROR.search(str(error)):
+        return
+    path = _leaf_path(args) or _grammar_wrapped_path(args)
+    if path is None or tuple(path) in _USAGE_SHOWN:
+        return
+    text = _command_text(path)
+    if text:
+        _USAGE_SHOWN.append(tuple(path))
+        print(text, file=sys.stderr)

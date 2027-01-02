@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "0e38910c-0da0-4dee-b0d9-a0d7842a97f6",
+  "issue_id": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T15:24:33.399Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Stable story addresses and public draft previews",
+    "description": "## Problem\nNewsroom links name a Story by an id that embeds its slug, e.g. `/newsroom/stories?open=contentItem%3Acontent-item-who-should-be-able-to-slow-down-ai-680dc2407a262204`. The slug is expected to change while a Story is developed, so these links break or mislead during exactly the period they are shared most.\n\n## Outcome\n- Stories have an id-only address that never changes; the slug form keeps working.\n- A site can let anyone preview an unpublished Story in production, clearly marked as a draft; otherwise the preview is a 404.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

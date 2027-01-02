@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "d7c657a9-f70c-43db-9e57-b5164d344dea",
+  "issue_id": "PPY-4da0e44c-f7a3-4e8b-85f3-d9de6950d287",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-24T05:16:36.538Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Share the announce agent's channel-neutral code between X and LinkedIn",
+    "description": "Move Prepared, inputs, checks and after-write steps out of x_announce.py into channel_announce.py with no change in behavior. First PR, so the announcement hardening work lands on top.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-48030ea7-e64f-4447-921c-727316814182",
+    "labels": []
+  }
+}

@@ -1,0 +1,34 @@
+schemaVersion: 1
+id: section
+version: 1
+responsibility: section
+procedure: assign_section
+wakes:
+  changes:
+    - {kind: Reference, change: accepted}
+serialBy: agent
+paid: true
+safeToRepeat: true
+operations:
+  references_section_assign: publish_soft
+tier: bulk
+template:
+  trigger: A Reference is accepted, by a person, by the automatic accept or by an agent (the Reference change feed's accepted, through the site's wake queue). The same definition runs on every site; nothing else wakes it, and no schedule or sweep does.
+  inputs: That one Reference as it is when the run starts, the site's NewsroomSection records, the site's approved Section proof and the site cyclotron's taught store, both in the site's own bucket. The wake says only which Reference it is about.
+  decision: Which Section the site cyclotron's section selector chooses for the Reference, once, and whether its confidence is at or above the threshold learned from the held-out editor Section choices in the site's approved proof. With no proof, no taught store, too few editor choices, or a Section list that changed since the store was taught, no Section is set and the run says which of these it is.
+  mayWrite:
+    - The run record, which at a rung below publish_soft records the Section it would set and why and writes nothing else
+    - The selector's decision about the Reference (the site_decision_is records) and the cyclotron's saved store, only at the rung publish_soft or above
+    - The Reference's Section, with the evidence, the decision it came from and actor kind cyclotron, only at the rung publish_soft or above, and only when nobody but the machine has touched the Section
+  mustNever:
+    - Set, change or clear a Section a person set or cleared, or one named with an accept; the site function refuses it again at the write
+    - Set a Section below the learned threshold, or with no learned threshold; no fixed confidence is ever used
+    - Teach the cyclotron from its own Section; a machine Section never teaches it
+    - Accept, reject, rate or move a Reference, or touch its vote
+    - Read the accepted Reference partition, keep a watermark or scan a table
+  seenAndReversed: On the Reference as its Section, with who set it (auto:cyclotron), the confidence, the learned threshold and the proof; on the run record; and in the cyclotron's decision about it. A person changes or clears it with papyrus references set-section, and that is theirs from then on.
+  records: One run record per wake, with the policy version and rung it ran under, the Reference, the Section chosen or the reason none was set, the confidence and the threshold.
+  fails: Closed. A run whose model cannot be called, whose store cannot be opened or whose cyclotron another worker holds ends failed and sets nothing; running the same wake again repeats no decision already recorded.
+  costAndBound: One decision of the site cyclotron's decision model for the one Reference, inside the site's monthly budget. Nothing grows with the number of References.
+  measured: How often a person changes or clears a machine Section, per Section (the site cyclotron's live agreement record already counts editor Section choices after the machine's decision).
+  gherkin: [section-on-accept.feature]

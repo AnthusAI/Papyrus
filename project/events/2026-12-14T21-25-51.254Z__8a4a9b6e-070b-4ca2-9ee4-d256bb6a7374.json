@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "8a4a9b6e-070b-4ca2-9ee4-d256bb6a7374",
+  "issue_id": "PPY-f37c8102-06a8-43d3-9986-742c9e50187c",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T21:25:51.254Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Personalized trends mode (slice 2 if large)",
+    "description": "Trend names for the connected account; plain refusal with X's reason; optional hand-off of each trend to a news search.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+    "labels": []
+  }
+}

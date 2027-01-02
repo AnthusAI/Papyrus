@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "9e6993a4-d86d-4379-8593-e17a4275e01f",
+  "issue_id": "PPY-40e2280b-a7d4-4ad8-9de1-1b6f2c0ec50e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T21:10:04.197Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Leave newsletter issues out of the shared-text check",
+    "description": "Stories were flagged for sharing text with the daily and weekly issues, which copy their openings by design. Issues (recognised by their issueKey) are no longer compared, in either direction, on every site. Reported from Machines on Machines.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

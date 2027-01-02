@@ -1,0 +1,28 @@
+{
+  "id": "PPY-3cfd3677-2813-4a95-88e5-0d366dac0c70",
+  "title": "::tweet Reference link",
+  "description": "Same post as a Reference URL (normalized): store a uses_evidence-style relation on save; link the card to the Reference page if public.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-bc550555-ad74-4426-afdd-0ccc71ae0708",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "a3b31a1d-c35e-4df5-a58b-5540f57a684a",
+      "author": "home",
+      "text": "Shipped in Papyrus 6.28.0 (release #2770, batch #2768, 2026-12-14); MoM is live on 6.28.0.",
+      "created_at": "2026-12-14T21:54:51.833240Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-14T18:08:57.067966Z",
+  "updated_at": "2026-12-14T21:54:52.066420Z",
+  "closed_at": "2026-12-14T21:54:52.066393Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

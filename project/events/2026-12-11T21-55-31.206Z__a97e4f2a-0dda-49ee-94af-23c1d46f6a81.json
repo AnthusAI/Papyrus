@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "a97e4f2a-0dda-49ee-94af-23c1d46f6a81",
+  "issue_id": "PPY-900e25d0-8b8b-4598-a093-7b28dc33c882",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T21:55:31.206Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A new Story version stales the fact check even when the body and cited sources are unchanged",
+    "description": "## What happened\n2026-12-11, Machines on Machines Story `content-item-art-basel-s-surprise-hit-was-a-waymo-flash-mob-b775da151ac97a56`. The fact check was recorded on v9 (11 of 11 cited passages verified). v10 was then saved only to restore front matter that v9 had lost (see the front-matter bug filed with this one); the body text was word for word the same. On v10 the `fact_check` step showed as stale and had to be recorded again, which for this publication means another run on the editor's own machine.\n\n## Why it matters\n`newsroom_process.resolve` marks any `done` versioned step stale when its recorded version is not the current one. It ignores what changed. `story_change_kind` already tells a text edit from a text-unchanged or picture-only version, but only skips use it.\n\n## Want\n- A done step stays done across a new version when nothing it depends on changed.\n- The fact check depends on the body text and the cited sources (the `citations:` block entries for the keys the body cites). A version whose body and cited citation entries are the same keeps the fact check current; a change to the blurb, title, section, type, picture or other metadata does not stale it.\n- The other versioned steps (copy edit, review lenses) use the same rule with `change_kind`: `text_unchanged` and `picture_only` versions keep a done step current. Their staleness rule should match what skips already do.\n- The step's freshness line says why it carried over, for example \"current (recorded against v9; v10 changed no text or cited source)\".\n\n## Reproduce\n1. Take a Story with a recorded fact check at vN.\n2. Save vN+1 with the identical body and citations and only a different blurb (or a section change).\n3. `stories procedure show <lineage>`: fact_check is shown as stale; it should be current.\n\n## Done when\n- A scenario: a metadata-only version keeps a done fact check current.\n- A scenario: a version that changes a cited passage or a cited source's entry makes the fact check stale.\n- A scenario: a text-unchanged version keeps a done copy edit current.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-959e413e-13c6-4d29-b429-9ef49d3e7ddc",
+    "labels": [
+      "stories",
+      "checklist"
+    ]
+  }
+}

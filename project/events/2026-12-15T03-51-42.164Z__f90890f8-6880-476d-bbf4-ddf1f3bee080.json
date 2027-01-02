@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "f90890f8-6880-476d-bbf4-ddf1f3bee080",
+  "issue_id": "PPY-3c81e7ad-cb8f-4b3b-a4fd-c99b3ae6d712",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T03:51:42.164Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Reinstate a rejected link with --reinstate on CLI and MCP",
+    "description": "",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-986dd0da-7665-4c25-bf4e-0e9fc5cc46b1",
+    "labels": []
+  }
+}

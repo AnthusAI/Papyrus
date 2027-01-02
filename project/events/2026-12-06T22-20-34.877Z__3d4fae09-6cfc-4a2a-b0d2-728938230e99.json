@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "3d4fae09-6cfc-4a2a-b0d2-728938230e99",
+  "issue_id": "PPY-67629470-6def-451b-87bd-86dd5e0ce02b",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-06T22:20:34.877Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "parent": {
+        "from": "PPY-927e5220-226f-427e-9812-dd4daeb410d0",
+        "to": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f"
+      }
+    }
+  }
+}

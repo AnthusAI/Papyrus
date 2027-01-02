@@ -1,0 +1,32 @@
+{
+  "id": "PPY-2381360e-140a-4319-a45d-ec11b4c4a4bd",
+  "title": "Refusals for provenance, lane and sign-in carried the command's usage, not how to fix them",
+  "description": "Ryan, 2026-12-11, 6.12.0: with PAPYRUS_PROVENANCE missing modelVersionStatus the message is clear but usage repeats the command's syntax. Cause: every refusal took usage_line(verb) (grammar_cli._failure; mcp_tools for invalid_provenance), which fixes a call that is wrong in itself, not a refusal of something else. Fix: invalid_provenance usage is the full agent declaration (CLI export; hosted: provenance argument or X-Papyrus-Provenance header) with papyrus guide provenance; an operator command without --auth iam gets papyrus --auth iam <usage>; a directory's unsigned site gets papyrus login HOST; no site at all is now a not_signed_in envelope (it was plain text even with --json) with papyrus login <site>.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-439a1a15-2e2c-4b1a-a515-fbd1ce484e36",
+  "labels": [
+    "mcp",
+    "cli",
+    "guidance"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "35b99023-8e60-43be-bb76-3250e452904c",
+      "author": "home",
+      "text": "Fixed and merged to develop in #2526 (merge commit eb97894f6f427f1e6f35fb7ea3d4798c4e12ac01), not released. Cause: every refusal took the command's own usage line (grammar_cli._failure; mcp_tools for invalid_provenance). Before (CLI, modelVersionStatus missing): usage \"papyrus stories list [--stage ...] [--next-token VALUE]\". After: usage \"export PAPYRUS_PROVENANCE='{\\\"actorKind\\\":\\\"agent\\\",\\\"executionMode\\\":\\\"interactive\\\",\\\"agentVendor\\\":\\\"VENDOR\\\",\\\"agentProduct\\\":\\\"PRODUCT\\\",\\\"modelName\\\":\\\"MODEL\\\",\\\"modelVersionStatus\\\":\\\"unavailable\\\"}'; with modelVersionStatus reported add modelVersion; a person declares {actorKind: person}. Examples: papyrus guide provenance\"; hosted tools: \"provenance: {...} in the call's arguments, or the same JSON in the X-Papyrus-Provenance header ...\". Also: operator command without AWS credentials gets papyrus --auth iam <usage>; a directory's unsigned site gets papyrus login HOST; no site at all is a not_signed_in envelope (was plain text even with --json) with usage papyrus login <site>. Spec: features_backend/guidance/refusal-usage-says-how-to-fix.feature; CI tests ts and python green.",
+      "created_at": "2026-12-11T21:59:14.983276Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T20:33:47.199742Z",
+  "updated_at": "2026-12-11T21:59:15.136294Z",
+  "closed_at": "2026-12-11T21:59:15.136239Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

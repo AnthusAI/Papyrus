@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "cacfcb9e-85cd-490b-a252-d83050d8a4eb",
+  "issue_id": "PPY-a7d30ccb-15e0-4470-b9d2-21d85a4140d2",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T15:41:49.164Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Group 5: readers, guidelines, announcements, videos, figures, topics without AWS",
+    "description": "Reader proposals, policy packs, app keys, video attach, design system publish, topic drafts.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity"
+    ]
+  }
+}

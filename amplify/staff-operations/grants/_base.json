@@ -1,0 +1,9 @@
+{
+  "item": "_base",
+  "grants": [
+    { "line": 1, "door": "staff", "action": "dynamodb:GetResourcePolicy", "resources": ["item-table"], "operations": "every" },
+    { "line": 2, "door": "staff", "action": "s3:PutObject", "resources": ["audit-records"], "operations": "every" },
+    { "line": 12, "door": "admin", "action": "dynamodb:GetResourcePolicy", "resources": ["item-table"], "operations": "every" },
+    { "line": 13, "door": "admin", "action": "s3:PutObject", "resources": ["audit-records"], "operations": "every" }
+  ]
+}

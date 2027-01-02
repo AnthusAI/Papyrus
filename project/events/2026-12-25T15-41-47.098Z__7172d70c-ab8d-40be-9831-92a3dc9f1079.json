@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "7172d70c-ab8d-40be-9831-92a3dc9f1079",
+  "issue_id": "PPY-70a8bd54-1525-4545-b9a1-b9e56dfdf5f3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T15:41:47.098Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Group 2: reference and Concept curation without AWS",
+    "description": "references accept-automatically, decide-relevance, labels, text extraction, concepts rename/link; capture-transcripts stays local but sends text through a hosted route.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity"
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "660c9879-2e79-48ee-a4e8-2d88204f223c",
+  "issue_id": "PPY-57926073-bddd-470e-bb2a-ac0f99e41cd2",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-12T15:21:18.074Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "9ba5dcd7-0dcf-4bcb-bc88-1c9dd6f60170",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude_code",
+      "model": "Claude Sonnet 5.5",
+      "name": "illustration-tools"
+    }
+  }
+}

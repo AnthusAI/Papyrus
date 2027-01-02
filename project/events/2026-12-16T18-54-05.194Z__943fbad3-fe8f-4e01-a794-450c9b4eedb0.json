@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "943fbad3-fe8f-4e01-a794-450c9b4eedb0",
+  "issue_id": "PPY-7636e369-e0f0-4913-b720-ce77406d7fe9",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-16T18:54:05.194Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Timed-out Alexa and boundary synth fixtures leave test subprocesses running",
+    "description": "On the M1 receipt runner, the Alexa Cucumber timeouts reject step promises without cancelling the execFile calls; those calls have neither a deadline nor an AbortSignal. The Node permissions-boundary harness has a 40-minute test deadline but its separate child processes are not tied to it; Promise.all also leaves a sibling alive when one synth fails. In the run logged as ci-local-8p2vr4mm, Alexa reported 26 Cucumber step failures at 120 seconds each, and the boundary test timed out at 2,400,055 ms while the Node harness remained up to 6,917,068 ms (about 75 minutes longer). An earlier 49zksecy boundary log reported 7,343,289 ms total (about 82 minutes longer). The logs prove harness lag, not individual child PIDs or causation for machine slowdown. Harmless M1 probes showed the actual Cucumber wrapper timed out at 55 ms but its child completed at 442 ms, and node:test cancelled at 63 ms while its child still completed at 451 ms.\n\nScope: add subprocess lifecycle handling only to Alexa test steps and the boundary synth harness. Give sequential child calls in one step the same deadline; do not start another after expiry. When a synth fails or times out, stop both owned synth trees and wait for cleanup before removing their scratch directory. Use bounded termination with forced cleanup as needed. Confine signals to known owned children/descendants, never neighboring tests or a shared host group. If creating separate POSIX groups, forward external CI cancellation explicitly so children do not escape the queue worker's own group signal. No changes to permissions rules, Alexa auth assertions, suite coverage, required gate/receipt semantics, or priority scheduling.\n\nAcceptance: bounded local regression with harmless parent/child/grandchild fixtures and a readiness handshake. Exercise timeout, sibling failure, TERM-resistant descendants, unrelated neighbor survival, and normally completing success/error status and diagnostics. Do not run exploit fixtures, make cloud calls, or deploy to validate cleanup. Leave open until the separate priority mitigation settles.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-ee027be2-3371-45c9-87df-99dfd5b50122",
+    "labels": [
+      "ci"
+    ],
+    "agent": {
+      "platform": "codex",
+      "model": "gpt-6.2-sol",
+      "name": "ci-fixture-review"
+    }
+  }
+}

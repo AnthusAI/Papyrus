@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "53f46a4c-617a-4735-8355-8460b54c922a",
+  "issue_id": "PPY-2f158ae8-0430-4fa8-98f9-a35b818f3061",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T17:22:38.956Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "03 · Carry actor identity through every writer",
+    "description": "Use a shared typed provenance object plus authenticated principal. Cover direct humans, interactive and autonomous AI, legacy unknowns and unavailable model fields. Verify all four AI fields separately and prevent copied version metadata impersonating a previous actor. Integration tests prove self-report cannot confer authorization or a human approval.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6",
+      "name": "Codex"
+    }
+  }
+}

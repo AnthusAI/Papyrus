@@ -1,0 +1,30 @@
+{
+  "id": "PPY-403a1522-2c11-44c8-96ce-c5f211d4281d",
+  "title": "Pending status and queue position for a PR with no result yet",
+  "description": "Replaces the verify-workflow task (no `ci-gate.yml`, no self-hosted runner, no `pull_request_target`). A PR with no finished run must never look green or skipped (PPY-173f00: a skipped check counts as passing). The worker posts `pending` for `ts` and `python` on the head sha as soon as it sees the PR, with the queue position in the description, and updates it when it starts. After a new push the old sha's statuses are irrelevant (the ruleset reads the head sha).\n\n## Acceptance criteria\n- Within one poll of opening a PR, `ts` and `python` are pending with a queue position.\n- A PR that never gets a worker run stays pending and cannot merge.\n- Pending turns to success or failure only from a finished run on that sha.\n\n## Gherkin\nFeature: A PR with no result is pending, never green\n  Scenario: A new PR is pending with a position\n    Given a pull request from this repository with no run\n    When the worker polls\n    Then ts and python are pending and show the queue position\n  Scenario: The worker is down\n    Given the worker has not run\n    When a pull request is opened\n    Then it cannot merge\n  Scenario: A docs-only PR is not skipped\n    Given a pull request that changes only documentation\n    When the worker polls\n    Then ts and python are posted, not skipped",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ee027be2-3371-45c9-87df-99dfd5b50122",
+  "labels": [
+    "ci"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "fd447de8-b990-4b1b-b0df-2afa7bacb22b",
+      "author": "home",
+      "text": "Delivered: PR #2583 (merge ab2fcfadf), merged to develop. infra/pipeline/ci_queue.py marks open PRs pending with their queue position; fork PRs never join.",
+      "created_at": "2026-12-12T14:58:38.009136Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-12T06:59:36.386934Z",
+  "updated_at": "2026-12-12T14:58:38.192013Z",
+  "closed_at": "2026-12-12T14:58:38.191975Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "7455dbb5-1cd6-437b-8738-b3d31a21bb6f",
+  "issue_id": "PPY-c494e051-77c7-4552-856f-03842b9e23d9",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T12:17:22.788Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "X post spacing reads the account's recorded last post, not the newest Delivery",
+    "description": "Spacing inferred the account's last post from the newest-created Delivery with a post. Posts go out in a different order from creation, so on 2026-12-06 two posts went out in the same second. Fix: the account's last post time is its own record in the spend ledger table, claimed by a conditional write when an attempt opens and given back when it is refused; accounts with no record take the greatest post time over their Deliveries once.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

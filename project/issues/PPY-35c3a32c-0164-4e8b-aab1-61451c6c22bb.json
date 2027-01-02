@@ -1,0 +1,22 @@
+{
+  "id": "PPY-35c3a32c-0164-4e8b-aab1-61451c6c22bb",
+  "title": "Doubt sources for a contradicted claim and a legal hit; then allow publish_auto",
+  "description": "Left by PPY-36e7c9. (1) A Story-level record of a contradicted claim (the fact-check packet's contradicted count lives on an Assignment's research) and a legal screen (none exists) so the gate can be given those doubts; then remove the publish_auto refusal in agent_policy/floors.py (set-rung, rung board, announcements review_policy.set_review). (2) Dropped 2026-12-13: requireReviewedSource is removed everywhere (Ryan: the Story checklist is the one place sources are checked), so there is no per-channel version to build.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-077760e7-30f6-4d52-96ef-c2ad5d5d62f7",
+  "labels": [
+    "always-on-agents"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T14:04:14.364079Z",
+  "updated_at": "2026-12-13T14:04:14.364119Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

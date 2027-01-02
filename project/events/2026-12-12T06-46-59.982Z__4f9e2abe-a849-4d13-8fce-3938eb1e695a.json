@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "4f9e2abe-a849-4d13-8fce-3938eb1e695a",
+  "issue_id": "PPY-92e946fa-fad6-4bad-a54f-752b28c38b7f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T06:46:59.982Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Read today's context packs on CLI and MCP",
+    "description": "Being written.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-ab001dcb-353d-4aab-948f-b48171735be7",
+    "labels": []
+  }
+}

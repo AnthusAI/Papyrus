@@ -1,0 +1,33 @@
+{
+  "id": "PPY-d882b709-1461-4118-8048-b457062e5c24",
+  "title": "A text edit reopens the steps that reviewed the old text, and old skips with no version",
+  "description": "Ryan, 2026-12-15, approved this rule. The question was: \"Should a text edit reopen the steps that reviewed the old text — copy-edit, the review checks, and any old skips? Image-only revisions already keep their review status, so they wouldn't be affected.\" His answer: \"Yes\".\n\nWhy: the audit in PR #2811 (publish guard on every path) found, on live Machines on Machines, 18 live Stories with a copy edit or review lens done for an earlier text than the live one, and 39 versioned skips with no recorded version, which never reopen. docs/story-procedure.md documented staleness as allowed (\"it does not change the publish gate, which still refuses only while a required step is open\"), while a translation's human_review was already held to its version. A review is a statement about a text; once the text changes the statement is not about what publishes. Image-only and metadata-only revisions keep their review status (PPY-a2c230 text comparison); that does not change.\n\nRule built:\n- copy_edit, review_people, review_reader_agents, review_search, review_social (and a translation's human_review via its existing rule), recorded done or skipped, record the version they were closed for.\n- A saved version that edits the text of that version reopens them, with a note naming the edit (version number and the old findings or reason). The comparison is story_change_kind, the one PPY-a2c230 uses.\n- A done or skipped answer with no recorded version reopens on the next text edit.\n- fact_check is already version-bound at the gate (fact_check_problem reads the version's own text); the cover is a picture. Neither done answer is reopened by this.\n- Computed once, on save (reopen_after_save in save_story_version), never on read; the checklist sync repeats it idempotently. The publish gate refuses the open step like any other (checklist-open).\n- Live Stories are not taken down; their next republish needs the reopened steps.\n\nTests: procedures/newsroom/tests/test_text_edit_reopens_reviews.py, the formerly strict-xfail test in test_publish_guard_every_path.py (now plain), features_backend/stories/story-text-edit-reopens-reviews.feature. Docs: docs/story-procedure.md, agent guides revise-story, publish, checks.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-959e413e-13c6-4d29-b429-9ef49d3e7ddc",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "975fdc3c-a001-4860-81f5-3de0c5023c8d",
+      "author": "home",
+      "text": "Verified 2026-12-15 on MoM 6.33.0 (feature in v6.32.0): papyrus stories procedure show item-idea-0011976625727c7c (text edited after review) reports copy_edit, review_reader_agents, review_search, review_social and illustration as stale, not done; the publish check will refuse until they are re-closed.",
+      "created_at": "2026-12-15T15:56:52.829522Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-15T04:55:03.200333Z",
+  "updated_at": "2026-12-15T15:56:53.537677Z",
+  "closed_at": "2026-12-15T15:56:53.537495Z",
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "text-edit-reopens"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,28 @@
+{
+  "id": "PPY-0e2f7f32-23d0-4784-b1ac-6d86a2bbd86f",
+  "title": "CLI parity for editorial checks",
+  "description": "The editorial-copyedit-cycle skill documents papyrus editorial check, suggest and pack, but the 5.0.0 CLI only offers diagnose, context and options (papyrus editorial check is 'Unsupported'). Ship check/suggest/pack plus policies list/import-starter and settings show, against the hosted backend with SigV4 or a user session.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-22bff943-ed62-4c1f-95f3-04f6f6168acd",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "c4198365-a9b6-4753-abb5-9f35a12ce156",
+      "author": "home",
+      "text": "Done on develop: 03618769a (PPY-22bff9) adds `papyrus editorial policies list|import-starter|ensure-defaults`, `check-version` and `check-drafts`.",
+      "created_at": "2026-12-08T21:52:42.020379Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-21T03:16:30.012619Z",
+  "updated_at": "2026-12-08T21:52:42.141223Z",
+  "closed_at": "2026-12-08T21:52:42.141192Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

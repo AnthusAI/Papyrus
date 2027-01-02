@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "46a6c0d1-d120-484e-9f1c-12f299b51638",
+  "issue_id": "PPY-802c06bc-9818-4c30-832d-5caadd993434",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T03:30:55.099Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Publishing, scheduling, unpublishing, and automated announcements (including scheduled announcements list)",
+    "description": "## User story\nAs an editor working with an agent, I want to schedule, publish, unpublish, and refresh stories—and list, preview, audit, and control scheduled social announcements (especially seeing what announcements are scheduled, which the web console doesn't currently show)—all through the unified CLI and MCP grammar.\n\n## Requirements & acceptance criteria\n1. **Story publishing lifecycle**:\n   - `stories schedule-publish` (set/inspect/cancel a future publish time in the site's time zone)\n   - `stories request-publish` / `stories publish` (respecting existing publish gates and human approval rules)\n   - `stories unpublish` and `stories refresh` (re-render / refresh a page)\n2. **Automated announcements (X / social)**:\n   - `announcements list-scheduled` — list all upcoming scheduled announcements (story, scheduled time, text/preview, status) so editors and agents have full visibility.\n   - `announcements preview` (dry-run preview of what would be posted)\n   - `announcements history` (audit trail of posted/skipped/failed announcements)\n   - `announcements pause` / `announcements resume` / `announcements budget`",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+    "labels": [
+      "mcp",
+      "cli"
+    ]
+  }
+}

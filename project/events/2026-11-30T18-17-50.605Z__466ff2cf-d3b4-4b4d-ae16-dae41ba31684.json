@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "466ff2cf-d3b4-4b4d-ae16-dae41ba31684",
+  "issue_id": "PPY-429c6504-e6b9-46fa-a675-430c78685d75",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-30T18:17:50.605Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Final archive before deleting the old backend",
+    "description": "After Ryan says go: last copy-backend manifests (source and target) and a Markus export of all published articles, checked and stored privately; PITR is already on for the old tables. Record where on the board without ids.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+    "labels": [
+      "m7"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "planning-session"
+    }
+  }
+}

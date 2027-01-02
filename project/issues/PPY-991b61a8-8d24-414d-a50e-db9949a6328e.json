@@ -1,0 +1,20 @@
+{
+  "id": "PPY-991b61a8-8d24-414d-a50e-db9949a6328e",
+  "title": "Threat Intelligence: show a Story's own cover, so new articles get a picture without a code change",
+  "description": "Found 2026-12-21: TI pages and large home cards draw only pictures held in the site's code (web/pictograms.py, _plate in web/hooks.py). A stored cover is used for the share card only. So every new article needs a pull request to have an illustration, which breaks the rule that an editor can do everything through the connector. Proposal: draw the stored light/dark cover when a Story has one, else the site's own drawing. The Drawbridge drawing itself is in draft PR Threat-Intelligence #190; if this lands first, #190 is not needed. Visual change: Ryan sees a preview first.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-22T04:33:14.271945Z",
+  "updated_at": "2026-12-22T04:33:14.271972Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

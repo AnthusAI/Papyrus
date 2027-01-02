@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "2f6a535a-1a5e-4756-90c9-d9dccc044bca",
+  "issue_id": "PPY-b02495c3-d95f-4db3-9261-ad03c472fd94",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-12T07:03:50.984Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Before anything required changes: run the worker against every open PR and run the gate workflow under non-required names (`ts (receipt, shadow)`, `python (receipt, shadow)`) while hosted CI still gates. Compare results on at least 20 PRs, including one deliberately failing, one board-only, one into main. Report wall-clock from push to receipt versus hosted queue-plus-run. Then the cutover PR (previous task). Rollback is reverting that one PR.\n\n## Acceptance criteria\n- Shadow and hosted results agree on every compared PR; any disagreement is explained and fixed first.\n- Measured push-to-green time on the gate machine is reported next to hosted (median 18, p90 45 min).\n- The cutover is one PR, and reverting it restores hosted gating with no ruleset edit.\n\n## Gherkin\nFeature: Shadow mode proves the gate before it is required\n  Scenario: Shadow and hosted agree\n    Given twenty pull requests checked by both gates\n    When their results are compared\n    Then every pair agrees\n  Scenario: A failing pull request fails the shadow gate\n    Given a pull request with a deliberately failing test\n    When the shadow gate runs\n    Then it is red and names the failing group\n",
+        "to": "Before anything required changes: the worker runs against every open PR and posts `ts (local, shadow)` and `python (local, shadow)` (non-required names) while hosted CI still gates. Compare on at least 20 PRs, including one deliberately failing, one board-only, one into main. Report push-to-result wall clock against hosted queue plus run. Then the cutover PR (PPY-213725). Rollback is reverting it.\n\n## Acceptance criteria\n- Shadow and hosted agree on every compared PR; disagreements explained and fixed first.\n- Push-to-green time reported next to hosted (median 18, p90 45 min).\n- Cutover is one PR; reverting it restores hosted gating, no ruleset edit.\n\n## Gherkin\nFeature: Shadow mode proves the gate before it is required\n  Scenario: Shadow and hosted agree\n    Given twenty pull requests checked by both\n    When their results are compared\n    Then every pair agrees\n  Scenario: A failing pull request fails the shadow check\n    Given a pull request with a deliberately failing test\n    When the worker runs it\n    Then the shadow python status is failure naming the group"
+      }
+    }
+  }
+}

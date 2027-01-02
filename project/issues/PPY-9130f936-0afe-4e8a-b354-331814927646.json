@@ -1,0 +1,20 @@
+{
+  "id": "PPY-9130f936-0afe-4e8a-b354-331814927646",
+  "title": "adopt-tenant-data leaves languageGroupId bare, so a tenant client's itemsByLanguageGroup misses adopted Stories",
+  "description": "**Finding (2026-12-10, preparing Distinctive's tenant, PPY-e5ccf1).** `tenant_adoption.STAMPED_FIELDS_BY_MODEL` prefixes `typeStatus`, `sectionStatus`, `headStageKey` and the slug on Item, and `typeStatus`, `sectionStatus` and the slug on PublishedItem, but not `languageGroupId`, which `tenancy.TENANT_SCOPED_INDEX_FIELDS` lists and whose index `itemsByLanguageGroup` is in `TENANT_PREFIXED_INDEXES`. After adoption a tenant client asks `itemsByLanguageGroup` for `<tenant>#<group>` and finds none of the adopted rows (projection/source.py lists a Story's translations that way), and a translation written later by a tenant client gets a prefixed group while its original keeps the bare one.\n\n**Impact on Distinctive.** None today: its 416 Items and 39 PublishedItems are all English and every language group has one lineage (checked by a read of both tables). It matters for any site with translations that is adopted (Anth.us, p.apyr.us).\n\n**Fix.** Add `languageGroupId` to the stamped fields of Item and PublishedItem (prefix only when bare), with a scenario in the adoption feature; then a re-run of `adopt-tenant-data` on an adopted site stamps only that field.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-b7cebe53-5d4f-4ad4-b67c-d7afb6eb6fa6",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T21:44:57.262149Z",
+  "updated_at": "2026-12-10T21:44:57.262205Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

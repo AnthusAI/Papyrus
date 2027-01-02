@@ -1,0 +1,23 @@
+{
+  "id": "PPY-cdd930cc-6041-4cb4-9e8b-1be528b75324",
+  "title": "Steering and corpus files go to the site through upload slots; the aws s3 lines leave the skills",
+  "description": "Epic PPY-83bba1 inventory row 18 (later slice 5). skills/category-steering/SKILL.md (aws s3 cp / sync, ~lines 88-94 and 313), skills/reference-intake/SKILL.md:50 and docs/newsroom-worker-bootstrap.md:124-127 tell people to run aws s3. Build: a papyrus command that sends a steering or corpus file through a ModelAttachment slot, and those lines replaced by it. Acceptance: a signed-in editor sends a steering file with no AWS credentials; the guide/skill test of PPY-92351a finds no 'aws ' in these skills.\n\nRules: as every story of PPY-83bba1 (design and reasons in the epic). Gherkin through the real command path (hosted: call_unified_tool with a staff principal; CLI: grammar_cli), no fallback or second way, every AWS permission declared in amplify/, no table scan, bytes in S3 only. Verified live on Machines on Machines with sign-in only and AWS_PROFILE unset.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+  "labels": [
+    "cli",
+    "mcp"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T22:44:02.057012Z",
+  "updated_at": "2026-12-11T22:44:02.057060Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

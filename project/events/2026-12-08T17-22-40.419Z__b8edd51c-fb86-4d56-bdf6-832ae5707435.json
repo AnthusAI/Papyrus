@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "b8edd51c-fb86-4d56-bdf6-832ae5707435",
+  "issue_id": "PPY-3a2fea40-c04b-45b5-92a2-8933139a4642",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T17:22:40.419Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "08 · Build the expandable reader-facing history",
+    "description": "Design and review summary and detailed states on fixtures. Clearly label event, time and actor, expand the whole history and each entry, and show rendered comparisons side by side on wide screens and stacked on narrow screens. Verify keyboard use, screen-reader names, long histories and readable before/after labels. Iterate locally.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6",
+      "name": "Codex"
+    }
+  }
+}

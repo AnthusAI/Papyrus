@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "2cb0fb5f-d85e-4435-b470-13029400fe20",
+  "issue_id": "PPY-f3224472-bc58-4f77-8113-2bfbf896d5ea",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T15:26:54.550Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "6. Last: neutral item fields (source to origin) and questions in classification terms",
+    "description": "These can shift trained classifiers. Do them after every route and contract move is live. Prove first on a copy: replay a fixed sample of voted items per site through old and new fields and questions; compare labels, confidence and agreement with held-out votes; change nothing live unless agreement is equal or better, and only with Ryan's yes. Cyclotron must keep reading 'source' and the old questions until then.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-be8bc5b7-9d36-42e1-bcc8-acf0a5aaab0c",
+    "labels": []
+  }
+}

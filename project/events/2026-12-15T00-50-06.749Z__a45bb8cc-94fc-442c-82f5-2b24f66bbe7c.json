@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "a45bb8cc-94fc-442c-82f5-2b24f66bbe7c",
+  "issue_id": "PPY-30a60553-441d-4e08-83f9-250def8ed7d0",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T00:50:06.749Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "knowledge concepts search finds no word inside a name and warns of an unbounded list; concepts show misses node-key ids",
+    "description": "Evidence (MoM, 2026-12-14, CLI 6.28.0): 'knowledge concepts search copyright' returned results [] with acceptedConcepts 370 although the accepted Concept 'AI and copyright' (semantic-node-editor_concept--ai-and-copyright) exists; same for regulation, AI Act, liability, governance, antitrust, policy, lawsuit, legislation. Each search printed 'papyrus request meter: unbounded list of every SemanticNode row' (14 SemanticNode list calls). 'knowledge concepts show semantic-node-editor_concept--ai-and-copyright' said not found though link-concept saved that id. Root causes: name_matches matched only an exact or prefix name, never a word or piece of a name; current_concept_nodes listed the whole SemanticNode table; knowledge_concept_show filtered a 100-row list page by lineageId only (a filter applied after the page is read, and never the node key). Fix: name_matches adds word and contains tiers; names read with the versionState index (current partition); show resolves record id, node key or lineage id by get and index queries. Gherkin in features_backend/knowledge/suggest-links.feature.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-17d05702-569a-41fd-bfc8-4e11eca9792e",
+    "labels": []
+  }
+}

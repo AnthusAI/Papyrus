@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "982db299-7363-4d74-a92b-cecaa386fc58",
+  "issue_id": "PPY-6bf88a42-251a-4f6a-afde-20f2b3ceab8f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T12:37:19.172Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Move the 18 seed articles into the new sections and add redirects for old section addresses",
+    "description": "ai, aws, azure, gaming to Defenses (Cloud and AI topics), mission to Newsroom. Redirect patterns in projection.json redirects.patterns for /ai/, /aws/, /azure/, /gaming/, /mission/ so live URLs resolve. Gherkin scenario for each redirect.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-8f071066-8d31-4cc9-b385-95ae17107422",
+    "labels": [
+      "threat-intelligence"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "ti-assessment"
+    }
+  }
+}

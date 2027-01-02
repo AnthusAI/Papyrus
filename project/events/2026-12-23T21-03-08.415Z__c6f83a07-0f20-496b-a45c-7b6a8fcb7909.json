@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "c6f83a07-0f20-496b-a45c-7b6a8fcb7909",
+  "issue_id": "PPY-fd143057-2093-4deb-adea-0e2a94bbc1ed",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-23T21:03:08.415Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Announcement writes fail over the hosted tools (MCP) connector: Delivery writes use the person's token, not the write door",
+    "description": "Reported by the Machines on Machines project 2026-12-23. Over the connector, announcements release, resume and set-delivery-review answer site_error / not_authorized for an admin; set-budget saves but answers site_error; threads save-revision rejects a Story's current public address.\n\nCause found for release/resume (hosted tools function log, read-only): 'Not Authorized to access updateDelivery on type Mutation'. The tools function runs with PAPYRUS_GRAPHQL_AUTH=iam, so signed_in_lane() is False and uses_write_door() skips the announcements write door even though the tool passes door=True. The Delivery write then uses the person's own token, which may not write Delivery. Also announcements_resume is not a door operation at all. Fix: honour an explicit door=True, add resume to the door; tests through the door harness. Still to check: set-delivery-review not_authorized (delegation caller is not admin on this connector), set-budget's second step, save-revision address check (old redirect address accepted, current /articles/<id>/<slug>/ rejected: slug-agnostic URL rule PPY-461dbb). Check whether fixing the budget block releases blocked posts on deploy; tell Ryan before it ships.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

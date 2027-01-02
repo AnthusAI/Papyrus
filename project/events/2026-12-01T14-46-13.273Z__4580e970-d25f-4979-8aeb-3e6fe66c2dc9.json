@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "4580e970-d25f-4979-8aeb-3e6fe66c2dc9",
+  "issue_id": "PPY-276f34a6-f9ec-4ff4-9359-d0ffb23dd2c4",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-01T14:46:13.273Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "S1: A change set is approved with a short code, not a long generated name",
+    "description": "As the operator, I want to approve a change set by typing a short code that is different for every change set, so that I cannot cancel an apply by pasting the previous answer (the M1 CloudTrail apply was cancelled and its change set deleted that way).\n\nPlan section 6, slice 1. The form changes; the guarantee does not: a person at a terminal reads the table and answers. The answer is read from the controlling terminal, never from a pipe.\n\nFeature: A change set is approved with a short code\n  Scenario: The code is short and differs for every change set\n    Given two change sets in one run\n    Then each shows its own code of at most six characters next to its table\n  Scenario: A wrong answer asks again\n    When the operator types the previous change set's code\n    Then the command says it is not this change set's code and asks again, up to three times\n    And the change set is not deleted until the third miss or an explicit no\n  Scenario: No, end of input and interrupt cancel\n    When the operator answers n, closes the input or interrupts\n    Then the unexecuted change set is deleted and the run stops with a non-zero exit\n  Scenario: Piped input cannot approve\n    Given the command is run with standard input from a pipe or file, or with no controlling terminal\n    Then it refuses before any change set is created\n  Scenario: The Remove and Replace gate still runs first\n    Given a change set that would Remove or Replace something not in allowed-changes.json\n    Then it is deleted and the run stops without asking\n\nAcceptance: procedures/newsroom/tests/test_local_operator.py and features/account-operator-confirmation.feature; a replay of the M1 CloudTrail mistake passes; the guarantee statement in docs/account-pipeline.md is updated.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-0758a16e-fe9e-46e7-9313-12b8bc4312c1",
+    "labels": [
+      "account-operator"
+    ]
+  }
+}

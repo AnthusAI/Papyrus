@@ -1,0 +1,51 @@
+{
+  "id": "PPY-c7783ccd-6365-4bf4-83a5-39b39d10f8e9",
+  "title": "MCP OAuth: any standard client connects through CIMD; remove the per-client list",
+  "description": "## Goal\nRyan, 2026-12-10: \"Support CIMD, with DCR as a fallback, in Papyrus's MCP OAuth so any standard client connects without a per-client list.\" Then, the same day: \"Okay then don't build DCR.\" CIMD is the only way a client connects.\n\nToday `/api/mcp/oauth/authorize` and `/token` accept only the client IDs in `PAPYRUS_MCP_OAUTH_CLIENTS` (lib/mcp/oauth-clients.ts), a deploy-time JSON map of client id → exact redirect URIs (claude, claude-code, codex, antigravity, mcp-dev). Every new client means a config change and a deploy.\n\n## Design decisions and the reasoning behind them\n1. **Client ID Metadata Documents (CIMD) only.** The MCP spec (2026-07-28, basic/authorization/client-registration) lists client registration priority as pre-registration, then CIMD when the authorization server advertises `client_id_metadata_document_supported`, then DCR. CIMD client IDs are HTTPS URLs that the client hosts, so they are portable and need no state on our side. That is the \"no per-client list\" goal.\n2. **No DCR.** Ryan decided against Dynamic Client Registration (RFC 7591) after learning the MCP spec deprecates it as of 2026-07-28. Clients that support only DCR cannot connect. Don't add a /register endpoint or registration storage, and don't reintroduce DCR without Ryan.\n3. **The per-client list goes away.** `PAPYRUS_MCP_OAUTH_CLIENTS`, `cms.mcp.oauthClients`, lib/mcp/oauth-clients.ts and their infra wiring are deleted, with no fallback (AGENTS.md: clean breaks; the no-workarounds-no-fallbacks standing order). Consequence: connections made under the old pre-registered IDs can't refresh after the release, and those people reconnect once. MCP availability no longer depends on a client list, only on the grant service being configured.\n4. **Validate at authorize; bind the grant to the client.** The authorize step resolves the client (CIMD fetch) and checks the exact redirect before storing the pending request, as today. The pending request and grant record the client id plus the client name and redirect it was approved for. The token and refresh steps check that the presented client_id equals the grant's, with no re-fetch. That's simplest, and it is what the stored pending request already does.\n5. **SSRF-safe fetch with spec limits** (draft-ietf-oauth-client-id-metadata-document): HTTPS only; a path other than \"/\"; no userinfo, fragment or dot segments; resolve DNS and refuse special-use and private addresses (RFC 6890) for every resolved address, and connect to the checked address; never follow redirects; `Accept: application/json`; read at most 5 KB; short timeout; 200 only. The document's `client_id` must equal the URL exactly. `redirect_uris` must be HTTPS or loopback, with exact match except the loopback port. The token auth method must be `none` (public clients only; no secrets, no jwks in this slice). Cache valid documents per Cache-Control, capped at one day (the spec says SHOULD cap). Never cache errors or invalid documents. On a fetch failure, show the safe \"can't verify this app\" page and never redirect to the client.\n6. **Discovery** (`/.well-known/oauth-authorization-server`) adds `client_id_metadata_document_supported: true` and no `registration_endpoint`.\n7. **Consent shows who is asking:** the client_name as the client claims it, plus \"from <client_id hostname>\". The callback hostname is shown clearly, and a localhost callback gets a warning that the app runs on this computer. This extends the existing \"not verified\" labelling.\nNot in this slice: private_key_jwt clients, re-fetching documents on refresh.\n\n## Acceptance\n- A client using a CIMD URL client_id connects end to end through authorize, consent and token against the real routes, with a test-served metadata document. A mismatched client_id, a non-matching redirect, a redirect response, an oversized body, a private-address host and a non-200 answer are each refused with the safe page and no redirect to the client.\n- A client_id that is not a valid CIMD URL is refused: the safe page at authorize, `invalid_client` at token.\n- The token endpoint refuses a client_id that differs from the grant's with `invalid_client`.\n- Discovery advertises client_id_metadata_document_supported and no registration_endpoint. `PAPYRUS_MCP_OAUTH_CLIENTS` is gone from code, infra, docs and tests (grep finds nothing).\n- Gherkin scenarios for each point above, through the HTTP routes and the grant handler, never only helpers. Docs: docs/mcp-oauth.md and the docs/mcp.md \"Connect a site's MCP server\" section rewritten for \"any standard client\" (no client IDs to copy).\n- The PR body states the release note: existing connections reconnect once, no table change, and no edge change.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [
+    "mcp"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "4e8a7169-5967-48dc-879a-c07b76cbbbd1",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2441 (branch feat/PPY-c7783c-cimd-dcr). CIMD only per Ryan's scope change: no DCR, no registration rows, no TTL, no table change. Fetcher: lib/mcp/oauth-metadata-fetch.ts; a mismatched client_id answers invalid_client in the grant service; PAPYRUS_MCP_OAUTH_CLIENTS and cms.mcp.oauthClients removed. Existing connections reconnect once.",
+      "created_at": "2026-12-10T20:36:19.890642Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "36ea6997-77e8-4512-9b2f-6df2a27aa48e",
+      "author": "home",
+      "text": "Merged to develop via #2441 (2ee8dc528); released in 6.7.1. Live CIMD discovery check per site follows as each site deploys.",
+      "created_at": "2026-12-11T00:25:10.949832Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "aa69b9b9-fe72-49cf-83f1-e77a964f2212",
+      "author": "home",
+      "text": "Live on 6.7.1 (Dec 10, 9:05–9:23 PM ET): OAuth discovery on all five sites (Shipped via newsroom.shipped.anth.us, TI, MoM, Anth.us, Distinctive Mark) advertises client_id_metadata_document_supported: true and no registration_endpoint. Remaining: Ryan reconnects a Claude connector to confirm an end-to-end CIMD sign-in.",
+      "created_at": "2026-12-11T02:37:48.780029Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "bd8e00ab-aaac-4ed7-9cd6-b142ae8ad580",
+      "author": "home",
+      "text": "Ryan Dec 11: reconnected the Claude connector on Shipped through CIMD and it works end to end. Acceptance met; closing.",
+      "created_at": "2026-12-11T09:06:44.578953Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-10T20:21:38.007181Z",
+  "updated_at": "2026-12-11T09:06:44.718473Z",
+  "closed_at": "2026-12-11T09:06:44.718418Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

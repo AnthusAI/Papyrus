@@ -1,0 +1,35 @@
+{
+ "item": "J09",
+ "verbs": {
+  "knowledge topics rebuild-roots": {
+   "category": "move",
+   "reason": "Not moved yet: work item J09 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "knowledge topics run-curation-cycle": {
+   "category": "move",
+   "reason": "Not moved yet: work item J09 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "monitors backfill-history": {
+   "category": "move",
+   "reason": "Not moved yet: work item J09 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "monitors draft-web-queries": {
+   "category": "move",
+   "reason": "Not moved yet: work item J09 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "topics fit": {
+   "category": "move",
+   "reason": "Not moved yet: work item J09 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  }
+ }
+}

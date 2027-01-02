@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "8eb12de9-729b-4ffd-8213-480cfe89994b",
+  "issue_id": "PPY-cc6c666c-0597-4377-9e1d-857cb9acbf2a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T03:46:45.760Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Every published Story has related Stories and References (measured related_content step)",
+    "description": "Ryan 2026-12-15: \"Almost all the stories that get published do not have sufficient other stories and references associated with them. Like ideally, we would associate articles and posts and references all with like each new story that we post, whether it's an article or a post. But usually what happens is I have to kind of beg the agent to do that. Isn't that supposed to be one of the checklist steps? Like why am I having so many problems with that? Is there something we can do about that?\"\n\nWhy: the checklist step related_content was required, and publishing already refuses while a required step is open (require_checklist_closed; PPY-4fb47b83, PPY-4675f694), but the step was manual: a done-with-a-note or a skip closed it with nothing linked. Fix: (1) measured step, proved from stored relations: at least one linked Story AND at least one linked Reference (any role, the unified link of PPY-dd24cc); a kind with no suggested candidate is met by itself; no number caps; the state names what is missing and the exact command. (2) Suggestions arrive on their own, once per version, no LLM: stored on the Story, References above a site-data threshold (procedure document field autoLinkReferenceScore) linked as see_also, Stories never auto-linked because link = inline hyperlink + relation (Ryan 12-13), so the agent gets the ranked Stories. (3) Skips with a reason stay allowed but the status and the publish answer show them and why (Ryan: that is the whole point of the checklist). (4) Writing procedures and guides (publish, revise-story, copywriting, reporting, papyrus-review-associations) make associations part of drafting. Dropped by the coordinator (YAGNI): a publishRequiresSteps site setting; the existing gate already covers it.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

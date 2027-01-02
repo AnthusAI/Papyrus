@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "0eaef97c-cd85-4b20-9e86-58c25224d7c7",
+  "issue_id": "PPY-bac07fe3-ae63-4113-8209-f33914e6a64f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T14:22:41.659Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Story quality suggestion as a per-site, per-story-type Cyclotron decision",
+    "description": "Slice 2 of PPY-d1e586. Replace the rate agent's single prompt with a learned Cyclotron decision (three, four or five-star candidate), one classifier per site and story type, store and proof in the site's own bucket, Section context on each decision, learned from person ratings and their comments only, proven against held-out person ratings per type before any suggestion; agreement reported by type and Section. Gherkin: features_backend/agents/story-quality-cyclotron.feature.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-d1e58670-3e44-4e0f-86dd-10aa429d3c7e",
+    "labels": []
+  }
+}

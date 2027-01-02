@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "8b717203-9e4e-4cf4-94dc-463bf3a74cef",
+  "issue_id": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-14T21:53:33.532Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "X news monitors: news by Section, manual searches and personalized trends",
+        "to": "Monitors as data behind the normal API (every monitor type), with X news as the first new type"
+      }
+    }
+  }
+}

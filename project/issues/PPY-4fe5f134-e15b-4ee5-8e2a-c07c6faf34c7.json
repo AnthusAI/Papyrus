@@ -1,0 +1,28 @@
+{
+  "id": "PPY-4fe5f134-e15b-4ee5-8e2a-c07c6faf34c7",
+  "title": "The announcements write door fails in production: PyYAML is not in the image service bundle (withdraw by an agent, correct)",
+  "description": "papyrus announcements withdraw (run by an agent) and announcements correct through the announcementsWrite door stop with ModuleNotFoundError: No module named 'yaml' in the image service function (Papyrus 5.179.1), shown as 'A permission or storage check could not be made.' withdraw: _retired -> load_story -> item_front_matter.front_matter imports yaml. correct: the same read, plus the relation types the supersedes writer reads. The bundle carried no PyYAML and the log named only the exception type. Fix: PyYAML in the bundle (amplify/functions/image-service/requirements.txt), the log names the exception message, and a test runs every door operation for a person and an agent where only the bundle's modules import.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "375e938b-1fe4-441c-a5f4-2914d4204e5e",
+      "author": "home",
+      "text": "Fixed in the PR that carries this change: PyYAML in the image service bundle, the log names the exception message, every door operation tested for a person and an agent.",
+      "created_at": "2026-12-09T04:31:00.808698Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T04:30:54.466977Z",
+  "updated_at": "2026-12-09T04:31:00.925037Z",
+  "closed_at": "2026-12-09T04:31:00.924993Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,25 @@
+{
+  "id": "PPY-3e8988e0-8dcd-4a30-b24a-d237ef3e7c73",
+  "title": "Concept index: the Stories half (selection, ranking, prominence, links) [M]",
+  "description": "Size: M. Depends on: the index-read task. Scenarios 1, 3 to 10, 17. Read the epic PPY-ad2321 comment \"Design\" first.\n\nThe Stories half of the Concept index: selection, ranking, prominence and links, reusing the listing machinery (do not write a new ranking or card).\n\nIn `src/papyrus_content/projection/standard/projector.py` add `_concept_stories(self, site, slug) -> Placed`:\n1. `entries = [entry for entry in self._entries(site) if entry.listed and entry.item_id in set(site.relations.concept_stories.get(slug, ()))]` (`_entries` already applies the quality floor via `apply_floor` and `newest_first`; this edition's projector only holds its own language's entries, so a translation edition lists its own translated Stories and a Story with no translation there is absent). Exclude wiki entries (`wiki.is_wiki_entry`).\n2. `ranked = rank_entries(entries, self._story_stars, self.standard.listings.bucket, self._as_of)` (`story_order.py`: stars inside the rolling bucket, newest first; the same order the news index uses).\n3. `placed = place(ranked, \"listing\", self._story_stars, self.standard.listings.prominence, self._as_of, briefs=None)` (`prominence_blocks.place`; block kind `listing`, so a site's `listings.prominence.slots.listing` lead and feature counts apply; `briefs=None` and `capped=False` so EVERY remaining Story is a brief candidate: no fixed cap, Ryan's no-arbitrary-limits rule; the browser shows as many whole briefs as fit).\n4. Markup: `self._listing_markup({\"prominence\": \"listing\"}, placed, page)` where `page = self._page(\"item\", PageHead(title=\"\", path=\"/\"), site, entries=tuple(listed))` exactly as `_item_include` builds it (so a site `card` hook is called with `tier`, the front's layout rules are carried once via `page.ledger.prominence_style`, an unrated site draws the plain grid and a rated site with nothing in a window draws briefs). Pass an attributes dict (not None) so `_rows` applies no `brief_cap`.\nLinks: every Story link is the entry's `url` from `_entry()` (this is `story_public_path(self, summary)`; on an id-addressed site `/<base>/<id>/<slug>/` with the current slug). Never a path from a snapshot file, never rebuilt from the slug. The only Story links on the page come through `_card`.\n\nDigest: the Concept page's digest must include `[item id, version number]` of each listed Story, `placed.tiers`, and the day-sensitive ranking (the existing item-page digest already depends on `as_of` through `_story_stars`; check `_item_page_digest` / where `knowledge.digest` is added at projector.py ~line 834 and add the Story ids and tiers there for a page that uses the block).\n\nDo not edit `includes.py` ranking or `prominence*.py`. Files: `projector.py`, test file next to it, Gherkin steps for scenarios 1, 3 to 10, 17 (Stories).\nAcceptance: those scenarios pass; a site with `urls.storyAddress: \"id\"` gives current-slug links after a slug change; no `relatedItems` read anywhere in the new code (grep).",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ad23216f-dc93-4bc5-b03d-00208bf1ae5f",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-aec11418-87a9-436c-8624-5b6be60106f0",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-13T15:54:26.248381Z",
+  "updated_at": "2026-12-13T15:54:54.273281Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

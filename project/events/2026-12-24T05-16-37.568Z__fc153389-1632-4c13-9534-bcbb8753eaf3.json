@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "fc153389-1632-4c13-9534-bcbb8753eaf3",
+  "issue_id": "PPY-7a448971-ceaf-4ccb-a300-92d8d901213f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-24T05:16:37.568Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "LinkedIn app connection: keys by command, OAuth sign-in, token refresh and expiry warning",
+    "description": "LinkedInAccounts like XAccounts: save app keys (papyrus announcements save-linkedin-app-keys), authorize URL with redirect, code exchange, organization id, 60-day access token and warning before it ends. Secrets only in SSM.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-48030ea7-e64f-4447-921c-727316814182",
+    "labels": []
+  }
+}

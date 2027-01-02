@@ -1,0 +1,33 @@
+{
+  "id": "PPY-733be51c-d6e0-4686-9468-df9c9d3966c8",
+  "title": "Milestone 2: Choose the scope: Section or publication, period, sample",
+  "description": "Outcome: a person or agent names a scope (the whole publication or one Section), a period on the source publication date (week, month, quarter, year or a custom range) and a sample size, and gets back exactly which ready References an analysis would read, without a whole-table read and without a fit. Plan of record and reasoning: PPY-2bb2a9.\n\nRyan 2026-12-12: Sections are real scopes; the person picks the period; a sample parameter with a default in the thousands, drawn so it does not bias the trend, and the run records that counts describe the sample.\n\nThis replaces the 12-11 direction on this epic (a capped sample ranked by recency and stars). Stars and predictions play no part in the draw. Rejected: newest-first, and an equal count per day.\n\nStories: PPY-bbb4d0 (the index that makes a scope readable), PPY-5e07e7 (the scope read and the time-even sample, shown by `topics model --dry-run`).\n\nHow Ryan sees it: over MCP, \"how many ready References does Security have this quarter, and what would a 2,000 sample take from this year\": counts, the fraction and per-day totals, in seconds.\n\nDone when the dry run works from CLI and MCP on Machines on Machines and both stories' specs pass.",
+  "type": "epic",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "5a316f2d-2aac-498d-95e2-ab119e014f92",
+      "author": "home",
+      "text": "Both stories are closed: PPY-bbb4d0 (PR #2586, merge 0f5a4a9b1) and PPY-5e07e7 (PR #2594, merge 151117fb6). Merged to develop, not yet released.",
+      "created_at": "2026-12-12T14:58:36.857742Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T20:03:01.681850Z",
+  "updated_at": "2026-12-12T14:58:37.063582Z",
+  "closed_at": "2026-12-12T14:58:37.063545Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-fable-5-2",
+    "name": "trend-discovery planning agent"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

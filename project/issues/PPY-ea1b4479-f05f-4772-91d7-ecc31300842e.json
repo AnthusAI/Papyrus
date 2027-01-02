@@ -1,0 +1,57 @@
+{
+  "id": "PPY-ea1b4479-f05f-4772-91d7-ecc31300842e",
+  "title": "MoM release-pr.yml opens no release PR when develop moves by a commit that is not a Papyrus bump",
+  "description": "Seen 2026-12-16 after Machines-on-Machines #603: run 49726736428 succeeded but opened nothing, so #607 was opened by hand. Cause not confirmed; the likely one is that it only looks for a bump commit. Workaround: open the develop to main PR by hand and merge it with a merge commit. Overview: PPY-89ba1a.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "fc47ba83-2ce3-4f83-9b21-3dad8607dbb7",
+      "author": "home",
+      "text": "Root cause verified for #603: the release workflow used the commit title, missing a real pin advance. MoM #608 checks infra/site.json instead and merged to develop at 21af8e06; 26 focused scenarios and actionlint passed. Main release PR #609 is open under normal checks; this manual release is not automated acceptance. Close after a later organic pin increase opens exactly one release PR on the default branch. PPY-ca5d85 separately owns the full hands-off cycle and timing.",
+      "created_at": "2026-12-16T14:32:33.865330Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "flight-coverage"
+      }
+    },
+    {
+      "id": "cfe82da8-6178-49cd-9532-6c6a5e44a8b8",
+      "author": "home",
+      "text": "MoM #614 is live: exact main b4c2a5fa, GitHub workflow 50059773713 and Amplify job 276 succeeded (13:16 UTC Dec 17). The bot bump now explicitly starts the release workflow after merge. Still open: latest stable is the deployed 6.36.3, so no newer real automatic bump has verified exactly one release PR.",
+      "created_at": "2026-12-17T13:37:21.817567Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "chatgpt",
+        "model": "gpt-6-luna",
+        "name": "Papyrus overnight release"
+      }
+    },
+    {
+      "id": "7a6f6356-1bd7-4f55-b431-4f1400910ab3",
+      "author": "home",
+      "text": "Verified end to end on a real, hands-off MoM upgrade to Papyrus 6.36.5 on 2026-12-18. The 16:24:59Z scheduled workflow https://github.com/AnthusAI/Machines-on-Machines/actions/runs/50337661323 opened #617 and detected its merge to develop at 16:32:34Z. Bot dispatch https://github.com/AnthusAI/Machines-on-Machines/actions/runs/50339155733 opened exactly one release https://github.com/AnthusAI/Machines-on-Machines/pull/618, automatically merged at 16:36:35Z. CI and synth were required and green. Amplify job 278 succeeded on exact main 212519547aaeeab4cd8a2c9d2141229f19687ee7 at 16:51Z, https://github.com/AnthusAI/Machines-on-Machines/actions/runs/50339992359. No manual dispatch, merge or retry.",
+      "created_at": "2026-12-18T16:56:18.400966Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-16T05:44:50.322736Z",
+  "updated_at": "2026-12-18T16:56:18.897480Z",
+  "closed_at": "2026-12-18T16:56:18.897230Z",
+  "agent": {
+    "platform": "chatgpt",
+    "model": "gpt-6-luna",
+    "name": "flight-coverage"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

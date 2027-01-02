@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "d7be0b87-601f-4c4c-b22d-b5e6629d3278",
+  "issue_id": "PPY-91f28db1-2a85-4266-b2a5-b25367028d58",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-21T15:59:52.962Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Threat Intelligence: final design tweaks (Ryan names them, LAN preview first)",
+    "description": "",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-1286fa84-bf7c-4562-abb2-43f919c0a000",
+    "labels": []
+  }
+}

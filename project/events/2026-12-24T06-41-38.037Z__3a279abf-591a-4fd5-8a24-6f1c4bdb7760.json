@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "3a279abf-591a-4fd5-8a24-6f1c4bdb7760",
+  "issue_id": "PPY-5503491e-8944-452c-91b8-b81ccdc0178a",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-24T06:41:38.037Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "**Tasks:** PPY-924693 (suggest on publish and on Reference accept); PPY-89f253 (agreement report; drop its dependency on PPY-994ff6).\n\n**Exit test (on MoM):** Ryan publishes a Story; a suggestion appears within the quiet window and joins the day's one review; confirming a five-star candidate produces an X draft with no other action; papyrus reports agreement by section. Closes epic PPY-24b2ac.",
+        "to": "**Tasks:** PPY-924693 (suggest on publish and on Reference accept); PPY-89f253 (agreement report; drop its dependency on PPY-994ff6).\n\n**Exit test (on MoM), redefined 2026-12-24 (the earlier wording is in the comments):** a Story that publishes unrated, such as a scheduled publish, gets a star suggestion within the quiet window that joins the day's one review; a person or an agent acting for Ryan confirms or changes it; agent-set ratings count for announcements; confirming a five-star candidate produces an X draft with no other action; papyrus reports agreement by section. Closes epic PPY-24b2ac."
+      }
+    }
+  }
+}

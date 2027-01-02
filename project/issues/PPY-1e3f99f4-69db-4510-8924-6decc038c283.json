@@ -1,0 +1,20 @@
+{
+  "id": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
+  "title": "Automatic acceptance that actually accepts: trustworthy predictions, visible provenance",
+  "description": "Ryan 2026-12-12: confident References should be accepted automatically, marked as automatic acceptance, distinct from a person's approval.\n\nWhat exists (auto_accept.py, docs/monitoring-cloud.md#automatic-acceptance): on for every site, twice a day; acts only on unvoted References with a positive Cyclotron verdict; the threshold is learned per site as the lowest confidence where editors' acceptance of positive verdicts has a Wilson 95% lower bound >= autoAccept.precision (0.9); it waits the 0.9-quantile of editor vote latency; it writes curationStatusUpdatedBy auto:cyclotron and curationActorKind cyclotron with a reason, never teaches the Cyclotron with it, and is reversible by an editor.\n\nIt has accepted nothing. Receipts 12-11 and 12-12:\n- MoM: 173 votes on positive verdicts, best lower bound 54% (editors accept about half of what the Cyclotron calls relevant).\n- Anth.us: 75 votes, 87.5% (near).\n- TI, Shipped, Pilobolus: 'no editor vote latency yet' (no learnable human votes).\n- Data Parade: old-schema GraphQL failure (site mid-move; its own sessions).\n- MoM wait is about 6 days (517,497 s), so even a passing threshold would hold each item ~6 days.\n- The feedback pass runs, but each pass looks at ~100 votes, sends a few, and has 1 failure every time.\n\nDesign reasoning:\n- Fix the inputs (votes reaching the learner, the Cyclotron learning from them, better context), not the bar. Lowering precision trades wrong accepts for volume and stays Ryan's call per site.\n- The rule stays learned and per site: no fixed caps or windows (Ryan's no-arbitrary-limits rule).\n- Provenance must be visible everywhere a person sees an acceptance, not only stored.\n- One shared engine path for every site; per site only configuration.\n- Topic-cluster context (PPY-2bb2a9) is the planned quality lever for predictions.",
+  "type": "epic",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T19:06:17.899188Z",
+  "updated_at": "2026-12-12T19:06:17.899291Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

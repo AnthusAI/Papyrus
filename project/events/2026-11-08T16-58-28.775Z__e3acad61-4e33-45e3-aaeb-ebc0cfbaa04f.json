@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "e3acad61-4e33-45e3-aaeb-ebc0cfbaa04f",
+  "issue_id": "PPY-e2d276f6-57df-4294-b8b4-15ae8f22cddf",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-08T16:58:28.775Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Caducus nudges at the right moments (after Caducus milestone 3)",
+    "description": "Admins by default get 'waiting for you' and 'something broke'; editors opt in to the rest. Branded mail with deep links to the newsroom page. Blocked on Caducus site plugin, preferences, acknowledgement links and digest.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 4,
+    "assignee": null,
+    "parent": "PPY-959e413e-13c6-4d29-b429-9ef49d3e7ddc",
+    "labels": []
+  }
+}

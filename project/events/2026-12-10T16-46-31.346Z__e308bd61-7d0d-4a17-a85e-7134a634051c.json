@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "e308bd61-7d0d-4a17-a85e-7134a634051c",
+  "issue_id": "PPY-9f999222-199d-42f2-85a5-9edbd943c801",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T16:46:31.346Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Connect a site's MCP server from Claude, Codex and Antigravity; MCP OAuth routes on shared edges",
+    "description": "Docs (docs/mcp.md 'Connect a site's MCP server') and edge templates (infra/edge/s3-projection-cms.yaml, threat-intelligence.yaml) forwarding /.well-known/oauth-* and /mcp/* to the CMS, so sites whose console shares the public host (Threat Intelligence, Distinctive Mark) serve OAuth metadata and consent pages instead of S3 404s. Merged via #2407. Remaining: apply the edge change sets for papyrus-edge-threat-intelligence and papyrus-edge-distinctive-mark (Ryan types the change-set confirmation). Note: those live stacks lag the templates (redirect store, viewer functions, CORS policy), so a full-template change set carries more than the two MCP behaviors; review the change-set diff before applying. Then connect one client per site and record the result.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+    "labels": [
+      "mcp"
+    ]
+  }
+}

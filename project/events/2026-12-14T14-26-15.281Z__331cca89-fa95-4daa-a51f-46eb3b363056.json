@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "331cca89-fa95-4daa-a51f-46eb3b363056",
+  "issue_id": "PPY-cc460f0e-e2c4-4d4d-98a6-e842ecb62851",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T14:26:15.281Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "credit=\"Generated.\" on an image line makes the Markdown copy check (A2) fail",
+    "description": "On MoM (2026-12-14), adding credit=\"Generated.\" to a Story's ::image line (which docs/guide checks says \"still works\" for a generated picture) makes check-lenses A2 a Problem: \"The Markdown copy differs from the Story's source, first at line 1.\" The Markdown twin drops the credit attribute (generated credits are dropped at render), so a generated picture can pass the credit checks (P10/C6) only by failing A2, which blocks review_reader_agents.\n\nSeen on: content-item-social-security-pulled-a-kill-switch-on-the-states-d4a343a95d68a06c v10, line 1: ::image{src=\"assets/social-security-kill-switch/ssa-open-switch-approved.png\" alt=\"...\" credit=\"Generated.\"}\n\nExpected: the Markdown twin keeps the directive exactly as the source (A2 passes), or A2 ignores a credit the renderer drops on purpose, and the guide says which.\n\nScenario: A generated credit does not break the Markdown copy check\n  Given a Story whose ::image line has credit=\"Generated.\"\n  When the Story's lenses are checked\n  Then A2 reports that the Markdown copy is the Story's source",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+    "labels": []
+  }
+}

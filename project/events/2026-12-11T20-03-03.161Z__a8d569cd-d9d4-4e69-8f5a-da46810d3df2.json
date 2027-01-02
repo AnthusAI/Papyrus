@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "a8d569cd-d9d4-4e69-8f5a-da46810d3df2",
+  "issue_id": "PPY-ab001dcb-353d-4aab-948f-b48171735be7",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T20:03:03.161Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "M5: Turn trend packs into cited reporting leads",
+    "description": "Outcome: A reporting agent reads the latest completed private pack, sees evidence and comparable movement within the sample, and returns concise leads for an editor. This is a separate editorial consumer, not the Knowledge Run's taxonomy consumer and not the existing public-map-based Cited Trends flow. Reuse the newsroom's idea evidence and duplicate checks where useful (PPY-2e9064) instead of another story pipeline. Compare with existing reporting; propose a new angle or a targeted update when earned. When evidence is thin, say so or return no lead. Include source links and explain the movement without suggesting sample interest equals a measured population trend.\n\nDone when a manually triggered, read-only Machines on Machines pilot can show a source-backed reporting opportunity or a justified no-lead result. Review one ordinary and one no-signal case before enabling unattended operation. Pilot does not auto-file or publish Stories, change editorial Sections or Concepts, or send any social announcement. Agree separately whether approved later runs may file Ideas.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
+    "labels": []
+  }
+}

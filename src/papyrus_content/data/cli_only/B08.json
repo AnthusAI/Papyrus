@@ -1,0 +1,11 @@
+{
+ "item": "B08",
+ "verbs": {
+  "system content derive-markus": {
+   "category": "local",
+   "reason": "Runs the Markus derivation tool installed on this machine over local files, so it reaches no AWS.",
+   "lane": "operator-write",
+   "tracked": "PPY-e63596"
+  }
+ }
+}

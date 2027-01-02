@@ -1,0 +1,26 @@
+{
+  "id": "PPY-bfc4342f-d4d6-4bfa-8aad-a8fd0ea58cae",
+  "title": "Cover or delete the thinnest Python command modules",
+  "description": "Thirty files under 50 percent statement coverage hold about a quarter of uncovered statements: assignment_executors.py 20, tavily_deep_research.py 32, accession.py 38, analysis_commands.py 40, cloud_procedures.py 43, categories_commands.py 51, email_submission_replies.py 52, newsroom_commands.py 58. For each: a feature for what is used, deletion for what is not.",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8e39c9cb-30df-4735-8abe-af764b30db72",
+  "labels": [
+    "cleanup"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T18:18:53.282463Z",
+  "updated_at": "2026-12-26T18:18:53.283154Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2"
+  }
+}

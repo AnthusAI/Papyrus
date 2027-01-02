@@ -1,0 +1,25 @@
+{
+  "id": "PPY-b9b75e31-c4a5-41d2-af93-ca7045f05aa2",
+  "title": "Keep an intake record per Reference: prediction, model version, source, and who decided on whose instruction",
+  "description": "PROPOSAL, not built (Ryan 2026-12-23 via coordinator: write it up, do not build).\n\nWhy: the Cyclotron project found for Machines on Machines that 965 of 1,407 accepted References were scored only after they were accepted, no earlier prediction is kept, 1,372 rejections made by an agent through Ryan's sign-in carry no recorded instruction, and on the 240 items it trusts the classifier scores 0.517, about chance. So agreement cannot be measured honestly.\n\nWhat the code does today: a new relevance decision marks the old SemanticRelation superseded (relevance_decisions.py), so history exists, but nothing says a prediction was made before the label; the sweep re-decides only Pending items; agent accept/reject/rating votes store curationDelegation null unless PR 2966 (PPY-e18429) is used, and it does not backfill; references create approves at once with an agent vote and no 'added by hand' mark.\n\nProposal, one shared fix for every site: (1) write one intake record per Reference when it first arrives, never overwritten: prediction, classifier id and model version, time, and source (monitor, hand, import). Evaluation and retraining read this record, never a later re-score. (2) Rejections, accepts and ratings all carry who decided and on whose instruction (PPY-e18429 covers new votes; the Dec 22 labels need a backfill). (3) Items added by hand carry source=hand so training can treat them separately. Per-site configuration only; one piece of logic.\n\nOpen: where the record lives (a relation versus a field on the Reference), and whether old items get a best-effort backfill.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-23T19:22:45.782383Z",
+  "updated_at": "2026-12-23T19:22:59.676162Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Thread Claude"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

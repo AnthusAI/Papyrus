@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "99737be0-db81-4621-a74a-53839fde0e45",
+  "issue_id": "PPY-8126de8b-6b7a-40f5-8624-fe9af4a73896",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T17:56:37.668Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "The citation check can pass while checking none of a Story's real citations: it ignores <Citation> components",
+    "description": "Reported 2026-12-12 by a content session using the Anth.us MCP App on Papyrus 6.17.0.\n\n1. stories citations worklist on a Story returned one source, an inline [oh-my-opencode](...) link, and ignored all nine <Citation data={{...}}/> components. That is the house format of every Anthus Story (<CitationsList> renders them); the checker only understood front matter citations with [@key] markers and inline links. A check could pass while checking none of the real citations.\n2. guide checks and the 'unavailable' error still named the old stories check-facts (the new verbs stories citations worklist|record shipped in the same release; the hosted build the reporter used still printed the old text).\n3. Checking by hand found real errors the check did not catch, including a cited blog that now redirects to a login page (arena.ai -> vercel.com/login).\n\nFix (PR fix/citations-read-citation-components): read <Citation> components with a JSX tag scanner and a JavaScript object-literal parser (no regex over the tag), keyed by a hash of the URL or by position, passage = text before the component; list unreadable <Citation, footnotes and reference-style links as uncovered in the worklist and refuse record while any is uncovered; report a redirect to a sign-in page as its own finding; record pasted sourceText as checker-supplied with who supplied it; match quotes past quote, dash, whitespace, NBSP and ellipsis differences and show the closest line found with a similarity; guide and skill name stories citations worklist|record.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

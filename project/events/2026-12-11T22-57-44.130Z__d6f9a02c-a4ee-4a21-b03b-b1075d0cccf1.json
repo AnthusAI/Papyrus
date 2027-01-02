@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "d6f9a02c-a4ee-4a21-b03b-b1075d0cccf1",
+  "issue_id": "PPY-46f3f236-e2ca-47d9-aab7-2c34bff0f7c6",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T22:57:44.130Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Move published Stories to a new Story type in place (type_migration)",
+    "description": "Shipped (ship-500224) makes its 70 published signals Releases. Republishing each runs the publish gates (a person's rating and approval) for a one-field change, and there was no in-place path. type_migration plans by section through indexes, checks against projection.json that no page, listing or feed membership moves, and applies type and typeStatus in place with the rows' own updatedAt. Spec: features_backend/site/story-type-migration.feature.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

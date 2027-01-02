@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "event_id": "e3acb2aa-6d88-44b1-bab0-04501018d6a9",
+  "issue_id": "PPY-dc9f5a6b-5f48-4d85-9766-86aa01ee6746",
+  "event_type": "issue_deleted",
+  "occurred_at": "2026-12-11T14:37:11.174Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "A figure's two pictures can be drawn over the hosted tools",
+    "issue_type": "story",
+    "status": "open"
+  }
+}

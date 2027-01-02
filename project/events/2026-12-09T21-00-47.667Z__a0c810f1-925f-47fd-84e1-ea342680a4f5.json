@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "a0c810f1-925f-47fd-84e1-ea342680a4f5",
+  "issue_id": "PPY-26ca258c-4794-4997-acdb-9013f0df6603",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T21:00:47.667Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Read-only snapshot of the pre-switch inventory and a check that each old path 301s once to a 200 id URL with matching papyrus-source-version. (PPY-461dbb)",
+        "to": "verify-addresses: a read-only check that every Story's id URL serves 200 with the matching papyrus-source-version. It checks nothing about old addresses: Papyrus keeps no redirect, so old links simply stop working. (PPY-461dbb)"
+      }
+    }
+  }
+}

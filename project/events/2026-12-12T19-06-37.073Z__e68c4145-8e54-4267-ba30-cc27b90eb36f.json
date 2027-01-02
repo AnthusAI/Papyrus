@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "e68c4145-8e54-4267-ba30-cc27b90eb36f",
+  "issue_id": "PPY-9588a2f3-bba4-4ed9-8917-b4426880e1a3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T19:06:37.073Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Decide how long auto-accept waits for an editor",
+    "description": "The wait is the 0.9-quantile of time from delivery to an editor's vote; on MoM it is about 6 days because some votes come very late (backlog curation). Options for Ryan, none a fixed number: (a) measure latency only over votes cast within an editor's normal session flow; (b) measure from when a Reference first became visible in the curation queue, not from createdAt; (c) a per-site policy value. Ryan decides; record the decision here.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
+    "labels": []
+  }
+}

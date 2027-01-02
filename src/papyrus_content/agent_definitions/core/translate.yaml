@@ -1,0 +1,35 @@
+schemaVersion: 1
+id: translate
+version: 1
+responsibility: translate
+procedure: story.localize
+wakes:
+  dispatcher: localization
+serialBy: subject
+paid: true
+safeToRepeat: true
+operations:
+  guidelines_resolve: observe
+  translations_save: draft
+tier: work
+template:
+  trigger: A translation is asked for, one Story and one language. Translate on publish (the site's languages setting) or a person (papyrus stories localizations create, the console) writes the Story's LocalizationRequest as wanted, and the translation dispatcher starts one run for it through the site's translation automation (the automation adopted as translate, such as <site>.story-localize), within that automation's limit of runs at a time. No change feed and no schedule wakes this agent, so a request is never started twice.
+  inputs: The Story's newest published source version, re-read at the start of the run, and the translation's earlier version and the blocks a person corrected, when there are any. The site's glossary for the language, the writing guidelines with that language's overlay, and the language's editing packs. The request says only which Story, which language and which source version.
+  decision: Which blocks changed since the last translation and need translating; for each, a draft that the agent then revises against the deterministic checks' and the bilingual judge's findings (tools check, check_document, revise, dismiss and done), dismissing with a recorded reason any finding it judges wrong for the text, until it judges the translation done. Code checks everything again when it says done and returns what is neither fixed nor dismissed; a finding about a link target, an image or figure directive, a protected attribute or the block structure can only be fixed. The outcome is always the translation the agent declared done, since nobody who can read the language reviews it, so there is no held or failed translation.
+  mayWrite:
+    - The run record, with its usage and cost, and the outcome on the LocalizationRequest (saved, waiting for budget, or unchanged)
+    - One unpublished version of the translation (<story>--<language>) holding the changed blocks (draft, the agent's ceiling)
+    - The provenance of the version, with every turn of the agent (the findings it was shown, its revisions, its dismissals with their reasons, its summary)
+    - The translation tool asks the gate for translations_save (draft) before the run starts, so a run above its rung is stopped and recorded on the run before any model call
+  mustNever:
+    - Publish or unpublish a translation or a Story; publishing a translation is a person's, or translate on publish's own publish step after a clean save
+    - Overwrite a block a person corrected in a translation while its English is unchanged
+    - Dismiss a finding about a link target, an image or figure directive, a protected attribute or the block structure
+    - Raise a review request for a translation, since no translation is held
+    - Change the source Story or any other language
+  seenAndReversed: The translation's version history in its editor, where an earlier version can be restored; the dismissals and revisions in the version's provenance; the run on the Automation page. A person edits the translation (their blocks are pinned until their English changes), or discards the version.
+  records: One run record per request, with the policy version and rung it ran under, the Story, language and source version, the blocks translated, the cost, and the outcome with its reason; the LocalizationRequest carries the same outcome.
+  fails: Closed. A run whose model cannot be called or whose answer cannot be used (the machinery, never the translation) ends with no translation written and the request says why; running the same request again continues from its stored turns. A run that reaches its budget waits and resumes where it stopped. A request whose translation is already current ends unchanged.
+  costAndBound: The work-tier model calls of one translation (the draft, the judge and the agent's turns) for the changed blocks only, priced in the run record and inside the site's monthly budget; no fixed number of turns, since the agent's own done ends the loop, the site's budget pauses and resumes it, and the translation automation's limit of runs at a time bounds how many run together. Cost above the learned prediction band is recorded, never a reason to stop.
+  measured: How often each check's finding is dismissed by the agent and how often a person's later correction overrules a dismissal (per check and language, from the provenance's evaluation record), and how much a person edits a saved translation before it is published. The read side of the measure is PPY-d130d5.
+  gherkin: [translation-agent-definition.feature, story-localize.feature]

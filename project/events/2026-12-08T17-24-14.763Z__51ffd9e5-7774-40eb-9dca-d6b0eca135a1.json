@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "51ffd9e5-7774-40eb-9dca-d6b0eca135a1",
+  "issue_id": "PPY-87464144-1333-445f-8348-3a121e695ed2",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T17:24:14.763Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Readers can trace a published story and its corrections",
+    "description": "Feature: Read a public Spine\nScenario: Follow an edit to a published story\nGiven a published story with private earlier drafts and a later published correction\nWhen a reader opens its Spine and expands the correction\nThen the timeline starts at first publication and compares eligible rendered versions\nAnd the earlier private copy stays private\nScenario: Remove sensitive past content\nGiven a public comparison contains an image an editor subsequently suppresses\nWhen a reader opens any historical entry on the site\nThen a dated correction is shown and the suppressed image and its public history renditions are unavailable",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6",
+      "name": "Codex"
+    }
+  }
+}

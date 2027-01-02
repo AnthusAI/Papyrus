@@ -1,0 +1,22 @@
+{
+  "id": "PPY-79ef41c7-6ce2-4349-8853-8080b0a780c3",
+  "title": "Revision history notes that an announcement was withdrawn because its Story was retired",
+  "description": "Moved from PPY-a326aa (announcement audit trail) on 2026-12-11: that story cannot finish until the public revision history exists (this epic). When a publication shows revision histories and an announced Story is retired, `announcements/retirement.withdraw_for_story` withdraws its Deliveries (a post on X is deleted). The revision history then notes \"The announcement on X was withdrawn\" with the time. Posting an announcement is never noted. Gherkin: Given MoM shows revision histories, When an announced Article is retired and its post deleted, Then the revision history notes that the announcement was withdrawn; a Story announced and never retired has no announcement note.",
+  "type": "story",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-156614d5-c0b6-4f4e-a1c5-70873a94b1b3",
+  "labels": [
+    "announcements"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T20:56:38.272388Z",
+  "updated_at": "2026-12-11T20:56:38.728655Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

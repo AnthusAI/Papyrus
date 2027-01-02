@@ -1,0 +1,38 @@
+{
+  "id": "PPY-addfd112-34d2-46dc-bcd0-fa8d6183b643",
+  "title": "Add papyrus ops site copy to move a site's backend data into a new site",
+  "description": "Copy DynamoDB tables and media from one Papyrus backend to another with explicit key rewrite rules, dry run by default, idempotent re-runs and a verify mode. First use: read.p.apyr.us (p-apyr-us) to Machines on Machines (machines-on-machines). Docs: docs/site-copy.md. Branch feature/site-copy.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "4c8ab202-0e64-4076-879b-f1dec4af8495",
+      "author": "claude",
+      "text": "Moved back from in progress in the sweep: no merged work found for this record and no activity since 2026-11-01; paused, not being worked on.",
+      "created_at": "2026-11-20T13:52:20Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "00edf96a-7142-4f60-a4fd-5244710d4ac3",
+      "author": "home",
+      "text": "Done on develop: feat: add papyrus ops site copy to copy a site's backend data into a new site (faa0481a8).",
+      "created_at": "2026-12-08T21:31:07.714359Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-01T16:38:57.621964Z",
+  "updated_at": "2026-12-08T21:31:07.864021Z",
+  "closed_at": "2026-12-08T21:31:07.863983Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

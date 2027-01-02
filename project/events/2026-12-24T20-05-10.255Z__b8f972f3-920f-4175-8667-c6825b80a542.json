@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "b8f972f3-920f-4175-8667-c6825b80a542",
+  "issue_id": "PPY-c480b942-4af8-44e4-8d63-45e9f4770b83",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-24T20:05:10.255Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Capture text for accepted References with no text: free capture-only curation and machine-origin transcripts (PR 3084)",
+    "description": "PR 3084 (branch claude/project-thread-80bfif): adds papyrus references curate --stages capture --only-uncaptured --arrived-on DAY (no model, no GROBID, whatever keys are set) and a machine-origin transcript path for capture-transcripts (--operator; text stored as 'captured by machine' with no completeness assessment, so it never becomes a training label). Why: 1,176 accepted Machines on Machines References hold no text (1,028 pages, 112 videos, 36 PDFs; 513 arrived 2026-11-06), counted 2026-12-24. Write run waits for Ryan's go-ahead. Done when the PR is merged and the missing text is captured and checked (still accepted, same votes, no model spend).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

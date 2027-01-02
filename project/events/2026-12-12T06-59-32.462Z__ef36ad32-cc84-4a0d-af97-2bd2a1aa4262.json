@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "ef36ad32-cc84-4a0d-af97-2bd2a1aa4262",
+  "issue_id": "PPY-ee027be2-3371-45c9-87df-99dfd5b50122",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T06:59:32.462Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Receipt-gated merges: tests run on our own hardware, verified by a signed receipt",
+    "description": "Epic for PPY-a429d2's receipt design (read that story's description for the decision, the LeftBlock and BotSpy findings, the design and the open questions). The story holds the why; these tasks hold the work.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": [
+      "ci"
+    ]
+  }
+}

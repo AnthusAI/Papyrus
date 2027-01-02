@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "4a397fa5-54d8-4fc2-8ec8-21d5628ee30a",
+  "issue_id": "PPY-c6c767cd-d5be-46f2-9ae4-77729ca30886",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T22:12:45.455Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Overdue says a hard-review Delivery waits for a person (PPY-6111b414) and hosted tools read list settings",
+    "description": "Done in PR fix/announcements-overdue-wording-and-lists-read: also the root cause of MCP lists show site_error (S3 grant for site/lists/*) and logging of site_error causes.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+    "labels": []
+  }
+}

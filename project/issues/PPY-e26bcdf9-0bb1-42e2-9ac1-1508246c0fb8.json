@@ -1,0 +1,20 @@
+{
+  "id": "PPY-e26bcdf9-0bb1-42e2-9ac1-1508246c0fb8",
+  "title": "Fix: signed-in announcements correct goes through the write door with the model check",
+  "description": "Follow-up to PPY-10a13a. correct wrote the Delivery and supersedes relation with the person's token. It now goes through announcementsWrite; the image-service function gets createDelivery and the supersedes relation, the model key parameter name (agents.openAiKeyParameter, read with its own role) and SITE_ORIGIN to check the words.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T02:39:29.191122Z",
+  "updated_at": "2026-12-09T02:39:36.054206Z",
+  "closed_at": "2026-12-09T02:39:36.054165Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "9e877606-c19b-4292-989b-e84a8f297bc7",
+  "issue_id": "PPY-4d0f1cf7-1b74-4420-b216-36caac24a77f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T11:50:10.255Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Publish check refuses a Story whose applied picture is unreviewed where the site reviews pictures before publish",
+    "description": "From #2482 (PPY-c0f89e): images apply records an applied picture as unreviewed together with the site's review setting (before_publish). No publish check reads that record yet, and the images review command is not built. Build: the publish checks refuse a Story with an unreviewed picture where the setting is before_publish, saying which picture and how to review it; plus the review command on the CLI and MCP. Gherkin through the real publish path.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+    "labels": []
+  }
+}

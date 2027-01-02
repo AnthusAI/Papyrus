@@ -1,0 +1,20 @@
+{
+  "id": "PPY-0182aa3b-cd06-466d-9500-5690506812e3",
+  "title": "Ratings review: the Needs me card's \"Rate N of N\" button does nothing, and the detail page has no approve or per-row controls",
+  "description": "Ryan, 2026-12-10, on Distinctive's rr-ratings-2026-12-10 (37 suggestions): the card button looks enabled but does nothing; the detail page only offers cancel. Expected: accept all, plus per-row Use these stars / 1-5 / Leave (components/needs-me-ratings-detail.tsx, notification-center.tsx, answerRatingRow). Not a priority: filed open on purpose to limit WIP.",
+  "type": "bug",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T13:36:28.979682Z",
+  "updated_at": "2026-12-10T13:36:28.979750Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

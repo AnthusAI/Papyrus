@@ -1,0 +1,1 @@
+../../src/papyrus_content/data/procedures/rotating_section_selector.tac

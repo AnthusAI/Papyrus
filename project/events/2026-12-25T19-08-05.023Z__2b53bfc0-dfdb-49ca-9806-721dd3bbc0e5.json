@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "2b53bfc0-dfdb-49ca-9806-721dd3bbc0e5",
+  "issue_id": "PPY-4e3470a5-2c9a-4a14-9ccf-834e5d5c8cc8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T19:08:05.023Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Write a server-made edit record so the schedules plan can show who last edited each row",
+    "description": "procedures sync-schedules stays command-line only until its plan can name, for each Automation row, who last edited it, from a record the server writes. Today an editor can write Automation.updatedBy themselves, so the plan could not trust it. Needs: a server-written edit record (set by the site, from the caller's token) on Automation rows; then the plan shows it and apply-by-digest uses it; then IAM grants 16 to 22, sqs:GetQueueUrl and get/put on /papyrus/sites/<site>/runtime from the GW5 rights design (gw5-doors-rights.md). Coordinator decision 2026-12-25: not until the plan can show a trustworthy last editor.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": []
+  }
+}

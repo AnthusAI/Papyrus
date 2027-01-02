@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "7c0e038c-f101-48aa-be2e-5bd8cc1afe0e",
+  "issue_id": "PPY-cb3cc9ed-93e7-466c-8dc0-7390f0aa845c",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-06T16:14:55.164Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "fcf0c2bb-ff21-4392-89b5-2565b8ea60d8",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "papyrus-closeout"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "id": "PPY-003764bf-1294-413f-b409-43f2b8144d81",
+  "title": "Review newsletter issues through manual test copies until Ryan approves their makeup",
+  "description": "Ryan, 2026-12-24: newsletters stay on hold until they work, which needs manual test sends and review. Send a [Test] copy of a Machines on Machines issue to the signed-in account only (announcements deliveries test-send), read Ryan's feedback, change the assembly, repeat. No list send, no schedule. Done when Ryan says an issue is put together right.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "59c7444c-90e6-4120-b3b9-c95d6f8e8324",
+      "author": "unknown",
+      "text": "Ryan, 2026-12-24 (another chat, relayed by the coordinator): \"Yes start regular emails, I don't see anything to fix. And update the board about that.\" He had reviewed the daily and weekly test emails. Done: Ryan reviewed the daily and weekly test copies of Machines on Machines issues and found nothing to fix, so the makeup is approved.",
+      "created_at": "2026-12-24T15:01:30.149936Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile-2026-12-24"
+      }
+    }
+  ],
+  "created_at": "2026-12-24T05:14:46.000000Z",
+  "updated_at": "2026-12-24T15:01:30.859763Z",
+  "closed_at": "2026-12-24T15:01:30.859257Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

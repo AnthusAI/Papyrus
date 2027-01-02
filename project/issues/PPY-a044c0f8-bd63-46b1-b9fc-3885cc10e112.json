@@ -1,0 +1,23 @@
+{
+  "id": "PPY-a044c0f8-bd63-46b1-b9fc-3885cc10e112",
+  "title": "Recording a fact check (or a connector save-revision) leaves a Story version without its front matter or blurb",
+  "description": "## What happened\n2026-12-11, Machines on Machines Story `content-item-art-basel-s-surprise-hit-was-a-waymo-flash-mob-b775da151ac97a56` (an article with a `citations:` block and a blurb).\n\n1. An editor's agent saved a new version over the newsroom MCP connector (`papyrus_write`, `stories save-revision --body-file \u2026 --front-matter \u2026`). The new version kept the citations but had no blurb. Restoring it took a separate `stories update --blurb`.\n2. On v9, the fact check was recorded on the command line (`stories check-facts --story <lineage> --record answers.yaml`). Read back afterwards, v9's front matter came back empty: no `citations:` block and no blurb. The body was intact. v10 re-saved the same body with the front matter restored, and v10 is correct.\n\nThis looks like the same failure as PPY-3475ef, where v13 of another Story ended up with `metadata` holding only `factCheckClaims` and `checklist`.\n\n## A likely cause (to confirm)\n`story_checklist.refresh_summary` reads the latest version, adds `checklist` and `factCheckClaims` to its metadata map, and writes the whole map back with `update_record`. If the row it was handed (`latest=`) was read before a save, or from a projection without `frontMatterYaml`, the write replaces the front matter with nothing. Every checklist write (check-facts record, step done/skip, move-stage) goes through it, which fits both incidents.\n\n## Want\n- No write path drops front matter it did not mean to change. Checklist and claim bookkeeping updates merge into the version's current metadata, read fresh at write time (or update only their own keys).\n- `save-revision --front-matter` keeps every front-matter field it was given, the blurb included, over MCP and the command line alike. If the blurb is a separate field from the front matter, a save that doesn't mention it carries it forward from the previous version.\n\n## Reproduce\n1. Make an article with a `citations:` block and a blurb, cite at least one key in the body.\n2. Over the MCP connector, `stories save-revision <lineage> --body-file body.md --front-matter fm.yaml` with fm.yaml holding the citations and the blurb. Check `stories show <lineage>`: the blurb should be there.\n3. Record the fact check (`stories check-facts --story <lineage> --record answers.yaml`). Check `stories show <lineage>` again: frontMatter should still hold the citations and the blurb.\n\n## Done when\n- A scenario: recording a fact check (and any other checklist step) leaves the version's `frontMatterYaml` and blurb exactly as they were.\n- A scenario: save-revision with front matter over the hosted tools stores the blurb and the citations it was given.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [
+    "stories",
+    "mcp"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T21:55:30.591420Z",
+  "updated_at": "2026-12-11T21:55:30.592365Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

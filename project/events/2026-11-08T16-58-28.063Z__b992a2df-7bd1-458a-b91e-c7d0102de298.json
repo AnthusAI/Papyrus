@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "b992a2df-7bd1-458a-b91e-c7d0102de298",
+  "issue_id": "PPY-e4f8c2a8-34f6-4866-92dd-dcf34bc2a09f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-08T16:58:28.063Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Paid fact check on drafts: each cited source supports its claim (PPY-719a02)",
+    "description": "Checks against our stored copy of the source with verbatim evidence quotes; cache so only changed sentences are re-judged; wired from fact_check.py; runs about 5 min after a person's edit (per-site vote window), free checks run at once.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-959e413e-13c6-4d29-b429-9ef49d3e7ddc",
+    "labels": []
+  }
+}

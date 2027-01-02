@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "68a6426f-abb7-433b-ba57-46a101b717d5",
+  "issue_id": "PPY-42436a28-e9d8-4f23-9b79-d12505c5a928",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T04:15:18.953Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Connector page refresh times out; tag re-renders get lost",
+    "description": "Why. (1) stories page refresh over the connector waited up to 120 s for the render inside a function stopped at 25 s (CloudWatch: ToolsFunction REPORT Status: timeout, Duration 25000 ms, 10 on 2026-12-15 UTC), so the caller saw Internal error. The refresh now starts the job and returns its key; stories page status says how it ended with the failure reason (shared grammar table: CLI and MCP). (2) The Bitcoin story (item-idea-0011976625727c7c) was tagged at 02:13:58Z; its re-render task hit ProjectionTaskFailed: Projection lease held by a lambda projection until 02:28:42Z, waited 10 s/120 s, and exhausted Lambda's two async retries. The tag path discarded the answer, so it reported requested. Fix: the scheduled task waits for the lease as long as the invocation may run (less the drain reserve); tagging says plainly the re-render started and is not confirmed (job key) or was refused (reason).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

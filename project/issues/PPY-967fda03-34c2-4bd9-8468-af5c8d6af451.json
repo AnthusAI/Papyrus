@@ -1,0 +1,52 @@
+{
+  "id": "PPY-967fda03-34c2-4bd9-8468-af5c8d6af451",
+  "title": "Decision collector: collect on decision-ready, poll only overdue jobs, write only on change, give up after a deadline",
+  "description": "## Background\n\nFrom 2026-11-13 to 2026-12-08, Papyrus's decision collector polled Cyclotron `GET /machine/decisions/{job_id}` for every pending job on every pass. It rewrote a route row of about 36 KB on each poll, even when the answer was an unchanged 202. A Cyclotron job wedged on a failed S3 write (fixed in AnthusAI/Cyclotron#207), so nothing ever finished. The collector ran about 250,000 polls a day, which added about $6/day on Cyclotron and $10-20/day in DynamoDB writes. It is off now: `DecisionCollectionState=DISABLED` and HN on `decisions: hold` (#2224, released in #2230). Ryan decides when it comes back on, and only after this redesign.\n\n## Story\n\nAs the operator of the monitoring pipeline, I want decisions collected when Cyclotron announces them, so that a stuck or slow Cyclotron cannot turn into hundreds of thousands of polls and writes a day.\n\n```gherkin\nFeature: The decision collector waits for the doorbell and gives up on jobs that never finish\n\n  Scenario: A decision is collected when Cyclotron announces it\n    Given a routed item with a pending Cyclotron job\n    When Cyclotron publishes decision-ready for that job\n    Then the collector fetches that one decision and settles the item\n\n  Scenario: Only overdue jobs are polled\n    Given a pending job younger than its expected decision time\n    When the collector runs its sweep\n    Then it does not poll Cyclotron for that job\n\n  Scenario: An unchanged pending answer writes nothing\n    Given an overdue job whose poll returns pending\n    When the collector polls it\n    Then the route row is not rewritten\n\n  Scenario: A job that never finishes is given up\n    Given a job pending past its give-up deadline\n    When the collector runs its sweep\n    Then the item is marked undecided with the reason, and the job is not polled again\n```\n\n## Not included\n\nChanges to Cyclotron itself. Turning collection back on, which stays with Ryan once this lands.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-9ff95ba9-0007-412d-9901-7a5c397a69bd",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "737ae7de-0d96-4dea-9115-6c3d6c6cac33",
+      "author": "home",
+      "text": "Status 2026-12-10 3:58 PM ET: assigned to an agent for the redesign: fetch on Cyclotron ready, poll overdue jobs only, no writes while pending, and a deadline give-up. Collection is ON now (monitors re-enabled today; the 3 PM run had 268 decisions, 0 failed) and stays on; any cutover must be seamless. Verification on the next monitor window or a capped manual run. Merges wait until release PR #2442 lands.",
+      "created_at": "2026-12-10T21:04:36.164817Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus PM session"
+      }
+    },
+    {
+      "id": "19ccee7d-e662-4474-b9dc-e3ab121bed68",
+      "author": "home",
+      "text": "Design (branch feat/decision-collector-redesign). Already in production before this story: the Decision Ready bell fetches one decision (papyrus-monitoring-decision-ready rule on bus papyrus-cyclotron-decisions; 423 bells in the 2026-12-10 3 PM window, 0 failed invocations), the scheduled collect reads only overdue jobs from the job-polls due index with per-job doubling backoff on the pointer row, and a still-running answer writes no route row (#2265, released in v5.177.1). New here: (1) give-up deadline DECISION_GIVE_UP_SECONDS = 3 days after posting: at the next due check the story ends final.routing undecided with the reason, the pointer leaves the due index, no further lab call; the job and pointer stay, so a late bell still delivers it and clears the undecided final (no lost decisions). (2) The 15-minute safety-net collect now covers every live Cyclotron monitor with a job due, not only held ones: once the holds were lifted on 12-10, the nine non-HN monitors had no safety net and a lost bell on a job older than postSinceHours (48 h) was never asked about again. Fan-out invokes only monitors with a due job (one-row index read each). Cutover: the schedule keeps its logical id and name, only Input changes (heldMonitors -> allMonitors); either code version receiving either input falls through to a harmless HN collect. monitoring-no-pending-timeout.feature's never-give-up scenario is replaced by monitoring-decision-give-up.feature.",
+      "created_at": "2026-12-10T21:06:51.452621Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f6875c73-5853-4a8c-aa8e-97e594272c9c",
+      "author": "home",
+      "text": "Verified 2026-12-11 (read-only, papyrus-production; deployed router carries the give-up and all-monitor safety net from v6.7.0, #2444).\n- 3 AM ET run (08:00-09:05 UTC): 482 Decision Ready bells for 482 distinct jobs. Each found its owner: 480 checked, 2 settled (duplicate bells), 0 bells unknown to every monitor. Unknown_job on the other nine monitors is expected (a job belongs to one monitor).\n- Safety-net collect: 21 fan-outs every 15 min. 6 of them invoked only the monitors with a due job (e.g. hn, papers-arxiv-ai, web-p-apyr-us); 15 found none due and invoked nothing.\n- No give-ups (undecided 0); 0 router errors.\n- backfill-job-pointers: its result is returned, not logged, so the run itself is not in CloudWatch. I checked the state it produces with a read-only scan instead. For all ten Cyclotron monitors (hn, papers-arxiv-ai, papers-arxiv-security, papers-huggingface, web-anth-us, web-p-apyr-us, web-threat-intelligence, web-data-parade, web-pilobol-us, web-shipped; 12,380 collected routes), every open job has a pointer with due-index keys: 157 open jobs, 0 missing pointers, 0 pointers without index keys. Nothing is left for the backfill to write.\n- Separate finding: 175 Cyclotron 409 'catalog changed' refusals in the same run are PPY-e8c737, not the collector.",
+      "created_at": "2026-12-11T23:33:36.881840Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-10T20:53:33.597056Z",
+  "updated_at": "2026-12-11T23:33:37.196413Z",
+  "closed_at": "2026-12-11T23:33:37.196168Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-5",
+    "name": "Chatticus cost review"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

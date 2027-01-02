@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "event_id": "db44af68-b360-454f-8866-0fcd365114e1",
+  "issue_id": "PPY-ed9c2229-e560-4627-8caf-34950fce30d6",
+  "event_type": "issue_deleted",
+  "occurred_at": "2026-12-11T22:44:16.435Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "x",
+    "issue_type": "story",
+    "status": "open"
+  }
+}

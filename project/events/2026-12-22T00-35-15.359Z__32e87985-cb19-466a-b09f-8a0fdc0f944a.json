@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "32e87985-cb19-466a-b09f-8a0fdc0f944a",
+  "issue_id": "PPY-f127e3e6-ca14-4b34-89e9-62cb8f9fd91e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T00:35:15.359Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Distinctive Mark: confirm the copy edit wakes after the fact check on the next new ruling",
+    "description": "Follow-up to PPY-bd3e62 (Distinctive-web #101, live 7:21 PM ET 2026-12-21). On the next TTAB ruling: the fact check closes its fact_check step as an agent, the copy edit then runs once after the quiet window, the Story stays at reporting, nothing is published. If the copy edit does not wake, check the step's actorKind and the Item change feed listener.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

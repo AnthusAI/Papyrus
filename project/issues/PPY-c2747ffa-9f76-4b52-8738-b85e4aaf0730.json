@@ -1,0 +1,32 @@
+{
+  "id": "PPY-c2747ffa-9f76-4b52-8738-b85e4aaf0730",
+  "title": "Tripwire: a picture saved to a Story without its guidance says so and names the command",
+  "description": "## What\nRyan, 2026-12-11: \"A tripwire that detects uploading a figure without looking at the figure guidelines first.\"\n\nWhen an agent's write puts a picture on a Story (`images candidates create`, `images apply`, `stories save-revision` and `stories save-revision-from-files` when a picture or cover is added, `figures variants save-revision`) and nothing shows the guidance for that kind of picture and that section was read, the answer warns (`guidance-not-read` in `warnings`) and carries one `required` hint with the exact command. The write still succeeds.\n\nQuiet when any one holds: the figure's record or the quoted receipt shows a check against the current rules and design system; `--guidance` names the current version of the guidance that applies; the write is inside a procedure run whose context pack held that guidance; the site stores no guidance of that kind; the write changes no picture. A person's write is never refused.\n\nA site setting, `requireGuidanceReceipt`, kept with the design system's settings beside `requireDarkFigures`, turns the warning into a refusal (`guidance_required`) before anything is written. Default off. Same pattern as `figure-light-only`.\n\nDepends on the receipt story and the hints field story. Design and the list of false alarms avoided: section 4.4 of ~/Projects/Papyrus-worktrees/_briefs/agent-guidance-design.md. Document on docs/figures.md, docs/images.md and the figures and image-work skills.\n\n## Acceptance\n```gherkin\nFeature: A picture saved without its guidance is noticed\n  An agent that puts a picture on a Story without having read the guidance for it is told so plainly, with the command to run.\n\n  Background:\n    Given a site whose figure rules are at version 4 and whose design system is at version 3\n    And the Story \"story-1\" in the section \"news\"\n\n  Scenario: A figure saved with no receipt warns and is still saved\n    When an agent saves a new version of \"story-1\" that adds a figure, with no guidance receipt\n    Then the version is saved\n    And the answer's warnings include \"guidance-not-read\"\n    And a hint of kind \"required\" has the command \"papyrus figures rules show --with-design-system\"\n    And its why names the figure rules at version 4 and the design system at version 3\n\n  Scenario: A figure that was checked is quiet\n    Given the agent ran \"figures check\" on the figure and kept the receipt\n    When the agent saves a new version of \"story-1\" that adds the figure, quoting that receipt\n    Then the version is saved with no \"guidance-not-read\" warning and no required hint\n\n  Scenario: A rendered figure is quiet without the flag\n    Given \"papyrus figures render\" drew the figure and wrote its figure.json\n    When the agent saves the pictures and the figure.json into \"story-1\" with no guidance flag\n    Then the version is saved with no \"guidance-not-read\" warning\n\n  Scenario: The design system changed since it was read\n    Given the agent holds a receipt for the design system at version 2\n    When the agent saves a new version of \"story-1\" that adds a figure, quoting that receipt\n    Then the answer's warnings include \"guidance-not-read\"\n    And the hint's why says the design system changed since it was read, from version 2 to version 3\n\n  Scenario: A cover applied with the style for another section warns\n    Given the agent holds a receipt for the image style of the section \"sport\"\n    When the agent applies a candidate to \"story-1\" as its cover, quoting that receipt\n    Then the answer's warnings include \"guidance-not-read\"\n    And a hint has the command \"papyrus images style resolve --story story-1 --use cover\"\n\n  Scenario: A text-only save never warns\n    When an agent saves a new version of \"story-1\" that changes only its text\n    Then the answer has no \"guidance-not-read\" warning\n\n  Scenario: A site with no guidance never warns\n    Given a site that stores no design system and no image style\n    When an agent saves a new version of a Story that adds a figure\n    Then the answer has no \"guidance-not-read\" warning\n\n  Scenario: A save inside a procedure run whose pack held the guidance is quiet\n    Given a procedure run whose context pack pointed to the design system at version 3\n    When that run saves a new version of \"story-1\" that adds a figure\n    Then the answer has no \"guidance-not-read\" warning\n\n  Scenario: A site that requires the receipt refuses, and writes nothing\n    Given the site's setting \"requireGuidanceReceipt\" is on\n    When an agent saves a new version of \"story-1\" that adds a figure, with no guidance receipt\n    Then the tool refuses with \"guidance_required\"\n    And the refusal carries the same required hint\n    And \"story-1\" has no new version\n\n  Scenario: A person is never refused\n    Given the site's setting \"requireGuidanceReceipt\" is on\n    When a person saves a new version of \"story-1\" that adds a figure, with no guidance receipt\n    Then the version is saved\n```",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-439a1a15-2e2c-4b1a-a515-fbd1ce484e36",
+  "labels": [
+    "mcp",
+    "cli",
+    "guidance"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "5b25d320-92be-4f57-8651-939a19b5e35c",
+      "author": "home",
+      "text": "Built in #2509 (stacked; merged to develop in order by the coordinator's loop). Verified: unit suite, behave features_backend/guidance and the touched areas locally; CI tests ts and python green on each head. Not released.",
+      "created_at": "2026-12-11T18:09:40.858841Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T13:29:18.213911Z",
+  "updated_at": "2026-12-11T18:09:40.989566Z",
+  "closed_at": "2026-12-11T18:09:40.989535Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

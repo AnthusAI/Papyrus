@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "19d985f4-a7f4-4083-9f80-d80dcac8ed37",
+  "issue_id": "PPY-efad2da0-ea08-45df-9ba4-122fe6a898a5",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-26T00:43:36.997Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A person can ask the announcer to redraft a blocked post, with the refused claim as the reason",
+    "description": "Found 2026-12-26 on the OpenAI agents Post's X draft, blocked by the facts check. A check-blocked draft is drafted again only when an input changed (the Story version, the guidelines, the examples or the checks), a wake answers 'unchanged', announcements retry refuses it, and a redraft keeps the old lock time. Build announcements redraft <delivery> --reason on the CLI and MCP: redraft through the normal drafter with the refused claim in the prompt, run the same checks, and on a pass give a full soft-review window from now. If it is refused again it stays blocked and says so. Also: the assembler's operation announcements_assemble_issue needs rung prepare while its definition says draft and the site has newsletter at draft; decide which one is right.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-11b33b19-565a-48e3-ad90-d72a156e8104",
+    "labels": [
+      "always-on-agents"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "board-reconcile-2026-12-25"
+    }
+  }
+}

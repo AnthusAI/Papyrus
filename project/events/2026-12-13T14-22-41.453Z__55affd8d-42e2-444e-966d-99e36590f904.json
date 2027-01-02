@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "55affd8d-42e2-444e-966d-99e36590f904",
+  "issue_id": "PPY-fd280d64-ed1b-450a-9b7f-b655d17f7f43",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T14:22:41.453Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Quality rubric: versioned guidance per story type, set and read from CLI and MCP",
+    "description": "Slice 1 of PPY-d1e586. Ryan's explicit quality rubric per story type (falling back to a site-wide one) as a versioned site-rule guideline kind (quality-rubric), set and read through the shared command registry (papyrus stories quality-rubric show/set, CLI and hosted MCP). It is the editorial guidance the quality decision puts in front of the learned rubric, so the optimizer never rewrites it. Gherkin: features_backend/stories/quality-rubric.feature.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-d1e58670-3e44-4e0f-86dd-10aa429d3c7e",
+    "labels": []
+  }
+}

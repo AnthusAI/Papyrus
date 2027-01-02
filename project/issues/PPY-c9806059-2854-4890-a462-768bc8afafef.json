@@ -1,0 +1,20 @@
+{
+  "id": "PPY-c9806059-2854-4890-a462-768bc8afafef",
+  "title": "Trim the mcp-tools Lambda bundle: within 4 MB of the size limit",
+  "description": "Found 2026-12-13 fixing the 6.26 Lambda size regression (#2744): mcp-tools still installs papyrus-newsroom with its whole dependency tree (about 258 MB unzipped against Lambda's 262,144,000-byte limit) and is exempted in scripts/test-lambda-bundle-size.ts. Make it noDeps with only what its handlers import, then drop the exemption.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T20:14:59.436211Z",
+  "updated_at": "2026-12-13T20:14:59.436630Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

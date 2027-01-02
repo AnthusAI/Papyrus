@@ -1,0 +1,20 @@
+{
+  "id": "PPY-980d30cf-7efd-489b-bc27-443fdf81a608",
+  "title": "Copy-edit step closes only when every flag is fixed or dismissed with a reason",
+  "description": "The copy-edit step needs every violation and review finding fixed or dismissed with a reason; papyrus guidelines findings dismiss does it from the CLI and the connector, and the checklist panel shows the flags. Fixed in PR 3155.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-26T02:17:47.072039Z",
+  "updated_at": "2026-12-26T02:17:48.267454Z",
+  "closed_at": "2026-12-26T02:17:48.267062Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

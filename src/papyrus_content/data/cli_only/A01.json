@@ -1,0 +1,13 @@
+{
+ "item": "A01",
+ "verbs": {},
+ "non_local_cli_flags": {
+  "reviews list": {
+   "flags": [
+    "raisedBy"
+   ],
+   "reason": "The flag --raised-by of reviews list is accepted on the command line only: the registered reviews list command lives in command_runner.py, which refuses raisedBy from anyone who is not an operator, and a parity module cannot change a registered command. Work item A01 could not move it; the integrator or a later item that may edit command_runner.py must make raisedBy an ordinary argument.",
+   "tracked": "PPY-586928"
+  }
+ }
+}

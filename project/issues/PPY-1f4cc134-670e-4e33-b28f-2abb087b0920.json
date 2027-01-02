@@ -1,0 +1,25 @@
+{
+  "id": "PPY-1f4cc134-670e-4e33-b28f-2abb087b0920",
+  "title": "images apply: place an inline picture (--after-heading, --after-paragraph) and keep the cover in the front matter only",
+  "description": "Content session on Anth.us (6.17.0): an inline picture landed after Further sources with no anchor option; --use cover also wrote the cover as the first body line, which the page drew twice. Inline: default end of first section, --after-heading, --after-paragraph (operation table, so MCP too). Cover: front matter only; the standard front end draws it from the front matter.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T18:04:13.174296Z",
+  "updated_at": "2026-12-12T18:04:18.533434Z",
+  "closed_at": "2026-12-12T18:04:18.533381Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-5",
+    "name": "Claude Code"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

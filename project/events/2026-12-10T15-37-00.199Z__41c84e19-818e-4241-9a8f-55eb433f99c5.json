@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "41c84e19-818e-4241-9a8f-55eb433f99c5",
+  "issue_id": "PPY-b001414b-1e14-4caa-83b1-ac00aa9fc23a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T15:37:00.199Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Indexed identity lookup for Reference intake: no whole-table reads per delivery",
+    "description": "Why: Ryan's standing rule, indexes over scans (no whole-table reads per change; see memory 'Indexes over scans' 11-05 and 'No O(N) per change' 11-06). Monitor and saved-X intake (src/papyrus_content/monitoring_intake.py ReferenceIntake + ReferenceListing) reads every Reference row of the backend to prove an item is new: the identity gate (reference_identity.IdentityIndex) matches canonical-URL variants (http/https, www, trailing slash, query order), arXiv ids (abs/pdf/html, alphaxiv, 10.48550 DOI) and DOIs across rows from every creation path.\n\nEvidence (2026-12-10, MoM saved-X intake into papyrus-monitoring-router, task bookmark-intake): each delivery batch made 124 Reference.ListReferences calls (about 12,400 rows) and took about 33 s (papyrus_request_summary: requests 125, unboundedLists Reference 1). Two batches per collector pass push the 120 s collector Lambda close to its timeout. Web and HN monitors read the same full listing once per run (ReferenceListing cache).\n\nWhy no existing index works: the only URL-derived index is corpusId+externalItemId (listReferencesByCorpusAndExternalItem), and externalItemId is url-ref-<hash of the exact URL string> for catalog imports but other ids for other paths (research-proposal-*, yt-*), so it misses cross-path and URL-variant duplicates.\n\nPlan (design reasoning recorded here on purpose):\n1. A sparse GSI on Reference keyed by one identity key per row (identityKey: arxiv:<id> first, then doi:<doi>, else url:<canonical key>; reference_identity.identity_keys order), sort key corpusId or createdAt. Intake computes the item's keys (at most three) and queries each, instead of listing.\n2. Every Reference writer sets identityKey on create and when sourceUri changes: the Python catalog/reference_record path, the monitoring intake, email and chat intake, the TS resolvers and console create paths. A test enforces it for every creation path (reference_creation_paths_test).\n3. Backfill identityKey on existing rows per site (one-time, idempotent), then switch the intake to the index with no listing fallback.\n4. Deploy constraint: a DynamoDB table can add only one GSI per deployment, so the index ships in its own site deploy before any other index change on Reference, on every site backend.\nText-hash identity (text:<sha256>) stays out of the index; it applies only after capture.\nAcceptance: the saved-X and monitor intake make O(keys) indexed queries per item, Gherkin covers the variant and cross-path duplicate cases, and no ListReferences call appears in intake request summaries.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "x-saved-monitor"
+    }
+  }
+}

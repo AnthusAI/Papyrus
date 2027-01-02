@@ -1,0 +1,35 @@
+{
+  "id": "PPY-fcfbe5a4-f4fb-48b2-8738-0123194240d6",
+  "title": "2. Slot overflow and deterministic tie-breaks (core)",
+  "description": "Lead slots take 5-star Stories in dwell; feature slots take leftover 5-star then 4-star in dwell; overflow gets minimum; a 4-star never takes a lead slot. Ties: newest date, newest updated, slug, item id. Gherkin for two 5-star in window with one lead slot, three 4-star with two feature slots, equal dates.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "9d74d621-7f6a-411f-960d-b96c79f12cc5",
+      "author": "home",
+      "text": "PR 2343 on AnthusAI/Papyrus: implemented and tested; left in_progress until merged.",
+      "created_at": "2026-12-09T15:59:15.739045Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "3b9ad7a4-96e9-4f99-a4f0-25db01dc4332",
+      "author": "home",
+      "text": "Merged in #2343 and released in Papyrus 5.182.0, live on MoM since 2026-12-09 2:22 PM Eastern (job 213). MoM's pages adopt it in MoM #476 (tasks 10-12).",
+      "created_at": "2026-12-09T22:36:47.362250Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T15:52:02.293533Z",
+  "updated_at": "2026-12-09T22:36:47.485564Z",
+  "closed_at": "2026-12-09T22:36:47.485534Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

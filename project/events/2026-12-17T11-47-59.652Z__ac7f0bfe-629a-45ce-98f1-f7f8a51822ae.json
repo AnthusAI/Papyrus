@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "ac7f0bfe-629a-45ce-98f1-f7f8a51822ae",
+  "issue_id": "PPY-cc460f0e-e2c4-4d4d-98a6-e842ecb62851",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-17T11:47:59.652Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "b1eba6a6-2f6c-49ed-b414-d8e07b64641c",
+    "comment_author": "home",
+    "agent": {
+      "platform": "chatgpt",
+      "model": "ChatGPT",
+      "name": "Papyrus overnight"
+    }
+  }
+}

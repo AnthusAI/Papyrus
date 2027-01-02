@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "8aff85a1-ca15-4eaa-96fd-f94c4e175f43",
+  "issue_id": "PPY-e044ae9a-adef-4fb8-96cb-976569e8096a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T00:51:46.055Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Two posts at the same moment can show two X refreshes in the test",
+    "description": "The scenario 'Two posts at the same moment cause one refresh' failed intermittently on busy runners (X asked to refresh twice). Cause: the test's in-memory DynamoDB (moto) checks a conditional write and then applies it with no lock between, so two threads can both take the refresh lease. Real DynamoDB applies a conditional write atomically, so production is exclusive. Fix: the test table is made atomic per call.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+    "labels": []
+  }
+}

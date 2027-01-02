@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "c573a766-5a7b-462d-95b7-6ea79609f525",
+  "issue_id": "PPY-dce10259-f4f8-4f2d-ba52-6d61f8340794",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T16:10:52.868Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "[GW4] Run-time proof: every signed-in verb runs with boto3 poisoned and a site that enforces its own group rules",
+    "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key GW4, phase 0, kind guard, parallel group P0-b.\n\nVerbs (0): \n\nMay touch: scripts/generate-auth-matrix.ts; src/papyrus_content/data/auth_matrix.json; src/papyrus_content/parity/probe.py; src/papyrus_content/parity/probe_test.py; src/papyrus_content/data/cli_only/_probe_results.json; package.json (one script line)\nMust not touch: src/papyrus_content/command_registry.py; amplify/data/schema.ts (read only)\n\nAcceptance: The auth matrix (model or custom operation -> operations -> groups) is generated from amplify/data/schema.ts and a test fails when it is stale. The probe runs each verb that is declared to need no AWS (every lane-cli verb, every local verb, every moved verb) from its own grammar example with boto3.client, boto3.resource and boto3.Session raising AwsReached, sockets and subprocesses refused unless the ledger declares them, and a recording site that refuses what the acting group may not do. AwsReached fails the test unless the ledger entry says needs-aws with a reason. A run that ends for another cause is 'inconclusive' and must be in a list that may only shrink. The first run's report (per verb: clean as editor, clean as admin only, reached AWS and where, needs a file, inconclusive) is committed and is the input that confirms or corrects each group item's tier.\n\nRisk: None: tests only. Its report may move a verb from the caller's-token tier to the door tier; that is recorded on the item, never decided silently.\nDepends on: GW1",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity",
+      "phase-0"
+    ]
+  }
+}

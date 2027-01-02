@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "1b091674-b753-466a-addd-969b618ae83b",
+  "issue_id": "PPY-7563c9d4-4e06-463c-9e85-e0e8c596b59f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T05:29:54.020Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Sent X Delivery records no post address (resultUrl null)",
+    "description": "The X Delivery announcement-4b4b94577a8a213d63abe649#x#2121333232503341056#g1 was sent 2026-12-09T05:23:18Z (attempt 1 outcome sent) but resultUrl is null and the attempt carries no post id. A sent post's address must be recorded on the Delivery (needed for withdraw/correct of a sent post, the Story drawer link and the Announcements list). Find where the x channel's send result is mapped to the attempt and Delivery (x_channel.py, x_runner.py, Caducus x channel response), record the post id and URL, Gherkin + tests. Backfill this one Delivery's address only via an existing person-run command (record-manual-post is for manual mode; do not misuse it).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+    "labels": []
+  }
+}

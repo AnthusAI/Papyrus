@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "5a79e0a2-144e-442e-bf2b-bcce8fa08d4a",
+  "issue_id": "PPY-4e9f9798-f180-487b-bddc-300892044479",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-06T18:08:07.196Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "X announcement send_due lets a later release take a held earlier one's place",
+    "description": "XRunner.send_due iterated the due index, which orders by due time only; Deliveries held by post spacing share one due time, so a later-released Delivery could post before an earlier one. Fix: send oldest release first (releaseAt, dueAt, id).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

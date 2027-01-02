@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "df029697-4717-433c-bd69-a8284f367771",
+  "issue_id": "PPY-fae4aa22-b022-4041-8e33-88216479f5b0",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T16:46:59.141Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Core: prominence for References (page.prominent_references, include prominence)",
+    "description": "Papyrus core: reference_prominence.py, the references include's prominence attribute, page.prominent_references, data-key on stock tiles, digest window pool. Gherkin features_backend/site/reference-prominence.feature.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fb61507d-3e04-4c28-8be9-27730b0cd129",
+    "labels": []
+  }
+}

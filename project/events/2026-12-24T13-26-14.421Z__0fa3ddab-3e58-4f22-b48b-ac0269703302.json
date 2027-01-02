@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "0fa3ddab-3e58-4f22-b48b-ac0269703302",
+  "issue_id": "PPY-ba8aca8f-2539-4c74-894f-bace5979c4f3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-24T13:26:14.421Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Refreshing one Story reads the whole site: 186 of 200 requests and 29 to 36 seconds on 6.54.0, so the person's request times out",
+    "description": "Found on 6.54.0, 2026-12-24 (coordinator): refreshing one Story's pages reads the whole site (186 of 200 requests, 29 to 36 seconds), so the person's request times out. Fixed by PR 3044, not yet released; in progress until it is released and a live refresh is timed. Meant to sit under PPY-5e1d47, which is not on develop.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "board-reconcile-2026-12-24"
+    }
+  }
+}

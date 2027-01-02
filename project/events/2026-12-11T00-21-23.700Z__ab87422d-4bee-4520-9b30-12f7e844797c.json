@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "ab87422d-4bee-4520-9b30-12f7e844797c",
+  "issue_id": "PPY-e18f6f23-1dad-43a4-86cd-19da7946b15c",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T00:21:23.700Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Release 6.7.1 and roll five sites (MoM, Shipped, TI, Distinctive, Anth.us); drop cms.mcp.oauthClients",
+    "description": "",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "342351d6-1b78-4cd0-971f-dcbc2ba9d88d",
+  "issue_id": "PPY-d5cab0d3-939d-4882-886d-c90b4eb23a90",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-06T23:36:29.197Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Build read-only X Bookmarks monitor",
+    "description": "One monitor per opted-in X account or bookmark folder. Accounts must grant bookmark.read. Validate and test account binding and bounded GET-only collection locally before wiring a private candidate queue.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8e5c2567-6eff-4c5d-88eb-42ce46254e30",
+    "labels": []
+  }
+}

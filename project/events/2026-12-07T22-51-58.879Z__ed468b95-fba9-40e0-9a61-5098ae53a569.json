@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "ed468b95-fba9-40e0-9a61-5098ae53a569",
+  "issue_id": "PPY-50ce3b4e-1506-42d7-b342-26b0cf9121e3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:51:58.879Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Assignments, reporting/research workflows, and agent operations via CLI & MCP",
+    "description": "## User story\nAs a newsroom editor managing automated reporters and agents, I want to create and run reporting and research assignments, inspect what agents have done today, and handle review requests and handoffs through the same unified CLI/MCP interface.\n\n## Requirements & acceptance criteria\n1. **Assignments lifecycle**:\n   - `assignments list` (filterable by `--story`, `--status`, `--type`, `--queue`, `--section`)\n   - `assignments show <id>` (including direction/instructions and stored research packet)\n   - `assignments create` (e.g., research or reporting assignment on a story with direction via `body`/`stdin` or `--direction`)\n   - `assignments run` / trigger (kick off the responsible reporting/research agent workflow cleanly)\n2. **Agent visibility & daily triage**:\n   - `today` (what needs a person, what agents did, runs needing attention, cost summary)\n   - `agents list / status` and `handoffs` / `reviews list / show / answer`\n3. **Executable procedure guidance**: `stories next` returns compact, actionable next steps whose suggested commands are valid commands in the unified CLI/MCP grammar.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+    "labels": [
+      "mcp",
+      "cli"
+    ]
+  }
+}

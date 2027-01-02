@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "69ef4e9d-a5ac-400b-9059-f3f427b468f4",
+  "issue_id": "PPY-189bc184-81fc-45e5-a8bf-c804477499ed",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T16:10:51.251Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "[GW2] Discovery seams: a moved verb is declared in one new file, never in a shared one",
+    "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key GW2, phase 0, kind groundwork, parallel group P0-a.\n\nVerbs (0): \n\nMay touch: src/papyrus_content/command_registry.py; src/papyrus_content/command_runner.py; src/papyrus_content/hosted_commands.py; src/papyrus_content/mcp_tools.py; src/papyrus_content/grammar_cli.py; src/papyrus_content/parity/__init__.py; src/papyrus_content/parity/roles.py; src/papyrus_content/parity/audit.py; features_backend/cli/parity-discovery.feature\nMust not touch: src/papyrus_content/cli_only_commands_test.py; src/papyrus_content/data/cli_only/; amplify/\n\nAcceptance: A module dropped into papyrus_content/parity/ that exports MOVED (words -> role, file inputs, file outputs, hosted or not, shared-stack or not), COMMANDS, VERBS and HANDLERS is found without any edit elsewhere: the verbs are in GRAMMAR with a route, run on the CLI signed in and on the hosted tools through run_command, and a VERBS entry replaces a wrapped verb of the same words. The role gate (editor, admin; an agent inherits its person's role and an admin write by an agent needs onInstructionOf and quote) and the audit helper are used by every parity handler. A site without the handler, a tenant backend that does not own its unkeyed rows and a shared stack withhold a verb unless its declaration says otherwise. With no parity modules present, GRAMMAR, REGISTRY and every existing test are unchanged.\n\nRisk: Defines the role gate every later item relies on; a wrong default here widens access everywhere. Default role is admin and default hosted availability on a shared stack is off.\nDepends on: none",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity",
+      "phase-0"
+    ]
+  }
+}

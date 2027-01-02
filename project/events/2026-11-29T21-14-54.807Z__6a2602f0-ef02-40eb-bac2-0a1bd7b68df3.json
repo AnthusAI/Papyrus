@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "6a2602f0-ef02-40eb-bac2-0a1bd7b68df3",
+  "issue_id": "PPY-beb03769-2fc2-44bb-b199-103ae7c60f09",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-29T21:14:54.807Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Upload function refuses the editor's PDF upload (role curation-upload-pdf)",
+    "description": "Found 2026-11-29 on Machines on Machines. The newsroom's Upload PDF on a Reference (components/reference-capture-client.ts PDF_UPLOAD_ROLE) and correctReferenceCapture's pdfAttachmentId (src/papyrus_content/reference_curation_store.py EDITOR_PDF_ROLE) both use role curation-upload-pdf, but amplify/functions/model-attachment-upload/handler.ts has no such role in ALLOWED_ROLES and does not allow application/pdf, so createModelAttachmentUpload answers 'Unsupported ModelAttachment role curation-upload-pdf.' The button fails on every deployed site. The Python guard test_attachment_roles_allowlist.py missed it because its role patterns match only [a-z_] and the role has hyphens.\n\nFix: accept curation-upload-pdf with application/pdf only, owned by a Reference only, at most 8,000,000 bytes (MAXIMUM_PDF_BYTES, the size correctReferenceCapture reads). Widen the guard's patterns to hyphenated roles. Extend scripts/test-model-attachment-visual-roles.ts.\n\nDone when the PDF upload succeeds on MoM and the Reference keeps the PDF. Blocks PPY-9f1a97 (CLI attach-pdf).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

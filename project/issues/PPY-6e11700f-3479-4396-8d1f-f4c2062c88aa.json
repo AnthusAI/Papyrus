@@ -1,0 +1,44 @@
+{
+  "id": "PPY-6e11700f-3479-4396-8d1f-f4c2062c88aa",
+  "title": "X thread as structured posts: record, preview and edit from the CLI and MCP; schedule command",
+  "description": "## Behaviour (Ryan, 2026-12-09)\n- A thread Delivery version stores a structured list of posts: text, kind (lead, illustration, summary, link), optional picture (one of the Story published illustrations: source, dark source, alt, caption). Replaces words split by --- plus a separate plan check as the source of truth. Each save is one version of the whole thread; lock, edit window, approval and version history unchanged.\n- Validation on save: the canonical link is in the last post only; every picture has alt text and is one of the Story illustrations; each post fits X weighted length; no picture used twice. Posts can be added, removed, reordered and pictures attached, replaced or removed.\n- `papyrus announcements show-thread <delivery>` prints the thread as YAML; `save-thread <delivery> --file F --replaces N` saves it. Same on MCP.\n- `preview-delivery` shows posts numbered 1/N with length meters, pictures and alt text, per-post checks, whole-thread checks and the estimated total cost.\n- `papyrus announcements schedule <delivery> --at <time>`: person-only; refuses a past time; reports post-spacing conflicts.\n## Acceptance\nGherkin for each behaviour; existing drafted threads keep working.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+  "labels": [
+    "PPY-3a265b"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "f634a67f-432d-4285-bfd7-5d17322cd181",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2358 (branch feature/PPY-6e1170-thread-posts): structured posts recorded on each thread version, validation on save, show-thread/save-thread, post-by-post preview with cost, person-only schedule with spacing conflicts, console operations announcements_thread_show/announcements_thread_save/announcements_schedule. Not merged, not released. Console control is PPY-151d6e.",
+      "created_at": "2026-12-09T18:26:49.917112Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a3e53475-6c91-4485-a093-20aa11aa5b25",
+      "author": "home",
+      "text": "merged to develop via #2358, not released",
+      "created_at": "2026-12-09T22:33:46.986961Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "29672000-f50b-4874-9cb9-8da989ffbcd7",
+      "author": "home",
+      "text": "Verified and closed 2026-12-11. Code: PR #2358 (structured posts on each thread version, validation on save, threads show / threads save-revision, deliveries preview post by post with cost, person-or-their-agent schedule with spacing conflicts; operations announcements_thread_show, announcements_thread_save, announcements_schedule, also on MCP). In 6.11.0 (MoM) and 6.12.0. Specs on develop: announcement-thread-posts.feature (34 scenarios), announcement-article-threads.feature (14, older drafted threads keep working), announcement-agent-thread-cli.feature (9), thread_posts_test.py / thread_test.py pass. Live on MoM (read-only): threads show and versions list answer from the backend; no thread Delivery exists there yet. The commands were renamed into the grammar after this story (show-thread is now threads show, save-thread is threads save-revision, preview-delivery is deliveries preview); help and refusals still named the old ones, fixed in PR #2529.",
+      "created_at": "2026-12-11T20:56:06.358105Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T17:47:49.740280Z",
+  "updated_at": "2026-12-11T20:56:06.945676Z",
+  "closed_at": "2026-12-11T20:56:06.945624Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

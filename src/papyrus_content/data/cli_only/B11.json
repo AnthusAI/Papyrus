@@ -1,0 +1,23 @@
+{
+ "item": "B11",
+ "verbs": {
+  "figures download-design-system": {
+   "category": "local",
+   "reason": "Downloads the public design-system files into a folder on this machine, so it reaches no AWS.",
+   "lane": "cli",
+   "tracked": "PPY-a7d30c"
+  },
+  "figures publish-design-system": {
+   "category": "move",
+   "reason": "Not moved yet: work item B11 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-a7d30c"
+  },
+  "videos attach": {
+   "category": "move",
+   "reason": "Not moved yet: work item B11 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-a7d30c"
+  }
+ }
+}

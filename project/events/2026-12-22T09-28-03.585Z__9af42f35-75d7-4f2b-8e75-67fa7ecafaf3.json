@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "9af42f35-75d7-4f2b-8e75-67fa7ecafaf3",
+  "issue_id": "PPY-1fe2e574-8ae6-4ac1-ad5d-b2624191a0f0",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-22T09:28:03.585Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "The upload view takes pasted text and PDFs",
+    "description": "Split from PPY-c08b0b. files request accepts text and pdf as well as image, without --image-type for them. The view gains a paste box. Text that fits the 1 MiB tool request goes in the call; longer text and PDFs go through a private upload slot. Text is stored in S3, never in DynamoDB. The agent gets an id and files the item as a Reference with a title and a reason, with no web address. Record the person, client, agent and SHA-256. Scenarios through call_unified_tool: small paste; paste over 1 MiB; PDF upload; a file whose bytes are not a PDF is refused and deleted; non-staff refused; another tenant refused; a host without Apps gets a command-line answer. Open question for Ryan: what pasted text becomes, since references create needs a web address (recommended: a private Reference with no address, never linked publicly).",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

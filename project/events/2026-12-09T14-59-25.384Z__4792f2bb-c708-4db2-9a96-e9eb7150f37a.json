@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "4792f2bb-c708-4db2-9a96-e9eb7150f37a",
+  "issue_id": "PPY-dc0ae879-41c2-411e-856d-8e3852ce2fbc",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T14:59:25.384Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Announcement settings checks ask the caller's Caducus, so the CLI falsely refuses threads (PPY-3a265b)",
+    "description": "Belongs to PPY-3a265b (a story cannot have a bug child in this board's hierarchy, so the bug sits under that story's epic). papyrus announcements check-settings --article-threads (CLI 5.181.1, no caducus: it is in the notify extra) refuses 'The installed Caducus release cannot post a thread yet' although the deployed backend has Caducus 0.7.0. channel.thread_supported() imported caducus in the caller's process. Fix: announcementsXStatus now carries capabilities (articleThreads, nativeImageUpload) read from the Caducus that runs in the function; check-settings and update-settings read them from that status.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+    "labels": [
+      "PPY-3a265b"
+    ]
+  }
+}

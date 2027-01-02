@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "c4246df3-de95-4781-a197-678d6c2dc875",
+  "issue_id": "PPY-86b39cd0-385c-4c5d-8e55-c70c4cd246ab",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-01T14:46:15.121Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "S9: Every apply leaves a record in the site repo",
+    "description": "As the owner, I want a record of what was applied, when, who approved, and from which versions, so that the account's history is not terminal scrollback and chat (M1).\n\nPlan section 9, slice 9. Recommended: one JSON file per run on a dedicated account-records branch of the site repo, written by the CLI through a git worktree so the operator's checkout stays clean. No account id, ARN, email or secret; discovered values appear as a name, a count and a hash.\n\nFeature: Every apply is recorded\n  Scenario: A successful run writes a record\n    Then the record names the run, UTC times, Papyrus version, site commit, each stack, its change set name, the digest approved, the result and the approver label and approval mode\n  Scenario: A failed or stopped run writes a record too\n    Then it says where it stopped and why\n  Scenario: The record leaks nothing\n    Then it holds no account id, ARN, email, secret or discovered resource id\n  Scenario: Records are append-only\n    Then the CLI never rewrites an earlier record and status reports the age of the last one against the site's commit\n\nAcceptance: record schema with tests; sentinel scan; the records branch is written without touching the working tree.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-0758a16e-fe9e-46e7-9313-12b8bc4312c1",
+    "labels": [
+      "account-operator"
+    ]
+  }
+}

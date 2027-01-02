@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "43f3afa3-49fa-44f3-aa24-0a74208858d6",
+  "issue_id": "PPY-75386a95-5d4c-4809-9621-4511825081d5",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-22T09:02:09.568Z",
+  "actor_id": "ryan",
+  "payload": {
+    "comment_id": "cc6671c4-be55-4c1d-a284-1f33e2c0ebf1",
+    "comment_author": "ryan",
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-6",
+      "name": "ci-worker-parallel"
+    }
+  }
+}

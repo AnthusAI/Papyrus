@@ -1,0 +1,23 @@
+{
+  "id": "PPY-641b6953-60ff-439b-9b43-39b22b213e4d",
+  "title": "[B12] Registered commands the hosted tools still withhold: figures render and variants, guideline files and checks, style pictures, save from files",
+  "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key B12, phase 3, kind group, parallel group P3.\n\nVerbs (12): figures directive show, figures render, figures variants create, figures variants save-revision, guidelines checks run, guidelines files check, guidelines files diff, guidelines files export, guidelines files save-revision, guidelines rewrites suggest, images pictures create, stories save-revision-from-files\n\nMay touch: src/papyrus_content/parity/B12.py; src/papyrus_content/parity/B12_test.py; src/papyrus_content/data/cli_only/B12.json; features_backend/guidance/parity-B12.feature; features_backend/steps/parity_B12_steps.py; src/papyrus_content/door_ops/B12.py; amplify/staff-operations/grants/B12.json\nMust not touch: src/papyrus_content/command_registry.py; src/papyrus_content/command_runner.py; src/papyrus_content/grammar_cli.py; src/papyrus_content/mcp_tools.py; src/papyrus_content/hosted_commands.py; src/papyrus_content/registry_automation.py; src/papyrus_content/images/operations.py; src/papyrus_content/grammar/*.py (existing group modules); src/papyrus_content/data/cli_only/* of other items; amplify/data/schema.ts; amplify/data/resource.ts; amplify/site-backend.ts; amplify/functions/content-actions/handler.py; docs/operator-cli.md and every generated region; AGENTS.md; features_backend/*/README.md; project/ (the board); app/, components/, lib/ (web front end); the implementation modules of its verbs, except through a shim in its own parity file (a needed change is listed in the hand-off for the integrator)\n\nAcceptance: On a fake site that enforces the schema's group rules, with boto3 poisoned: each verb runs from the CLI signed in (no --auth iam) and from the papyrus/papyrus_write tool, both through run_command and the same function; the answer is the same on both; a caller below the stated role is refused with one plain message; the record of who acted names the person (and the agent, with onInstructionOf when given). The item's ledger file is deleted and cli_only_commands_test passes. The door operation checks the role again on the server, takes the tenant from the token's claims, writes an audit row, and its grants file lists only the actions and resources it uses (a synth test compares).\n\nRisk: No role gains anything; the connector gains what the CLI has. checks run and rewrites suggest call a model: through the function that already holds the key.\nDepends on: GW3, GW4, GW5",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity",
+    "phase-3"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T16:11:21.552174Z",
+  "updated_at": "2026-12-25T16:11:21.553155Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

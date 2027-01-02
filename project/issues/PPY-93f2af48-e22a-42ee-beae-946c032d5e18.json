@@ -1,0 +1,25 @@
+{
+  "id": "PPY-93f2af48-e22a-42ee-beae-946c032d5e18",
+  "title": "Context text per item from the stored cluster context",
+  "description": "Slice B of PPY-2a8d9a (after slice A).\n\n## What it does\nFrom the latest context document, write a compact bounded text per site for one item, in the shape: \"nearest cluster: <label>; published Stories in it: <title> (4 stars), ...; accepted References in it: N; pending in it: M\" or \"outside every cluster\". The text is derived at request time from the stored context document, not stored per Reference.\n\n## Design reasoning\n- At decision time the item is a discovery, not yet a Reference, and has no stored vector. So the router embeds the item's own summary once (the embedding key it already holds for the vector pass) and places it against the stored cluster centres: O(clusters) per item, no reads of any Reference. The placement rule is exactly slice A's, one function shared by both.\n- Bounded by construction, not by a hand cap: Stories listed are the cluster's published Stories ordered by stars then recency, cut to what fits the Cyclotron item field length (the item's text limit in Cyclotron; read it from the contract, not guessed). The bound is stated in the text when it cuts (\"and N more\").\n- Same text for the same cluster state, so identical items still hit the Cyclotron's shared decision cache.\n- Each site's text reads that site's own context document, so one site's Stories never reach another site's classifier.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T20:39:58.024596Z",
+  "updated_at": "2026-12-12T21:07:26.506623Z",
+  "closed_at": "2026-12-12T21:07:26.506595Z",
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-sonnet",
+    "name": "cluster-context"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

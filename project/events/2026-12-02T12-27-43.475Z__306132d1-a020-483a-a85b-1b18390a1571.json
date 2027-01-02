@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "306132d1-a020-483a-a85b-1b18390a1571",
+  "issue_id": "PPY-1eeb9c30-cc7e-4f50-9d8b-65e6ec7fc5d5",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-02T12:27:43.475Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Monitor-stories router queries Item fields older site backends lack",
+    "description": "Every daily monitor-stories run since at least 2026-11-20 fails for anth-us, threat-intelligence, data-parade, pilobol-us, shipped and distinctive with GraphQLRequestError: Validation error FieldUndefined, Field 'versionPublishedAt' (and versionPublishedBy) in type 'Item' is undefined at itemBySlug. The router's client asks for the Item fields listed in src/papyrus_content/graphql_authoring.py, including versionPublishedAt and versionPublishedBy (added with scheduled publishing, PPY-085d0b). Those sites' deployed backends predate the fields. machines-on-machines has them.\n\n**Decision needed (Ryan).** Bump those sites' backends (Distinctive production and DataParade are outside the Always-on session's lane), or leave their monitor stories failing until their next bump.\n\n**Acceptance criteria**\n* The 07:30 UTC run no longer logs FieldUndefined for any publication whose monitorStories is on.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-45c2ef1f-5ba9-4383-9d63-79d9653515e5",
+    "labels": [
+      "always-on-agents"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "claude"
+    }
+  }
+}

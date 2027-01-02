@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "3a12d8c8-2aeb-499b-a5b1-d451b9428de7",
+  "issue_id": "PPY-f9b31ad0-2c7c-4698-8f40-814355da1839",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T21:26:36.041Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Distinctive overdue email Delivery since 2026-10-25 (follow-up timers need a tenant)",
+    "description": "**Finding (UX acceptance test 2026-12-10).** Distinctive has an overdue email Delivery `announcement-3f7429d296217034d57cad5b#email#distinctive#g1`, due 2026-10-25 12:00 PM ET. `follow_up_timers.py` needs `PAPYRUS_TENANT_ID` and `PAPYRUS_SITE_BUCKET`, which a site with no tenant does not have; the announce automation is disabled. Likely the same root cause as the TTAB bug (no tenant). After the tenant fix ships: read `papyrus procedures overdue` on the site and decide whether the Delivery is woken (`papyrus procedures overdue wake`, a person) or withdrawn; it is weeks late.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-b7cebe53-5d4f-4ad4-b67c-d7afb6eb6fa6",
+    "labels": []
+  }
+}

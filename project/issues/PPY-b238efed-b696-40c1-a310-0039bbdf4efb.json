@@ -1,0 +1,45 @@
+{
+  "id": "PPY-b238efed-b696-40c1-a310-0039bbdf4efb",
+  "title": "Pause Papyrus monitoring schedules (ScheduleState=DISABLED) pending always-on agents",
+  "description": "Ryan, 2026-12-02: disable most background automation until the always-on agents initiative decides how it should work. Monitor output has not reached a public site since Nov 13 (Machines on Machines Findings), and the schedules cost money around the clock. Set ScheduleState: DISABLED for papyrus-monitoring in infra/pipeline/stacks.json, which disables all 33 monitoring schedules and the decision-ready rule. Operator alerting (alarm/SES rules, flush, reconcile, heartbeat) stays on. All monitoring alarms treat missing data as notBreaching, so no alert noise. Re-enable by removing the parameter and releasing. Related: PPY-7de7a0.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "134a6032-bf41-4c06-a84e-4600a99ec59a",
+      "author": "home",
+      "text": "Released in #2009 (stack-deploy run 46933703993 succeeded): all 32 papyrus-monitoring schedules and the decision-ready rule are DISABLED. Also paused the p.apyr.us email routing sweep: papyrus-email-p-apyr-us change set pause-email-router-sweep set RouterEnabled=false (everything else UsePreviousValue; it modified only RouterSchedule State). Receipt (Enabled=true) and the 1-minute EmailResumeSchedule (about $0.05/month) stay on, so submissions are still received and stored. Re-enable: RouterEnabled=true by change set, and remove ScheduleState from stacks.json.",
+      "created_at": "2026-12-02T18:25:32.473586Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "claude-code-desktop"
+      }
+    },
+    {
+      "id": "4ae7b807-493b-48eb-9325-511584114c2e",
+      "author": "home",
+      "text": "2026-12-06: recovered from an uncommitted checkout. The pause is in place: every monitoring schedule is DISABLED (ScheduleState) since 2026-12-03; only the decision collector runs, on its own switch (#2065), by Ryan's decision. Resuming monitoring on Always-on agents is separate future work. Closing.",
+      "created_at": "2026-12-06T16:31:23.466075Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-02T15:55:09.881669Z",
+  "updated_at": "2026-12-06T16:31:23.606452Z",
+  "closed_at": "2026-12-06T16:31:23.606405Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-5",
+    "name": "claude-code-desktop"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

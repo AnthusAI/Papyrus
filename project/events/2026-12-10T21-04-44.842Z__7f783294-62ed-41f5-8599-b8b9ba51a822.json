@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "7f783294-62ed-41f5-8599-b8b9ba51a822",
+  "issue_id": "PPY-002ba6ea-b255-418d-be33-48236be15c69",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-10T21:04:44.842Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "9734b99b-c5ff-4432-a254-3bea8f6bc6d7",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-opus-5-5",
+      "name": "Papyrus PM session"
+    }
+  }
+}

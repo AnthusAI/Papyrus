@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "e29e2fd1-76bb-4ad7-b063-af7e5ee70f87",
+  "issue_id": "PPY-02ae350a-1d4b-45a1-b022-e5fdb652db14",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T16:11:32.233Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "[DC1] Decision: whole-site copy, backend copy, tenant adoption and the newsroom hold",
+    "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key DC1, phase 2, kind decision, parallel group P2.\n\nVerbs (5): system site copy, system content copy-backend, system newsroom hold, system content adopt-tenant-data, system content backfill-tenant-id\n\nMay touch: src/papyrus_content/data/cli_only/DC1.json\nMust not touch: src/papyrus_content/command_registry.py; src/papyrus_content/command_runner.py; src/papyrus_content/grammar_cli.py; src/papyrus_content/mcp_tools.py; src/papyrus_content/hosted_commands.py; src/papyrus_content/registry_automation.py; src/papyrus_content/images/operations.py; src/papyrus_content/grammar/*.py (existing group modules); src/papyrus_content/data/cli_only/* of other items; amplify/data/schema.ts; amplify/data/resource.ts; amplify/site-backend.ts; amplify/functions/content-actions/handler.py; docs/operator-cli.md and every generated region; AGENTS.md; features_backend/*/README.md; project/ (the board); app/, components/, lib/ (web front end)\n\nAcceptance: The owner chooses one of two for these five: (a) break-glass, written in the ledger with this reason: they act on two sites or accounts at once, or rewrite the resource policy of every table and bucket of a backend, and a site function that could do that could also remove every guard the site has; or (b) an operations pipeline: adminOperation gets one right, to start a named pipeline execution carrying the caller's identity, and the pipeline's own role does the work (then they move, as jobs, in a follow-up item). The ledger records the choice and its date.\n\nRisk: Option (b) lets a site admin start a copy or a hold; the copy still needs an admin of both sites. Option (a) keeps five commands on an AWS login, used only when a site moves.\nDepends on: GW1",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity",
+      "phase-2"
+    ]
+  }
+}

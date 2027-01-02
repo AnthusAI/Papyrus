@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "97bb347e-f0a6-411e-9837-4e8a1b34597a",
+  "issue_id": "PPY-f1a7f625-5266-4b7a-85e9-829b0131d5dd",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T16:29:32.162Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "knowledge concepts create has no dry-run",
+    "description": "Every mutating CLI command writes by default and offers a dry-run flag. knowledge concepts create lacks it, so an agent cannot preview a create (an NTSB create test was refused 12-15 for that reason). Add a dry-run that reports the Concept and its match keys, including distinct-from collisions, without writing.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "coordinator"
+    }
+  }
+}

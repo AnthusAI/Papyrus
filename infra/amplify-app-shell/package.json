@@ -1,0 +1,22 @@
+{
+  "name": "papyrus-amplify-app-shell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CDK stack that provisions the Amplify app shell (CMS app with production and staging branches, optional static reader app, domains, IAM roles) for a Papyrus publication from its site.json. The backend itself deploys via `ampx pipeline-deploy`.",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "synth": "./node_modules/.bin/cdk synth -c site=${SITE:?set SITE=<path-to-site.json>}",
+    "diff": "./node_modules/.bin/cdk diff -c site=${SITE:?set SITE=<path-to-site.json>}",
+    "deploy": "echo 'Refusing: an infra change is always reviewed and confirmed. Run: python <papyrus checkout>/infra/pipeline/stack_deploy.py app-shell-local --site <site.json> --stack-name <stack> (docs/site-hosting.md, Deploying the app-shell stack from a checkout)' >&2; exit 1"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.257.0",
+    "constructs": "^10.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "aws-cdk": "2.1146.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.6.0"
+  }
+}

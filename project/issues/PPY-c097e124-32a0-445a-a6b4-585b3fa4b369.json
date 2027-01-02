@@ -1,0 +1,20 @@
+{
+  "id": "PPY-c097e124-32a0-445a-a6b4-585b3fa4b369",
+  "title": "Merge overlapping features found while writing the chapters",
+  "description": "Pairs and groups that cover one behaviour in several files. stories: story-illustration + illustration-lifecycle; fact-check + story-fact-check; story-stars + story-stars-cli; story-version-media + story-version-images; publish-request-never-saved + publish-checklist-open + publish-approval-gate; the eight spime-* files. announcements: the three *-signed-in write-door files; announcement-article-threads + announcement-story-thread; announce-edit-windows + delivery-edit-window. site: page-actions-everywhere + page-actions-icons; markus-twins + page-twins + agent-readable-pages; the three story-id-* files; projection-base-path + projection-base-path-images. agents: overdue + overdue-wake-now; rating-agent + rating-agent-definition; the four console-agent-live-* files. platform: console-origin + console-origin-requests; the five no-fallbacks* files. translation: editorial-languages-setting + language-serving-settings. references: reference-previews + reference-automatic-previews + reference-preview-on-add. console: newsroom-reference-medium + -medium-filter; newsroom-announcements + -announcements-page. Leave site prominence files and mcp files until the sessions working on them are done.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-0361b58d-66a5-47b3-b3e2-4dbe9f5dd3e8",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T18:11:14.457591Z",
+  "updated_at": "2026-12-10T18:11:14.457634Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "dd18c91a-740d-473a-b672-28ec8d38cb4a",
+  "issue_id": "PPY-41cc4f99-c0e9-4030-9268-8739a0076505",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-08T16:56:49.306Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Public Trending block on the publication front end (per-site setting)",
+    "description": "Precomputed file, no per-view backend calls; rising topics last 7/14 days with sparkline; marks and legend, not colour alone; off by default; editor-accepted topics only.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-d0f0282f-0949-4f47-93ba-a9839e98154c",
+    "labels": []
+  }
+}

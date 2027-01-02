@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "d6ee573f-5c1e-4635-9408-c917efb00d42",
+  "issue_id": "PPY-30510d6c-8b11-4048-8142-65b3266ae6e5",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T15:41:45.746Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Guard: a new CLI-only or AWS-only command needs a written reason",
+    "description": "Baseline file of every CLI-only verb with its reason; test fails when a verb is added without one or a moved verb stays listed. Also change the AGENTS.md auth rule.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+    "labels": [
+      "cli-mcp-parity"
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "eb74d6e4-0d82-46a7-8f99-4a69116c7f0b",
+  "issue_id": "PPY-eaa4cd7e-cc00-488e-9787-bba81cfad34e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T15:34:35.797Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Deploy render reports English pagination and listing orphans it never removes",
+    "description": "MoM job 211 (5.181.1) deploy render: drift found 67 orphanPages, all English: posts/page/2..7, wiki/page/10..14+, proposals/index.*, stories/index.md (orphanGroups posts/page 12, wiki/page 52, proposals 2, stories 1), deleted only the superseded localized pages. Likely pages left from when the listings had more pages, and retired listings. Determine whether each is a provable orphan; have the platform remove provable ones (no manual S3 deletion), and keep the check from repeating them every run. Gherkin + tests.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-3d905dde-4a01-467b-95b8-53abe6f9e1ef",
+    "labels": []
+  }
+}

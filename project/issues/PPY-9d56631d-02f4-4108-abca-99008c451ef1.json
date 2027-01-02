@@ -1,0 +1,35 @@
+{
+  "id": "PPY-9d56631d-02f4-4108-abca-99008c451ef1",
+  "title": "Deployer deletes a change set with no resource changes as 'nothing to deploy' even when the stored template and parameters differ",
+  "description": "Found 2026-12-11 (blocks Humorus, PPY-31e4dd). infra/pipeline/stack_deploy.py run_change_set treated every change set with no resource changes as 'Nothing to deploy' and deleted it. A change set can change no resource yet change the stored template and parameters: Humorus's humorus-budget still holds its 2026-11-11 template, where AlertEmail is an AWS::SSM::Parameter::Value<String> whose value is the name /humorus/budget-alert-email; the template of PPY-f412bb (cb8fdb34) makes it a plain String with an email AllowedPattern. Ryan's local-apply with the real address (equal to the live subscriber) changed no resource; CloudFormation answered FAILED 'didn't contain changes' although the template differed, the deployer printed 'Nothing to deploy: the template and parameters match the live stack' and the new template and value were never stored. Humorus Infrastructure on main (run 48864612681) then failed: keepPrevious reused the stored SSM name, which fails the new AllowedPattern.\n\nFix: when a change set has no resource changes, compare the live template (get-template) and parameters (describe-stacks) with the new ones. Identical: nothing to deploy. Created with empty Changes and something differs: show 'No resource changes; the stored template and parameters change: ...' and run it through the normal gate (typed name in local-apply, the normal checks in the pipeline), then execute. Refused by CloudFormation while a parameter definition or stored value differs: STOP, never 'nothing to deploy'. Refused with only other text differing: nothing to deploy, saying the stack keeps its older text. No existing refusal is weakened.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "418e035f-2f49-435f-82ae-f7ddb6bfb2ba",
+      "author": "home",
+      "text": "Merged to develop in #2517 (merge 2933ad94), tests workflow run 48867395141 green (ts, python). Not released. Kept in_progress until Ryan's local-apply of humorus-budget shows which CloudFormation outcome happens: if CFN refuses the type-only change set again, the deployer now STOPS (no longer says 'nothing to deploy'), and the budget template needs a change CloudFormation acts on.",
+      "created_at": "2026-12-11T20:32:07.373536Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "25c4163a-da9a-4faf-8d7a-54747a9c1ba0",
+      "author": "home",
+      "text": "2026-12-11: fixed in #2517 (merged to develop, ships in the next release). A change set with no resource changes is now compared with the live template and parameters: identical means nothing to deploy; a real template or parameter change is shown and executed after the typed name; a CloudFormation refusal of a real change stops with exit 2 instead of reporting nothing to deploy. If Humorus's budget stack is refused by CloudFormation itself, the budget template needs a change CloudFormation acts on; that would be filed separately.",
+      "created_at": "2026-12-11T20:40:55.325850Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T20:15:30.070778Z",
+  "updated_at": "2026-12-11T20:40:55.496007Z",
+  "closed_at": "2026-12-11T20:40:55.495777Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

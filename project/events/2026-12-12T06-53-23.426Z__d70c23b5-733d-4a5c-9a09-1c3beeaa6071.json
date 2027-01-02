@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "event_id": "d70c23b5-733d-4a5c-9a09-1c3beeaa6071",
+  "issue_id": "PPY-6b59c42f-bdf9-409b-86cb-83ef2c923e23",
+  "event_type": "dependency_added",
+  "occurred_at": "2026-12-12T06:53:23.426Z",
+  "actor_id": "home",
+  "payload": {
+    "dependency_type": "blocked-by",
+    "target_id": "PPY-d702f556-32f9-4818-8091-a3a6fd2a3a71"
+  }
+}

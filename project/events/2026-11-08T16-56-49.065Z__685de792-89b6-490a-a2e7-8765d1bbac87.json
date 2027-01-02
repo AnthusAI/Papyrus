@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "685de792-89b6-490a-a2e7-8765d1bbac87",
+  "issue_id": "PPY-db5dfcaa-6213-436d-96e1-9fb950cb2070",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-08T16:56:49.065Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "topics.model operation: CLI + MCP from the operation table",
+    "description": "Parameters per the epic. Small windows inline, large as a short cloud job; cache by parameters. Gherkin specs. Skill block and docs generated.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-d0f0282f-0949-4f47-93ba-a9839e98154c",
+    "labels": []
+  }
+}

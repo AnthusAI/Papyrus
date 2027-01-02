@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "616f0c0e-a4e8-4266-b0bd-8562d7f9e75a",
+  "issue_id": "PPY-a1aaf61d-5149-4115-bb28-d808891a08a3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T04:31:44.791Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Attach validated Story covers to single-Story X announcements",
+    "description": "Carry a verified Story cover image through Papyrus scheduled and manual single-Story announcements into Caducus, upload via X media.write, attach the media ID, and fail closed when cover/auth/billing validation fails. No text-only fallback when required. Reuse the existing settings JSON with requireNativeImage default off; preserve the shared-collector transient descriptor contract. Cross-repo implementation: Caducus PR #26 and Papyrus PR #2203; Papyrus PR depends on Caducus support. Before enabling: both releases available, existing account has media.write, owner has explicitly configured checked upload price. No live X call or production writes in local verification.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+    "labels": [
+      "announcements"
+    ],
+    "agent": {
+      "platform": "codex",
+      "model": "gpt-6.2-sol",
+      "name": "x-cover"
+    }
+  }
+}

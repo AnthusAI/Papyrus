@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "34db6a39-6f14-433f-81dd-2f0fd887bc6a",
+  "issue_id": "PPY-79ef41c7-6ce2-4349-8853-8080b0a780c3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T20:56:38.272Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Revision history notes that an announcement was withdrawn because its Story was retired",
+    "description": "",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-156614d5-c0b6-4f4e-a1c5-70873a94b1b3",
+    "labels": []
+  }
+}

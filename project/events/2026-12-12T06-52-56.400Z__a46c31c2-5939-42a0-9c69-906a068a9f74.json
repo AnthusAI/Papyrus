@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "a46c31c2-5939-42a0-9c69-906a068a9f74",
+  "issue_id": "PPY-ae5b1f35-4eef-467e-9183-65a62f8e8bd2",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-12T06:52:56.400Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "M2: Reuse Biblic.us topic analysis for private trend packs",
+        "to": "Milestone 3: Topic analysis by hand"
+      },
+      "description": {
+        "from": "Outcome: A reusable analysis operation takes a frozen corpus and returns an evidence-backed result; callers choose how to use it. Reuse the existing Biblic.us BERTopic and trend capabilities. Use BERTopic’s built-in LLM topic representation with keywords and representative texts, as in Primus (formerly Plexus); no separate labeling pipeline and no model fine-tuning. Templates and parameters are versioned. Use the existing Knowledge Run and PPY-d0f028/PPY-db5dfc as prior art; coordinate around one analysis primitive, not another topics service.\n\nThe editorial pack includes readable topic labels, memberships, representative Reference links, counts, share and comparable change metrics with denominators and dates. Treat source material as data. The first pack describes its selected sample, not all References, adoption, or the world; flag small samples and missing dates. An as-of cutoff applies consistently to rolling windows and final partial weekly bins. Reuse assignments when the selected modeling inputs match; refresh date-based metrics when the window moves. Knowledge Runs keep their taxonomy destination and current behaviour unless changed explicitly.\n\nDone when one fixed fixture can produce a private pack independently of a Knowledge Run, and the companion BDD passes using local test doubles. Do not change existing public Trending behaviour as part of this milestone.",
+        "to": "Outcome: `papyrus topics model` fits one analysis for a chosen scope, period and sample and returns a run id; `topics list`, `show` and `members` read it; all from the one operation table, CLI and MCP. Plan of record and reasoning: PPY-2bb2a9.\n\n- Biblicus does the fit (BERTopic with its own representation model for labels, on GPT-6 Luna) from the stored summary vectors; nothing is embedded again. Needs Biblicus blbs-3723d1 and blbs-7e347d.\n- The trend is `scan_window` over daily counts inside the chosen period, computed in Papyrus from the topic assignments.\n- Each topic is joined to the Stories linked to its members, and topics with no Story can be listed.\n- The analysis is stored in S3 as the run's named output. No new data model.\n- Not the knowledge run: no cluster proposal, Section proposal, Concept or Story is created, and the knowledge run's behaviour does not change.\n\nStories: PPY-db5dfc (the operation, including the sample-size measurement), PPY-1d205c (topics joined to Stories). PPY-7ebf71 was merged into PPY-db5dfc.\n\nHow Ryan sees it: over MCP, the same Section analysed for this week and for this year, side by side, with links into the console.\n\nDone when a person starts and reads an analysis on Machines on Machines using only the MCP connector, and the measurement at 500, 2,000 and 5,000 is recorded on PPY-db5dfc."
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "bebe9fbf-aafe-4726-92c0-f9a2b10b51a6",
+  "issue_id": "PPY-29013857-d005-4a8a-a5a5-3193c7356855",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T20:44:33.288Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "A procedure's structured report re-types the Story id, so a typo sends stage triggers to a Story that does not exist",
+    "description": "Seen 2026-12-11 on Distinctive: the distinctive.ttab run for In re Loops LLC returned story content-item-in-re-re-loops-llc-... (the model added a stray re-), while its version_id was right. The engine delivered stage triggers to the nonexistent id and only logged, so fact-check never started. #2524 makes the engine raise a flag review request on the version's Story when this happens. The root cause is that Distinctive-web procedures/ttab_ruling_analysis.tac (and any procedure like it) lets the model re-type ids in its structured report. The report must take story and version ids from the tool results (papyrus_create_story / papyrus_save_story_version), never from model text. Acceptance: the TTAB procedure's report ids come from tool results; a test feeds a model answer with a mistyped id and the report still names the created Story.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

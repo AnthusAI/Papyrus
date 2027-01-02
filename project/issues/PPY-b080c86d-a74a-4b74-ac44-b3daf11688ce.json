@@ -1,0 +1,30 @@
+{
+  "id": "PPY-b080c86d-a74a-4b74-ac44-b3daf11688ce",
+  "title": "Per-section trending pages",
+  "description": "Milestone 6 of PPY-2bb2a9 (parked). Blocked by PPY-41cc4f.\n\nA trending list for each Section, read from that Section's own kept-fresh default analysis (fitted on the Section's References alone, so its topics are finer than the publication's). Same rules as the block: accepted topics only, a precomputed file, marks and a legend, off by default.\n\n```gherkin\nFeature: Per-section trending\n\n  Scenario: A Section's list comes from its own analysis\n    Given the Trending setting is on and Security has accepted rising topics\n    Then Security's list shows them from Security's default analysis\n\n  Scenario: A Section with no analysis has no list\n    Given a Section whose default analysis ended \"not enough to cluster\"\n    Then no trending list is written for it\n```",
+  "type": "story",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d0f0282f-0949-4f47-93ba-a9839e98154c",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-41cc4f99-c0e9-4030-9268-8739a0076505",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-11-08T16:56:49.423100Z",
+  "updated_at": "2026-12-12T06:53:25.491533Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-fable-5-2",
+    "name": "trend-discovery planning agent"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

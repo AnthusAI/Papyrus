@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "201d7dac-1d92-451a-a386-62b7b9e1ca36",
+  "issue_id": "PPY-948bb7e0-d665-446d-b6bd-5e86eaa1f2d3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T01:02:57.809Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Hide the Updated date when it is the published date's own day",
+    "description": "Ryan, 2026-12-14/15: \"We don't need to show the updated date if it's the same as the published date.\" He saw an article showing \"December 15, 2026 Updated December 15, 2026\". Rule: omit the Updated date when it falls on the same calendar day as the published date, read in the site's own time zone (site.timeZone); keep it when the days differ. Implemented once in components.shows_updated; the spime updated date and the Markdown twin use it. JSON-LD dateModified is unchanged.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "2d56dc24-2a03-4fda-9eae-95e30da14a94",
+  "issue_id": "PPY-90d61a43-4aa0-4599-b1d3-cc07458bcaca",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T12:58:13.733Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "A site in a deployment account can name its agents' model key parameter for the runner",
+    "description": "Left open by PPY-31e4dd. The runner template's AgentModelKeyParameters statement names one parameter, /papyrus/shipped/openai-api-key (an Anthus site). A site in a deployment account that sets agents.openAiKeyParameter (Humorus does not today) needs the runner in its account to read that parameter, so the list becomes a template parameter that the deployment's config passes (Papyrus's release passes the Shipped one), keeping one GetParameter per named parameter and nothing else under /papyrus/ (scripts/test-agents-stack.ts checks the statement).\n\n```gherkin\nFeature: The runner reads the model key parameter its sites name\n  Scenario: A deployment site names its key parameter\n    Given a site in a deployment account with agents.openAiKeyParameter set\n    When its account pipeline applies the runner with that parameter name\n    Then the runner may get that one parameter and no other under /papyrus/\n```",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-9bd776ab-8690-4a0a-8007-ad062adbefa8",
+    "labels": []
+  }
+}

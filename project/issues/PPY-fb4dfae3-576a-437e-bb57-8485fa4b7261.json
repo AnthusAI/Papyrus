@@ -1,0 +1,68 @@
+{
+  "id": "PPY-fb4dfae3-576a-437e-bb57-8485fa4b7261",
+  "title": "7. Trend story pipeline (XL)",
+  "description": "Shipped story: ship-2fd025 (AI trend stories). Size XL. Depends on stories 1, 4 and 5.\n\nAs an editor, I want trend stories drafted from knowledge signals, so that the map has stories I only have to approve.\n\nAcceptance criteria:\n- Flow: knowledge snapshot, AI draft citing signals, Proposal (story draft), editor approval of the copy and of a figure drawn from map data.\n- Every claim in a draft traces to a cited signal; an uncited claim blocks submission.\n- Drafting uses GPT-6 Luna.\n- Attribution reads AI.\n- Nothing is published without editor approval.\n- All behaviour here ships with Gherkin specs (Feature/Scenario/Given/When/Then) in the repo, written first and green before close.",
+  "type": "story",
+  "status": "closed",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-991a3277-8c62-4726-ba4d-cbfb0df80790",
+  "labels": [
+    "size-XL",
+    "shipped",
+    "ship-2fd025"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-eb29ea2d-c024-4097-9fce-c9366b7d0592",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-409d962d-6070-4dfb-9384-38389296690b",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-0af7dbbf-2185-4f18-a4b5-3bcec43972e1",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-8ffc18f6-6181-4fe4-bd07-2355c6d5193c",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "e90997f9-1abf-440b-b667-f262b1ae30dd",
+      "author": "home",
+      "text": "Folded into PPY-8ffc18 (Idea pipeline: research digest, weekly trends, idea synthesis into Proposals, epic PPY-9ff95b). That story subsumes this one; this issue is now blocked by it and stays for history. Do not build it separately.",
+      "created_at": "2026-10-23T06:22:28.273881Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "2ef0ce69-1b1e-4351-84ce-5f3e7cde53a9",
+      "author": "home",
+      "text": "Trend-story path built: PR #690 (feat/idea-trend-stories), merged to develop at c50b6fd6 after CI (ts, python, smoke) passed. Not on main, no release, no deploy, no live run or live LLM call. Adds papyrus ideas trends --site KEY --snapshot PATH|URL [--store proposals] [--dry-run] [--max N]: signals from the weekly knowledge snapshot without a model, one GPT-6 Luna call, a deterministic citation check (each sentence cites a snapshot signal; its numbers and dates come from the signals it cites; failing drafts are not filed and the run record says why), story_draft Proposals in draft with proposer AI, targets = cited clusters/entities, evidence.figure = line-chart spec of the cited signals' weekly counts for the editor to approve with the copy. Dedupe on same targets (skipped under IAM, recorded), one soft review per run, works with PAPYRUS_GRAPHQL_AUTH=iam and as an editor. The reader-actions function now keeps a validated evidence.figure, so a site needs a backend deploy with this release before the figure is stored. Specs: features_backend/idea-trend-stories.feature, proposals.feature; tests test_idea_trends.py. Docs: docs/idea-pipeline.md#trend-stories. Remaining: first real dry run against Shipped's latest snapshot (needs Ryan: OPENAI_API_KEY and an IAM or editor session), Shipped backend deploy, scheduling.",
+      "created_at": "2026-10-24T20:51:17.162275Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "0d9739d4-474b-43bb-9bbe-cfb438c47966",
+      "author": "home",
+      "text": "Done on develop: PR #690 (c50b6fd6) adds `papyrus ideas trends` and the trend-story path from the weekly snapshot (src/papyrus_content/ideas/trends.py), and b5bfb0ed0 drafts cited trend stories from the weekly knowledge snapshot; the subsuming story PPY-8ffc18 is closed.",
+      "created_at": "2026-12-08T22:04:27.471468Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-22T15:31:41.086240Z",
+  "updated_at": "2026-12-08T22:04:27.594831Z",
+  "closed_at": "2026-12-08T22:04:27.594798Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "board-reposition"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

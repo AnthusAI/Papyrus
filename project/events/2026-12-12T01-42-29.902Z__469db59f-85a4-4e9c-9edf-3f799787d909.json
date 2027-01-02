@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "469db59f-85a4-4e9c-9edf-3f799787d909",
+  "issue_id": "PPY-7a03c40b-9cc0-4cde-8602-3c1665c99109",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T01:42:29.902Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Operator newsletter stack: CostAccount parameter changes no resource, so the 6.13.0 stack-deploy stops",
+    "description": "Release 6.13.0 stack-deploy run 48912996909 STOPPED on papyrus-newsletter-sending-operators: CostAccount (PPY-25e0d7) is used only by the SNS topic's tags, and the operator stack uses EventTransport=eventbridge, so no topic exists. The change set has no resource changes, CloudFormation refuses it, and the deployer (PPY-9d5663) stops rather than let the stored definition drift. This blocks every stack in the run, including the papyrus-agent-runtime switch update that lists Machines on Machines. Same pattern as PPY-2ffab8. Fix: tag the stack's ConfigurationSet and EmailIdentity with the four cost tags (tagUpdatable, not create-only), so the change is a Modify in place. Other stacks in the run checked read-only: no other parameter-only drift (dmarc stacks have identical templates; agent-runtime Sites changes an SSM parameter resource).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-05957342-0e6d-4775-82a6-82349f36b113",
+    "labels": []
+  }
+}

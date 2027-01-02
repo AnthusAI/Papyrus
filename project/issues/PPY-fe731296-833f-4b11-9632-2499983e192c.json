@@ -1,0 +1,44 @@
+{
+  "id": "PPY-fe731296-833f-4b11-9632-2499983e192c",
+  "title": "URL 8. Remove the slug lock on id-address sites",
+  "description": "publishing.py, spime_console.py, stories update/set-slug (no --force, no alias, still republishes), story_operations note, newsroom editor slugLocked, grammar, agent CLI guide and packaged copy. Gherkin: an editor changes a published slug; saves, republishes, no redirect, old slug URL still serves. (PPY-461dbb)",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "d4293b65-efe9-49b9-bb74-2834e9cd82c8",
+      "author": "home",
+      "text": "In progress on branch worktree-agent-a8adf951f2da7eaa8; PR to follow (feat: slugs are always editable on id-address sites; stable feed ids).",
+      "created_at": "2026-12-09T19:10:16.198765Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "525d1c5d-1651-4f15-8f9c-944bc924d610",
+      "author": "home",
+      "text": "merged to develop via #2363, not released",
+      "created_at": "2026-12-09T23:34:11.068372Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "e5c7f3d4-9b56-411c-821d-da0f0ef9e6c9",
+      "author": "home",
+      "text": "Closed: built and released in v6.0.0 (Papyrus #2363, merge 16642cc39f, in tag v6.0.0; #2367 in v6.0.0 removed the redirect store); live verification happens at the MoM switch (PPY-461dbb).",
+      "created_at": "2026-12-10T15:32:02.540260Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T18:17:07.246030Z",
+  "updated_at": "2026-12-10T15:32:02.661373Z",
+  "closed_at": "2026-12-10T15:32:02.661341Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

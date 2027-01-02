@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "b88a507d-233e-4fec-a326-a03b1ce624b5",
+  "issue_id": "PPY-44a044e9-cc9c-4a2e-8c0c-226e91a339da",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:47:18.461Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Design systems in the native (Claude design system) layout, with a guide, and role-colour checks for calm figures",
+    "description": "Follows PPY-74ef89. Papyrus reads a design system folder in the native layout a Claude design system artifact keeps (design-system.json, tokens.json, figures.json, README.md brand book, components/NAME/README.md guidelines, fonts, examples), publishes every text file and keeps the brand book and guidelines as the design system's guide (papyrus figures show-design-system --guide). General figure rules change: the focal mark is a tinted highlight with a focal-mark outline, never an inverted tile; a figure's ground must stand out from the page (new page role, 1.08:1); no pure white or black. Required roles gain page and focal-mark. Spec: features_backend/guidelines/design-system-native-layout.feature.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+    "labels": []
+  }
+}

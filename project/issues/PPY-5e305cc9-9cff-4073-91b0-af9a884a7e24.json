@@ -1,0 +1,23 @@
+{
+  "id": "PPY-5e305cc9-9cff-4073-91b0-af9a884a7e24",
+  "title": "[B04] Projection as a job: project the site, renditions, home-page snapshot, search document, reader snapshot",
+  "description": "Plan: /mnt/project-files/cli-mcp-parity/plan-v2.md. Key B04, phase 3, kind group, parallel group P3.\n\nVerbs (5): system pages project, system pages create-renditions, system pages write-home-page-snapshot, system search-document rebuild, readers publish-proposals\n\nMay touch: src/papyrus_content/parity/B04.py; src/papyrus_content/parity/B04_test.py; src/papyrus_content/data/cli_only/B04.json; features_backend/site/parity-B04.feature; features_backend/steps/parity_B04_steps.py; src/papyrus_content/job_kinds/B04.py\nMust not touch: src/papyrus_content/command_registry.py; src/papyrus_content/command_runner.py; src/papyrus_content/grammar_cli.py; src/papyrus_content/mcp_tools.py; src/papyrus_content/hosted_commands.py; src/papyrus_content/registry_automation.py; src/papyrus_content/images/operations.py; src/papyrus_content/grammar/*.py (existing group modules); src/papyrus_content/data/cli_only/* of other items; amplify/data/schema.ts; amplify/data/resource.ts; amplify/site-backend.ts; amplify/functions/content-actions/handler.py; docs/operator-cli.md and every generated region; AGENTS.md; features_backend/*/README.md; project/ (the board); app/, components/, lib/ (web front end); the implementation modules of its verbs, except through a shim in its own parity file (a needed change is listed in the hand-off for the integrator)\n\nAcceptance: Starting the job from the CLI (signed in) and from papyrus_write returns a run id at once; the run is listed by procedures runs list/show on both; it runs under the runner's role with the site's AI budget checked before any paid call; a second start while one runs is refused; a caller below the stated role is refused. boto3 is poisoned in the caller's process for the whole test.\n\nRisk: A projection can delete pages. From a job: the projection lease is always taken, --reconcile needs the deployed plugin list, --allow-deletions and --force-paths are refused, and a dry run is the default. The laptop path that writes the bucket is removed with this item.\nDepends on: GW4, GW6",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "labels": [
+    "cli-mcp-parity",
+    "phase-3"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-25T16:11:15.431059Z",
+  "updated_at": "2026-12-25T16:11:15.431655Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

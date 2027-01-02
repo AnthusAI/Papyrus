@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "d4889cf6-964b-4815-ac66-33109dbfd3d9",
+  "issue_id": "PPY-475a5bec-c0d3-42cf-b492-6c6c1dadb46a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T17:09:29.364Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Build a Story and its translations in one pass",
+    "description": "A Story and its es-419 and zh-Hans translations are three lineages, so a page refresh or a build runs three times back to back, each reading the site and rendering the listing pages again (72 to 278 s each on Machines on Machines). One build for the Story and its translations would save the most lease time. Found 2026-12-25 while 18 page-refresh tasks held the projection lease for 20 minutes.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-5e1d47",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "story-wait-thread"
+    }
+  }
+}

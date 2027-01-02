@@ -1,0 +1,21 @@
+{
+  "kinds": {
+    "story.announce": {
+      "ack": "none",
+      "channels": [
+        "x",
+        "linkedin"
+      ],
+      "class": "broadcast",
+      "defaultOn": true
+    },
+    "story.published": {
+      "ack": "none",
+      "channels": [
+        "email"
+      ],
+      "class": "public",
+      "defaultOn": false
+    }
+  }
+}

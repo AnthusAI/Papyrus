@@ -1,0 +1,28 @@
+{
+  "id": "PPY-50e6ed3a-7d2b-4ec3-80b2-d9a0be1eedef",
+  "title": "The site notice is one quiet line, fixed to the footer when a site chooses",
+  "description": "Ryan 11-15: the satire strip becomes a small line; site.notice.placement inline or fixed-footer.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "730047ae-7a59-4394-9947-5382db261451",
+      "author": "home",
+      "text": "Done on develop: feat: the site notice is one quiet line, or a slim bar fixed to the footer (site.notice.placement) (a11ce164f).",
+      "created_at": "2026-12-08T21:31:08.014804Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-15T21:18:37.724265Z",
+  "updated_at": "2026-12-08T21:31:08.151447Z",
+  "closed_at": "2026-12-08T21:31:08.151417Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

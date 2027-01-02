@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "f420c2f8-94e6-44f9-bd4e-0eb0142582a0",
+  "issue_id": "PPY-61e96f01-2210-4727-ac74-3ba80829896a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-30T21:40:01.560Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Papyrus CDK apps put the permissions boundary on the roles they create in a dedicated newsroom",
+    "description": "The narrowed execution policy (PPY-5d24eb) allows role creation only with a permissions boundary, but the Papyrus CDK apps (app shell and Amplify backend) do not set one on a dedicated newsroom, so the first deploy would stop at the first role. The shared tier already does this (amplify/shared-stack/isolation.ts). Needed before M1 applies anything.\n\nFeature: Roles made by a newsroom deploy carry the boundary\n  Scenario: Every role has the boundary\n    Given the app shell and backend are synthesized with a boundary policy name parameter\n    Then every AWS::IAM::Role in the templates has PermissionsBoundary set to it\n  Scenario: Without the parameter nothing changes\n    Given no boundary parameter is set\n    Then the synthesized templates are unchanged for existing sites\n  Scenario: A role without the boundary is refused\n    Given the narrowed execution policy\n    When a deploy creates a role with no boundary\n    Then CloudFormation is denied",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+    "labels": [
+      "m3"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "builder"
+    }
+  }
+}

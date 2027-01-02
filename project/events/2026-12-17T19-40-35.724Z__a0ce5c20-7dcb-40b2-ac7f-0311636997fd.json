@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "a0ce5c20-7dcb-40b2-ac7f-0311636997fd",
+  "issue_id": "PPY-699a73aa-7969-443d-b363-a51107f43469",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-17T19:40:35.724Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Preview an exact pending Story revision on the publication with an optional diff",
+    "description": "Authenticated editors can open an exact unpublished revision of a live Story on the production publication host, with clean layout by default and an optional accessible comparison against the version that is actually published, not the previous draft. Never modify live pages, persist pending HTML in the public bucket, disclose pending bytes to anonymous or other tenants, or permit shared caching. Keep first-draft preview behavior. Test local auth, pinned revision, actual live baseline, no-cache and unchanged public canonical; deploy through normal gates.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6-Luna",
+      "name": "article-preview"
+    }
+  }
+}

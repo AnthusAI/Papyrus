@@ -1,0 +1,43 @@
+{
+  "id": "PPY-65689be2-6345-4e58-84f5-8372155144e9",
+  "title": "Render the whole site after a backend deploy",
+  "description": "When the backend deploy finishes (new renderer or theme in the content-actions Lambda), run a full render (today: project --all) inside AWS, then the drift check (--reconcile --dry-run, and --reconcile for orphans). Options: a post-deploy step in the build spec, or the content Lambda rendering everything when its bundled site code hash changes. Done: a theme-only PR goes live on anth.us with no manual step, the drift check is clean, and the run's result is visible in the build log.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2d467f75-69de-4db7-9841-82213d8cc22f",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "86ec52fe-adf7-4f09-830a-cf1d9a2824a9",
+      "author": "home",
+      "text": "Papyrus PR #204 merged (7cfffa1, released in 1.0.0-next.54): reprojectOnDeploy now invokes content-actions synchronously with a deploy-render task (project_all, then reconcile dry-run); a failed render fails the stack update and the Amplify build; drift is returned, logged, emitted as Papyrus/Projection DeployRenderDrift and alarmed; nothing is deleted. Proven on throwaway stack papyrus-mid-test (papyrus-production, deleted afterwards): clean run, drift run (orphan reported, kept, alarm went ALARM), render failure (CFN CREATE_FAILED with the Lambda error). Anth.us PR AnthusAI/Anth.us-Papyrus#48 sets reprojectOnDeploy true (open, not merged). Production re-render not run.",
+      "created_at": "2026-10-20T14:02:44.208412Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile"
+      }
+    },
+    {
+      "id": "3fa0e24a-bde1-4efe-b616-aff7befef3b0",
+      "author": "home",
+      "text": "Done on develop: feat(projection): post-deploy render with drift check, native 404 headers (PPY-65689b, PPY-14d542) (#204) (7cfffa174).",
+      "created_at": "2026-12-08T21:31:02.811434Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-13T23:09:03.284135Z",
+  "updated_at": "2026-12-08T21:31:02.934428Z",
+  "closed_at": "2026-12-08T21:31:02.934394Z",
+  "right_now_summary": "The team is choosing how to trigger a full site render after each backend deploy.",
+  "right_now_updated_at": "2026-10-13T23:09:05.065011Z",
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "9b7d3ef4-d1df-4677-a633-96d0f13d6142",
+  "issue_id": "PPY-14be2f88-9a39-4b67-9dcb-7c3d47ae4bde",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-30T18:17:50.267Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Ask DataParade-io for the reviewed CloudFront change set, then a pipeline for domain-edge",
+    "description": "The cutover is one parameter (ArticlesOriginDomainName) on stack dataparade-domain-edge-sam, applied by reviewed change set by hand in DataParade-io/dataparade (their AGENTS.md). Agree the date, the exact change set (one Modify of the articles origin, nothing replaced) and who executes it. Afterwards ask for the stack to be brought under a pipeline; this move does not wait for that and does not add any other hand step.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+    "labels": [
+      "m5"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "planning-session"
+    }
+  }
+}

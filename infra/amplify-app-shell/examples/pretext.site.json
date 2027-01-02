@@ -1,0 +1,36 @@
+{
+  "siteId": "pretext-example",
+  "repository": "https://github.com/AnthusAI/Example-Pretext-Site",
+  "brand": "pretext-example",
+  "frontend": "pretext",
+  "aws": {
+    "accountId": "712236451410",
+    "region": "us-east-1"
+  },
+  "hostedZoneId": "Z0000000EXAMPLE",
+  "papyrusVersion": "1.0.0-next.1",
+  "cms": {
+    "domainName": "newsroom.example.test",
+    "cognitoDomainPrefix": "papyrus-pretext-example",
+    "applyCognitoDomainPrefix": true,
+    "environment": {
+      "PAPYRUS_EDITION_SLUG": "current",
+      "PAPYRUS_OAUTH_REDIRECT_URLS": "http://localhost:3001/,https://newsroom.example.test/,https://staging.example.test/",
+      "PAPYRUS_ENABLE_CONSOLE_RESPONDER": "false",
+      "PAPYRUS_ENABLE_SLACK": "false",
+      "PAPYRUS_ENABLE_INBOUND_EMAIL": "false",
+      "PAPYRUS_ENABLE_STORAGE_BACKUPS": "false"
+    }
+  },
+  "github": {
+    "owner": "AnthusAI",
+    "repo": "Example-Pretext-Site",
+    "ciCanDeployInfra": true
+  },
+  "email": {
+    "mode": "existing",
+    "sendingDomain": "mail.example.test",
+    "configurationSet": "existing-site-email",
+    "eventTopicName": "existing-site-email-events"
+  }
+}

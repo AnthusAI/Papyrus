@@ -1,0 +1,28 @@
+{
+  "id": "PPY-33c1a518-ae26-436f-ab1c-cdcca08aa970",
+  "title": "Procedure runs need a Papyrus checkout: the installed packages ship no procedures/, corpora/ or tactus",
+  "description": "start_cloud_procedure_run resolves PAPYRUS_ROOT/procedures and corpora/..., prepends ../Tactus and src to PYTHONPATH, and shells out to tactus run. A site repository that installs papyrus-newsroom from PyPI and @anthusai/papyrus from npm (Distinctive-web on 5.7.0) has none of these: no .tac files, no corpora JSON, and no tactus package in the Python environment. Procedure runs should work from an installed site: tactus as a dependency of papyrus-newsroom (or an extra), run files materialized from the stored ProcedureVersion, no sibling checkouts.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-053d10e5-3ebc-45b3-b6a9-e4e950a203c2",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "5f3d115c-f7be-42d4-90e2-41a4412a365a",
+      "author": "home",
+      "text": "Done on develop: d02e07d7f (2026-11-16) ships the Tactus procedures in the wheel and resolves them by kind, so a site that installs papyrus-newsroom from PyPI no longer needs a Papyrus checkout (pyproject.toml, features_backend/packaged_procedures_steps.py).",
+      "created_at": "2026-12-08T22:03:36.009700Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-21T12:12:49.153951Z",
+  "updated_at": "2026-12-08T22:03:36.138201Z",
+  "closed_at": "2026-12-08T22:03:36.138158Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

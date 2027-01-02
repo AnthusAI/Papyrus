@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "664b5958-ceb5-4f9d-a8cd-6243715a19be",
+  "issue_id": "PPY-a29eec4a-64e6-4258-a81d-5c1057b6b630",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T17:15:22.836Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Each agent declares the model key it needs, and the runner refuses a wake that lacks it",
+    "description": "On Dec 25 Distinctive's finish agent failed after its quiet timer with an invalid OpenAI key ('None'): the feed's wake carried no key name because the site names none (agents.openAiKeyParameter), while catch-up read the router entry's key. A blanket 'paid agent needs a key' guard is wrong: rate decides through Cyclotron and section reads its own TYPESAFE key. Follow-up: a definition field naming the key an agent needs (openai, typesafe or none); the runner refuses a wake that lacks the key its agent needs, in words that name the setting; the site build warns per agent, not for all paid agents. A site-wide warning for agents on with no key name exists already.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-11b33b19-565a-48e3-ad90-d72a156e8104",
+    "labels": [
+      "always-on-agents"
+    ]
+  }
+}

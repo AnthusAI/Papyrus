@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "03d75048-2c9d-49d7-8f45-6132652e31fc",
+  "issue_id": "PPY-2602b820-a651-44e4-a744-d7553fb751b7",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T12:59:45.986Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "papyrus references commands fail on a single-publication tenant site: the CLI never learns the site's one-publication declaration",
+    "description": "papyrus --site newsroom.machines-on-machines.anth.us references list (and every Reference command) on the signed-in lane fails with 'References are unavailable without a tenant ownership key.' StaffReads._reference_scope (src/papyrus_content/mcp_tools.py) refuses when the client has a tenant_id and single_publication is False. The hosted MCP sets single_publication from PAPYRUS_SINGLE_PUBLICATION_BACKEND; the CLI builds StaffReads (grammar_cli._staff) without it, and the site publishes no such declaration. Fix: the site publishes single_publication in /.well-known/papyrus-site.json (from the same build variable, only with a tenant, never on a shared stack) and the signed-in CLI reads it. Never a user-supplied flag.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+    "labels": []
+  }
+}

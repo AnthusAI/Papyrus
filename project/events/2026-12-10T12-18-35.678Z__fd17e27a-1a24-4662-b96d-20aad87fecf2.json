@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "fd17e27a-1a24-4662-b96d-20aad87fecf2",
+  "issue_id": "PPY-5a108741-17a2-4cdc-abcd-7e353e4dc243",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T12:18:35.678Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "MoM page set for TI: articles and posts, Findings, Videos, Conversations, Concepts",
+    "description": "Turn on storyTypes post and article, homePage references/threads/forum, wiki, section pages from one list (web/sections.json style); nav like MoM. Prefer core settings over hooks. Gherkin for each page. Section list waits on decision A.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8f071066-8d31-4cc9-b385-95ae17107422",
+    "labels": [
+      "threat-intelligence"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "ti-assessment"
+    }
+  }
+}

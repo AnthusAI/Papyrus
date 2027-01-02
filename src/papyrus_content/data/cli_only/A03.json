@@ -1,0 +1,11 @@
+{
+  "item": "A03",
+  "verbs": {
+    "references suggest-links": {
+      "category": "move",
+      "reason": "Not moved: its function builds its own S3 Vectors provider from AWS credentials and a vector index ARN, which a caller's site sign-in cannot supply. It needs a vector-search command on the site backend first.",
+      "lane": "operator-write",
+      "tracked": "PPY-70a8bd"
+    }
+  }
+}

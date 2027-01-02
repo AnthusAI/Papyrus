@@ -1,0 +1,930 @@
+{
+ "baseline-local.yaml": {
+  "CloudFormationRolesServiceRole": {
+   "AssumeRolePolicyDocument": {
+    "Statement": [
+     {
+      "Action": "sts:AssumeRole",
+      "Condition": {
+       "StringEquals": {
+        "aws:SourceAccount": "ACCOUNT"
+       }
+      },
+      "Effect": "Allow",
+      "Principal": {
+       "Service": "cloudformation.amazonaws.com"
+      }
+     }
+    ],
+    "Version": "2012-10-17"
+   },
+   "Description": "Assumed by CloudFormation when it executes the local baseline stack. IAM rights on the two CloudFormation service roles only.",
+   "Policies": [
+    {
+     "PolicyDocument": {
+      "Statement": [
+       {
+        "Action": [
+         "iam:CreateRole",
+         "iam:DeleteRole",
+         "iam:GetRole",
+         "iam:UpdateRole",
+         "iam:UpdateRoleDescription",
+         "iam:UpdateAssumeRolePolicy",
+         "iam:PutRolePolicy",
+         "iam:DeleteRolePolicy",
+         "iam:GetRolePolicy",
+         "iam:ListRolePolicies",
+         "iam:ListAttachedRolePolicies",
+         "iam:TagRole",
+         "iam:UntagRole"
+        ],
+        "Effect": "Allow",
+        "Resource": [
+         "arn:aws:iam::ACCOUNT:role/demo-cloudformation",
+         "arn:aws:iam::ACCOUNT:role/demo-cloudformation-roles"
+        ],
+        "Sid": "TheTwoServiceRoles"
+       }
+      ],
+      "Version": "2012-10-17"
+     },
+     "PolicyName": "service-roles-only"
+    }
+   ],
+   "RoleName": "demo-cloudformation-roles"
+  },
+  "CloudFormationServiceRole": {
+   "AssumeRolePolicyDocument": {
+    "Statement": [
+     {
+      "Action": "sts:AssumeRole",
+      "Condition": {
+       "StringEquals": {
+        "aws:SourceAccount": "ACCOUNT"
+       }
+      },
+      "Effect": "Allow",
+      "Principal": {
+       "Service": "cloudformation.amazonaws.com"
+      }
+     }
+    ],
+    "Version": "2012-10-17"
+   },
+   "Description": "Assumed by CloudFormation when it executes the app stacks (DNS, budget, certificate, SES, CloudTrail). No IAM permissions.",
+   "Policies": [
+    {
+     "PolicyDocument": {
+      "Statement": [
+       {
+        "Action": [
+         "route53:CreateHostedZone",
+         "route53:GetHostedZone",
+         "route53:ListHostedZones",
+         "route53:ListHostedZonesByName",
+         "route53:UpdateHostedZoneComment",
+         "route53:ChangeTagsForResource",
+         "route53:ListTagsForResource",
+         "route53:ChangeResourceRecordSets",
+         "route53:ListResourceRecordSets",
+         "route53:GetChange",
+         "route53:ListQueryLoggingConfigs",
+         "route53:GetQueryLoggingConfig"
+        ],
+        "Effect": "Allow",
+        "Resource": "*",
+        "Sid": "Route53Zones"
+       },
+       {
+        "Action": [
+         "budgets:ViewBudget",
+         "budgets:ModifyBudget",
+         "budgets:ListTagsForResource",
+         "budgets:TagResource",
+         "budgets:UntagResource"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:budgets::ACCOUNT:budget/*",
+        "Sid": "Budget"
+       },
+       {
+        "Action": [
+         "ssm:GetParameter",
+         "ssm:GetParameters"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:ssm:us-east-1:ACCOUNT:parameter/demo/budget-alert-email",
+        "Sid": "ReadTheBudgetAlertAddress"
+       },
+       {
+        "Action": [
+         "acm:RequestCertificate",
+         "acm:DescribeCertificate",
+         "acm:DeleteCertificate",
+         "acm:AddTagsToCertificate",
+         "acm:RemoveTagsFromCertificate",
+         "acm:ListTagsForCertificate"
+        ],
+        "Effect": "Allow",
+        "Resource": "*",
+        "Sid": "Certificates"
+       },
+       {
+        "Action": [
+         "cloudfront:CreateDistribution",
+         "cloudfront:UpdateDistribution",
+         "cloudfront:DeleteDistribution",
+         "cloudfront:GetDistribution",
+         "cloudfront:GetDistributionConfig",
+         "cloudfront:ListTagsForResource",
+         "cloudfront:TagResource",
+         "cloudfront:UntagResource",
+         "cloudfront:CreateFunction",
+         "cloudfront:UpdateFunction",
+         "cloudfront:DeleteFunction",
+         "cloudfront:DescribeFunction",
+         "cloudfront:GetFunction",
+         "cloudfront:PublishFunction",
+         "cloudfront:ListFunctions"
+        ],
+        "Effect": "Allow",
+        "Resource": "*",
+        "Sid": "CloudFrontPlaceholderSite"
+       },
+       {
+        "Action": [
+         "ses:CreateEmailIdentity",
+         "ses:GetEmailIdentity",
+         "ses:DeleteEmailIdentity",
+         "ses:PutEmailIdentityDkimAttributes",
+         "ses:PutEmailIdentityMailFromAttributes",
+         "ses:PutEmailIdentityConfigurationSetAttributes",
+         "ses:TagResource",
+         "ses:UntagResource",
+         "ses:ListTagsForResource"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:ses:us-east-1:ACCOUNT:identity/*",
+        "Sid": "SesIdentities"
+       },
+       {
+        "Action": [
+         "cloudtrail:CreateTrail",
+         "cloudtrail:UpdateTrail",
+         "cloudtrail:DeleteTrail",
+         "cloudtrail:StartLogging",
+         "cloudtrail:StopLogging",
+         "cloudtrail:PutEventSelectors",
+         "cloudtrail:GetEventSelectors",
+         "cloudtrail:GetTrail",
+         "cloudtrail:GetTrailStatus",
+         "cloudtrail:DescribeTrails",
+         "cloudtrail:AddTags",
+         "cloudtrail:RemoveTags",
+         "cloudtrail:ListTags"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:cloudtrail:us-east-1:ACCOUNT:trail/demo-*",
+        "Sid": "CloudTrailTrail"
+       },
+       {
+        "Action": [
+         "s3:CreateBucket",
+         "s3:DeleteBucket",
+         "s3:ListBucket",
+         "s3:PutBucketPolicy",
+         "s3:GetBucketPolicy",
+         "s3:DeleteBucketPolicy",
+         "s3:PutBucketPublicAccessBlock",
+         "s3:GetBucketPublicAccessBlock",
+         "s3:PutEncryptionConfiguration",
+         "s3:GetEncryptionConfiguration",
+         "s3:PutLifecycleConfiguration",
+         "s3:GetLifecycleConfiguration",
+         "s3:PutBucketOwnershipControls",
+         "s3:GetBucketOwnershipControls",
+         "s3:PutBucketVersioning",
+         "s3:GetBucketVersioning",
+         "s3:GetBucketAcl",
+         "s3:GetBucketLocation",
+         "s3:PutBucketTagging",
+         "s3:GetBucketTagging"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:s3:::demo-*",
+        "Sid": "TrailBucket"
+       },
+       {
+        "Action": [
+         "ses:CreateConfigurationSet",
+         "ses:DeleteConfigurationSet",
+         "ses:GetConfigurationSet",
+         "ses:PutConfigurationSetReputationOptions",
+         "ses:PutConfigurationSetSendingOptions",
+         "ses:PutConfigurationSetSuppressionOptions",
+         "ses:PutConfigurationSetDeliveryOptions",
+         "ses:PutConfigurationSetTrackingOptions",
+         "ses:PutConfigurationSetVdmOptions",
+         "ses:CreateConfigurationSetEventDestination",
+         "ses:UpdateConfigurationSetEventDestination",
+         "ses:DeleteConfigurationSetEventDestination",
+         "ses:GetConfigurationSetEventDestinations",
+         "ses:TagResource",
+         "ses:UntagResource",
+         "ses:ListTagsForResource"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:ses:us-east-1:ACCOUNT:configuration-set/demo-*",
+        "Sid": "SesConfigurationSets"
+       },
+       {
+        "Action": [
+         "sns:CreateTopic",
+         "sns:DeleteTopic",
+         "sns:GetTopicAttributes",
+         "sns:SetTopicAttributes",
+         "sns:TagResource",
+         "sns:UntagResource",
+         "sns:ListTagsForResource"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:sns:us-east-1:ACCOUNT:demo-*",
+        "Sid": "SnsEventTopics"
+       }
+      ],
+      "Version": "2012-10-17"
+     },
+     "PolicyName": "app-stack-resources"
+    }
+   ],
+   "RoleName": "demo-cloudformation"
+  }
+ },
+ "baseline.yaml": {
+  "CloudFormationRolesServiceRole": {
+   "AssumeRolePolicyDocument": {
+    "Statement": [
+     {
+      "Action": "sts:AssumeRole",
+      "Condition": {
+       "StringEquals": {
+        "aws:SourceAccount": "ACCOUNT"
+       }
+      },
+      "Effect": "Allow",
+      "Principal": {
+       "Service": "cloudformation.amazonaws.com"
+      }
+     }
+    ],
+    "Version": "2012-10-17"
+   },
+   "Description": "Assumed by CloudFormation when it executes the pipeline roles stack. IAM rights on the pipeline's own roles and GitHub provider only.",
+   "Policies": [
+    {
+     "PolicyDocument": {
+      "Statement": [
+       {
+        "Action": [
+         "iam:CreateRole",
+         "iam:DeleteRole",
+         "iam:GetRole",
+         "iam:UpdateRole",
+         "iam:UpdateRoleDescription",
+         "iam:UpdateAssumeRolePolicy",
+         "iam:PutRolePolicy",
+         "iam:DeleteRolePolicy",
+         "iam:GetRolePolicy",
+         "iam:ListRolePolicies",
+         "iam:ListAttachedRolePolicies",
+         "iam:TagRole",
+         "iam:UntagRole"
+        ],
+        "Effect": "Allow",
+        "Resource": [
+         "arn:aws:iam::ACCOUNT:role/demo-github-*",
+         "arn:aws:iam::ACCOUNT:role/demo-cloudformation",
+         "arn:aws:iam::ACCOUNT:role/demo-cloudformation-roles"
+        ],
+        "Sid": "ThePipelineRoles"
+       },
+       {
+        "Action": [
+         "iam:CreateOpenIDConnectProvider",
+         "iam:DeleteOpenIDConnectProvider",
+         "iam:GetOpenIDConnectProvider",
+         "iam:UpdateOpenIDConnectProviderThumbprint",
+         "iam:AddClientIDToOpenIDConnectProvider",
+         "iam:RemoveClientIDFromOpenIDConnectProvider",
+         "iam:TagOpenIDConnectProvider",
+         "iam:UntagOpenIDConnectProvider"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:iam::ACCOUNT:oidc-provider/token.actions.githubusercontent.com",
+        "Sid": "TheGithubProvider"
+       }
+      ],
+      "Version": "2012-10-17"
+     },
+     "PolicyName": "pipeline-roles-only"
+    }
+   ],
+   "RoleName": "demo-cloudformation-roles"
+  },
+  "CloudFormationServiceRole": {
+   "AssumeRolePolicyDocument": {
+    "Statement": [
+     {
+      "Action": "sts:AssumeRole",
+      "Condition": {
+       "StringEquals": {
+        "aws:SourceAccount": "ACCOUNT"
+       }
+      },
+      "Effect": "Allow",
+      "Principal": {
+       "Service": "cloudformation.amazonaws.com"
+      }
+     }
+    ],
+    "Version": "2012-10-17"
+   },
+   "Description": "Assumed by CloudFormation when it executes the app stacks (DNS, budget, certificate, SES, CloudTrail). No IAM permissions.",
+   "Policies": [
+    {
+     "PolicyDocument": {
+      "Statement": [
+       {
+        "Action": [
+         "route53:CreateHostedZone",
+         "route53:GetHostedZone",
+         "route53:ListHostedZones",
+         "route53:ListHostedZonesByName",
+         "route53:UpdateHostedZoneComment",
+         "route53:ChangeTagsForResource",
+         "route53:ListTagsForResource",
+         "route53:ChangeResourceRecordSets",
+         "route53:ListResourceRecordSets",
+         "route53:GetChange",
+         "route53:ListQueryLoggingConfigs",
+         "route53:GetQueryLoggingConfig"
+        ],
+        "Effect": "Allow",
+        "Resource": "*",
+        "Sid": "Route53Zones"
+       },
+       {
+        "Action": [
+         "budgets:ViewBudget",
+         "budgets:ModifyBudget",
+         "budgets:ListTagsForResource",
+         "budgets:TagResource",
+         "budgets:UntagResource"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:budgets::ACCOUNT:budget/*",
+        "Sid": "Budget"
+       },
+       {
+        "Action": [
+         "ssm:GetParameter",
+         "ssm:GetParameters"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:ssm:us-east-1:ACCOUNT:parameter/demo/budget-alert-email",
+        "Sid": "ReadTheBudgetAlertAddress"
+       },
+       {
+        "Action": [
+         "acm:RequestCertificate",
+         "acm:DescribeCertificate",
+         "acm:DeleteCertificate",
+         "acm:AddTagsToCertificate",
+         "acm:RemoveTagsFromCertificate",
+         "acm:ListTagsForCertificate"
+        ],
+        "Effect": "Allow",
+        "Resource": "*",
+        "Sid": "Certificates"
+       },
+       {
+        "Action": [
+         "cloudfront:CreateDistribution",
+         "cloudfront:UpdateDistribution",
+         "cloudfront:DeleteDistribution",
+         "cloudfront:GetDistribution",
+         "cloudfront:GetDistributionConfig",
+         "cloudfront:ListTagsForResource",
+         "cloudfront:TagResource",
+         "cloudfront:UntagResource",
+         "cloudfront:CreateFunction",
+         "cloudfront:UpdateFunction",
+         "cloudfront:DeleteFunction",
+         "cloudfront:DescribeFunction",
+         "cloudfront:GetFunction",
+         "cloudfront:PublishFunction",
+         "cloudfront:ListFunctions"
+        ],
+        "Effect": "Allow",
+        "Resource": "*",
+        "Sid": "CloudFrontPlaceholderSite"
+       },
+       {
+        "Action": [
+         "ses:CreateEmailIdentity",
+         "ses:GetEmailIdentity",
+         "ses:DeleteEmailIdentity",
+         "ses:PutEmailIdentityDkimAttributes",
+         "ses:PutEmailIdentityMailFromAttributes",
+         "ses:PutEmailIdentityConfigurationSetAttributes",
+         "ses:TagResource",
+         "ses:UntagResource",
+         "ses:ListTagsForResource"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:ses:us-east-1:ACCOUNT:identity/*",
+        "Sid": "SesIdentities"
+       },
+       {
+        "Action": [
+         "cloudtrail:CreateTrail",
+         "cloudtrail:UpdateTrail",
+         "cloudtrail:DeleteTrail",
+         "cloudtrail:StartLogging",
+         "cloudtrail:StopLogging",
+         "cloudtrail:PutEventSelectors",
+         "cloudtrail:GetEventSelectors",
+         "cloudtrail:GetTrail",
+         "cloudtrail:GetTrailStatus",
+         "cloudtrail:DescribeTrails",
+         "cloudtrail:AddTags",
+         "cloudtrail:RemoveTags",
+         "cloudtrail:ListTags"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:cloudtrail:us-east-1:ACCOUNT:trail/demo-*",
+        "Sid": "CloudTrailTrail"
+       },
+       {
+        "Action": [
+         "s3:CreateBucket",
+         "s3:DeleteBucket",
+         "s3:ListBucket",
+         "s3:PutBucketPolicy",
+         "s3:GetBucketPolicy",
+         "s3:DeleteBucketPolicy",
+         "s3:PutBucketPublicAccessBlock",
+         "s3:GetBucketPublicAccessBlock",
+         "s3:PutEncryptionConfiguration",
+         "s3:GetEncryptionConfiguration",
+         "s3:PutLifecycleConfiguration",
+         "s3:GetLifecycleConfiguration",
+         "s3:PutBucketOwnershipControls",
+         "s3:GetBucketOwnershipControls",
+         "s3:PutBucketVersioning",
+         "s3:GetBucketVersioning",
+         "s3:GetBucketAcl",
+         "s3:GetBucketLocation",
+         "s3:PutBucketTagging",
+         "s3:GetBucketTagging"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:s3:::demo-*",
+        "Sid": "TrailBucket"
+       },
+       {
+        "Action": [
+         "ses:CreateConfigurationSet",
+         "ses:DeleteConfigurationSet",
+         "ses:GetConfigurationSet",
+         "ses:PutConfigurationSetReputationOptions",
+         "ses:PutConfigurationSetSendingOptions",
+         "ses:PutConfigurationSetSuppressionOptions",
+         "ses:PutConfigurationSetDeliveryOptions",
+         "ses:PutConfigurationSetTrackingOptions",
+         "ses:PutConfigurationSetVdmOptions",
+         "ses:CreateConfigurationSetEventDestination",
+         "ses:UpdateConfigurationSetEventDestination",
+         "ses:DeleteConfigurationSetEventDestination",
+         "ses:GetConfigurationSetEventDestinations",
+         "ses:TagResource",
+         "ses:UntagResource",
+         "ses:ListTagsForResource"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:ses:us-east-1:ACCOUNT:configuration-set/demo-*",
+        "Sid": "SesConfigurationSets"
+       },
+       {
+        "Action": [
+         "sns:CreateTopic",
+         "sns:DeleteTopic",
+         "sns:GetTopicAttributes",
+         "sns:SetTopicAttributes",
+         "sns:TagResource",
+         "sns:UntagResource",
+         "sns:ListTagsForResource"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:sns:us-east-1:ACCOUNT:demo-*",
+        "Sid": "SnsEventTopics"
+       }
+      ],
+      "Version": "2012-10-17"
+     },
+     "PolicyName": "app-stack-resources"
+    }
+   ],
+   "RoleName": "demo-cloudformation"
+  },
+  "GithubDeployRole": {
+   "AssumeRolePolicyDocument": {
+    "Statement": [
+     {
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+       "StringEquals": {
+        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+        "token.actions.githubusercontent.com:sub": "repo:owner/repo:ref:refs/heads/main"
+       }
+      },
+      "Effect": "Allow",
+      "Principal": {
+       "Federated": null
+      },
+      "Sid": "GithubActionsOnTheProductionBranchOnly"
+     }
+    ],
+    "Version": "2012-10-17"
+   },
+   "Description": "Merge-to-main deploy for owner/repo: GitHub OIDC on that branch only; Amplify jobs, CloudFormation change sets on <Prefix>-* stacks through the service role, the CDK bootstrap deploy and file-publishing roles for the app shell",
+   "MaxSessionDuration": 3600,
+   "Policies": [
+    {
+     "PolicyDocument": {
+      "Statement": [
+       {
+        "Action": [
+         "amplify:StartJob",
+         "amplify:GetJob"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:amplify:us-east-1:ACCOUNT:apps/*/branches/main/jobs/*",
+        "Sid": "StartAndReadProductionJobs"
+       }
+      ],
+      "Version": "2012-10-17"
+     },
+     "PolicyName": "start-and-read-production-amplify-jobs"
+    },
+    {
+     "PolicyDocument": {
+      "Statement": [
+       {
+        "Action": [
+         "amplify:GetApp",
+         "amplify:GetBranch",
+         "amplify:UpdateBranch",
+         "amplify:ListJobs"
+        ],
+        "Effect": "Allow",
+        "Resource": [
+         "arn:aws:amplify:us-east-1:ACCOUNT:apps/*",
+         "arn:aws:amplify:us-east-1:ACCOUNT:apps/*/branches/main",
+         "arn:aws:amplify:us-east-1:ACCOUNT:apps/*/branches/main/jobs/*"
+        ],
+        "Sid": "ReadAndUpdateTheProductionBranch"
+       },
+       {
+        "Action": "ssm:DescribeParameters",
+        "Effect": "Allow",
+        "Resource": "*",
+        "Sid": "ListParameterNamesToSeeTheGoogleClientExists"
+       }
+      ],
+      "Version": "2012-10-17"
+     },
+     "PolicyName": "run-the-first-build"
+    },
+    {
+     "PolicyDocument": {
+      "Statement": [
+       {
+        "Action": "sts:AssumeRole",
+        "Effect": "Allow",
+        "Resource": [
+         "arn:aws:iam::ACCOUNT:role/cdk-hnb659fds-deploy-role-ACCOUNT-us-east-1",
+         "arn:aws:iam::ACCOUNT:role/cdk-hnb659fds-file-publishing-role-ACCOUNT-us-east-1"
+        ],
+        "Sid": "AssumeTheCdkDeployAndFilePublishingRoles"
+       },
+       {
+        "Action": "ssm:GetParameter",
+        "Effect": "Allow",
+        "Resource": "arn:aws:ssm:us-east-1:ACCOUNT:parameter/cdk-bootstrap/hnb659fds/version",
+        "Sid": "ReadTheCdkBootstrapVersion"
+       },
+       {
+        "Action": "cloudformation:DescribeStacks",
+        "Effect": "Allow",
+        "Resource": "arn:aws:cloudformation:us-east-1:ACCOUNT:stack/CDKToolkit/*",
+        "Sid": "ReadTheCdkBootstrapStack"
+       }
+      ],
+      "Version": "2012-10-17"
+     },
+     "PolicyName": "deploy-app-shell-with-cdk"
+    },
+    {
+     "PolicyDocument": {
+      "Statement": [
+       {
+        "Action": [
+         "cloudformation:CreateChangeSet",
+         "cloudformation:ExecuteChangeSet",
+         "cloudformation:DeleteChangeSet",
+         "cloudformation:DescribeChangeSet",
+         "cloudformation:DescribeStacks",
+         "cloudformation:DescribeStackEvents",
+         "cloudformation:DescribeStackResources",
+         "cloudformation:GetTemplate",
+         "cloudformation:GetTemplateSummary",
+         "cloudformation:ListChangeSets"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:cloudformation:us-east-1:ACCOUNT:stack/demo-*/*",
+        "Sid": "ChangeSetsOnAppStacks"
+       },
+       {
+        "Action": "cloudformation:DescribeEvents",
+        "Effect": "Allow",
+        "Resource": "*",
+        "Sid": "ReadWhyAChangeSetFailed"
+       },
+       {
+        "Action": "cloudformation:CreateChangeSet",
+        "Condition": {
+         "StringNotEquals": {
+          "cloudformation:RoleArn": "arn:aws:iam::ACCOUNT:role/demo-cloudformation"
+         }
+        },
+        "Effect": "Deny",
+        "Resource": "*",
+        "Sid": "ChangeSetsOnlyThroughTheServiceRole"
+       },
+       {
+        "Action": [
+         "cloudformation:CreateChangeSet",
+         "cloudformation:ExecuteChangeSet",
+         "cloudformation:DeleteChangeSet",
+         "cloudformation:DeleteStack",
+         "cloudformation:UpdateStack",
+         "cloudformation:SetStackPolicy"
+        ],
+        "Effect": "Deny",
+        "Resource": "arn:aws:cloudformation:us-east-1:ACCOUNT:stack/demo-github-deploy/*",
+        "Sid": "NeverThisStack"
+       },
+       {
+        "Action": "iam:PassRole",
+        "Condition": {
+         "StringEquals": {
+          "iam:PassedToService": "cloudformation.amazonaws.com"
+         }
+        },
+        "Effect": "Allow",
+        "Resource": "arn:aws:iam::ACCOUNT:role/demo-cloudformation",
+        "Sid": "HandTheServiceRoleToCloudFormationOnly"
+       },
+       {
+        "Action": [
+         "route53:ListHostedZonesByName",
+         "route53:GetHostedZone"
+        ],
+        "Effect": "Allow",
+        "Resource": "*",
+        "Sid": "LookUpWhatToImport"
+       },
+       {
+        "Action": "budgets:ViewBudget",
+        "Effect": "Allow",
+        "Resource": "arn:aws:budgets::ACCOUNT:budget/demo-monthly",
+        "Sid": "LookUpTheBudget"
+       },
+       {
+        "Action": [
+         "ssm:GetParameter",
+         "ssm:GetParameters"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:ssm:us-east-1:ACCOUNT:parameter/demo/budget-alert-email",
+        "Sid": "ReadTheBudgetAlertAddress"
+       }
+      ],
+      "Version": "2012-10-17"
+     },
+     "PolicyName": "deploy-app-stacks"
+    }
+   ],
+   "RoleName": "demo-github-deploy"
+  },
+  "GithubPlanRole": {
+   "AssumeRolePolicyDocument": {
+    "Statement": [
+     {
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+       "StringEquals": {
+        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+        "token.actions.githubusercontent.com:sub": "repo:owner/repo:pull_request"
+       }
+      },
+      "Effect": "Allow",
+      "Principal": {
+       "Federated": null
+      },
+      "Sid": "GithubActionsPullRequestsOnly"
+     }
+    ],
+    "Version": "2012-10-17"
+   },
+   "Description": "Read-only plan for pull requests in owner/repo: describes stacks and looks up what would be imported; creates and changes nothing",
+   "MaxSessionDuration": 3600,
+   "Policies": [
+    {
+     "PolicyDocument": {
+      "Statement": [
+       {
+        "Action": [
+         "cloudformation:DescribeStacks",
+         "cloudformation:GetTemplate",
+         "cloudformation:GetTemplateSummary",
+         "cloudformation:ListStackResources",
+         "cloudformation:DescribeStackResources"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:cloudformation:us-east-1:ACCOUNT:stack/demo-*/*",
+        "Sid": "DescribeStacks"
+       },
+       {
+        "Action": [
+         "route53:ListHostedZonesByName",
+         "route53:GetHostedZone"
+        ],
+        "Effect": "Allow",
+        "Resource": "*",
+        "Sid": "LookUpWhatToImport"
+       },
+       {
+        "Action": "budgets:ViewBudget",
+        "Effect": "Allow",
+        "Resource": "arn:aws:budgets::ACCOUNT:budget/demo-monthly",
+        "Sid": "LookUpTheBudget"
+       }
+      ],
+      "Version": "2012-10-17"
+     },
+     "PolicyName": "read-only-plan"
+    }
+   ],
+   "RoleName": "demo-github-plan"
+  },
+  "GithubRolesApplyRole": {
+   "AssumeRolePolicyDocument": {
+    "Statement": [
+     {
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+       "StringEquals": {
+        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+        "token.actions.githubusercontent.com:sub": "repo:owner/repo:environment:pipeline-roles"
+       }
+      },
+      "Effect": "Allow",
+      "Principal": {
+       "Federated": null
+      },
+      "Sid": "ApprovedEnvironmentOnly"
+     }
+    ],
+    "Version": "2012-10-17"
+   },
+   "Description": "Applies changes to the pipeline roles stack from the pipeline-roles environment (main only) in owner/repo",
+   "MaxSessionDuration": 3600,
+   "Policies": [
+    {
+     "PolicyDocument": {
+      "Statement": [
+       {
+        "Action": [
+         "cloudformation:CreateChangeSet",
+         "cloudformation:ExecuteChangeSet",
+         "cloudformation:DeleteChangeSet",
+         "cloudformation:DescribeChangeSet",
+         "cloudformation:DescribeStacks",
+         "cloudformation:DescribeStackEvents",
+         "cloudformation:GetTemplate",
+         "cloudformation:GetTemplateSummary",
+         "cloudformation:ListChangeSets"
+        ],
+        "Effect": "Allow",
+        "Resource": "arn:aws:cloudformation:us-east-1:ACCOUNT:stack/demo-github-deploy/*",
+        "Sid": "ChangeSetsOnThisStack"
+       },
+       {
+        "Action": "cloudformation:DescribeEvents",
+        "Effect": "Allow",
+        "Resource": "*",
+        "Sid": "ReadWhyAChangeSetFailed"
+       },
+       {
+        "Action": "cloudformation:DescribeStacks",
+        "Effect": "Allow",
+        "Resource": "arn:aws:cloudformation:us-east-1:ACCOUNT:stack/demo-*/*",
+        "Sid": "ReadTheOutputsOfTheOtherStacks"
+       },
+       {
+        "Action": "cloudformation:CreateChangeSet",
+        "Condition": {
+         "StringNotEquals": {
+          "cloudformation:RoleArn": "arn:aws:iam::ACCOUNT:role/demo-cloudformation-roles"
+         }
+        },
+        "Effect": "Deny",
+        "Resource": "*",
+        "Sid": "ChangeSetsOnlyThroughTheRolesServiceRole"
+       },
+       {
+        "Action": "iam:PassRole",
+        "Condition": {
+         "StringEquals": {
+          "iam:PassedToService": "cloudformation.amazonaws.com"
+         }
+        },
+        "Effect": "Allow",
+        "Resource": "arn:aws:iam::ACCOUNT:role/demo-cloudformation-roles",
+        "Sid": "HandTheRolesServiceRoleToCloudFormationOnly"
+       }
+      ],
+      "Version": "2012-10-17"
+     },
+     "PolicyName": "update-the-pipeline-roles-stack"
+    }
+   ],
+   "RoleName": "demo-github-roles-apply"
+  },
+  "GithubWatchRole": {
+   "AssumeRolePolicyDocument": {
+    "Statement": [
+     {
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+       "StringEquals": {
+        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+        "token.actions.githubusercontent.com:sub": "repo:owner/repo:ref:refs/heads/develop"
+       }
+      },
+      "Effect": "Allow",
+      "Principal": {
+       "Federated": null
+      },
+      "Sid": "GithubActionsOnTheDefaultBranchOnly"
+     }
+    ],
+    "Version": "2012-10-17"
+   },
+   "Description": "Read-only first-build watcher for owner/repo: GitHub OIDC on develop only; describes the app stacks and the Amplify app and lists SSM parameter names; reads no parameter value",
+   "MaxSessionDuration": 3600,
+   "Policies": [
+    {
+     "PolicyDocument": {
+      "Statement": [
+       {
+        "Action": "cloudformation:DescribeStacks",
+        "Effect": "Allow",
+        "Resource": "arn:aws:cloudformation:us-east-1:ACCOUNT:stack/demo-*/*",
+        "Sid": "DescribeAppStacks"
+       },
+       {
+        "Action": "amplify:GetApp",
+        "Effect": "Allow",
+        "Resource": "arn:aws:amplify:us-east-1:ACCOUNT:apps/*",
+        "Sid": "ReadTheAmplifyApp"
+       },
+       {
+        "Action": "ssm:DescribeParameters",
+        "Effect": "Allow",
+        "Resource": "*",
+        "Sid": "ListParameterNamesOnly"
+       }
+      ],
+      "Version": "2012-10-17"
+     },
+     "PolicyName": "read-only-first-build-watch"
+    }
+   ],
+   "RoleName": "demo-github-watch"
+  }
+ }
+}

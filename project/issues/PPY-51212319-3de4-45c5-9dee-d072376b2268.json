@@ -1,0 +1,28 @@
+{
+  "id": "PPY-51212319-3de4-45c5-9dee-d072376b2268",
+  "title": "Find release announcements for quick rejection, per site",
+  "description": "Ryan 2026-12-13: 'We can get some easy rejections by looking for References that are only release announcements for some product or model or feature. Those are only relevant for MoM if there is some other angle relating them to some specific story or something but we don't care about press releases for that site. (We do for Shipped.)' Context: MoM editors recorded only 70 rejections (all Nov 2-6), so neither the Cyclotron, the auto-accept bar nor the neighbour relevance score (PPY-f41e27) has negatives; Ryan will reject more. Design: per-site setting (shared logic; MoM: release announcements unwanted unless tied to a story angle; Shipped: wanted; default off), a classifier pass over pending References that flags 'release announcement only' with a one-line reason and any angle it sees (link to an existing Story/cluster), computed once per Reference; a References filter in the console plus CLI/MCP list so an editor bulk-rejects after a glance — the rejection is the editor's own vote, so it teaches the Cyclotron. Agents never reject on this flag by themselves. Gherkin + docs.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "2147bff6-2be4-4b79-9717-2c3425caa93c",
+      "author": "home",
+      "text": "Withdrawn. Ryan 2026-12-13: 'I didn't ask for a structured setting for press releases. That is something that should be specified in the editorial policies and something that the cyclotron should align to based on my comments as I accept and reject things.' No setting, classifier or queue was merged; the agent was stopped and its branch deleted.",
+      "created_at": "2026-12-13T11:33:18.802644Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-13T11:29:13.538575Z",
+  "updated_at": "2026-12-13T11:33:18.802924Z",
+  "closed_at": "2026-12-13T11:33:18.229609Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

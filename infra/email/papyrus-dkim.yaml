@@ -1,0 +1,69 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Papyrus DKIM records: the three Easy DKIM CNAME records of one sending domain whose SES identity is made by a site's app
+  shell. The app shell outputs the record names and values and creates no DNS records; the release reads those outputs and
+  this stack publishes them, so nobody makes a DNS record by hand and the tokens never sit in Git. One stack per sending
+  domain. If the identity is replaced, the next release follows its new tokens.
+
+Parameters:
+  DomainName:
+    Type: String
+    Description: The sending domain of the SES identity (for example mail.example.org). Used only for the output.
+  HostedZoneId:
+    Type: AWS::Route53::HostedZone::Id
+    Description: Route 53 hosted zone that serves DomainName. The release looks it up by name.
+  DkimRecord1Name:
+    Type: String
+    AllowedPattern: "^[a-z0-9]{32}\\._domainkey\\.[a-z0-9.-]+$"
+    Description: The app shell output EmailDkimRecord1Name (<token>._domainkey.<domain>), read by the release.
+  DkimRecord1Value:
+    Type: String
+    AllowedPattern: "^[a-z0-9]{32}\\.dkim\\.amazonses\\.com$"
+    Description: The app shell output EmailDkimRecord1Value (<token>.dkim.amazonses.com), read by the release.
+  DkimRecord2Name:
+    Type: String
+    AllowedPattern: "^[a-z0-9]{32}\\._domainkey\\.[a-z0-9.-]+$"
+    Description: The app shell output EmailDkimRecord2Name (<token>._domainkey.<domain>), read by the release.
+  DkimRecord2Value:
+    Type: String
+    AllowedPattern: "^[a-z0-9]{32}\\.dkim\\.amazonses\\.com$"
+    Description: The app shell output EmailDkimRecord2Value (<token>.dkim.amazonses.com), read by the release.
+  DkimRecord3Name:
+    Type: String
+    AllowedPattern: "^[a-z0-9]{32}\\._domainkey\\.[a-z0-9.-]+$"
+    Description: The app shell output EmailDkimRecord3Name (<token>._domainkey.<domain>), read by the release.
+  DkimRecord3Value:
+    Type: String
+    AllowedPattern: "^[a-z0-9]{32}\\.dkim\\.amazonses\\.com$"
+    Description: The app shell output EmailDkimRecord3Value (<token>.dkim.amazonses.com), read by the release.
+
+Resources:
+  DkimRecord1:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref DkimRecord1Name
+      Type: CNAME
+      TTL: "1800"
+      ResourceRecords: [!Ref DkimRecord1Value]
+  DkimRecord2:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref DkimRecord2Name
+      Type: CNAME
+      TTL: "1800"
+      ResourceRecords: [!Ref DkimRecord2Value]
+  DkimRecord3:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref DkimRecord3Name
+      Type: CNAME
+      TTL: "1800"
+      ResourceRecords: [!Ref DkimRecord3Value]
+
+Outputs:
+  DomainName:
+    Description: The sending domain these records sign for.
+    Value: !Ref DomainName

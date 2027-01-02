@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "ba1c519f-5bb2-464a-ad5a-bb8867ea378f",
+  "issue_id": "PPY-625ed78a-2c50-4861-a945-b0e44d1c75bf",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T21:08:38.953Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Preview link: papyrus stories preview link <id>, post-save hint, guides and skill",
+    "description": "Slice 1. stories preview link (CLI and MCP), hint stories.preview.link.after-save after save-revision, write-story and publish guides, copywriting skill: preview, then schedule the publish; never publish to look. Specs: features_backend/mcp/story-preview.feature, guidance/story-next-step-hints.feature. Home story: PPY-afcd94 (see its 2026-12-14 comment for Ryan's words and the design decisions).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+    "labels": []
+  }
+}

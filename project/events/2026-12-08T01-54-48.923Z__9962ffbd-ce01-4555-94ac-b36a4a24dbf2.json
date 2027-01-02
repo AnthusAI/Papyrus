@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "9962ffbd-ce01-4555-94ac-b36a4a24dbf2",
+  "issue_id": "PPY-54a87e0e-0047-411c-a2c1-a016b568b50a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T01:54:48.923Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "MCP stories_search is flooded by translated duplicates (--zh-Hans, --es-419) with no language filter",
+    "description": "## User impact\nDuring live acceptance testing of `stories_search(query=\"agent\", limit=5)` on `papyrus-mom`:\n- Page 1 returned 2/5 translated stories (`--zh-Hans`, `--es-419`).\n- Page 2 returned **5/5 translated stories** (zero English originals!).\n\nAn editor asking their agent about recent articles on a topic gets mostly translated copies of the same few stories instead of distinct original stories.\n\n## Expected behavior (Product / User acceptance)\n1. Default `stories_search` (and future `stories list`) to the site's primary language (e.g., `en` / non-translation originals) unless the caller explicitly requests another language or all languages.\n2. Add an optional `language` filter (e.g., `language: \"es-419\"` or `\"all\"`).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-2bc3e82b-f0a9-4331-8e9a-cb861a449dd9",
+    "labels": [
+      "mcp"
+    ]
+  }
+}

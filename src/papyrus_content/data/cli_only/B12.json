@@ -1,0 +1,54 @@
+{
+ "item": "B12",
+ "verbs": {},
+ "hosted_withheld": {
+  "figures directive show": {
+   "reason": "The hosted tools function removes it on every site because it needs a local file, a long run or a paid model, and work item B12 gives it a hosted route.",
+   "tracked": "PPY-5ec66a"
+  },
+  "figures render": {
+   "reason": "The hosted tools function removes it on every site because it needs a local file, a long run or a paid model, and work item B12 gives it a hosted route.",
+   "tracked": "PPY-5ec66a"
+  },
+  "figures variants create": {
+   "reason": "The hosted tools function removes it on every site because it needs a local file, a long run or a paid model, and work item B12 gives it a hosted route.",
+   "tracked": "PPY-5ec66a"
+  },
+  "figures variants save-revision": {
+   "reason": "The hosted tools function removes it on every site because it needs a local file, a long run or a paid model, and work item B12 gives it a hosted route.",
+   "tracked": "PPY-5ec66a"
+  },
+  "guidelines checks run": {
+   "reason": "The hosted tools function removes it on every site because it needs a local file, a long run or a paid model, and work item B12 gives it a hosted route.",
+   "tracked": "PPY-5ec66a"
+  },
+  "guidelines files check": {
+   "reason": "The hosted tools function removes it on every site because it needs a local file, a long run or a paid model, and work item B12 gives it a hosted route.",
+   "tracked": "PPY-5ec66a"
+  },
+  "guidelines files diff": {
+   "reason": "The hosted tools function removes it on every site because it needs a local file, a long run or a paid model, and work item B12 gives it a hosted route.",
+   "tracked": "PPY-5ec66a"
+  },
+  "guidelines files export": {
+   "reason": "The hosted tools function removes it on every site because it needs a local file, a long run or a paid model, and work item B12 gives it a hosted route.",
+   "tracked": "PPY-5ec66a"
+  },
+  "guidelines files save-revision": {
+   "reason": "The hosted tools function removes it on every site because it needs a local file, a long run or a paid model, and work item B12 gives it a hosted route.",
+   "tracked": "PPY-5ec66a"
+  },
+  "guidelines rewrites suggest": {
+   "reason": "The hosted tools function removes it on every site because it needs a local file, a long run or a paid model, and work item B12 gives it a hosted route.",
+   "tracked": "PPY-5ec66a"
+  },
+  "images pictures create": {
+   "reason": "The hosted tools function removes it on every site because it needs a local file, a long run or a paid model, and work item B12 gives it a hosted route.",
+   "tracked": "PPY-5ec66a"
+  },
+  "stories save-revision-from-files": {
+   "reason": "It reads a body file and a folder of pictures from the caller's machine, which a hosted tool does not have, so the connector takes a body or an upload slot instead.",
+   "tracked": "PPY-5ec66a"
+  }
+ }
+}

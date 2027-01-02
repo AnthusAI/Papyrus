@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "646e2e76-afb6-4750-8f82-81c21de84a11",
+  "issue_id": "PPY-fb61436a-5352-410f-b688-18a96fb14097",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T18:11:15.053Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Rename features named after work slices, and move features that sit in the wrong area",
+    "description": "Names that say how the work was cut, not what the product does: cli/cli-remaining-editorial-grammar, cli-signed-in-gaps, cli-references-knowledge-editorial-operator-verbs, cli-automation-groups-renamed, data-driven-operator-cli, story-cli-edges, stories-pull; announcements/delivery-corrections-hardening, announcements-write-door-bundle, announcements-x-model; mcp/mcp-domain-tools (43 scenarios, a catch-all); site/surfable-site, urls-by-type; tenancy/tenant-scoping. Wrong area: announcements/opportunities-* and x-saved-reference-destination (X search, not announcements); the email list and newsletter features in announcements (list-cadence, cadence-family, newsletter-assembly and so on); site/today-attention and today-view (the console's Today page); references/dkim-records and dmarc-report-record (mail domain); platform/shared-stack-bootstrap (tenancy); knowledge/entity-label-translation (translation). Do the cli and mcp renames after the verb renames (PPY-142601) and typed flags (PPY-97e49f) have landed. Each rename updates the chapter page, package.json, the timing file and any page that cites the feature; the citation guard catches the last.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-0361b58d-66a5-47b3-b3e2-4dbe9f5dd3e8",
+    "labels": []
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "id": "PPY-ae413513-cf83-45d8-9c2a-327232ddd0af",
+  "title": "Milestone 4: Ingestion stage after a monitor run, and default analyses refresh when it completes",
+  "description": "Outcome: after a monitor run, with nobody at the desk, the run's References are created, given text, a summary and a vector, predicted and, where confident enough, accepted; the stage then says it is complete; and the default topic analyses for the publication and each Section the run touched are refreshed. A fit never starts before the run's ingestion stage completes. Plan of record, Ryan's reasoning, the ingestion chain and the \"ready\" definition: PPY-2bb2a9.\n\nRyan 2026-12-12: he may not accept References by hand for weeks and the system must keep working semi-autonomously, so topic modeling runs after monitor runs and ingestion is a stage a monitor run triggers. A person's acceptance does not start a fit; the next completion picks it up.\n\nOrder inside the milestone:\n1. PPY-d702f5: the vector is written when the summary is written (today only at 3:30 AM).\n2. PPY-952911: the ingestion stage per monitor run, ending in one `ingestion.completed` event. This changes monitoring for every site.\n3. PPY-4e2423: one shared job stack the refresh procedure starts.\n4. PPY-38e8f3: the topic refresh, a consumer of that event, on AgentCore.\n5. PPY-4ffc58: the last good analysis stays readable; stale completions and other publications are refused.\n6. PPY-6b59c4: a person's pasted text is summarized when saved. Not a blocker.\n\nHow Ryan sees it: after a monitor run, `papyrus monitors show <monitor>` shows the run's ingestion stage as complete with its counts (delivered, accepted automatically, left pending); one Notification Center card appears when a default analysis has a new or rising topic; `topics list --section S` shows a new as-of time; `procedures runs list topic-refresh` shows the fits and their cost. Monitors are deliberately off on Machines on Machines until Always-on is ready, so the stage is first proven on Distinctive Mark, whose monitors are on, and by one manual monitor run on Machines on Machines.\n\nDone when that is shown live, a run with no new References is shown to start no fit, and collection, routing and the knowledge run's schedule are otherwise unchanged. The refresh is off in production until Ryan approves.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-ae5b1f35-4eef-467e-9183-65a62f8e8bd2",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-11T20:03:02.796913Z",
+  "updated_at": "2026-12-12T06:53:20.071441Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-fable-5-2",
+    "name": "trend-discovery planning agent"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

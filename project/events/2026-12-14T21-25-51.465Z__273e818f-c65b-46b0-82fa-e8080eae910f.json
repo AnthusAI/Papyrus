@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "273e818f-c65b-46b0-82fa-e8080eae910f",
+  "issue_id": "PPY-1b1808b5-cb19-40a2-8397-a3caddcffe30",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T21:25:51.465Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "File X news as candidate References and dedupe",
+    "description": "Source kind x-news, X/Grok label, disclaimer, related post ids; dedupe by news id; through the router and Cyclotron.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+    "labels": []
+  }
+}

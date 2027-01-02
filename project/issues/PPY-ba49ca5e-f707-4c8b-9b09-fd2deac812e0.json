@@ -1,0 +1,28 @@
+{
+  "id": "PPY-ba49ca5e-f707-4c8b-9b09-fd2deac812e0",
+  "title": "references show rejects the -v1 id that create-from-catalog prints and set-rating needs",
+  "description": "## What happened\n2026-12-09, papyrus 5.181.1. To rate and accept a Reference an agent needs two different ids for the same record:\n\n- `papyrus references show <id>` accepts only the lineage id. With the version id (`...-v1`, which `create-from-catalog` prints and `stories link-reference --reference` takes) it says: \"Reference '...-v1' was not found, or has no single current version.\"\n- `references set-rating` and `references approve` need `--version-id <lineage>-v1` plus `--revision` from `show`.\n\nSo the id `create-from-catalog` hands back can't be passed to `show`, and the agent has to strip and re-add `-v1` by hand.\n\n## Want\n`references show` (and the other Reference reads) accept either the lineage id or a version id, resolving a version id to its lineage, as `stories show` does. The write commands' errors name the id form they expect.\n\n## Done when\n- `references show <...-v1>` prints the record.\n- A scenario passes the id `create-from-catalog` printed straight to `show`, `set-rating` and `approve`.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [
+    "cli",
+    "references"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T15:12:40.716315Z",
+  "updated_at": "2026-12-09T15:12:47.186688Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Opus 5.5",
+    "name": "Claude Code"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,40 @@
+{
+  "id": "PPY-71a472d8-37f2-4094-a410-5fb79ae5c963",
+  "title": "Person-only steps runbook for the new account",
+  "description": "Write the exact one-time steps for Ryan, in order, with commands, from a local checkout: baseline apply with --no-execute-changeset then apply; the narrowed bootstrap policy then cdk bootstrap with it (PPY-5d24eb); connect the GitHub App to the new Amplify app and restore build spec and branch variables afterwards; Google client (papyrus site google-secrets set); SSM SecureStrings including the commit-status token; budget alert address parameter; SES production access if sandboxed. Placeholders for account ids; no GitHub OIDC setup.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "labels": [
+    "m1"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "6df0bd4b-2527-41c5-8388-e8579f1e566a",
+      "author": "home",
+      "text": "M0 update: remove the SES production-access request from the runbook (already enabled in dataparade-prod); the GitHub App connection is the first in that account; CDK bootstrap is a first bootstrap, with the narrowed policy first.",
+      "created_at": "2026-11-30T19:45:11.931199Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "m0-reader"
+      }
+    }
+  ],
+  "created_at": "2026-11-30T18:17:49.755980Z",
+  "updated_at": "2026-11-30T19:45:11.931438Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "planning-session"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "dd083b7e-98a5-4b40-95b3-7da36cbaeec9",
+  "issue_id": "PPY-84f95dd5-0344-4bef-a96d-92fed9e01528",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:03:12.389Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "CLI stories list/search --type choices are hard-coded to article and post",
+    "description": "papyrus stories list and stories search declare --type as one of article, post. Story types are site data (storyTypes in projection.json; Ryan 11-03), so a site's own type (Shipped's release, a newsletter issue type) cannot be listed by type. The choice list should come from the site's types (checked_story_type), as stories create already does.\n\nAcceptance:\nScenario: A site's own type can be listed\n  Given a site whose Story types are release, article and post\n  When I run papyrus stories list --type release --status published\n  Then the published Releases are listed",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

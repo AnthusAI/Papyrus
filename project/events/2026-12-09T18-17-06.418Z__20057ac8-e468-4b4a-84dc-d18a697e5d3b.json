@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "20057ac8-e468-4b4a-84dc-d18a697e5d3b",
+  "issue_id": "PPY-65804734-07e9-4c3b-b1d6-1398017f49f3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T18:17:06.418Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "URL 4. Engine move at the switch",
+    "description": "Deletion-guard exemption for moved keys; twin-to-twin and bare .md redirect sources; segment redirects limited to listings; one-hop collapse; redirectStoreCount and legacySources in the report; old slug pages provable orphans (PPY-eaa4cd). Gherkin: every old path redirects before deletion; guard does not refuse. (PPY-461dbb)",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+    "labels": [
+      "PPY-461dbb"
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "PPY-05cf8a57-a8cc-48c2-91e6-ea078dde0549",
+  "title": "papyrus editorial policies add/export: load policy packs with classifier questions from a file",
+  "description": "",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "1fcd9689-203a-4104-9199-7a7ec845e094",
+      "author": "home",
+      "text": "Done on develop: feat(editorial): policies add/export load policy packs with classifier questions (PPY-05cf8a) (#555) (7cff49174).",
+      "created_at": "2026-12-08T21:31:02.052257Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-22T10:35:14.444649Z",
+  "updated_at": "2026-12-08T21:31:02.175793Z",
+  "closed_at": "2026-12-08T21:31:02.175753Z",
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-sonnet-5-5"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

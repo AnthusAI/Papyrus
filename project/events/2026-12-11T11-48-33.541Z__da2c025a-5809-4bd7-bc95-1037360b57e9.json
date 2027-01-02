@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "da2c025a-5809-4bd7-bc95-1037360b57e9",
+  "issue_id": "PPY-e8c737ee-bfc9-442a-9a76-ab4cade63265",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T11:48:33.541Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Cyclotron refuses about 1 in 3 monitor deliveries with 409 'catalog changed' during the 3 AM run",
+    "description": "**Seen 2026-12-11, 3:00-4:00 AM ET run.** The router logged 175 'cyclotron refused: http 409: detail=catalog changed; retry the same request id' across every monitor (hn, arxiv-ai, arxiv-security, papers-huggingface, web-p-apyr-us, web-threat-intelligence, web-data-parade, web-pilobol-us, web-shipped). They were spread through the whole hour (08:00-08:59 UTC: 15, 48, 57, 21, 12, 32), so it did not clear on retry within the run. Run summaries count them as deliveryFailed: web-data-parade 245, web-threat-intelligence 141, web-anth-us 82, web-p-apyr-us 33, hn 29, web-shipped 18, web-pilobol-us 8. Delivered items still reached sites (about 75 deliveries; References written for MoM, TI, Shipped, Anth.us).\n\n**Likely cause (to confirm).** Many monitors start at :00 and post to Cyclotron at the same time. Each post changes or reads the catalog version, so concurrent requests keep invalidating each other's version check. The 409 asks for a retry with the same request id, but the router backs off to the next scheduled pass rather than retrying promptly.\n\n**Fix direction.** Per [[papyrus-drives-cyclotron-improvements]], fix it in Cyclotron: a catalog change that does not affect the request's job should not refuse it, or Cyclotron should serialize catalog writes. Also, the router should retry the same request id promptly with jitter when it gets a 409 'retry the same request id', inside the run's time budget.\n\n**Acceptance.** The next scheduled run has 0 catalog-changed refusals that are still unresolved at the end of the run, and a test covers concurrent posts from two monitors.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

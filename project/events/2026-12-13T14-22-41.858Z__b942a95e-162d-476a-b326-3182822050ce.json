@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "b942a95e-162d-476a-b326-3182822050ce",
+  "issue_id": "PPY-0d690a87-76eb-47e2-81b9-9284d44947e9",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T14:22:41.858Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Admin: quality rubric text box beside the mission and policy (needs Ryan's local preview)",
+    "description": "Follow-up of PPY-d1e586, deliberately not built in the backend slices. A text box in the admin near where the mission and policies are set, one rubric per story type with a site-wide fallback, writing the quality-rubric guideline document (papyrus stories quality-rubric set is the backend). It is a layout change, so it needs Ryan's local preview (npm run dev:preview) before any release. Not started.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-d1e58670-3e44-4e0f-86dd-10aa429d3c7e",
+    "labels": []
+  }
+}

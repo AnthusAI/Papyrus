@@ -1,0 +1,42 @@
+{
+  "id": "PPY-88207dd9-223c-444c-a58f-6cc8801f6345",
+  "title": "7. page.prominent hook API and docs (core)",
+  "description": "page.prominent(entries, block=...) returns placements (entry, tier, row pattern) for hooks that build pages themselves; hooks docstring and docs/home-page-groups.md. Gherkin: same plan as the include for the same selection.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "d78e565a-c1f3-43ad-a30c-27cbcd9c0ad5",
+      "author": "home",
+      "text": "home: PR 2345 on AnthusAI/Papyrus: page.prominent(entries, block=...) returns Placement records from the same code as the include; docs in hooks docstring, home-page-groups.md, standard-site.md. Left in_progress until merged.",
+      "created_at": "2026-12-09T16:26:49.272098Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "e8e83fa8-55ca-44a0-8072-50c47aa75469",
+      "author": "home",
+      "text": "Merged in #2345 and released in Papyrus 5.182.0, live on MoM since 2026-12-09 2:22 PM Eastern (job 213). MoM's pages adopt it in MoM #476 (tasks 10-12).",
+      "created_at": "2026-12-09T22:36:48.596683Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "19588af9-b6ec-4f11-b730-4d139d4b3e18",
+      "author": "home",
+      "text": "Correction 2026-12-09: closed in error. #2345 merged to develop at 11:28 AM but Papyrus 5.182.0 was cut from the release merged at 10:36 AM, so this is NOT released yet (git tag --contains shows no tag). It ships in the next Papyrus release, with MoM #476.",
+      "created_at": "2026-12-09T22:53:15.887898Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T15:52:03.360581Z",
+  "updated_at": "2026-12-09T22:53:15.888161Z",
+  "closed_at": "2026-12-09T22:36:48.722454Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

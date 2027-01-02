@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "fa619ead-1ce5-4d6c-8625-22d8144e700a",
+  "issue_id": "PPY-c162adf4-3eed-4f9f-86f4-f41bee5a03d5",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-01T14:46:13.472Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "S2: Secrets are prompted by the CLI, never on a command line, in a file or in a log",
+    "description": "As the operator, I want the CLI to ask for a secret with no echo and keep it for later applies, so that nothing is exported by hand in a shell that a chat command cannot see (M1: a fresh shell had an empty variable and one command nearly answered a confirmation prompt).\n\nPlan section 7, slice 2. Builds on PPY-f412bb (NoEcho parameter, keepPrevious, UsePreviousValue). Found while reading the code: AwsCli.create_change_set passes every parameter value in the aws command line (--parameters JSON), where any local process can read a NoEcho value; that is fixed here.\n\nFeature: Secrets are prompted, kept and never leaked\n  Scenario: The prompt has no echo and asks twice\n    Given the account config names a secret parameter\n    When a stack needs it and the stack does not hold one\n    Then the CLI asks at the controlling terminal with no echo, twice, and refuses a mismatch\n  Scenario: A later apply keeps it\n    Given the stack holds the parameter\n    Then the change set says UsePreviousValue and nothing is asked\n  Scenario: The value is never on a command line\n    When the change set is created\n    Then no process argument contains the value\n  Scenario: The value is never written\n    Then the value is absent from output, the run journal, the apply record, the job summary and every error message\n  Scenario: No terminal, no stored value\n    Given there is no terminal and the stack holds no value\n    Then the command stops with exit 3 and says a person must run it\n\nAcceptance: a test with a sentinel secret scans captured argv, stdout, stderr, journal and record files; the GitHub mode fromEnv path is unchanged.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-0758a16e-fe9e-46e7-9313-12b8bc4312c1",
+    "labels": [
+      "account-operator"
+    ]
+  }
+}

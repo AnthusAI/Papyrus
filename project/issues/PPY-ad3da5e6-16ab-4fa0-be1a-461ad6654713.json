@@ -1,0 +1,55 @@
+{
+  "id": "PPY-ad3da5e6-16ab-4fa0-be1a-461ad6654713",
+  "title": "One content item, one lifecycle",
+  "description": "Papyrus currently tracks one piece of content as several record types over its life: a Story while it is chartered and researched, Assignment and packet Message records while it is reported, and one or more Article (or Brief) Items once copywriting starts. A Story can produce more than one Article. Humans and agents both find this hard to follow.\n\nGoal: one content item with one lifecycle. The same record (same identity, same lineage) is created at idea time and carries research, reporting, editor selection, copywriting, copyediting and publication. Work done on it (research runs, reporting runs, copywriting jobs) attaches to the item as work, never as a second kind of content.\n\nThe display name of the content item is publication configuration, not code: a publication can call it a Story, an Article or a Post, and every surface (Newsroom, Board, CLI output, agent skills, pod board) uses that configured noun. Application logic uses one neutral internal name.\n\nDecided by Ryan on 2026-10-17. Board stays read-only for now; status transitions and drag-to-publish (PPY-caf6e5, PPY-86eda3) are deferred.",
+  "type": "initiative",
+  "status": "closed",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "5d966e33-e7b9-4e2a-a456-16d5cc686fb3",
+      "author": "home",
+      "text": "Still in progress: configurable lifecycle stages (#243), one card per content item (eab497e3) and paged stage columns (#265) shipped. Remaining: per-site backfill runs (PPY-cfa5ce, now backlog), split behaviour; status transitions and drag-to-publish deferred by Ryan 2026-10-17. (2026-10-20 board triage)",
+      "created_at": "2026-10-20T14:05:42.687246Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile"
+      }
+    },
+    {
+      "id": "647c1e01-e6c4-4482-85db-fad49ef25668",
+      "author": "claude",
+      "text": "Moved back from in progress in the sweep: no child is in progress and no activity since 2026-10-20; paused.",
+      "created_at": "2026-11-20T13:52:20.000000Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "9536f50e-16f0-4810-ae60-27b7254cd4de",
+      "author": "claude",
+      "text": "Back in progress: the lifecycle initiative is partly shipped with children open.",
+      "created_at": "2026-11-20T14:08:10.000000Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "3d5408e5-856f-45c9-9737-bb3e6f88d010",
+      "author": "claude",
+      "text": "Closed: the work this record tracked has merged to develop (its pull requests and branches are merged, some as squashes). Anything still open under it is its own child record and stays on the board.",
+      "created_at": "2026-11-20T14:10:14.000000Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-17T12:40:06.772683Z",
+  "updated_at": "2026-11-20T14:10:14.000000Z",
+  "closed_at": "2026-11-20T14:10:14.000000Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent_assignment": null
+}

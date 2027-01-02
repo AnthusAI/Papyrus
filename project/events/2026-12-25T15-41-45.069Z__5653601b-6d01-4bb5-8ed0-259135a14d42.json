@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "5653601b-6d01-4bb5-8ed0-259135a14d42",
+  "issue_id": "PPY-fd60dc4e-c3c0-4d62-9dbb-83b760f61c2a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-25T15:41:45.069Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Everything the CLI does works on the connector, with no AWS sign-in",
+    "description": "Ryan, 2026-12-25: every feature must work through the CLI or the MCP, mirrored on both, none needing a current AWS SSO login. Inventory (develop f2fffe73): 237 verbs on both surfaces, 223 CLI-only that need AWS credentials, 128 CLI-only declared to run signed in, 2 connector-only by design. Lists and plan: project files cli-mcp-parity/inventory.md and plan.md. Rule going forward: CLI-only or AWS-only is a written reason, enforced by a test, never a default.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": [
+      "cli-mcp-parity"
+    ]
+  }
+}

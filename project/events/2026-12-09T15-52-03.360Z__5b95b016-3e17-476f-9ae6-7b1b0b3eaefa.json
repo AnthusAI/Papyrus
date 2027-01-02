@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "5b95b016-3e17-476f-9ae6-7b1b0b3eaefa",
+  "issue_id": "PPY-88207dd9-223c-444c-a58f-6cc8801f6345",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T15:52:03.360Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "7. page.prominent hook API and docs (core)",
+    "description": "page.prominent(entries, block=...) returns placements (entry, tier, row pattern) for hooks that build pages themselves; hooks docstring and docs/home-page-groups.md. Gherkin: same plan as the include for the same selection.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
+    "labels": []
+  }
+}

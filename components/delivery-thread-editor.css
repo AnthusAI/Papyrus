@@ -1,0 +1,56 @@
+/* The thread editor: post cards to edit and a preview that looks like X. Flat tone fills and rounded rectangles: no borders, no rules. Every state is a mark and words together; a fill only
+   repeats them, so nothing here depends on colour. The tones are mixed from the text colour, so they follow light and dark. Form controls are the console's own. */
+.dtd{display:grid;gap:14px}
+.dtd-side{display:grid;gap:14px;align-content:start}
+.dtd-cards{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.dtd-card{display:grid;gap:8px;padding:10px 12px;border-radius:12px;background:color-mix(in oklab,currentColor 6%,transparent)}
+.dtd-card__head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.dtd-card__title{display:inline-flex;align-items:center;gap:8px;margin:0;font:700 13px/1.3 var(--kb-theme-ui-font)}
+.dtd-card__tools{display:inline-flex;gap:2px;margin-left:auto}
+.dtd-meter{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:8px;background:color-mix(in oklab,currentColor 10%,transparent);font:600 12px/1.4 var(--kb-theme-ui-font)}
+.dtd-meter[data-over="true"]{background:color-mix(in oklab,currentColor 22%,transparent);font-weight:700}
+.dtd-meter--waiting{opacity:.7;font-weight:400}
+.dtd-picture{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;align-items:start;padding:8px;border-radius:10px;background:color-mix(in oklab,currentColor 6%,transparent)}
+@media (max-width:520px){.dtd-picture{grid-template-columns:minmax(0,1fr)}}
+.dtd-picture__fields{display:grid;gap:8px;min-width:0}
+.dtd-picture__name{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font:400 13px/1.4 var(--kb-theme-ui-font);overflow-wrap:anywhere}
+.dtd-alt-badge,.dtd-x__alt{padding:1px 6px;border-radius:6px;background:color-mix(in oklab,currentColor 18%,transparent);font:700 10px/1.5 var(--kb-theme-ui-font);letter-spacing:.04em}
+.dtd-thumb{display:block;width:96px;height:64px;object-fit:cover;border-radius:8px;background:color-mix(in oklab,currentColor 10%,transparent)}
+.dtd-thumb--missing{display:flex;align-items:center;justify-content:center}
+.dtd-chooser{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.dtd-choice{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;align-items:center;width:100%;padding:6px;border:0;border-radius:10px;background:color-mix(in oklab,currentColor 8%,transparent);color:inherit;text-align:left;cursor:pointer}
+.dtd-choice:hover:not(:disabled){background:color-mix(in oklab,currentColor 14%,transparent)}
+.dtd-choice:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.dtd-choice:disabled{opacity:.6;cursor:not-allowed}
+.dtd-choice__words{display:grid;gap:2px;min-width:0;font:400 12px/1.4 var(--kb-theme-ui-font);overflow-wrap:anywhere}
+.dtd-refused,.dtd-conflicts{display:grid;gap:4px;margin:0;padding:8px 10px;border-radius:10px;background:color-mix(in oklab,currentColor 18%,transparent);list-style:none;font:500 13px/1.45 var(--kb-theme-ui-font)}
+.dtd-refused li,.dtd-conflicts li{display:flex;align-items:flex-start;gap:6px}
+.dtd-refused svg,.dtd-conflicts svg{margin-top:2px;flex:none}
+.dtd-conflicts{background:color-mix(in oklab,currentColor 12%,transparent)}
+.dtd-summary{display:grid;gap:8px}
+.dtd-cost{display:inline-flex;align-items:flex-start;gap:6px;margin:0;font:600 13px/1.45 var(--kb-theme-ui-font)}
+.dtd-cost svg{margin-top:2px;flex:none}
+.dtd-cost[data-priced="false"]{padding:6px 10px;border-radius:10px;background:color-mix(in oklab,currentColor 14%,transparent)}
+/* The thread as X shows it: posts stacked, a rail of avatars joined by the reply line */
+.dtd-x{display:grid;margin:0;padding:12px;border-radius:14px;background:color-mix(in oklab,currentColor 8%,transparent);list-style:none}
+.dtd-x__post{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px}
+.dtd-x__rail{display:flex;flex-direction:column;align-items:center}
+.dtd-x__avatar{display:flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:50%;background:color-mix(in oklab,currentColor 18%,transparent)}
+.dtd-x__line{flex:1;width:2px;min-height:12px;margin:2px 0;border-radius:1px;background:color-mix(in oklab,currentColor 24%,transparent)}
+.dtd-x__post:last-child .dtd-x__line{visibility:hidden}
+.dtd-x__body{display:grid;gap:6px;min-width:0;padding-bottom:14px}
+.dtd-x__post:last-child .dtd-x__body{padding-bottom:0}
+.dtd-x__meta{display:flex;align-items:center;gap:8px;margin:0;font:400 12px/1.4 var(--kb-theme-ui-font)}
+.dtd-x__text{margin:0;font:400 14px/1.45 var(--kb-theme-ui-font);white-space:pre-wrap;overflow-wrap:anywhere}
+.dtd-x__media{position:relative;justify-self:start;max-width:100%}
+.dtd-x__image{width:min(100%,320px);height:auto;aspect-ratio:16/9;border-radius:12px}
+.dtd-x__alt{position:absolute;left:8px;bottom:8px;background:color-mix(in oklab,Canvas 82%,CanvasText)}
+.dtd-x__alt--missing{background:color-mix(in oklab,currentColor 30%,Canvas)}
+.dtd-x__weight{display:inline-flex;align-items:center;gap:5px;justify-self:start;margin:0;font:600 12px/1.4 var(--kb-theme-ui-font)}
+.dtd-x__weight[data-over="true"]{font-weight:700}
+.dtd-chips{display:flex;flex-wrap:wrap;gap:4px 6px;margin:0;padding:0;list-style:none}
+.dtd-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:8px;background:color-mix(in oklab,currentColor 8%,transparent);font:400 11px/1.6 var(--kb-theme-ui-font)}
+.dtd-chip[data-passed="false"]{background:color-mix(in oklab,currentColor 20%,transparent);font-weight:700}
+.dtd-chip__verdict{opacity:.8}
+.dtd-x__problem{display:flex;align-items:flex-start;gap:5px;margin:0;font:500 12px/1.45 var(--kb-theme-ui-font)}
+.dtd-x__problem svg{margin-top:2px;flex:none}

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "842dc9f9-a864-4265-a2cb-489152b01f2d",
+  "issue_id": "PPY-5b87a74b-5c5c-4a3f-a24d-74568c10a421",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T12:18:36.190Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Turn on TI monitors at a daily rate once Always-on is up",
+    "description": "Monitors are off on purpose (see monitors-off-until-always-on). Keep web-threat-intelligence; consider arXiv security, CISA and vendor advisories. Decision H.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8f071066-8d31-4cc9-b385-95ae17107422",
+    "labels": [
+      "threat-intelligence"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "ti-assessment"
+    }
+  }
+}

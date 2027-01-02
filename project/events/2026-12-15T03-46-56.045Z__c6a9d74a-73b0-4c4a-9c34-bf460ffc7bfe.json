@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "c6a9d74a-73b0-4c4a-9c34-bf460ffc7bfe",
+  "issue_id": "PPY-c311ae09-42b3-429d-999c-399dce6cc92a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-15T03:46:56.045Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Compute suggestions once per version, store them, auto-link confident References as see_also (site threshold)",
+    "description": "",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-cc6c666c-0597-4377-9e1d-857cb9acbf2a",
+    "labels": []
+  }
+}

@@ -1,0 +1,1 @@
+caducus[notify]==0.8.0

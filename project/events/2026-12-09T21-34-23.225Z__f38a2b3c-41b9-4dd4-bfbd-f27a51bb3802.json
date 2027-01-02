@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "f38a2b3c-41b9-4dd4-bfbd-f27a51bb3802",
+  "issue_id": "PPY-0459bb2d-f58a-49cb-8679-5bbdca3abccf",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T21:34:23.225Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Write the X thread with the article; publish uses it, never drafts a duplicate",
+    "description": "See PPY-09ee86 design decisions (2026-12-09). Behaviour: (1) from the Story editor, an X announcement step lets the editor write a thread before publication (posts, pictures from the article, alt, send time), stored with the Story as its X Delivery draft; (2) on publish the announce flow uses that Delivery as the one X announcement for the Story, at the editor's time, with approval as configured; it drafts nothing for X; (3) no hand-written thread: the existing single-post announcement; (4) automatic thread drafting is off; (5) a hand-written thread sends whatever the Story's rating. Builds on PPY-6e1170 (structured posts, show/save-thread, schedule) and PPY-151d6e (console thread editor). Gherkin: write before publish, publish sends it once at the set time; no hand-written thread gives one single post; never two X announcements for a Story; a 3-star Story with a hand-written thread still sends it.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+    "labels": [
+      "PPY-3a265b"
+    ]
+  }
+}

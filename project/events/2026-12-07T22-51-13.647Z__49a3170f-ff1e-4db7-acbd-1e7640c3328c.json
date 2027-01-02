@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "49a3170f-ff1e-4db7-acbd-1e7640c3328c",
+  "issue_id": "PPY-f8ebe1fb-1ca4-4f21-a095-e60a6874a9a3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:51:13.647Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "MCP tool errors flatten all ValueError failures into opaque 'The request could not be accepted.'",
+    "description": "## User impact\nCalling `stories_show(lineageId=\"does-not-exist-123\")` returned only:\n`The request could not be accepted.`\n\nIn `amplify/functions/mcp-tools/handler.py`, every `ValueError` other than `stale_revision`/`stale_version` is collapsed into that single generic string. Agents cannot tell whether a record was not found, an argument was malformed, a flag was out of range, or how to fix the call.\n\n## Expected behavior (Product / User acceptance)\n1. Return distinct, safe, actionable error codes and messages: e.g., `not_found` (\"Story 'does-not-exist-123' was not found\"), `invalid_argument` (naming the bad field and expected format/range), `stale_revision`, `forbidden`.\n2. Never leak secrets or raw stack traces, while giving the agent enough information to self-correct on the next turn.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-2bc3e82b-f0a9-4331-8e9a-cb861a449dd9",
+    "labels": [
+      "mcp"
+    ]
+  }
+}

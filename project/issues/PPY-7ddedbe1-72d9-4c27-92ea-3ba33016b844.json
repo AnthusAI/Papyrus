@@ -1,0 +1,38 @@
+{
+  "id": "PPY-7ddedbe1-72d9-4c27-92ea-3ba33016b844",
+  "title": "papyrus --auth iam cannot use the image door: images apply and stories save-revision-from-files need a sign-in",
+  "description": "Found verifying PPY-beea64 (PR #2537). The image function's door (imageWrite) admits only the editors group through a user-pool token and classifies the caller by its sign-in client (cli, mcp, newsroom); an IAM caller has no groups and no client lane, so `papyrus --auth iam images apply` and `papyrus --auth iam stories save-revision-from-files` fail. PPY-beea64's text said IAM would run the same server path. Decide: either operators use a sign-in for picture work (say so in the operator help and docs/operator-cli.md), or the door admits the operator role with a named actor. Default: operators sign in; IAM is for platform work (PPY-203ce2).\n\nRules: as every story of PPY-83bba1 (design and reasons in the epic). Gherkin through the real command path (hosted: call_unified_tool with a staff principal; CLI: grammar_cli), no fallback or second way, every AWS permission declared in amplify/, no table scan, bytes in S3 only. Verified live on Machines on Machines with sign-in only and AWS_PROFILE unset.",
+  "type": "story",
+  "status": "closed",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+  "labels": [
+    "cli",
+    "mcp"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "7a04bd93-6efb-4558-a9e4-2e8e6d1c6936",
+      "author": "home",
+      "text": "Ryan 2026-12-11, answering 'Defaults': operators sign in for picture work; picture work goes through the signed-in editor lane, not papyrus --auth iam with AWS credentials. Built: every images command and stories save-revision-from-files is marked sign-in only in the grammar and refuses the IAM lane before anything reaches the site, with code forbidden and usage 'papyrus login <site>' (the chosen site's host when known), in line with the refusal-usage work of #2526. Each command's help says 'sign-in only (papyrus login; refused with papyrus --auth iam)'. Documented in docs/operating-without-aws.md (Pictures) and docs/operator-cli.md. Spec: features_backend/cli/picture-work-needs-sign-in.feature.",
+      "created_at": "2026-12-11T23:35:34.718615Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "7bbcab4b-8cc3-4c3b-a1a1-8e98462efd9f",
+      "author": "home",
+      "text": "Verified 2026-12-12: the sign-in-only refusal (commit 6f73dda24, fix: picture commands refuse the AWS lane and say how to sign in) is an ancestor of tags v6.13.0 and v6.14.0, and the feature features_backend/cli/picture-work-needs-sign-in.feature is on main. Ryan chose operators sign in (comment above).",
+      "created_at": "2026-12-12T07:00:24.529202Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T22:44:03.138713Z",
+  "updated_at": "2026-12-12T07:00:24.663208Z",
+  "closed_at": "2026-12-12T07:00:24.663169Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

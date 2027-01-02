@@ -1,0 +1,28 @@
+{
+  "id": "PPY-c0e9bdca-0dc6-400f-855d-1b4a3aa8df1a",
+  "title": "Automation-path translation refuses with a tenant-prefixed lineage: 'is itself a translation of machines-on-machines#<lineage>'",
+  "description": "Seen 2026-11-16: the automation path refused a source Story as a translation because the lineage id carries the tenant prefix (machines-on-machines#<lineage>) and the translation check compares it against unprefixed ids. Compare after stripping the tenant prefix, or compare through one id helper, then add a Gherkin scenario.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "2a8cbb64-0e38-4b3a-b052-268d945e9d7c",
+      "author": "home",
+      "text": "Done on develop: 22386cb6d (2026-11-19) reads tenant-prefixed language groups through a required tenant id; translation_original strips the tenant prefix, so the lineage check in record.py no longer refuses an original.",
+      "created_at": "2026-12-08T21:46:26.300727Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-18T12:24:35.126106Z",
+  "updated_at": "2026-12-08T21:46:26.438313Z",
+  "closed_at": "2026-12-08T21:46:26.438262Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "f466a842-0cdc-4629-b61d-99371b5d54ad",
+  "issue_id": "PPY-212a4880-a39e-4678-8b2f-6a13d34cffa6",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T19:06:36.094Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Verify editor votes reach the Cyclotron and that it retrains on them",
+    "description": "The feedback pass looks at ~100 votes per pass, sends a few, and fails 1 every pass (receipts 12-11/12-12). Establish: (a) every human vote on a Cyclotron-decided Reference is sent once (no silent cap; page to the end, no arbitrary limit); (b) the recurring failure, named and fixed; (c) whether and when the shared Cyclotron run retrains on those labels and moves to a new binding revision (Cyclotron docs, Retraining). If it never retrains, that alone explains MoM's 54% and is the first fix, done in Cyclotron itself. Report per site: votes sent, votes the run has learned from, last retrain.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
+    "labels": []
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "1a31bcbe-c126-4dd2-89f4-c1d1f89046bd",
+  "issue_id": "PPY-f4f0fd81-d44f-47ac-b738-3ba906fc9033",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T15:32:06.032Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "stories publish reports an id address the page is not built at",
+    "description": "On MoM (an id-address site) on 2026-12-14, `papyrus stories publish content-item-social-security-pulled-a-kill-switch-on-the-states-d4a343a95d68a06c --version-id ...-v11` (a Post's first publish) answered url https://machines-on-machines.anth.us/posts/61b8c0c4/social-security-kill-switch/ and itemPaths posts/61b8c0c4/index.html and posts/61b8c0c4/index.md. Those addresses answer 404 to this day. The page was built at /posts/c01f757f/social-security-kill-switch/ (200), the same id the newsroom console link uses (/newsroom/stories/c01f757f), and the posts listing links there. So the publish result names an id that no page uses, and an agent that waits on it waits forever.\n\nExpected: the publish result's url and itemPaths use the Story's public id (URL 1, PPY-158a0d: 8 hex from the language group lineage), the one the projection writes.\n\nScenario: The publish answer names the address the page is built at\n  Given an id-address site and a Story never published before\n  When the Story is published\n  Then the url and itemPaths in the answer are the address the projection writes, and that address answers 200 once the build finishes",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+    "labels": []
+  }
+}

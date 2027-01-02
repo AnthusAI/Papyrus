@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "63dc2a8a-646b-405f-a731-3c8c85e9a419",
+  "issue_id": "PPY-6a211371-a318-4aa9-8b38-1fdb2a5b3be5",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T22:17:21.084Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Topic date: attribute, second scope index, writers and backfill (deploy 1 of 3)",
+    "description": "Ryan 2026-12-12: a Reference with no source publication date is placed in topic analysis by its arrival date. This story adds Reference.topicDate (source date when it begins with an ISO day, else feedArrivalAt, else createdAt) and the index listReferencesByTopicScopeAndTopicDate (partition topicScopeKey, sort topicDate, projection lineageId, versionNumber, contentHash, sourcePublishedAt): the only index change in its deploy. Every writer of topicScopeKey writes topicDate (vote, auto-accept, auto-reject, setReferenceSection, archive, supersede, corpus move, creation through feed_keys; Python and lib/reference-feed-keys.ts, shared vectors in scripts/fixtures/reference-feed-key-vectors.json). papyrus references backfill-feed-keys sets it on existing rows (counts topicDatesChanged and topicDatesFromArrival). Readers are NOT moved here: the new index is empty until each site's backfill has run, so moving them in the same deploy would empty every analysis. Branch feat/topic-date-arrival. Spec: features_backend/references/topic-date.feature.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
+    "labels": []
+  }
+}

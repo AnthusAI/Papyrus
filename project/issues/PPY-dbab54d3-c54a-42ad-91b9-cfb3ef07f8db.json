@@ -1,0 +1,20 @@
+{
+  "id": "PPY-dbab54d3-c54a-42ad-91b9-cfb3ef07f8db",
+  "title": "LinkedIn Posts API sender: text, link article with thumbnail, delete",
+  "description": "POST /rest/posts with Linkedin-Version and X-Restli-Protocol-Version headers, Images API upload for the thumbnail, post id from x-restli-id, error and rate-limit mapping. Tested with fakes.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-48030ea7-e64f-4447-921c-727316814182",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-24T05:16:38.332181Z",
+  "updated_at": "2026-12-24T08:40:14.004489Z",
+  "closed_at": "2026-12-24T08:40:14.004146Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

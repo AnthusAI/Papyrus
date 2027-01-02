@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "event_id": "d5f9d886-68ac-4e49-9a3f-c31e5dec6a61",
+  "issue_id": "PPY-871c4977-34f1-413b-b491-3a4465f969b4",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-09T15:59:16.097Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "a4898f25-e992-4ffc-83d3-5bdead8912f5",
+    "comment_author": "home"
+  }
+}

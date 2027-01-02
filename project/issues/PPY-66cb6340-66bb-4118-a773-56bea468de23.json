@@ -1,0 +1,28 @@
+{
+  "id": "PPY-66cb6340-66bb-4118-a773-56bea468de23",
+  "title": "A site-created distribution writes its own alias records and sends www to the apex",
+  "description": "publication.distribution.dnsRecords and wwwRedirect (scenarios in features/distribution-dns-and-www.feature). Needed to move TheHallucinator.ai (Humorus) onto the S3 projection.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "b0e30ccc-311b-43f0-8d3c-c467254d3a87",
+      "author": "home",
+      "text": "Done on develop: Merge pull request #1571 from AnthusAI/feat/distribution-dns-www (447986750).",
+      "created_at": "2026-12-08T21:24:33.694872Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-15T18:09:58.440172Z",
+  "updated_at": "2026-12-08T21:24:33.815563Z",
+  "closed_at": "2026-12-08T21:24:33.815526Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

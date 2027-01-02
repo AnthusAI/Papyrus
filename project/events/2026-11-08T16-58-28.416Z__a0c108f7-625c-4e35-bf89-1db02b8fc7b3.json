@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "a0c108f7-625c-4e35-bf89-1db02b8fc7b3",
+  "issue_id": "PPY-7ad8e41d-d6f0-47b6-890f-4a74d57894a4",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-08T16:58:28.416Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Proofread step and generated operation table for step commands",
+    "description": "Real proofreading (spelling, grammar, typos), separate from the Humanus copy_edit rule check. Step commands for CLI and MCP generated from one operation table.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-959e413e-13c6-4d29-b429-9ef49d3e7ddc",
+    "labels": []
+  }
+}

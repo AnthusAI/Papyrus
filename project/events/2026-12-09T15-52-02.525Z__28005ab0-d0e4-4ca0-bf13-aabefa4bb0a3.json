@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "28005ab0-d0e4-4ca0-bf13-aabefa4bb0a3",
+  "issue_id": "PPY-a9d1a398-5991-456b-a701-e37c0f89583d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T15:52:02.525Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "3. Row packer (core)",
+    "description": "plan_rows(...): lead row (lead spans 2 columns and 2 rows, two stream cards stacked beside it), feature rows (span 2, mirrored), solo anchors when too few cards, stream in whole rows of 3 (trim to sixes, else 2+2). Never more than 3 across at 1280px. Pure and server-side. Gherkin: no 5/4 in window is an even grid; lead with one stream card left goes solo; reading order equals planned order.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
+    "labels": []
+  }
+}

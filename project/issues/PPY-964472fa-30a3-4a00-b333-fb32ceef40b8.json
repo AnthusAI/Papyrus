@@ -1,0 +1,27 @@
+{
+  "id": "PPY-964472fa-30a3-4a00-b333-fb32ceef40b8",
+  "title": "Wiki page lifecycle: stamps, supersession, and a corroboration gate",
+  "description": "Product work from Applied Research (OKF / TrajWiki / WikiSkill / KBevo / C-Unseen).\n\nProblem: compiled wiki pages can look attested while they are stale, generated, or superseded. A cheap model will keep answering from yesterday\u2019s concept thesis. Treating the compiled page as evidence is the TrajWiki failure.\n\nSolution: specify and implement three behaviors. Raw traces stay immutable. The compiled page is the thing that can die. A non-LLM checker enforces stamps. Auto-writing concept pages with no gate is out of scope and forbidden.\n\nChildren:\n1. Header stamps (provenance, attested vs generated, current vs live)\n2. Supersession (old compiled page marked dead; traces untouched)\n3. Human include/exclude as a C-Unseen corroboration gate, not \u201cthe model thought it was useful\u201d\n\nAcceptance: a cheap model must not treat a superseded or unattested compiled page as live evidence. Fail closed.",
+  "type": "epic",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "00c73e0c-fa25-4780-ba2d-3b8b6ff6a550",
+      "author": "box",
+      "text": "PLAN ONLY. Nobody implements until Ryan says go. Quality owns the board. Specs may be written; no runtime work.\n\nResearch steal-list (from Applied Research, 2026-08-29):\n- OKF: cheap header stamps; attested computation that actually runs (non-LLM checker). Agent may fill a sanctioned slot (the year). It may not edit the rule (swap the table). A format that only records how to check, and never runs, is the hole we do not ship.\n- TrajWiki: compiled page can die; raw traces stay immutable; the wiki is not evidence. Follow stamps back to the source.\n- C-Unseen: include/exclude is a corroboration gate, not \u201cthe model thought it was useful.\u201d\n- Anti-pattern (WikiSkill / SCALE / KBevo): a graph that only grows because the model thought it helped. Auto-write without a human gate is forbidden.\n\nChildren: PPY-aa6f0a stamps + attested run, PPY-b088d7 supersession, PPY-9272c8 corroboration gate.",
+      "created_at": "2026-08-29T11:22:55.247280Z",
+      "comment_type": "default",
+      "data": {}
+    }
+  ],
+  "created_at": "2026-08-29T11:19:04.142026Z",
+  "updated_at": "2026-08-29T11:22:55.247280Z",
+  "closed_at": null,
+  "custom": {}
+}

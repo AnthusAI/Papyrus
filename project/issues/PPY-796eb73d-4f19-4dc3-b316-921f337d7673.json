@@ -1,0 +1,33 @@
+{
+  "id": "PPY-796eb73d-4f19-4dc3-b316-921f337d7673",
+  "title": "MCP connector withholds section update and concept-link commands the CLI has",
+  "description": "Ryan 2026-12-21, 'Weakness in the CLI/MCP that we need to address': a TI editor on the connector could create a section but not enable it (creating again with --enabled is refused as existing). Connector 'knowledge sections --help' offers list, show, create only; the CLI also has update (--enabled, mission/policy/guidance/kill criteria), list-concepts, link-concept, unlink-concept, import-from-file. Workaround used: CLI 'knowledge sections update --id agents --enabled true' on threat-intelligence.anth.us (now enabled). Fix: offer update and the section concept commands over MCP (inline text in place of files), docs/mcp.md tables, Gherkin; audit for other CLI-only editor writes. Rules: everything through the MCP connector alone; no person-only gates.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "88fd6903-c8cb-4feb-a046-b486668cb975",
+      "author": "home",
+      "text": "2026-12-22: the section and concept-link commands are live over MCP (23429c564). Left before closing: the audit for other CLI-only editor writes. One is known: rebuilding concept pages (PPY-fd9fcb).",
+      "created_at": "2026-12-23T02:34:54.387052Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
+  "created_at": "2026-12-21T20:31:04.614357Z",
+  "updated_at": "2026-12-23T02:34:54.387270Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

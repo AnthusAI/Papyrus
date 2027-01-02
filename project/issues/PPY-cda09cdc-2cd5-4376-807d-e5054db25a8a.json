@@ -1,0 +1,44 @@
+{
+  "id": "PPY-cda09cdc-2cd5-4376-807d-e5054db25a8a",
+  "title": "MCP stories_search crashes with Internal error (timeout) on zero-match or rare queries",
+  "description": "## User impact\nCalling `stories_search(query=\"zzzxxyyynonexistentphrase123\", limit=5)` on `papyrus-mom` timed out and crashed with:\n\n`calling \"tools/call\": Internal error`\n\nAny typo, uncommon term, or zero-match search crashes the MCP tool instead of returning an empty result.\n\n## Expected behavior (Product / User acceptance)\n1. Zero-match or rare queries return cleanly (never time out or crash with `Internal error`).\n2. Short-term: enforce a strict scan/time budget per call (e.g., stop well before the Lambda/HTTP timeout and return matches found so far plus a `nextToken` and `partial: true` note if more pages remain).\n3. Longer-term: back `stories_search` with a proper search index (aligned with PPY-388a28).",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bc3e82b-f0a9-4331-8e9a-cb861a449dd9",
+  "labels": [
+    "mcp"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "0a28c95a-0242-41a9-97f0-7cb3045811a8",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2189 (fix/mcp-round2): implemented with Gherkin and pytest coverage; see the PR for the per-bug change summary.",
+      "created_at": "2026-12-08T02:04:47.677646Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "49395e15-4da4-41a7-9c9a-00cc01124002",
+      "author": "home",
+      "text": "Released 2026-12-08 in Papyrus 5.174.6 (#2189), live on MoM (Amplify job 198, 03:14 UTC). Awaiting live verification.",
+      "created_at": "2026-12-08T03:15:00.997893Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "e2ed2d00-ce43-40f1-b92d-7c57f4c94179",
+      "author": "ryan",
+      "text": "Verified live on papyrus-mom (Papyrus 5.174.6, 2026-12-07 22:34 EST): stories_search(query='zzzxxyyynonexistentphrase123', limit=5) returned cleanly without Internal error: {\"stories\": [], \"nextToken\": \"2026-12-05T12:49:11.927Z\", \"partial\": true, \"note\": \"...\"}. Closing.",
+      "created_at": "2026-12-08T03:35:32.713959Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-08T01:54:48.707272Z",
+  "updated_at": "2026-12-08T03:35:33.120879Z",
+  "closed_at": "2026-12-08T03:35:33.120384Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "48596837-0327-4877-b1e4-86d8cecb7759",
+  "issue_id": "PPY-ffdf4858-9717-4639-a456-27d72d72b356",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T11:55:56.553Z",
+  "actor_id": "ryan",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "Specify the three public history policies and coverage rules",
+        "to": "Specify the three site-wide public history modes and coverage rules"
+      },
+      "description": {
+        "from": "Write a product decision matrix for Off, Published revisions and Full story spime. Define configuration defaults for existing and new publications, template precedence, first visible and last approved versions, approval granularity, story exceptions, historical opt-in and labels for incomplete coverage. Define what constitutes story development before the first draft and which attributable milestones can safely be released. Agree acceptance examples with the owner before implementation.",
+        "to": "Define Off, Published revisions and Full story spime. Decide defaults for new and deployed sites, template precedence, historical coverage for already-retained drafts, event eligibility and missing data labels. Apply one site setting automatically to every story. Define the cutoff for development after the current public version. Ordinary story publication supplies the boundary for disclosure without a separate story-level review, approval or override. Agree on concrete acceptance examples before implementation."
+      }
+    }
+  }
+}

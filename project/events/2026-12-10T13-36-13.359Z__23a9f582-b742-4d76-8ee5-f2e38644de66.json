@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "23a9f582-b742-4d76-8ee5-f2e38644de66",
+  "issue_id": "PPY-6bf88a42-251a-4f6a-afde-20f2b3ceab8f",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-10T13:36:13.359Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "ai, aws, azure, gaming to Defenses (Cloud and AI topics), mission to Newsroom. Redirect patterns in projection.json redirects.patterns for /ai/, /aws/, /azure/, /gaming/, /mission/ so live URLs resolve. Gherkin scenario for each redirect.",
+        "to": "ai, aws, azure, gaming articles to Threat Models or Risk Assessment by content; mission and newsroom to Newsroom. No redirects: old section addresses 404 (Ryan 2026-12-10). ${P[@]}"
+      }
+    }
+  }
+}

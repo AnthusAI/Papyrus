@@ -1,0 +1,47 @@
+{
+  "id": "PPY-b2e95d3d-d5b0-497a-b214-9248a86eea22",
+  "title": "Agent twins carry Markus source, not plain Markdown",
+  "description": "Ryan (2026-10-21): the agent-readable twins should be Markus (Anthus-flavoured Markdown), not Markus stripped down to plain Markdown. Raised by the Papyrus marketing redesign session.\n\nCurrent behaviour (develop, src/papyrus_content/projection/standard/):\n1. markdown.py body_of() rewrites every ::image{...} directive to plain ![alt](src), dropping layout, caption and sizes. Every other Markus directive passes through verbatim.\n2. blocks.py twin() drops ::band and ::column, flattens ::button into Markdown links, and omits ::island entirely, so interactive sections give agents nothing.\n3. The naming says 'Markdown' throughout: docs, page actions ('Copy Markdown', 'View as Markdown'), llms.txt and the text/markdown content type.\n\nWanted:\n- The twin keeps Markus directives verbatim: images with all attributes, and page blocks as written.\n- Islands get a text fallback that agents can read, e.g. a directive body or a summary/fallback attribute, carried into the twin and rendered for no-JS readers.\n- Decide the naming. Proposed: keep the .md extension and text/markdown content type for compatibility (Markus is a Markdown superset), but have docs, page-action labels and llms.txt say Markus where it adds meaning, e.g. 'Copy Markus' or 'View source (Markus)'. Ryan to confirm.\n- Related gap: page blocks are a Papyrus pre-pass, not Markus, so the CMS save path (Markus validation) rejects them and they only work for directory-of-files sites. Either move page blocks into Markus proper or let the CMS validator accept them.\n\nCoordinate with the Data Parade session (basePath work in projection/standard) and the Shipped work (hook-rendered item twins 404). Ends with a p.apyr.us docs update.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "3f007333-b428-4566-adab-a101ccb5965a",
+      "author": "home",
+      "text": "Audit (PR #510, branch fix/markus-everywhere). Full table in docs/agent-readable-sites.md.\n- Item, authored page, llms.txt/llms-full.txt, listings/tags, View as Markdown, AI links, Accept negotiation, docs-site twins, content export: already Markus; tests added.\n- Fixed: home twin wrote its own title+description before a page-block home (double H1); Copy Markdown prepended a second title to twins not starting with an H1.\n- Feeds and public data JSON: front matter summary text only, no Markdown; unchanged.\n- Naming proposal: 'Copy Markus' / 'View source (Markus)'; labels not renamed.",
+      "created_at": "2026-10-22T01:21:11.091782Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "1261e3b2-e6ec-449a-bd1c-82c4a3b522d4",
+      "author": "home",
+      "text": "Landed via PR #510 (pending merge); p.apyr.us docs follow in Papyrus-web.",
+      "created_at": "2026-10-22T01:21:18.918494Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "65365c0f-f452-4dcb-a6d4-f2ed0aa3fe6e",
+      "author": "home",
+      "text": "Board reconciliation 2026-10-22 (live checks 10:30-10:45Z). Confirmed closed with evidence: PR #502 (bare /x.md, Markus twins, authored pages in llms) released 5.19.0; PR #510 (Markus source in every Markdown output) released 5.19.1. Live: https://shipped.anth.us/index.md 200 text/markdown and keeps ::band and ::include directives; /open-weights/fish-audio-drama-3.md 200; Accept: text/markdown on / returns text/markdown.",
+      "created_at": "2026-10-22T10:45:25.215009Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-21T23:33:31.358401Z",
+  "updated_at": "2026-10-22T10:45:25.215044Z",
+  "closed_at": "2026-10-22T01:21:18.974233Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-5",
+    "name": "papyrus-anthus"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

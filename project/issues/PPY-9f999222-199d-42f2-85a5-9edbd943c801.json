@@ -1,0 +1,70 @@
+{
+  "id": "PPY-9f999222-199d-42f2-85a5-9edbd943c801",
+  "title": "Connect a site's MCP server from Claude, Codex and Antigravity; MCP OAuth routes on shared edges",
+  "description": "Docs (docs/mcp.md 'Connect a site's MCP server') and edge templates (infra/edge/s3-projection-cms.yaml, threat-intelligence.yaml) forwarding /.well-known/oauth-* and /mcp/* to the CMS, so sites whose console shares the public host (Threat Intelligence, Distinctive Mark) serve OAuth metadata and consent pages instead of S3 404s. Merged via #2407. Remaining: apply the edge change sets for papyrus-edge-threat-intelligence and papyrus-edge-distinctive-mark (Ryan types the change-set confirmation). Note: those live stacks lag the templates (redirect store, viewer functions, CORS policy), so a full-template change set carries more than the two MCP behaviors; review the change-set diff before applying. Then connect one client per site and record the result.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [
+    "mcp"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "5881f0a1-59af-4d8d-b8ab-3b524314c134",
+      "author": "home",
+      "text": "Merged to develop via #2407 (252283dc5), not released. Open: edge change sets for TI and Distinctive Mark (Ryan confirms), then a live client connection per site.",
+      "created_at": "2026-12-10T16:46:39.120578Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "e5290deb-78bb-4235-96e3-ff2079d4f3b2",
+      "author": "home",
+      "text": "Distinctive Mark edge verified 2026-12-10: /.well-known/oauth-authorization-server, /.well-known/oauth-protected-resource and /api/mcp/oauth/resource answer 200 from the CMS (CloudFront Miss, uncached); /mcp/authorize serves the CMS's safe 'Authorization expired' page. The behaviors went live from Distinctive-web #66 at 12:09 PM ET. Discovery shows CIMD support only after DM deploys 6.7.1. TI's edge change set is still to do (the deployment session prepares it; Ryan confirms).",
+      "created_at": "2026-12-11T00:25:10.448729Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "49d31dcd-f6ed-4974-a7ce-42f9742c936e",
+      "author": "home",
+      "text": "Ryan Dec 11: Claude connector connected on Shipped and lists Stories and References. Still open: TI edge change set, then a client connection on the other sites.",
+      "created_at": "2026-12-11T09:07:55.795326Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "4291af47-8177-442f-b2a1-99d5c3012083",
+      "author": "home",
+      "text": "Status 2026-12-11 (Claude). Done: #2407 (edge routes) and #2474 (docs/mcp-connect.md) are in 6.12.0. Live, read-only, all five sites (newsroom.shipped.anth.us, newsroom.machines-on-machines.anth.us, threat-intelligence.anth.us, distinctive-mark.com, newsroom.anth.us): /.well-known/oauth-authorization-server, /.well-known/oauth-protected-resource and /api/mcp/oauth/resource answer 200 from the CMS; issuer is the site's own origin; client_id_metadata_document_supported is true and there is no registration endpoint; an unauthenticated POST to /api/mcp answers 401 with WWW-Authenticate pointing at /api/mcp/oauth/resource. So the Threat Intelligence edge now forwards the OAuth routes; no change set is outstanding. Ryan connected the Claude connector on all five sites on 12-11; docs/mcp-connect.md records it in #2525.\n\nLeft, needs Ryan: connect once from OpenAI Codex (`codex mcp add papyrus-shipped --url https://newsroom.shipped.anth.us/api/mcp`, then `codex mcp login papyrus-shipped`) and once from Google Antigravity (local app), signing in on the consent page, run `help` on papyrus, and say which worked. Then the table in docs/mcp-connect.md moves those rows from \"Expected to work\" to \"Verified\", and this task closes. One site per client is enough: the OAuth code path is the same on every site.\n",
+      "created_at": "2026-12-11T20:35:48.285879Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus epic session"
+      }
+    },
+    {
+      "id": "d694721e-5dd5-43b1-aec3-37f29defc6c8",
+      "author": "home",
+      "text": "Verified 2026-12-11 3:20 PM Eastern: all five sites' connectors (Machines on Machines, Shipped, Threat Intelligence, Distinctive Mark, Anth.us) connect from Claude and answer `sites list` signed in as admin; Ryan reconnected Shipped and MoM in Claude and uses them. Codex and Antigravity are documented in docs/mcp-connect.md as expected to work but were not tried live; a client trial there is not blocking.",
+      "created_at": "2026-12-11T21:08:00.162882Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "b82af492-e119-4b93-a0d1-5c52118158a1",
+      "author": "home",
+      "text": "2026-12-11: done. Verified on Shipped from all three clients: Claude (custom connector, all five sites), Codex (codex mcp add then codex mcp login: 'Successfully logged in'; Codex identifies with a client ID metadata document at chatgpt.com/oauth/codex/...), and the Antigravity local app (serverUrl entry in ~/.gemini/config/mcp_config.json, restart, sign in; connector works). Live on all five sites: both /.well-known/oauth-* routes and /api/mcp/oauth/resource answer 200, issuer is the site origin, client_id_metadata_document_supported true, unsigned POST /api/mcp is 401. docs/mcp-connect.md marks Codex and Antigravity verified.",
+      "created_at": "2026-12-11T21:20:58.698192Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-10T16:46:31.346902Z",
+  "updated_at": "2026-12-11T21:20:58.707308Z",
+  "closed_at": "2026-12-11T21:08:01.255447Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "ad61d918-831a-408f-8473-72e14688ad61",
+  "issue_id": "PPY-6c9b526d-1043-4090-9336-83950c3d3fab",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T12:56:11.115Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Wiki sync and publish treat a spiked draft as a live Concept page",
+    "description": "MoM 2026-12-14: human-oversight and agentic-code-review each had two lineages at one address: the published page and a stray copywriting draft (item-wiki-*). The sync's key lookup took the draft, so a publish of all drafts would have put a second page at the address. I spiked both drafts, but wiki publish --all-drafts skipped only retired pages, so it still listed the spiked drafts. Fix: a spiked wiki lineage owns no Concept key (the sync never writes to it and never warns about it) and the publish never puts it live. Why: spiking is how a person declines a draft; nothing should bring it back. Found while fixing PPY-daf137.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

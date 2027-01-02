@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "8f0253a3-108a-4bfd-8ba3-289509a2e93f",
+  "issue_id": "PPY-4d3f9dbf-8b61-462c-afd2-1fa6b4e18bc8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T14:11:42.326Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "The execution policy lets CloudFormation pass its own role to nested stacks",
+    "description": "The first Amplify backend build of a dedicated newsroom failed creating the nested stacks (auth, reference-word-table, knowledge-vectors): iam:PassRole denied on the CDK CloudFormation execution role, because CloudFormation passes its own role to every AWS::CloudFormation::Stack and the policy allowed PassRole only on the newsroom's own role stems. Fix: allow iam:PassRole on cdk-*-cfn-exec-role-<account>-<region> to cloudformation.amazonaws.com; PolicyVersion 8.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

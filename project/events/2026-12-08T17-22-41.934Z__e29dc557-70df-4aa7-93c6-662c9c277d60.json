@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "e29dc557-70df-4aa7-93c6-662c9c277d60",
+  "issue_id": "PPY-d7a3624c-3259-4b71-9eb7-ef55e0c7a5bb",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T17:22:41.934Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "12 · Prove the feature locally against the deployed schema",
+    "description": "Run automated Gherkin and schema parity tests, exercise real CLI, MCP, console and autonomous paths on explicitly designated test lineages. Render locally with the production preview and Papyrus branch. Check allowed and suppressed material in the actual output and image URLs. Separate production-schema write tests from read-only visual preview. Record commands, results, clean-up and fixture identifiers.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6",
+      "name": "Codex"
+    }
+  }
+}

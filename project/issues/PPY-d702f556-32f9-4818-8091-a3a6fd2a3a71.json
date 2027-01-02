@@ -1,0 +1,25 @@
+{
+  "id": "PPY-d702f556-32f9-4818-8091-a3a6fd2a3a71",
+  "title": "Write a Reference's vector when its summary is written",
+  "description": "Milestone 4 of PPY-2bb2a9. Blocks PPY-952911 (the ingestion stage writes the vector as one of its steps).\n\nToday a Reference's summary vector is written only by the 3:30 AM monitor-stories pass (monitoring_vectors.py:211, called from monitoring_stories.py:244-263; schedule in infra/monitoring/papyrus-monitoring.yaml 2741-2768) or by the by-hand sync. A Reference delivered after 3:30 AM, and everything from the 3 PM window, has no vector until the next morning. That is derived work on a timer; Ryan's rule is once, on change.\n\nScope:\n- Right after a summary is written, write that Reference's vector: call `vector_index.index_changes` with the one Reference. In the router this is after `copy_curation` on delivery (monitoring_router.py:1923) and after `enrich_created_reference`, which already run with the embedding key and the S3 Vectors grants.\n- A summary written outside the router (the `papyrus.reference.curate` procedure, `papyrus references curate`) must also lead to the vector. Decide in this task between letting that writer send to the existing suggestion queue and letting it call `index_changes` with the site's vector grant; record the choice and the reason here.\n- An unchanged summary (same `contentHash`) embeds nothing.\n- The related-items check that follows a stored vector (`on_summary_written`) keeps working as it does.\n- Embedding spend stays in the spend ledger under the site's budget.\n- When this is proven on one site, take the vector read out of the 3:30 AM pass, so there is one path. The by-hand `audit` and `sync` stay.\n\nAcceptance criteria:\n- On Machines on Machines, a newly delivered or newly added Reference has its vector within the same run, shown in the router log.\n- A request-count test: one Reference written costs one metadata read and at most one embedding; nothing else is read.\n- The 3:30 AM pass no longer reads the changed-since indexes for vectors.\n\n```gherkin\nFeature: Vectors are written when the summary is written\n\n  Scenario: A delivered Reference has its vector in the same run\n    Given a monitor item whose text and summary were captured\n    When the router delivers it as a pending Reference\n    Then its summary vector is stored before the run ends\n    And no other Reference is read or embedded\n\n  Scenario: A Reference a person adds gets its vector after enrichment\n    When a Reference added in the newsroom is captured and summarized\n    Then its summary vector is stored in that run\n\n  Scenario: An unchanged summary is not embedded again\n    Given a Reference whose vector was made from its current summary\n    When the Reference is rated, voted on or moved to another Section\n    Then no embedding is requested\n\n  Scenario: A rewritten summary replaces the vector\n    When a Reference's summary is rewritten with different text\n    Then the stored vector's content hash matches the new summary\n\n  Scenario: At the site's budget the embedding waits\n    Given the site has reached its weekly AI budget\n    Then the vector is not written and the Reference is recorded as waiting\n```",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ae413513-cf83-45d8-9c2a-327232ddd0af",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T06:47:00.370126Z",
+  "updated_at": "2026-12-12T06:52:59.696748Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-fable-5-2",
+    "name": "trend-discovery planning agent"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

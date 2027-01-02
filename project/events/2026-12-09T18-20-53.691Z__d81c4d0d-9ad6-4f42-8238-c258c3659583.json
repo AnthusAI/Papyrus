@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "d81c4d0d-9ad6-4f42-8238-c258c3659583",
+  "issue_id": "PPY-a2d51afa-1947-4d6f-b1f0-7631f27f642e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T18:20:53.691Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Show recorded human review and publication approval in the spime",
+    "description": "Show eligible version-specific review or approval evidence with its recorded time and any approved public reviewer name. Separate documented direct human review from agent activity and preserve private findings.\n\n```gherkin\nFeature: Show recorded human review and publication approval in the spime\n  Scenario: The reader can see recorded public evidence\n    Given a published version has a recorded direct human review and an approved public reviewer name\n    When readers open its eligible spime entry\n    Then they see the review time, its version and that public name\n    And an agent checklist completion is identified by the recorded actor\n    And private review notes stay in the newsroom\n```",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-da2ad815-beb6-4665-983e-03bd1a802f1a",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6.2 Sol",
+      "name": "Codex"
+    }
+  }
+}

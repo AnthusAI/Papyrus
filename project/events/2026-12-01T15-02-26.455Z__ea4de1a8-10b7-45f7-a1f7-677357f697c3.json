@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "ea4de1a8-10b7-45f7-a1f7-677357f697c3",
+  "issue_id": "PPY-4a55bf45-127a-48fe-8288-ee41a1830778",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-01T15:02:26.455Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "S11: The runbook, the account documentation and the person-only checklist are generated",
+        "to": "S11: The account description, docs and person-only checklist are generated from the definition"
+      },
+      "description": {
+        "from": "As the owner and the next operator, I want the runbook and the account's documentation generated from the config and the templates, so that it cannot drift from what the command does.\n\nPlan section 9.3, slice 11. papyrus account plan --explain prints the ordered steps in plain English from a summary and an expect line carried by each stack's config; papyrus account docs writes docs/account.md (deterministic, checked in CI with --check); papyrus account status shows live state and the person-only steps still waiting (registrar name servers, Google OAuth client, SES production access, DKIM propagation).\n\nFeature: The runbook is generated\n  Scenario: Explain prints every step in order with what to expect\n    Then each stack shows what it makes, what it must not touch and what the change set should contain\n  Scenario: The docs are checked\n    When the config or a template changes and docs/account.md is not regenerated\n    Then the check fails\n  Scenario: Status lists the person-only steps\n    Then each is listed as done, waiting or unknown, with who does it\n  Scenario: Status is machine readable\n    Then --json carries the same facts and no account id\n\nAcceptance: a golden docs/account.md for the DataParade config; status against a fake cloud.",
+        "to": "As the owner and the next operator, I want the account's description and its person-only checklist generated from the definition, so that no runbook exists to follow or to drift from what the command does.\n\nPlan section 9.3. papyrus account plan --explain prints the ordered account in plain English from a summary and an expect line carried by each stack in the definition; papyrus account docs writes docs/account.md (deterministic, checked in CI with --check); papyrus account status shows live state and the person-only steps still waiting (registrar name servers, Google OAuth client, SES production access, DKIM propagation), each with an owner. The command names them and checks them; it never asks the customer to run a command for them.\n\nFeature: The account description is generated\n  Scenario: Explain prints every stack in order with what to expect\n    Then each stack shows what it makes, what it must not touch and what the change set should contain\n  Scenario: The docs are checked\n    When the definition or a template changes and docs/account.md is not regenerated\n    Then the check fails\n  Scenario: Status lists the person-only steps\n    Then each is listed as done, waiting or unknown, with who does it\n  Scenario: Status is machine readable\n    Then --json carries the same facts and no account id\n\nAcceptance: a golden docs/account.md for the DataParade definition; status against a fake cloud. Depends on S1."
+      }
+    }
+  }
+}

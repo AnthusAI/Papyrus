@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /_story-history/
+Sitemap: https://example.com/sitemap.xml

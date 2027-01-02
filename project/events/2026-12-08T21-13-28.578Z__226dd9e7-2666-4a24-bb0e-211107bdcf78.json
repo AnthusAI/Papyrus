@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "226dd9e7-2666-4a24-bb0e-211107bdcf78",
+  "issue_id": "PPY-51c8b41e-0dba-49ad-9af4-7c5a12abbc07",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T21:13:28.578Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Scheduled X announcements blocked by the link guard: the deliver_due wake has no site origin",
+    "description": "No X announcement has gone out on Machines on Machines since Papyrus 5.175.0 (2026-12-08). Every scheduled Delivery is blocked: 'link or share image could not be verified: the publication's configured public origin is not a plain HTTPS site address'. A Delivery released later is sent by the deliver_due run its follow-up timer starts; follow_up_timers.site_follow_ups built that wake without siteOrigin, so the run had no SITE_ORIGIN. Fix: AnthusAI/Papyrus#2249. Done when it is live on MoM and the blocked Deliveries have been retried and posted.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+    "labels": []
+  }
+}

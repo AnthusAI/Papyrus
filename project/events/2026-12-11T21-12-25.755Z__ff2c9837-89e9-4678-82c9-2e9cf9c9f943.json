@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "ff2c9837-89e9-4678-82c9-2e9cf9c9f943",
+  "issue_id": "PPY-5a22d9dd-a62e-4ac9-8344-1d13e593954b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T21:12:25.755Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Picture commands can't find any Story on a dedicated site whose rows carry a tenant",
+    "description": "## What happened\n2026-12-11, Machines on Machines on Papyrus 6.11.0: `images candidates create --story <lineage> --url ... --credit ...` answered `not_found` (\"No story <lineage> in this publication.\") for a current draft Story that `stories show` reads fine. `--dry-run` passed because it does not look the Story up.\n\n## Cause\nThe image-service function's client has no tenant: `amplify/functions/image-service/wire.ts` sets only `PAPYRUS_AGENT_TENANT_ID` for wakes and says PAPYRUS_TENANT_ID is left off on purpose (\"which it does not today\"). `PictureUploads._target` (images/uploads.py) calls `_story_for` (images/profile_handlers.py), which calls `editorial_context._check_tenant`. MoM's Item rows carry `tenantId: machines-on-machines`; the client's tenant is None; the mismatch raises ValueError, mapped to not_found. Every Story and Reference on a tenant-stamped dedicated site is unreachable by uploads, candidates create and apply. Tests used rows without tenantId.\n\n## Fix\nThe image-service function reads and writes as the site's tenant: set PAPYRUS_TENANT_ID on it from the same value the tools function gets (`options.tenant` in amplify/mcp-tools/resource.ts), and confirm the client honours it for list_by_index and writes (stamped rows). Check every image operation that writes rows (candidates, rounds, media rows, profile versions) stamps the tenant the same way the tools function and content-actions do. No fallback that skips the check.\n\n## Acceptance (Gherkin)\nScenario: a dedicated site whose Story rows carry the site's tenant; uploads create, candidates create --url and apply all find the Story and the candidate and media rows carry the tenant. Scenario: a Story stamped with another tenant is still not_found.\n\n## Done when\nReleased and the checkers-photo trial on the MoM Arthur Samuel draft succeeds.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+    "labels": []
+  }
+}

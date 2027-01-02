@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "8149b118-9810-4c5d-8cb6-d32c03e0a2c4",
+  "issue_id": "PPY-e509d3ee-3e15-460b-b898-ab06fd426fc5",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-08T08:17:50.945Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Slice of PPY-6326a5: move ideas, editions, videos and a new readers group (replacing proposals and reader) onto the unified grammar; ratings and items into stories (suggest-rating, confirm-rating, raise-rating-review, backfill-reference-links); sections and doctrine editor work into knowledge sections and knowledge doctrine; messages, home-page, batch, publication and newsroom maintenance into system.",
+        "to": "Slice of PPY-6326a5: move ideas, editions, videos and a new readers group (replacing proposals and reader) onto the unified grammar; ratings and items into stories (suggest-rating, confirm-rating, raise-rating-review, backfill-reference-links); sections and doctrine editor work into knowledge sections and knowledge doctrine; messages, home-page, batch, publication and newsroom maintenance into system.\n\nPR: https://github.com/AnthusAI/Papyrus/pull/2211"
+      }
+    }
+  }
+}

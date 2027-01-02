@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "2c4c6fc3-4c20-4b7a-b2ed-fdf83ec632b4",
+  "issue_id": "PPY-1776737a-f478-4436-80a6-899188c04b29",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T21:25:50.638Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "X news client, price settings and metering",
+    "description": "GET /2/news/search and /2/users/personalized_trends through the announcements function (token never leaves it); every call reserved against the existing X read allowance (purpose news) before it is made.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+    "labels": []
+  }
+}

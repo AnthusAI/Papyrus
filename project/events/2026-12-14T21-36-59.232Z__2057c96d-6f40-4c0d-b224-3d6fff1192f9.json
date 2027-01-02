@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "event_id": "2057c96d-6f40-4c0d-b224-3d6fff1192f9",
+  "issue_id": "PPY-f37c8102-06a8-43d3-9986-742c9e50187c",
+  "event_type": "state_transition",
+  "occurred_at": "2026-12-14T21:36:59.232Z",
+  "actor_id": "home",
+  "payload": {
+    "from_status": "open",
+    "to_status": "in_progress"
+  }
+}

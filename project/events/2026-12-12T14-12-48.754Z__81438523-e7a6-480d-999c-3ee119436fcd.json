@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "81438523-e7a6-480d-999c-3ee119436fcd",
+  "issue_id": "PPY-c6730b74-6429-4ffc-b672-f7f23c2bccc6",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T14:12:48.754Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Announcements list times out on Machines on Machines: one request per Announcement outlasts the function",
+    "description": "",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+    "labels": []
+  }
+}

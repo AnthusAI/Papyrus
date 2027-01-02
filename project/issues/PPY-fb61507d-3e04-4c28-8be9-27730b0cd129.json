@@ -1,0 +1,54 @@
+{
+  "id": "PPY-fb61507d-3e04-4c28-8be9-27730b0cd129",
+  "title": "Star-sized Reference lists (Findings)",
+  "description": "## Goal\nRyan, 2026-12-10: \"We need to shift the 'Findings' page to the new layouts that use the quality rating signal, since we do work to put quality ratings on references.\" Successor of PPY-3c4b68 (Story newspaper fronts, closed 12-10): the same star-sized newspaper front, now for References.\n\n## Design decisions and the reasoning behind them\n1. Same rule as Stories (PPY-3c4b68 comment 9e6d3f): ranking only sorts; stars set size and dwell. An accepted 5-star Reference inside its window leads, an accepted 4-star one inside its window is a feature, everything else (3 stars, unrated, 1-2 stars) is a brief in the side column, in the list's ranked order. A pending Reference is never featured, whatever its stars (no prediction, no show; a rating on a pending Reference is not public).\n2. Same front markup and settings: core's prominence_blocks.front_html (papyrus-front-main / -rail / -grid, data-tier lead|feature|minimum), the same listings.prominence (block kinds home, group, sectionFront, listing; dwellDays 5: 21, 4: 7). No separate Reference setting: YAGNI, and one knob keeps Stories and References consistent.\n3. The display window counts from acceptedAt, not the Reference's own date. Why: acceptedAt is when the Reference reached the public lists (our 'publish date' for a Reference), every accepted Reference has it, and the Findings list already orders by it. sourceDate is the source's own date and is mostly missing: on MoM 12-10 only 9 of 448 five-star and 24 of 553 four-star References had one, and none fell inside a window, so a window from it would feature nothing. A person's star on a pending or machine-accepted Reference accepts it as theirs, so acceptedAt is then the day a person vouched for it.\n4. Briefs only beside the main column, never under it; the browser decides how many fit (PPY-3c4b68 decisions 2 and 3). A block with nothing in a window on a rated site is a grid of briefs, never large cards (decision 7).\n5. Privacy: the front adds layout names only (no window, no star value). Note: Reference cards already print their stars by Ryan's 2026-11-04 decision (home-page-reference-stars.feature) and _data/home-page/references.json publishes 'stars'; this epic leaves that as it is and raises it with Ryan rather than reversing it silently.\n6. Hook API page.prominent_references(keys or records, block, lead, feature, briefs) for sites that draw their own Reference lists (MoM's Findings); stock Reference tiles carry data-key so a hook can name them. An include asks with prominence=\"<kind>\" (not on paged lists; it sizes the References the include already selects, so its Markdown twin and data are unchanged).\n7. Process: reviewed on a local LAN preview from live MoM data before any release; MoM's PR stays a draft until Ryan approves the preview.",
+  "type": "epic",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "4fd08abe-0fae-44b1-9588-2560d2f2a93e",
+      "author": "home",
+      "text": "Core merged to develop 12:20 PM ET 12-10: AnthusAI/Papyrus#2416 (not released). MoM draft PR AnthusAI/Machines-on-Machines#494 (needs the release; awaiting Ryan's review of the LAN preview http://192.168.0.199:5498/findings/). Decision change during build: stock tiles stay byte-identical (no data-key); page.prominent_references takes keys, source addresses or records, so a hook can name stock tiles by their link. Follow-up PPY-d92841.",
+      "created_at": "2026-12-10T17:21:05.122461Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "4f2fa390-3297-4661-9d4f-89d24c25f4f3",
+      "author": "home",
+      "text": "Ryan reviewed the LAN preview 12-10 (via coordinator): \"Aside from that [the stars and the auto-accepted badge] I like what I see.\" Findings newspaper-front layout APPROVED. Design decision 5 superseded, Ryan 12-10: \"Now we have a page layout that naturally features higher-quality references more prominently and so there is no need to show the star rating. And our system will never elevate the prominence of an accepted-automatically reference, so there is no longer any need to tag them as different.\" So no public Reference card prints stars, a data-stars attribute, a who-accepted line/badge, or a confidence on an accepted Reference (only a not-yet-accepted Reference shows confidence). Do not reintroduce. MoM #495 merged 12:36 PM ET; core AnthusAI/Papyrus#2423; MoM Findings fronts #494 rebased without stars/badge, waits on the Papyrus release (needs page.prominent_references). references.json still publishes stars (projection reads them); open question for Ryan.",
+      "created_at": "2026-12-10T17:44:26.361241Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "2e3b6b13-01a3-434b-a8e5-ac041a644a69",
+      "author": "home",
+      "text": "1:45 PM ET 12-10: MoM #494 (Findings fronts, no stars/badge) merged on Papyrus 6.6.0 (#496); MoM release follows. Core no-stars AnthusAI/Papyrus#2423 merged 1:09 PM ET, rides the next Papyrus release. Open: PPY-d92841 (paged fronts), and whether references.json should stop publishing stars.",
+      "created_at": "2026-12-10T18:45:26.305647Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "85e46177-f8ab-4a48-b6ea-bd6044f7f1d8",
+      "author": "home",
+      "text": "2026-12-11: done. Live check: machines-on-machines.anth.us/findings/ renders the star-sized newspaper front (papyrus-front-main/rail/grid; 10 lead, 22 feature, 42 minimum tiles) with no stars or auto-accepted badge on any card (#2416, #2423, MoM #494 and #495). The follow-up PPY-d92841 (paged lists choose their featured References from the whole list) stays open as its own story. The question of whether references.json should stop publishing stars is still open for Ryan.",
+      "created_at": "2026-12-11T20:18:36.385072Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-10T16:46:52.332414Z",
+  "updated_at": "2026-12-11T20:18:36.782471Z",
+  "closed_at": "2026-12-11T20:18:36.782422Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-5",
+    "name": "Claude Code"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

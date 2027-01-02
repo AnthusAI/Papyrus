@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "f8263d9d-5ca1-4286-92e8-d2e24bf95839",
+  "issue_id": "PPY-d7624a2e-a24c-4966-ac30-dc2fbb7eeed9",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T21:00:47.529Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Slug edit writes 0 redirects and deletes 0 pages; 10 edits leave redirectStoreCount unchanged. (PPY-461dbb)",
+        "to": "No-growth proof: a slug edit on an id site writes 0 pages and deletes 0 pages, and the projection writes no redirect of any kind (there is no redirect store); 10 edits leave the page store unchanged. (PPY-461dbb)"
+      }
+    }
+  }
+}

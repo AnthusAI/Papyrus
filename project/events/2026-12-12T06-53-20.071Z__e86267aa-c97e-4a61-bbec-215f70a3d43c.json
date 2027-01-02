@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "event_id": "e86267aa-c97e-4a61-bbec-215f70a3d43c",
+  "issue_id": "PPY-ae413513-cf83-45d8-9c2a-327232ddd0af",
+  "event_type": "dependency_removed",
+  "occurred_at": "2026-12-12T06:53:20.071Z",
+  "actor_id": "home",
+  "payload": {
+    "dependency_type": "blocked-by",
+    "target_id": "PPY-c43e59ba-c467-4a51-b294-0bc9f0723b51"
+  }
+}

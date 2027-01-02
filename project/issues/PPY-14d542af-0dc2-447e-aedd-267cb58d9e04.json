@@ -1,0 +1,43 @@
+{
+  "id": "PPY-14d542af-0dc2-447e-aedd-267cb58d9e04",
+  "title": "Write 404.html with the right headers natively",
+  "description": "The renderer writes 404.html with the projection's default headers, so bin/fix_404_headers.py has to rewrite it (text/html, no Cache-Control) after every full render, because CloudFront serves it through the error-response path. Write it correctly in the first place and retire the script. Done: check-404 passes right after a render with no follow-up step.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2d467f75-69de-4db7-9841-82213d8cc22f",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "586db55a-1758-4296-b8e8-cac5b2633d06",
+      "author": "home",
+      "text": "Done in Papyrus #204: S3PageWriter stores 404.html as text/html with no Cache-Control (behave scenario added). Throwaway proof: head-object on 404.html right after a deploy render shows ContentType text/html, no CacheControl. Anth.us PR #48 removes bin/fix_404_headers.py. Live production 404.html already has these headers (set by the script earlier).",
+      "created_at": "2026-10-20T14:02:43.072760Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile"
+      }
+    },
+    {
+      "id": "2d5603ae-4ec5-41c3-884a-5eb909249a64",
+      "author": "home",
+      "text": "Done on develop: feat(projection): post-deploy render with drift check, native 404 headers (PPY-65689b, PPY-14d542) (#204) (7cfffa174).",
+      "created_at": "2026-12-08T21:31:03.060932Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-13T23:09:08.223983Z",
+  "updated_at": "2026-12-08T21:31:03.183334Z",
+  "closed_at": "2026-12-08T21:31:03.183299Z",
+  "right_now_summary": "The renderer still writes 404.html with wrong headers, so a cleanup script is needed after each full render.",
+  "right_now_updated_at": "2026-10-13T23:09:10.248463Z",
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

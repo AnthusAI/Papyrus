@@ -1,0 +1,37 @@
+{
+  "id": "PPY-26ca258c-4794-4997-acdb-9013f0df6603",
+  "title": "URL 10. verify-addresses check tool",
+  "description": "verify-addresses: a read-only check that every Story's id URL serves 200 with the matching papyrus-source-version. It checks nothing about old addresses: Papyrus keeps no redirect, so old links simply stop working. (PPY-461dbb)",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "e2b954cf-b1ab-4f49-84b0-7f3124417327",
+      "author": "home",
+      "text": "2026-12-11: built in PR #2521: papyrus system pages verify-addresses --site-url URL [--json]. Reads the sitemap; for every Story at /<base>/<id>/<slug>/ fetches that address, the bare id address and the id with a slug no Story has; each must answer 200 itself (a 3xx fails), carry one papyrus-source-version marker and name the sitemap address as canonical. Read only, no sign-in, so it runs on a local preview too. It compares the three addresses with each other, not with the record's published version (that is papyrus system site inspect's job), so it needs no credentials. Spec features_backend/site/verify-addresses.feature. Against MoM today: 0 Stories checked, the site does not address its Stories by id. Close when #2521 merges.",
+      "created_at": "2026-12-11T20:39:25.784184Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a2964dea-eadd-4b20-8718-fd1dd96bf1e8",
+      "author": "home",
+      "text": "Merged to develop 2026-12-11 via #2521 (83887f5ac), not released. tests workflow ts and python passed. papyrus system pages verify-addresses --site-url URL: sitemap-driven, three addresses per Story (sitemap address, bare id, the id with another slug), 200 with no redirect, one source-version marker, canonical names the sitemap address. Spec features_backend/site/verify-addresses.feature; docs/story-public-ids.md release order step 5.",
+      "created_at": "2026-12-11T21:48:25.952168Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T18:17:07.643566Z",
+  "updated_at": "2026-12-11T21:48:26.938060Z",
+  "closed_at": "2026-12-11T21:48:26.937487Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

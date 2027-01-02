@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "500fec6e-5497-4ef3-aeae-27f055baff5c",
+  "issue_id": "PPY-4108efc0-7a86-4947-9ee2-1d3a74998563",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-23T15:11:05.316Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "53a188ac-a6b8-4767-83df-51cd717da218",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-opus-5-6",
+      "name": "Papyrus lead"
+    }
+  }
+}

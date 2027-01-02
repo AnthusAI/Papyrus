@@ -1,0 +1,49 @@
+{
+  "id": "PPY-450be564-d988-4cda-ab2e-07f66a629bf8",
+  "title": "Concepts create, describe, accept-description and set-page on the editorial lane (CLI and papyrus_write)",
+  "description": "Ryan 2026-12-15 want 1. Registered editorial commands, handlers in StaffKnowledge, signed-in lane through createEditorConcept and applyKnowledgeReview. Editor role required; provenance recorded; operator-only wording removed. Spec: features_backend/knowledge/concept-management-connector.feature.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-e8c509ca-4a0e-41f8-b6f7-86ca30a21ced",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "10e05019-5bf0-43ac-ab74-966babf4adea",
+      "author": "home",
+      "text": "Built on feat/concept-connector, PR #2808 (CI queued, not merged). Tests: pytest concept_connector_test.py plus Gherkin concept-management-connector.feature; 1070 regression passed. Post-release live check is in the PR body.",
+      "created_at": "2026-12-15T03:27:35.661510Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "4e3783d9-70db-4d23-ab03-e78978b741f6",
+      "author": "home",
+      "text": "Built on feat/concept-connector, PR #2808 (CI queued, not merged). Tests: pytest concept_connector_test.py plus Gherkin concept-management-connector.feature; 1070 regression passed. Post-release live check is in the PR body.",
+      "created_at": "2026-12-15T03:27:49.030378Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "3855ca65-4b40-40c7-889a-f4cfa6da20fc",
+      "author": "home",
+      "text": "home (mom-close / claude-code / claude-sonnet-5-5): MoM 6.32.2 rollout 2026-12-15. NOT closed. Read-only checks on 6.32.2: 'knowledge concepts search/show' answer (379 accepted Concepts; Google organization--google publicPage true, 12 Stories), create/describe/accept-description/set-page/publish-page are all editorial-lane. The PR's live check is not provable yet: Story https://machines-on-machines.anth.us/articles/8ea00a9e/bitcoin-has-no-locksmith/ is tagged Google and Stanford (stories show) but their tags do not show on the page, because the page has not been re-rendered since 04:38Z. Blocker: the deploy's item-pages drain (content-actions 'drain', one part about every 13 min, started 11:43Z) holds the site projection lease back to back, so a single-Story update-live waits 120 s and fails with ProjectionLeaseHeld (CLI shows a 120 s read timeout), and no Story page has been re-rendered since the 6.32.2 deploy (the newest article page is last-modified 12-14). No write check made: the only way to prove create/tag needs a new or healed public Concept page, and the instructions forbid junk Concepts.",
+      "created_at": "2026-12-15T12:56:49.878045Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "7e749264-3d16-4ed0-ba46-7ee3f13852e4",
+      "author": "home",
+      "text": "Verified 2026-12-15 on MoM (Papyrus 6.33.0) after stories page refresh item-idea-0011976625727c7c (Who Can Change Bitcoin's Locks?, https://machines-on-machines.anth.us/articles/8ea00a9e/bitcoin-has-no-locksmith/). The Concepts section shows the #Google (/wiki/organization-google/) and #Stanford (/wiki/organization-stanford/) tags, linked to their Concept pages.",
+      "created_at": "2026-12-15T15:56:51.390449Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-15T02:53:04.088182Z",
+  "updated_at": "2026-12-15T15:56:51.590123Z",
+  "closed_at": "2026-12-15T15:56:51.590091Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

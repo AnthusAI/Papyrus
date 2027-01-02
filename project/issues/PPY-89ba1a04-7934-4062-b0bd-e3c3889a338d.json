@@ -1,0 +1,28 @@
+{
+  "id": "PPY-89ba1a04-7934-4062-b0bd-e3c3889a338d",
+  "title": "Handoff: Claude paused until Saturday 2026-12-19, what to check and what to leave",
+  "description": "# Papyrus handoff, Wed 2026-12-16 to Sat 2026-12-19\n\nClaude is paused until Saturday (usage limit). Ryan's instruction: pause almost everything. Do the checks below, fix only what breaks, start nothing new. All times Eastern.\n\n## State at 12:55 AM, Dec 16\n- Papyrus 6.36.2 is released (PyPI and npm). Papyrus develop and main hold the same code.\n- Anth.us is live on 6.36.1 with numbered citations and the external-link icon. Checked.\n- Machines on Machines (MoM): #603 (6.36.2, citations, icon, X fixes, story checks) is merged; release PR #607 merged to main; deploy run 49728794183 was still running. NOT yet checked live.\n- Story \"AI Is Starting to Build AI\", version 25, is scheduled for 6:00 AM Dec 16. Ryan has approved it. Do not edit, review or move it.\n- No Claude agent, timer or watcher is running.\n\n## Checks, in order\n1. MoM deploy: `gh run view 49728794183 -R AnthusAI/Machines-on-Machines`. If it failed, read the Amplify log before any retry.\n2. MoM pages: citation numbers reach a References list; links to other sites, finding cards included, show the icon. Then close PPY-74e175.\n3. Story checks: on the MoM connector, run the story lens checks on any Story with links to our own Stories. P19 must not say \"cannot read this site's settings\". Then close PPY-4b669e.\n4. After 6:00 AM: the Story's page answers 200. If it published on time, close PPY-cfff77 and PPY-9f3c36. If not, `papyrus stories procedure show <story>` and `papyrus stories scheduled list` say why. The story id is content-item-ai-is-starting-to-build-ai-nobody-can-check-the-blueprints-7483e04276f9563b.\n5. X: PPY-75c56f closes when a newly published Story that qualifies gets its X draft without help.\n\n## Waiting for Ryan\n- X: should Articles need four stars, and should the monthly budget go from $5 to $15? About $4.47 is used. Until Ryan answers: no settings changes, no wakes, no posts by hand.\n- Newsletters: review of the two test emails sent 7:26 PM Dec 15 (PPY-de0b7a). Nothing goes to subscribers: no approvals, no schedules.\n- Two charts in the 6:00 AM Story hold dates and numbers no source was found for (the Nov 24 start date; three points on the METR chart). It publishes as it is unless Ryan says otherwise.\n- A look at the newsroom's Monitors page (PPY-e5a891) and at the upload box in Claude (PPY-c08b0b).\n\n## Leave paused\nThe X news monitor (off until its redesign, epic PPY-596f35), draft Papyrus PR #2720, and every other in-progress board item.\n\n## Known traps\n- MoM's release-pr.yml opened no release PR for #603. If develop is ahead of main, open the PR by hand (develop to main, merge commit).\n- Moving a site to 6.36.1 or later needs `citations.inline` and `citations.externalIcon` removed from its web/projection.json. MoM and Anth.us are done.\n- A failed X announce run is not retried (PPY-26fe9ddd).\n- MoM bumps itself when a Papyrus release appears, so do not release Papyrus unless something is broken.\n\n## How to work\n- CLI: `papyrus` 6.36.2, with PAPYRUS_SITE=https://newsroom.machines-on-machines.anth.us and your own PAPYRUS_PROVENANCE (`papyrus guide provenance`). Run it outside any Papyrus checkout.\n- AWS: SSO profile papyrus-production only. No `aws login`, no hand-made resources, no raw CloudFront invalidations.\n- Git: work in your own worktree; never stash; leave the shared MoM checkout alone (it has uncommitted work).\n- Papyrus gate: `python3 scripts/ci-local --report <file>`, then infra/pipeline/ci_status.py posts the result.\n- Layout changes need Ryan's approval before release.",
+  "type": "task",
+  "status": "closed",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "00ad4ac5-a3ed-4493-a2cc-00199a5616f4",
+      "author": "home",
+      "text": "Dec 21: Ryan handed Papyrus back to Claude. Coverage handoff complete, not a blanket acceptance. Scheduled publishing, automatic X draft creation (not delivery), citations and Monitors checks on this card already have closed child tickets. Papyrus 6.37.1 is on MoM (#622/Amplify 280); PPY-699a73 exact pending-revision preview accepted in production. Existing substantive blockers remain on PPY-4b669e, PPY-f4f0fd, PPY-4108ef/PPY-849bf1, PPY-0ea804, PPY-2232d5/PPY-94eec0 and PPY-34785c. Draft #2720 must wait until all seven site backends have #2718; no release PR waiting for Ryan. No new coding, deployments, X posts or subscriber sends as part of this handoff. The earlier temporary approval exception is not carried forward.",
+      "created_at": "2026-12-21T15:45:27.146769Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-16T05:44:19.686025Z",
+  "updated_at": "2026-12-21T15:45:27.288348Z",
+  "closed_at": "2026-12-21T15:45:27.288306Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

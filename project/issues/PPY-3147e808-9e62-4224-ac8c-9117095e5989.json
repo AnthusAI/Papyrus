@@ -1,0 +1,69 @@
+{
+  "id": "PPY-3147e808-9e62-4224-ac8c-9117095e5989",
+  "title": "Moving a Story to another stage erases its front matter: sources, cover and authorship",
+  "description": "Ryan, 2026-12-22: 'It's pretty common for agents to screw up the content of a story and to leave it broken, so that the preview in the newsroom UI says Fix the errors to see a preview.' The agents did not do it. A stage move over the CLI or MCP (stories move-stage, spike) writes the version's metadata straight to DynamoDB as text, where the row holds a map. The checklist refresh that follows cannot read it, takes it for empty and saves the empty one: front matter (citations, cover, authorship), citation check and outline are gone, and the body's [@key] markers point at nothing. In the code since 2026-12-08 (#2209). The tests missed it because their database stand-in stored updates as given. Damaged now: 5 Threat Intelligence Stories in review, 9 spiked and 1 published on Machines on Machines; each previous version is whole. Fix: write the map; a change to metadata refuses a row it cannot read instead of replacing it. Then restore the 15 from their previous versions, on Ryan's word. Saves already refuse text that does not render.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-074e8cce-bdb1-4305-8c69-865aea59941c",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "e53eee9d-2b54-4380-819a-539dd7895ee9",
+      "author": "home",
+      "text": "2026-12-22: fixed in 6.44.1 (#2948) and live on all five sites by 8:10 PM Eastern. Proven on Machines on Machines over the connector: a test Story (b2a5c3ba, spiked) kept its front matter and source through set-stage and spike. Moving a Story in the newsroom never had the fault. Second part, found while checking: stories save-revision over the connector handed a refusal on as {ok: true, result: {ok: false}}, so an agent could take refused text for saved; fixed in #2951, in test. WAITING on Ryan: restore the front matter, citation check and outline marker of the 15 damaged Stories from their previous versions. Recommended: yes.",
+      "created_at": "2026-12-23T01:13:44.325213Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "eff99786-1b25-400f-b18c-15d9ca20f276",
+      "author": "home",
+      "text": "2026-12-22: the refused-save fix (#2951) is released in 6.44.2 and deployed to all five sites. Left: Ryan's yes to copy the lost front matter back into the 15 Stories.",
+      "created_at": "2026-12-23T02:14:55.862410Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "21e6f7df-854d-421e-8120-84fdc4770416",
+      "author": "home",
+      "text": "2026-12-22: on Ryan's yes, nine Stories have their settings back: the five Threat Intelligence Stories in review, the published 'Microsoft Warns That AI Is Veering Off Course', and three spiked ones (the 3,551 papers, the Star of David search, the 'AI tells'). Only missing keys were added, on the condition that the Story was unchanged and the key absent; text, address, stage and stars are as they were. The Threat Intelligence drafts build again (before: 'Unknown citation key'). Six spiked Stories were left alone: their last version was rewritten with 5 to 16 new sources, no copy of its front matter survives, and the older one would be wrong. A sixteenth Story, 'HashiCorp's cofounder calls the company's silence...' (v7, on the removed stage 'illustration', so not on the board), lost its front matter the same way; not touched, Ryan asked.",
+      "created_at": "2026-12-23T02:50:29.388118Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    },
+    {
+      "id": "99807cd0-9dd9-4a10-80ea-38ac9fed8d82",
+      "author": "home",
+      "text": "2026-12-22: on Ryan's yes, the sixteenth Story (HashiCorp's cofounder) has its front matter back and moved from the removed Illustration stage to Reporting. Its cover file is still in storage (hashicorp-terraform-outage-cover.png) and needs attaching again. Nothing else is left here: fixed in 6.44.1 and 6.44.2, live on all five sites, damaged Stories restored where a true copy existed.",
+      "created_at": "2026-12-23T03:03:06.838915Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
+  "created_at": "2026-12-22T23:28:16.125263Z",
+  "updated_at": "2026-12-23T03:03:07.034601Z",
+  "closed_at": "2026-12-23T03:03:07.034379Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

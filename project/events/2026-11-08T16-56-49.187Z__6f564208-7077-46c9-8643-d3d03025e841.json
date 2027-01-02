@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "6f564208-7077-46c9-8643-d3d03025e841",
+  "issue_id": "PPY-cd3a78b9-5ccc-4896-8c77-c7c978a03eeb",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-08T16:56:49.187Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "topics.show, topics.members and save a topic",
+    "description": "Follow-up calls fetch detail only when asked; saving gives a stable id that an editor can accept.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-d0f0282f-0949-4f47-93ba-a9839e98154c",
+    "labels": []
+  }
+}

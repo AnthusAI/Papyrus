@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "9d356dc1-0a11-44f6-8a01-86cac0227f2f",
+  "issue_id": "PPY-95924d17-80de-4619-8f00-0513eeee89c7",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:03:11.974Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Tactus tools for a site's cataloging procedure (Shipped release catalog)",
+    "description": "Shipped's release catalog (ship-500224) turns each accepted Reference into a Release Story or into evidence on the Release it is about. The procedure needs: papyrus_create_story with a Story type (types are site data); a read of one Reference; a lookup of a Story by slug in any stage (dedupe on the identity slug, drafts included); the knowledge base's Stories for a Reference; and a rating suggestion under the gate (ratings_suggest, propose). Spec: features_backend/agents/catalog-procedure-tools.feature.\n\nAcceptance: the feature passes; every new tool is classified for the gate; the suggest tool is refused at observe and writes nothing.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

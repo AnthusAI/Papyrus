@@ -1,0 +1,37 @@
+{
+  "id": "PPY-0af7fe7b-dadd-4f74-8056-6022f317a2e6",
+  "title": "URL 3. Edge id route in redirect-and-index.js",
+  "description": "Flag-gated id route (/<base>/<id>/<anything>/ and .md forms to /<base>/<id>/), second store lookup on the id path, long store keys hashed, Python twin edge_routes.py with shared golden cases; deploy render depends on the function. Gherkin: any slug serves; markdown negotiation; retired id 301s. (PPY-461dbb)",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "c14b1cb2-5ded-4dfa-979e-700296211d72",
+      "author": "home",
+      "text": "Branch feature/PPY-0af7fe-edge-id-route: edge id route in redirect-and-index.js behind urls.storyAddress id (off by default), second store lookup, hashed long store keys (writer + function), Python twin edge_routes.py with shared golden cases, deploy render waits for RedirectAndIndexFunction. PR to follow.",
+      "created_at": "2026-12-09T18:30:53.996191Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "970c3ea7-bc76-4e58-a1d4-8bf93f6b2e3f",
+      "author": "home",
+      "text": "Closed as superseded by PPY-65889a (URL 3b): Ryan 2026-12-10 decided to keep the viewer-request function and use no Lambda@Edge. The id route ships through PPY-65889a / PR #2394.",
+      "created_at": "2026-12-10T15:32:02.780292Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T18:17:06.223257Z",
+  "updated_at": "2026-12-10T15:32:02.902770Z",
+  "closed_at": "2026-12-10T15:32:02.902740Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

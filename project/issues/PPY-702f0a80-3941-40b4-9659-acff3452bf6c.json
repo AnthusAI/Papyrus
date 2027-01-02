@@ -1,0 +1,28 @@
+{
+  "id": "PPY-702f0a80-3941-40b4-9659-acff3452bf6c",
+  "title": "Published Story stayed 404 for 25+ minutes, and the operator page inspector can't run on the site",
+  "description": "## What happened\n2026-12-09 ~18:00 UTC, papyrus 5.181.1, Machines on Machines. `stories publish` returned ok, scheduled true, live false, projection job queued (jobId 423c8b6edf31486a9710201fac8e05cf). The Story read 'published', but /articles/who-should-be-able-to-slow-down-ai/, its index.md and the Articles listing returned 404 for at least 25 minutes. `stories refresh-page` reported 'still being built after 120 s'. By the next day the page was live and correct.\n\nThen `papyrus --auth iam system pages inspect --story ...` refused: 'No content-actions function is configured for this site (PAPYRUS_CONTENT_ACTIONS_FUNCTION, or custom.publication.contentActionsFunction in amplify_outputs.json)'. So neither lane could say whether the job was stuck, slow or failed.\n\n## Want\n- Publishing reports the projection's progress and an expected time, and `stories show` or `next-steps` tells whether the page is live.\n- `system pages inspect` (read-only) works on a site from the operator lane without local amplify_outputs, or names the missing setting and how to get it.\n\n## Done when\nA publish reports when its page went live or why it hasn't, and inspect answers for this site.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [
+    "publishing",
+    "cli"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T17:34:53.936626Z",
+  "updated_at": "2026-12-10T17:35:05.262681Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Opus 5.5",
+    "name": "Claude Code"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

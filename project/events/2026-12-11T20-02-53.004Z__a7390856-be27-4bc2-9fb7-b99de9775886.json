@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "a7390856-be27-4bc2-9fb7-b99de9775886",
+  "issue_id": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T20:02:53.004Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Monitor-triggered editorial trend discovery",
+    "description": "Review proposal, 2026-12-11. Filing for discussion, not authorization to start implementation or deploy.\n\nAs a newsroom editor, I want a private trend report after monitors collect new References, so I can spot promising stories, gaps in our reporting, and new evidence for Stories already on the board.\n\n**Two workflows, one reusable analysis.**\n- Editorial: monitor cycle completes → new References are routed and usable to the publication → select a capped sample by recency and quality, optionally by Section → run Biblic.us topic analysis asynchronously → give the reporting agent a small, cited context pack.\n- Knowledge: its separate trigger → its configured corpus → the same analysis capability → its existing taxonomy/knowledge review. An editorial refresh must not require a Knowledge Run, a new Section proposal, a public Knowledge Map, or publication.\n\nCompose the selector, model operation, run/result reader, trigger, and editorial consumer independently. Use native BERTopic LLM labeling with representative examples and keywords, and give CLI, MCP and Tactus the same typed operation. Reuse monitor receipts, Knowledge Run artifacts and Tactus run bodies behind a common reader; do not unify their tables or move transient topics into the ontology. Start with a read-only local/manual pilot; trigger hookup is a separate milestone. Scope the implementation to the current tenant, make output private, and retain the last good pack while a worker runs or fails.\n\n**Milestones.** (1) Frozen Reference selection; (2) reusable analysis and trend report; (3) shared receipts and async artifact access; (4) monitor-triggered orchestration; (5) cited editorial leads and manual acceptance pilot. Each milestone has a child Story with proposed Gherkin. Counts describe the chosen sample, not the full eligible corpus. If comparing date windows, use identical topic assignments, declared dates and comparable denominators.\n\n**Prior art to reconcile.** PPY-d0f028 already proposes a recent-Reference topic tool and public Trending view, including PPY-db5dfc. Reuse or reconcile its analysis/tooling, not a second interface for the same job. Its earlier fixed-day selection, proposed index and public Trending view are not requirements of this private monitor-triggered use case. PPY-433383 is the existing procedure execution contract; reuse it, do not restart that project. PPY-2e9064 covers other idea context packs; reuse its evidence and duplicate checks. The existing scheduled Cited Trends consumer can continue to read the Knowledge Map unchanged.\n\n**Review questions.** Which ready-Reference event and batching rule avoid early or repeated work? What should the selection presets, unrated/undated policy, and limited overrides be? How long should results be retained and what compute budget is acceptable? Where should the reporting agent return reviewed leads? How do we reconcile PPY-d0f028 without introducing a schema change? Defer automatic filing, production scheduling, new ontology records, and public Trending to separate decisions.",
+    "issue_type": "initiative",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

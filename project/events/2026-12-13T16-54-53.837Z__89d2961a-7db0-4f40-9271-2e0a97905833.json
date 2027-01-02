@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "89d2961a-7db0-4f40-9271-2e0a97905833",
+  "issue_id": "PPY-54c573b6-9546-416c-b2db-d5a45510d7f5",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T16:54:53.837Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Citation check record times out on drafts with many sources",
+    "description": "stories citations record reads every cited source one after another; a 38-source article takes longer than the hosted call's ~30 s and answers Internal error, so the fact_check step can never be recorded. Fix: read the sources concurrently before judging the answers.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

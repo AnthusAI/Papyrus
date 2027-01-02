@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "7d0576f6-ee34-4070-a1de-a8b48d3a3899",
+  "issue_id": "PPY-4e2423cd-eb7d-476c-bfd0-525da9ac8011",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-12T06:53:00.552Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Being written.",
+        "to": "Milestone 4 of PPY-2bb2a9. Blocks PPY-38e8f3.\n\nThe topic fit cannot run inside the AgentCore runtime: the runtime zip is limited to 250 MB zipped and 750 MB unpacked and is at about 125 and 383 MB, and a wake is one synchronous request of about 14 minutes (docs/procedure-runner.md, \"Running on AgentCore\"). The fit runs as a Fargate job that a Tactus procedure on AgentCore starts and is woken by.\n\nScope:\n- One shared stack, `papyrus-analysis-jobs`, created by the pipeline in the Papyrus production account (infra/pipeline/stacks.json). Built from the existing `ScheduledContainerJob` construct (infra/scheduled-jobs/lib/scheduled-container-job.ts) with no schedule, on the knowledge-run image (infra/knowledge-run/). No stack per site and no new AWS account.\n- Input: site, scope, period, sample, seed and the wake key, which is the idempotency key: the same key starts one execution.\n- The job reads the scope through the index (PPY-bbb4d0), draws the sample (PPY-5e07e7), reads the sampled vectors and summaries, fits, and writes the analysis under the site's prefix in S3.\n- Its completion event, succeeded or failed, puts one wake on that site's wake queue (`agent_wakes.send_wake`).\n- The task role may read and write only the named site's prefix and API for that execution.\n- The job records compute seconds and cost the way knowledge-run stages do (src/papyrus_content/knowledge_cloud/cost.py).\n- One failure alarm for the stack.\n- Nothing created by hand.\n\nAcceptance criteria:\n- CDK assertions for the stack; it deploys through the pipeline with no site configured.\n- A test execution with a fixture scope writes an analysis and sends one wake.\n- A deliberate failure sends one wake with the failure and leaves the site's current analysis untouched.\n\n```gherkin\nFeature: A procedure starts a fit and is woken when it ends\n\n  Scenario: One wake key starts one job\n    When the same start request is sent twice with the same wake key\n    Then one job runs\n\n  Scenario: Completion wakes the site\n    When the job finishes\n    Then one wake is put on that site's wake queue with the job's outcome\n\n  Scenario: A failed job leaves the current analysis alone\n    When the job fails\n    Then the wake carries the failure and nothing under the site's current analysis changed\n\n  Scenario: A job for one site cannot read another\n    When a job for one site asks for another site's References\n    Then the read is refused\n```"
+      }
+    }
+  }
+}

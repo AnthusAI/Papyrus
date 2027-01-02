@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "df600138-5fe0-4fa8-b811-b6160ffece28",
+  "issue_id": "PPY-ca5d858f-c197-441b-9bae-cd4b8a3631dc",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-17T16:52:16.145Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "553ade14-8967-42e9-87f2-084fe8ca535c",
+    "comment_author": "home",
+    "agent": {
+      "platform": "chatgpt",
+      "model": "gpt-6-luna",
+      "name": "Papyrus release closeout"
+    }
+  }
+}

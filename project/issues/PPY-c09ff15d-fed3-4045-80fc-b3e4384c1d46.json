@@ -1,0 +1,20 @@
+{
+  "id": "PPY-c09ff15d-fed3-4045-80fc-b3e4384c1d46",
+  "title": "Publish to other CMS products through connectors",
+  "description": "Ryan 2026-12-13: 'Papyrus is a knowledge base and newsroom but it could also publish to other CMS products with connectors.' Why: the competitive review (Papyrus-worktrees/competitive-lessons.md) found the biggest reason a buyer picks Pubilot, Edisource or Atex is keeping their own CMS; Papyrus today is the CMS and the site.\n\nShape (proposal): Papyrus stays the knowledge base and newsroom (References, Stories, revisions, checklist, policy); a site may name one or more publish targets in configuration. One shared publish-target contract in the engine (publish, update, correct, unpublish; idempotent by Story lineage and version; the target's post id and URL stored back on the Story) so corrections and updates propagate, never a one-shot export. Connectors per CMS behind that contract; first a generic webhook (JSON POST with field mapping, the cheapest way to reach anything) and WordPress (REST API, application password or OAuth), then Ghost (Admin API). Pictures and alt text go with the post; credentials stored like other site secrets. Also the read side: import a publisher's existing archive read-only (CMS API or sitemap/feed) as own-coverage records so the coverage check and topic clusters see their past Stories — needed for a keep-your-CMS trial. Shared engine logic, per-site configuration only; CLI and MCP.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T12:54:07.475538Z",
+  "updated_at": "2026-12-13T12:54:07.475646Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "84b2d2ba-b202-45cf-9465-627bc0f8861b",
+  "issue_id": "PPY-e5a891c1-1fad-487c-a6cf-348134086132",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-14T21:53:34.375Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Slice d: console Monitors screen generated from the type schemas",
+    "description": "List, enable/disable, edit settings, frequency, window, budget; status (last run, next run, spend); run now.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+    "labels": []
+  }
+}

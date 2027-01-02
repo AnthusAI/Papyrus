@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "9df7c0b0-afc4-4115-a455-fd47f0314aac",
+  "issue_id": "PPY-f02343d6-9e87-44f5-b149-35857784e460",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T01:54:49.139Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "MCP exposes Reference write tools (references_decide, references_set-stars) with zero Reference read tools, making them unusable end-to-end",
+    "description": "## User impact\n`papyrus-mom` exposes `references_decide` and `references_set-stars`, and both require `lineageId`, `expectedCurrentVersionId`, and `expectedRevision` to succeed. However, `papyrus-mom` exposes **zero Reference read tools** (`references_show`, `references_search`, `references_list` are not available).\n\nAs a result, an agent cannot discover References, read a Reference's title/URL/captured text/prediction, or obtain `expectedCurrentVersionId` and `expectedRevision`—making both Reference write tools a dead end in live use.\n\n## Expected behavior (Product / User acceptance)\n1. Expose Reference read/discovery tools on `papyrus-mom` (at minimum `references_show`, `references_search`, and Reference text/list) so an agent can browse, read, rate, and accept/reject References end-to-end.\n2. Ensure Reference read responses include `lineageId`, current version `id` (`expectedCurrentVersionId`), `revision` (`expectedRevision`), `starRating`, Cyclotron prediction score/label, `status`, `url`, and `title`.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-2bc3e82b-f0a9-4331-8e9a-cb861a449dd9",
+    "labels": [
+      "mcp"
+    ]
+  }
+}

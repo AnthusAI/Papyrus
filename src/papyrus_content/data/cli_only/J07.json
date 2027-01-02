@@ -1,0 +1,41 @@
+{
+ "item": "J07",
+ "verbs": {
+  "guidelines check-unchecked-drafts": {
+   "category": "move",
+   "reason": "Not moved yet: work item J07 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-324fde"
+  },
+  "knowledge concepts localize-labels": {
+   "category": "move",
+   "reason": "Not moved yet: work item J07 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-324fde"
+  },
+  "knowledge sections translate-labels": {
+   "category": "move",
+   "reason": "Not moved yet: work item J07 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-324fde"
+  },
+  "stories localize-all": {
+   "category": "move",
+   "reason": "Not moved yet: work item J07 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-324fde"
+  },
+  "stories write-draft": {
+   "category": "move",
+   "reason": "Not moved yet: work item J07 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-324fde"
+  },
+  "stories write-outline": {
+   "category": "move",
+   "reason": "Not moved yet: work item J07 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-324fde"
+  }
+ }
+}

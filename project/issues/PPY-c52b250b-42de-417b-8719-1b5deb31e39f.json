@@ -1,0 +1,30 @@
+{
+  "id": "PPY-c52b250b-42de-417b-8719-1b5deb31e39f",
+  "title": "Verify deployed lazy spimes and update the public guide",
+  "description": "Follow-up to PPY-cc6a6c. After Machines on Machines takes the release, verify that a large story fetches history and comparisons on demand, existing pages no longer embed old revisions, robots.txt excludes the history endpoint, the current page stays searchable, and suppression still applies. Update the public and operator guides for loading behavior, crawler scope, and regeneration. Fact-check display and its own acceptance remain in PPY-200266.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-cc6a6c5c-ef65-4873-8f01-a6c447fa391c",
+      "type": "relates-to"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-10T15:31:20.081807Z",
+  "updated_at": "2026-12-10T15:31:38.562396Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "gpt-6.2-sol",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

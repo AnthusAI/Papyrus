@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "d03aa74b-faf9-4aae-95fc-06df145abf2e",
+  "issue_id": "PPY-a9074d38-e98a-475e-945e-a0153b2292c9",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T15:20:39.015Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Router postSinceHours: post only recent items; papers/web router configs into Git",
+    "description": "Add optional router config postSinceHours (positive integer hours). When set, the router posts decisions for, and sends prediction requests of, only items observed within the last N hours: a lower bound on the routing GSI sort key (gsi1sk >= now-N h) for the collected and dry-run-validated partitions and the reference-predictions lane. The decided partition, email-references candidates, job polling and feedback are not bounded; older items are left untouched. Set postSinceHours 48 in hn.json (hold stays on) and move papers-arxiv-ai, papers-arxiv-security, papers-huggingface and six web-* router configs into infra/monitoring/router-config with postSinceHours 48, holds kept. Why: lifting the holds must not post the ~13,000-item backlog or the 852 old hn prediction requests to Cyclotron. web-distinctive left out: its runId is Distinctive's own Cyclotron run with no SSM parameter to reference.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

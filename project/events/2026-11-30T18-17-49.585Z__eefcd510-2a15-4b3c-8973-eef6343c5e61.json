@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "eefcd510-2a15-4b3c-8973-eef6343c5e61",
+  "issue_id": "PPY-b185c6f1-c768-4b61-b670-a4ad969cb8ba",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-30T18:17:49.585Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Throwaway test: Amplify domain association and certificate under dataparade.io",
+    "description": "Before the real hosts: via the pipeline, create the console domain association and the public distribution alias on a throwaway prefix to prove the zone is writable from the account, the association leaves the apex untouched (the landing CloudFront keeps dataparade.io), and nothing hangs in PENDING_VERIFICATION (Humorus and p.apyr.us lessons in docs/site-hosting.md, Cross-account domains). Remove the throwaway through the pipeline.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+    "labels": [
+      "m2"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "planning-session"
+    }
+  }
+}

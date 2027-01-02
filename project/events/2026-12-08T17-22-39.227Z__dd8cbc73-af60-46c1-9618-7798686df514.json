@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "dd8cbc73-af60-46c1-9618-7798686df514",
+  "issue_id": "PPY-c4ac1afd-3b4f-4c93-9834-790af482b808",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T17:22:39.227Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "04 · Identify CLI, MCP, console and autonomous sessions",
+    "description": "Configure once per session, require explicit human or AI mode for new clients and preserve authenticated identity. Exercise CLI including file saves, MCP storyCommand and dedicated draft/rating paths, browser edits and jobs. Every new mutation persists its true execution context, reads create no events, and help and agent instructions explain unavailable values.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6",
+      "name": "Codex"
+    }
+  }
+}

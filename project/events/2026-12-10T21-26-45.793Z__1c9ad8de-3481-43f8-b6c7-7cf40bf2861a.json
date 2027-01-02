@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "1c9ad8de-3481-43f8-b6c7-7cf40bf2861a",
+  "issue_id": "PPY-78953198-0971-4321-9f3c-2450e9334df8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T21:26:45.793Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Monitor trigger row names its run as soon as the run record exists",
+    "description": "**Finding.** A monitor trigger row learns its run's id only after the policy gate (`record_trigger_run` runs after `policy.decide`). When the first attempt died before that point (the stuck TTAB run of 2026-12-10), the row said `started` with no `runId`, the Automation page listed it under `outsideRuns`, and the only link from row to record was the wake key. The bug report asked for the trigger row to be linked to its run record.\n\n**Direction.** Write `runId` on the trigger row as soon as `start_run_record` returns (the record id is derived from the wake key, so it is known before anything can fail), and keep `running` for after the gate. Small, but it changes when the row moves, so it needs its scenario.\n\n**Acceptance.** A run that dies after its record exists leaves a trigger row that names its run; the Automation page shows the run, not an outside row.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
+    "labels": []
+  }
+}

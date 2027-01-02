@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "be208222-b978-4c8a-a1e3-95bb7f02a73a",
+  "issue_id": "PPY-97e49f5e-06e2-4c83-840c-024121e6ef22",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T13:41:17.817Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Typed flags for the 351 wrapped operator verbs; delete command_usage.py",
+    "description": "## Problem\n351 operator verbs are `cli_function` wrappers (`grammar/_wrapped.py`). The CLI passes argv unparsed to old functions. Their flags exist only in hand-written `src/papyrus/operator/command_usage.py` (468 lines) and `command_usage_generated.py`, where many entries are `(None, '?')`. Help prints \"Flags: run with --help\" (`grammar_help.py:_layer_3`). They can't be documented or validated from the registry.\n\n## Change (group by group, one PR per group or two)\n- For each wrapped verb, declare its flags on the Verb (`flags`, `positionals`, `required`, with a JSON-schema type per flag), taken from command_usage.py and the wrapped function's own parser.\n- The grammar parser validates the line against that spec: unknown flag, missing required flag or bad type all give the usage line, the same as editorial verbs. It then passes argv through to the function unchanged, so old functions need no edits.\n- `grammar_help.py` shows the declared flags. Delete each covered entry from command_usage*.py. Delete the files when they are empty.\n- Track the groups in a checklist comment on this issue.\n\n## Acceptance\n- A test: no Verb renders \"Flags: run with --help\". During migration an allowlist of not-yet-typed verbs shrinks to empty, and the test fails if the allowlist names a verb that is now typed.\n- Gherkin `features_backend/cli/cli-help-never-runs.feature` gains a scenario that an operator verb with a wrong flag answers with its usage line and runs nothing.\n- At the end, command_usage.py and command_usage_generated.py are deleted.",
+    "issue_type": "sub-task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-94766fdd-cc2c-426d-afb3-7424d4cb0a8d",
+    "labels": [
+      "mcp",
+      "cli"
+    ]
+  }
+}

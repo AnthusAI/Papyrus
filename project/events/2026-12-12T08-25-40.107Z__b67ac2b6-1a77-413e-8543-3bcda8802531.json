@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "b67ac2b6-1a77-413e-8543-3bcda8802531",
+  "issue_id": "PPY-3ff94942-d924-4d1b-8ab0-9600c96f613d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T08:25:40.107Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "images apply fails on MoM: the image function gets 403 on HeadObject for the candidate",
+    "description": "Live trial 12-12 on MoM (Papyrus 6.14.1): images candidates create --url now works (candidate-url-7b0159351757, the checkers photo, after the Wikimedia User-Agent fix). images apply on the Arthur Samuel draft then answers service_unavailable 'A permission or storage check could not be made'. The image function logs: 'image_apply ClientError: An error occurred (403) when calling the HeadObject operation: Forbidden'. Likely the image function's role lacks s3:GetObject (HeadObject needs it) on the key prefix where URL candidates are stored, or the apply reads from a bucket it has no grant for. Fix the grant in the image-service resource, with a test that the grant covers every key the apply reads; verify live by applying candidate-url-7b0159351757.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+    "labels": []
+  }
+}

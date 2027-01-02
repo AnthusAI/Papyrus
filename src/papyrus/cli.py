@@ -1,0 +1,209 @@
+from __future__ import annotations
+
+import os
+import shlex
+import sys
+from pathlib import Path
+
+_ALLOW_CROSS_ROOT_FLAG = "--allow-cross-root"
+SITE_ENVIRONMENT_VARIABLE = "PAPYRUS_SITE"
+_TRUTHY = {"1", "true", "yes", "on"}
+
+
+def _bootstrap_import_path() -> None:
+    src_root = Path(__file__).resolve().parents[1]
+    repo_root = src_root.parent
+    for candidate in (str(src_root), str(repo_root)):
+        if candidate not in sys.path:
+            sys.path.insert(0, candidate)
+
+
+_bootstrap_import_path()
+
+from papyrus_content import cli as content_cli  # noqa: E402
+from papyrus_content.env import PAPYRUS_ROOT  # noqa: E402
+from papyrus_content.operator_errors import (  # noqa: E402
+    OperatorError,
+    run_with_operator_error_handling,
+)
+from papyrus.operator.help_dispatch import answer_help  # noqa: E402
+from papyrus.operator.help_text import print_group_help  # noqa: E402
+from papyrus.operator.runtime import print_top_level_help  # noqa: E402
+
+
+def _usage() -> None:
+    print_top_level_help()
+
+
+def _leading_flag(args: list[str], name: str) -> tuple[str, list[str]] | None:
+    """`--name value` or `--name=value` at the front of `args`: (value, the rest), or None."""
+    if not args or not (args[0] == name or args[0].startswith(name+"=")):
+        return None
+    if args[0] == name:
+        return (args[1] if len(args) > 1 else ""), args[2:]
+    return args[0].partition("=")[2], args[1:]
+
+
+def _consume_leading_flags(args: list[str]) -> list[str]:
+    """Leading `--site <host>` and `--auth <lane>`, in either order, apply to the whole command.
+
+    `--site` chooses the signed-in site (PAPYRUS_SITE). `--auth` names the GraphQL lane (PAPYRUS_GRAPHQL_AUTH): the signed-in
+    lane is the default, and `--auth iam` is how a job that runs as its own AWS role declares the operator lane. Only the leading
+    position is read, so neither collides with the `--site` or `--auth` that several commands take after their own name."""
+    while True:
+        site = _leading_flag(args, "--site")
+        if site is not None:
+            value, args = site
+            if not value.strip() or value.startswith("-"):
+                raise OperatorError("--site requires a signed-in site such as shipped.anth.us, before the command: papyrus --site <site> <group> <command>.")
+            os.environ[SITE_ENVIRONMENT_VARIABLE] = value.strip()
+            continue
+        auth = _leading_flag(args, "--auth")
+        if auth is not None:
+            value, args = auth
+            _set_lane(value.strip().lower())
+            continue
+        return args
+
+
+def _set_lane(lane: str) -> None:
+    from papyrus_content.user_auth_mode import LANE_VARIABLE, LANES
+
+    if lane not in LANES:
+        raise OperatorError("--auth requires a lane before the command: papyrus --auth iam <group> <command> (iam, user or guest).")
+    already = os.environ.get(LANE_VARIABLE, "").strip().lower()
+    if already and already != lane:
+        raise OperatorError(f"--auth {lane} and {LANE_VARIABLE}={already} name different lanes. Unset {LANE_VARIABLE}, or drop --auth, so only one of them speaks.")
+    os.environ[LANE_VARIABLE] = lane
+
+
+def _consume_global_flags(args: list[str]) -> tuple[list[str], list[str]]:
+    if not args:
+        return [], []
+    if args[0] in {"--help", "-h"} and len(args) == 1:
+        return ["--help"], []
+    if args[0] == "--version":
+        return ["--version"], []
+    remaining = list(args)
+    passthrough: list[str] = []
+    if len(args) >= 3 and args[2] == "--backend":
+        if len(args) < 4:
+            raise OperatorError("--backend requires a value: local or cloud.")
+        passthrough.extend(["--backend", args[3]])
+        remaining = [args[0], args[1], *args[4:]]
+    return remaining, passthrough
+
+
+def _find_operator_repo_root(start: Path) -> Path | None:
+    resolved = start.resolve()
+    for candidate in [resolved, *resolved.parents]:
+        if not (candidate / "pyproject.toml").exists():
+            continue
+        if (candidate / "src" / "papyrus").exists() and (candidate / "src" / "papyrus_content").exists():
+            return candidate
+    return None
+
+
+def _consume_cross_root_override(args: list[str]) -> tuple[bool, list[str]]:
+    allow_cross_root = str(os.environ.get("PAPYRUS_ALLOW_CROSS_ROOT", "")).strip().lower() in _TRUTHY
+    filtered_args: list[str] = []
+    for token in args:
+        if token == _ALLOW_CROSS_ROOT_FLAG:
+            allow_cross_root = True
+            continue
+        filtered_args.append(token)
+    return allow_cross_root, filtered_args
+
+
+def _command_display(args: list[str]) -> str:
+    if not args:
+        return "poetry run papyrus"
+    return "poetry run papyrus " + " ".join(shlex.quote(value) for value in args)
+
+
+def _enforce_root_guard(args: list[str], *, cwd: Path | None = None, module_root: Path | None = None) -> None:
+    operator_cwd = (cwd or Path.cwd()).resolve()
+    operator_root = _find_operator_repo_root(operator_cwd)
+    if operator_root is None:
+        return
+    resolved_module_root = (module_root or PAPYRUS_ROOT).resolve()
+    if operator_root == resolved_module_root:
+        return
+    module_file = Path(content_cli.__file__).resolve()
+    recovery = f"cd {shlex.quote(str(operator_root))} && {_command_display(args)}"
+    raise ValueError(
+        "papyrus-root-guard\tblocked\tcross-root invocation detected\n"
+        f"papyrus-root-guard\tcwd\t{operator_cwd}\n"
+        f"papyrus-root-guard\toperator-root\t{operator_root}\n"
+        f"papyrus-root-guard\tmodule-root\t{resolved_module_root}\n"
+        f"papyrus-root-guard\tmodule-file\t{module_file}\n"
+        "papyrus-root-guard\tmessage\tYou are inside a Papyrus checkout, but this papyrus is a different install. Run it from another "
+        "folder (any folder outside a Papyrus checkout), or use the checkout's own papyrus with the next command below.\n"
+        f"papyrus-root-guard\tnext\t{recovery}\n"
+        "papyrus-root-guard\toverride\t--allow-cross-root (or PAPYRUS_ALLOW_CROSS_ROOT=1) is an explicit choice to run this install here anyway"
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    from papyrus_content import site_selection
+
+    site_selection.install()
+    try:
+        return run_with_operator_error_handling(lambda: _run_printing_usage_on_error(argv))
+    finally:
+        site_selection.uninstall()
+
+
+def _run_printing_usage_on_error(argv: list[str] | None) -> int:
+    """Run the command; when it fails for missing or wrong arguments, print its usage ahead of the error (a bare command shows its usage)."""
+    from papyrus.operator.help_dispatch import _USAGE_SHOWN, print_usage_for_error
+
+    _USAGE_SHOWN.clear()
+    args = list(argv if argv is not None else sys.argv[1:])
+    try:
+        return _run_with_arguments(args)
+    except ValueError as error:
+        print_usage_for_error(args, error)
+        raise
+
+
+def _run_with_arguments(argv: list[str] | None) -> int:
+    args = list(argv if argv is not None else sys.argv[1:])
+    allow_cross_root, args = _consume_cross_root_override(args)
+    args = _consume_leading_flags(args)
+    # The papyrus grammar owns bare papyrus, help, guide and every group that has moved to it (today, sites).
+    from papyrus_content import grammar_cli
+
+    if grammar_cli.claims(args):
+        return grammar_cli.run(args, enforce_root_guard=None if allow_cross_root else _enforce_root_guard)
+    args, _global_flags = _consume_global_flags(args)
+
+    if not args or args == ["--help"] or (len(args) == 1 and args[0] in {"--help", "-h"}):
+        _usage()
+        return 0
+    # Help for any command or group, ahead of sign-in, the root guard and every command (mutations write by default).
+    help_status = answer_help(args)
+    if help_status is not None:
+        return help_status
+    if args[0] == "--version":
+        from papyrus import __version__
+
+        print(__version__)
+        return 0
+
+    if not allow_cross_root:
+        _enforce_root_guard(args)
+    group = args[0]
+    command = args[1] if len(args) > 1 else None
+
+    if command in {"--help", "-h"}:
+        print_group_help(group)
+        return 0
+
+    from papyrus_content.site_selection import unsupported_command
+
+    raise unsupported_command(f"group: {group}")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

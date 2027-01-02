@@ -1,0 +1,36 @@
+{
+  "id": "PPY-747888d3-d982-4105-8ffa-03e413caafc5",
+  "title": "A fix to an X check never releases the posts it blocked",
+  "description": "A Delivery blocked by the facts check or the send-time link guard is looked at again only when the Story, guidelines, examples or site origin change, so a fix in our own code (the facts check above, the 2 MB share-image limit in PR 2861) released nothing. Fix: the recorded inputs name the version of the checks (announcements/check_revision.py, a fingerprint of fact_check.py, drafting.py, link_guard.py, x_runner.py); a blocked Delivery recorded under other checks or none is judged again by the next wake for its Story (papyrus procedures wake announce --subject <story> --reason ...). Needs a wake: nothing sweeps.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fb809ae7-26de-41d5-976c-c2cd72245b18",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "57bf9d8d-ac9b-43e3-8744-e1fef4cf0cd4",
+      "author": "home",
+      "text": "Closed 2026-12-22 as finished (backlog cleanup Ryan approved; checked against the released code, 6.44.2). A blocked X Delivery is now judged again when our own checks change (check_revision.py, commit cf6e37460, with a feature and unit tests). Evidence: Commit cf6e37460 (v6.36.1): src/papyrus_content/announcements/check_revision.py records a fingerprint of the checks in a Delivery's inputs; blocked_drafts.py judges a blocked Delivery again when the checks changed; features_backend/announcements/x-announcement-recovery.feature, check_revision_test.py, blocked_drafts_test.py.",
+      "created_at": "2026-12-23T02:25:16.808935Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-6",
+        "name": "Papyrus lead"
+      }
+    }
+  ],
+  "created_at": "2026-12-15T22:14:56.142096Z",
+  "updated_at": "2026-12-23T02:25:16.945713Z",
+  "closed_at": "2026-12-23T02:25:16.945693Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

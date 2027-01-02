@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "393d0701-4b25-43fe-9c81-963d24d57b0b",
+  "issue_id": "PPY-56d9c194-3c7e-473d-9f30-68a619cebf45",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-24T00:00:20.212Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Start sending newsletters: scheduled and approved sends on every site",
+    "description": "Ryan, 2026-12-23: start sending newsletters waits in the backlog until the newsletter technology is built, reviewed and tested; sends for development and review are manual meanwhile, and the hold on scheduled emails stays. Holds: MoM weekly and daily schedules (PPY-f4b164), deliverability readiness (PPY-a85725, PPY-6bcae9), analytics (PPY-5a1607), and moving Shipped and Distinctive Mark. Unfinished build work keeps its own items.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-074e8cce-bdb1-4305-8c69-865aea59941c",
+    "labels": []
+  }
+}

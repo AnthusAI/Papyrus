@@ -1,0 +1,20 @@
+{
+  "id": "PPY-195625f6-500e-4af4-a2f7-401834ab96b1",
+  "title": "An issue left as Outcome unknown cannot be resolved",
+  "description": "If a hand-over never reaches the site, the issue stays Outcome unknown for good: no command says 'it did not go, try again' or 'it went'. Give a signed-in editor both, with the evidence shown.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-22T09:52:12.731383Z",
+  "updated_at": "2026-12-22T09:52:12.731414Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

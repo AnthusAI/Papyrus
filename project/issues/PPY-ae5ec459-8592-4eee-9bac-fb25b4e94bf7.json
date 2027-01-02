@@ -1,0 +1,28 @@
+{
+  "id": "PPY-ae5ec459-8592-4eee-9bac-fb25b4e94bf7",
+  "title": "Better concept suggestions while curating a Reference",
+  "description": "Show on a Reference card which of its concepts the section tracks, and rank the typed `#` box and suggestions by rank and section. A tracked concept mention is a curation signal for an editor, and can later be a feature for the Cyclotron (request to the Cyclotron sessions). Screenshot review.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d0b97eb6-f948-465d-bdb4-03f7a577f6b1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "3bad7a3b-8eed-43ab-a179-81b37776d84f",
+      "author": "home",
+      "text": "Done on develop: feat: suggested concepts and related References on the card an editor curates (b9951c80e).",
+      "created_at": "2026-12-08T21:46:27.550494Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-04T02:52:48.553864Z",
+  "updated_at": "2026-12-08T21:46:27.674843Z",
+  "closed_at": "2026-12-08T21:46:27.674808Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

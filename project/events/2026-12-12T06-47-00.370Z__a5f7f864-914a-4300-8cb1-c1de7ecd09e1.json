@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "a5f7f864-914a-4300-8cb1-c1de7ecd09e1",
+  "issue_id": "PPY-d702f556-32f9-4818-8091-a3a6fd2a3a71",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T06:47:00.370Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Write a Reference's vector when its summary is written",
+    "description": "Being written.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-ae413513-cf83-45d8-9c2a-327232ddd0af",
+    "labels": []
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "PPY-9e89c0ff-9b95-403b-a49b-24cdf0f2976e",
+  "title": "Bind or convert the 38 feature files that no runner executes",
+  "description": "22 features in features/ (listed in features/README.md, last section), 15 in infra/*/features and amplify/agents/admin-policy-grant.feature have no step definitions; each names a unit test that checks it, and nothing fails when text and test drift. For each group decide: write step definitions that call the same code the unit test calls, or move the text into the docs page for that subject and delete the feature. Then add a guard that every feature file is run by behave or by a cucumber profile that CI invokes.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-0361b58d-66a5-47b3-b3e2-4dbe9f5dd3e8",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "a5bb0d0f-3393-494c-a08e-b72175f77d1d",
+      "author": "unknown",
+      "text": "Decision (Ryan, 2026-12-26 18:17Z): delete the console features whose steps only re-run another test; run the rest nightly on the Mac, not on every pull request, so the per-pull-request queue gets no slower.",
+      "created_at": "2026-12-26T18:18:50.092525Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-10T18:11:13.380036Z",
+  "updated_at": "2026-12-26T18:18:50.104578Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

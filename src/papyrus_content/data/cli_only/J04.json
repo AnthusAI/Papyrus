@@ -1,0 +1,59 @@
+{
+ "item": "J04",
+ "verbs": {
+  "references export-relevance-recording": {
+   "category": "move",
+   "reason": "Not moved yet: work item J04 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references freeze-priming-cross-validation": {
+   "category": "move",
+   "reason": "Not moved yet: work item J04 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references freeze-priming-held-out": {
+   "category": "move",
+   "reason": "Not moved yet: work item J04 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references prove-priming": {
+   "category": "move",
+   "reason": "Not moved yet: work item J04 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references prove-priming-cross-validated": {
+   "category": "move",
+   "reason": "Not moved yet: work item J04 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "references prove-site-sections": {
+   "category": "move",
+   "reason": "Not moved yet: work item J04 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "stories quality prove": {
+   "category": "move",
+   "reason": "Not moved yet: work item J04 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "stories quality teach": {
+   "category": "move",
+   "reason": "Not moved yet: work item J04 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "operator-write",
+   "tracked": "PPY-70a8bd"
+  },
+  "system cyclotron export-priming": {
+   "category": "move",
+   "reason": "Not moved yet: work item J04 gives it a registered command so a signed-in person or agent can run it with the site sign-in and no AWS credentials.",
+   "lane": "cli",
+   "tracked": "PPY-70a8bd"
+  }
+ }
+}

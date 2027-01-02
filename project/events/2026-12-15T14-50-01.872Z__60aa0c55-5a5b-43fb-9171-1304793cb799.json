@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "60aa0c55-5a5b-43fb-9171-1304793cb799",
+  "issue_id": "PPY-42bb4d31-ccc3-4e32-b6b6-c1131e12a300",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-15T14:50:01.872Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "0256863a-d2fd-48fe-84e1-9a2dd3d6b580",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "name": "monitors-migration"
+    }
+  }
+}

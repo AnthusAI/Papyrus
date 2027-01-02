@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "45e02326-70ef-4668-a8d0-93d9d9ff65bf",
+  "issue_id": "PPY-3ec7d4cd-1c1d-4b4b-88ef-b9fe86667e1e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T18:17:07.871Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "URL 11. MoM local preview with id addresses",
+    "description": "preview_production.py serves through edge_routes.py with the flag; redirect map from a dry run; verify-addresses locally incl. es-419. (PPY-461dbb)",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+    "labels": [
+      "PPY-461dbb"
+    ]
+  }
+}

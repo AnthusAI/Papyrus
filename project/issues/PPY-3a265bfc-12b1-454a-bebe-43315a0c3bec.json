@@ -1,0 +1,49 @@
+{
+  "id": "PPY-3a265bfc-12b1-454a-bebe-43315a0c3bec",
+  "title": "Announce Articles on X as illustrated threads",
+  "description": "## Editorial behavior\n- Keep the existing single X announcement for the Papyrus Post type.\n- Announce an Article as a thread: lead with the idea, not a link; give each distinct published editorial illustration its own post with alt text and one point it helps explain. Deduplicate light/dark versions of the same illustration. Insert text-only section summaries where they advance the story, not to hit a fixed count. End with one link to the published canonical Article URL.\n- Example: Andreas Kirsch's author thread pairs individual diagrams with separate claims and supplies the essay link later. https://x.com/blackhc/status/2125213611215962241\n\n## Delivery and rollout\n- Reuse the existing announcement schedule, eligibility, approval, pause, and send records. Preview the complete ordered thread and estimated total cost before it can go out. No separate scheduler or announcement route.\n- Prove locally: one Post still yields one announcement; an Article with three illustrations yields three distinct media entries, optional text-only entries, and one canonical link at the end. Confirm available media/alt text, character lengths, and the order of replies. A retry after a confirmed prefix must resume without duplicating it. If X's response is ambiguous, stop and require reconciliation instead of reposting blindly.\n- Pilot in dry run first, with a real Machines On Machines Article. No live X posting or budget change is authorized by this issue.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "d3215b7e-edf3-4e29-b37b-446e7e99f6fd",
+      "author": "home",
+      "text": "Papyrus side built in PR #2304 (feat/x-article-threads): thread drafting and checks, the thread plan on the X Delivery, preview with estimated cost, handoff verification of pictures, budget check for the whole thread, resume after a confirmed prefix, ambiguity stops for reconciliation, setting articleThreads (off by default; dry run works now). BLOCKED on Caducus: 0.6.0 has no reply, per-post media/alt text or per-post result, so turning threads on with announcements On is refused until THREAD_SUPPORTED is true. Contract filed as Caducus kanbus-51b506. No live X call, no budget change. Leaving this issue in progress until Caducus ships it and one watched real-Article dry run is reviewed.",
+      "created_at": "2026-12-09T04:45:12.759117Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "936bb752-fc0e-4980-a718-47add2f201d1",
+      "author": "home",
+      "text": "2026-12-09: Caducus 0.7.0 (threads) released and live on MoM (5.181.1). Still blocked on the X media permission: X renamed media.write to media, fix PPY-8a0543 (#2339) releasing now; then Ryan reconnects X, sets a checked mediaUpload price and turns on articleThreads. Server-side capability check: PPY-dc0ae8.",
+      "created_at": "2026-12-09T15:37:47.592799Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a69c4353-9608-419d-949f-9b4e2a2083fa",
+      "author": "home",
+      "text": "2026-12-09: direction changed by Ryan: threads are written by a person, not drafted automatically (see PPY-09ee86 design decisions, story PPY-0459bb). Automatic thread drafting stays off.",
+      "created_at": "2026-12-09T21:34:23.487364Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "c6b9eb10-0626-420f-aa02-5599ee16aa24",
+      "author": "home",
+      "text": "Superseded by Ryan's direction 2026-12-09: threads are written by a person (PPY-0459bb, design in PPY-09ee86); automatic thread drafting was removed. Caducus thread posting (0.7.0) and the X media permission are live.",
+      "created_at": "2026-12-09T22:36:49.350099Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-07T04:10:33.320394Z",
+  "updated_at": "2026-12-09T22:36:49.473886Z",
+  "closed_at": "2026-12-09T22:36:49.473851Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

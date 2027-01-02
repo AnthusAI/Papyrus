@@ -1,0 +1,25 @@
+{
+  "id": "PPY-c56f952c-d6ed-473f-8f6c-f52825507342",
+  "title": "A site's first backend deploy splits itself to fit CloudFormation's 2,500-resource limit",
+  "description": "A fresh backend for a site at Papyrus 5.167 fails to create: CloudFormation refuses a stack operation of more than 2,500 resources ('Limit on the number of resources in a single stack operation exceeded', on the Edition, PublishedItem and Tag model stacks). Found 2026-12-06 rebuilding Distinctive Mark on a fresh backend. Existing sites never hit it because their backends grew release by release. The documented workaround is a manual two-stage bootstrap (PAPYRUS_BOOTSTRAP_STAGE=1 on the branch, build, remove it, build again; docs/site-hosting.md); a new SaaS site would hit the same wall.\n\n**Acceptance criteria**\n- papyrus-infra backend-deploy detects a first create (no root stack) and deploys in as many stages as needed (the existing BOOTSTRAP_DEFERRED_GROUPS, or waves planned like amplify/cost-tag-waves.ts), with no branch variable set by hand.\n- A ROLLBACK_COMPLETE root stack from a failed first create is reported with the exact command to clear it.\n- Every behaviour change ships with narrative Gherkin specs.\n\nAlso found the same day: a restored or old site needs one-time data commands after the jump (stories languages, stories head-index --apply, stories repair-versions for muddled lineages, references backfill-public-fields --write, procedures convert-run-bodies); the post-deploy render refused on the first missing language. A 'papyrus site upgrade-data' that runs every pending one-time conversion in order would make this one step.\n\n**Standing rules:** no fallbacks, no workarounds, no arbitrary caps; nothing created by hand in AWS.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-06T14:12:46.549785Z",
+  "updated_at": "2026-12-06T14:12:51.459847Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "claude"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

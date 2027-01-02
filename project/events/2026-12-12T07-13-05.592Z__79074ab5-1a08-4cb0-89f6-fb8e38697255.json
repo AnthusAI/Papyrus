@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "79074ab5-1a08-4cb0-89f6-fb8e38697255",
+  "issue_id": "PPY-2232d579-db10-43c1-981a-f8782df72fd6",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-12T07:13:05.592Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "Gate machine: service account and GitHub login for the worker",
+        "to": "Runner is the current coding machine: portable worker, low priority, measured wall clock"
+      },
+      "description": {
+        "from": "Stand up the machine chosen in Open question 1 (default: a dedicated Apple-silicon Mac). A service account no agent session uses runs the worker and holds a fine-grained GitHub token (commit statuses write, pull requests read) via `gh auth`, in that account's keychain; nothing in the repo, nothing in Actions secrets. The machine needs what `scripts/ci-local` already needs (shared Poetry venv with CI's extras, node_modules clone, Playwright Chromium). Measure the full `scripts/ci-local` wall clock on it idle, three times, and record it as a comment against hosted median 18 min and p90 45 min.\n\n## Acceptance criteria\n- The token is absent from the repo and its history (the LeftBlock pre-commit scan passes) and from Actions secrets.\n- Documented: how the token is renewed.\n- Idle wall clock recorded.\n\n## Gherkin\nFeature: The gate machine is ready\n  Scenario: The suite runs on the gate machine\n    When scripts/ci-local runs on an idle gate machine\n    Then every group passes and the wall clock is recorded\n  Scenario: The token is not in the repository\n    When the repository is scanned for credentials\n    Then nothing is found",
+        "to": "Ryan, 2026-12-12: \"Whichever machine we are using for coding at the time is the one that we use for CI.\" No dedicated machine, no service account, no separate token. The worker runs as the normal user on the current coding machine (today BlackbookM1: Apple M1 Max, 10 cores via `sysctl hw.ncpu`, 32 GB) with that user's existing `gh` login (statuses write and pull request read already come with it). It must work on any machine the same way when Ryan changes machines: a documented one-command start (`scripts/ci-worker`, launchd agent in the user's session optional), nothing machine-specific in the repo, nothing stored on the machine that another machine would need. The machine needs what `scripts/ci-local` already needs (shared Poetry venv with CI's extras, node_modules clone, Playwright Chromium); the worker checks that at start and says what is missing. Measure the full suite on BlackbookM1 three times, once idle and twice with typical interactive agent load, record the wall clocks and peak load as a comment next to hosted median 18 min and p90 45 min.\n\n## Acceptance criteria\n- The worker starts with one command on a machine that has only the repo, the shared venv and a `gh` login; nothing else is configured.\n- No credential, hostname or path is added to the repo or to a status.\n- Starting the worker on a second machine while the first is stopped continues the same queue (see PPY-61aec4).\n- Idle and loaded wall clocks and peak load are recorded.\n\n## Gherkin\nFeature: Any coding machine can be the runner\n  Scenario: The worker starts on the current machine\n    Given a machine with the repository, the shared virtual environment and a gh login\n    When the worker is started\n    Then it reports its core count and begins polling\n  Scenario: The worker names what is missing\n    Given a machine without the shared virtual environment\n    When the worker is started\n    Then it stops and names what to install\n  Scenario: Nothing machine-specific is published\n    When a status is posted\n    Then it has no hostname, path or email"
+      }
+    }
+  }
+}

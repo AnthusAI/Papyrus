@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "f26f1aec-35f2-451c-9ca3-781f64a26042",
+  "issue_id": "PPY-8e14ef36-05e2-4503-8965-dd05d2bd5362",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-08T08:19:19.679Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "e3316894-ba68-4b1f-8db7-95cb326d7990",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude_code",
+      "model": "Claude Opus 5.5",
+      "name": "Claude"
+    }
+  }
+}

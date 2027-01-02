@@ -1,0 +1,79 @@
+{
+  "id": "PPY-298fbe09-db39-4854-b2f0-18be6ca81f5c",
+  "title": "By-Section query building with low-volume weighting",
+  "description": "Query from each Section's own curation; larger max_results for Sections with fewer recent Stories and References; all Sections or a subset.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-596f3523-c50e-493e-85e1-8d24f37a68d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "37115e1c-e82a-4f5f-bf3e-9c62e57ff64f",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Built in #2773 (6.29.0). Not live: MoM on 6.28.0. Close after the bump and a live by-Section run.",
+      "created_at": "2026-12-15T01:18:55.745497Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "3d8997b1-8e0a-4515-914d-f2a90d257739",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: MoM has no x-news monitor yet ('papyrus monitors show x-news' says not found; 'monitors list --section feeds' shows only hn, papers-arxiv-ai, papers-arxiv-security, papers-huggingface), and creating or running one is a write, so the live check cannot be made read-only. Also see PPY-42bb4d: monitors status fails for hn and three other monitors on MoM. Needs an x-news monitor created on MoM by a person or an approved write step, then this check.",
+      "created_at": "2026-12-15T05:20:24.575566Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "eaa4be8f-0d51-49a0-9fd2-c49cb0519419",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: MoM has no x-news monitor yet ('papyrus monitors show x-news' says not found; 'monitors list --section feeds' shows only hn, papers-arxiv-ai, papers-arxiv-security, papers-huggingface), and creating or running one is a write, so the live check cannot be made read-only. Also see PPY-42bb4d: monitors status fails for hn and three other monitors on MoM. Needs an x-news monitor created on MoM by a person or an approved write step, then this check.",
+      "created_at": "2026-12-15T05:20:39.682062Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "311cefbd-41de-4818-b7c3-29e52a9c6828",
+      "author": "home",
+      "text": "PR #2841 fixes the 401 the MoM news-mom run hit on 12-15. The router's x-news-sections task reads Sections, a Section's References and a concept's versions through index queries, and RouterRole held listNewsroomSections and listReferences, not the index fields. The PR grants exactly listNewsroomSectionsByEnabledStatusAndSortOrder, listReferencesByTopicScopeAndTopicDate and listSemanticNodesByLineageAndVersion on each of the eight publication APIs (RouterAutomationReadPolicy, no wildcards), and adds test_x_news_sections_iam.py, which records the fields the task asks for and fails if one is not granted. Queued in ci-queue, not merged. The template reaches AWS only through the release's stack-deploy, so by-Section runs keep failing on every site until that release deploys.",
+      "created_at": "2026-12-15T14:44:30.672550Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "51937434-dc88-458f-9ae8-b44bd1e78dc6",
+      "author": "home",
+      "text": "Reshaped (PPY-596f35, Ryan 12-15): no per-Section bulk queries; one small publication-wide news ask for the top 5-10 stories. The router read grants from this task (PR #2841) are live in 6.34.1.",
+      "created_at": "2026-12-15T18:42:03.979102Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "coordinator"
+      }
+    }
+  ],
+  "created_at": "2026-12-14T21:25:50.841769Z",
+  "updated_at": "2026-12-15T18:42:03.979459Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "coordinator"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

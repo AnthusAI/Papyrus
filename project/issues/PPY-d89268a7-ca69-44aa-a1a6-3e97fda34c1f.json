@@ -1,0 +1,28 @@
+{
+  "id": "PPY-d89268a7-ca69-44aa-a1a6-3e97fda34c1f",
+  "title": "papyrus stories set-stars: rate a Story from the CLI and MCP like references set-stars",
+  "description": "From the Anthus news desk editing session 2026-11-08: there is no CLI command to rate a Story. The editor had to call the setItemStars mutation by hand through the CLI's Python client (it works and returned stars 5). Add papyrus stories set-stars --story LINEAGE --stars 1-5|clear (--dry-run, --json), mirroring references set-stars, and a matching MCP tool (one definition behind both), recording who and when. Gherkin: set, change, clear, invalid value, dry run writes nothing, MCP matches CLI.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-0111742e-e604-4ae1-a134-38b86c1a1fd4",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "d4f58ed3-e25f-4883-87c3-624540472b1d",
+      "author": "home",
+      "text": "Done on develop: Stories are rated from the CLI and MCP with `papyrus stories set-rating` and `clear-rating` (unified grammar, PPY-6326a5), the same way as references.",
+      "created_at": "2026-12-08T21:39:41.115913Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-08T22:07:26.492681Z",
+  "updated_at": "2026-12-08T21:39:41.252164Z",
+  "closed_at": "2026-12-08T21:39:41.252130Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

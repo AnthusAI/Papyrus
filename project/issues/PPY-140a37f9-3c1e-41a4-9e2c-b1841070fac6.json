@@ -1,0 +1,69 @@
+{
+  "id": "PPY-140a37f9-3c1e-41a4-9e2c-b1841070fac6",
+  "title": "A Story's pictures were stored under its old slug's folder",
+  "description": "assets/<slug>/ named the folder from the slug at upload, so a slug change left files under a name nobody uses and a later Story taking the old slug would share the folder. Decision: key by the Story's stable id (eight hex characters of the lineage id, story_public_id.story_asset_folder; console twin storyAssetFolder), consistent with id addresses (urls.storyAddress id) and the rule that links come from the id never the slug. Existing stored paths are untouched (body and front matter name them); only new files use the id folder, so no re-projection is needed. Gherkin: features_backend/stories/story-picture-folder.feature.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "7313cac4-8f95-4a21-9c9e-2e8d44fa77fd",
+      "author": "home",
+      "text": "Fix in PR #2769 (in the next batch).",
+      "created_at": "2026-12-14T21:54:53.852237Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "54c2b813-0abf-411e-955c-7fe2c39bd9b1",
+      "author": "home",
+      "text": "Board sweep 2026-12-14 (Ryan: close completed issues). Fix is #2769, released in 6.29.0. Not live on sites: MoM and Anth.us are on 6.28.0. Close after both are bumped to 6.29.0+ and a new picture upload lands under the id folder (assets/<8-hex id>/).",
+      "created_at": "2026-12-15T01:18:57.704352Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "ed39f2cb-f2e4-4bca-9337-f24b40b187bf",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: 6.30.0 is live on MoM, but the check (a new picture upload lands under assets/<8-hex id>/) needs a write; this sweep was read-only. Needs one upload on MoM.",
+      "created_at": "2026-12-15T05:20:27.285993Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "faa2473d-5894-4e2e-8214-e89db8abbffe",
+      "author": "home",
+      "text": "MoM sweep 2026-12-15 (MoM runs Papyrus 6.30.0, deployed 04:20Z). Not closed: 6.30.0 is live on MoM, but the check (a new picture upload lands under assets/<8-hex id>/) needs a write; this sweep was read-only. Needs one upload on MoM.",
+      "created_at": "2026-12-15T05:20:42.714782Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-sweep"
+      }
+    },
+    {
+      "id": "af866cf3-915b-4370-bff3-c33966d2e390",
+      "author": "home",
+      "text": "Fixed by PR #2769 (merge abe713a19), released in v6.30.0 and live on MoM since 12-15: story_asset_folder keys a Story's picture folder by its lineage id, never the slug (story-picture-folder.feature, test-newsroom-media.ts, docs/images.md). Existing pictures keep their stored paths. Closing.",
+      "created_at": "2026-12-15T14:32:36.472794Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-14T21:00:28.582723Z",
+  "updated_at": "2026-12-15T14:32:36.632091Z",
+  "closed_at": "2026-12-15T14:32:36.631687Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "PPY-b4e5fd4b-2bbc-401c-b302-3da04e06fbbb",
+  "title": "Concept index: documentation updates [S]",
+  "description": "Size: S. Depends on: the block and template tasks (can be written while the preview is up; land with the code). Read the epic PPY-ad2321 comment \"Design\" first.\n\nDocument the feature and fix the docs it makes stale (docs gaps in scope on driving events).\n1. `docs/public-wiki.md`: a section \"The index of a Concept page\" (what the page lists: Stories tagged with the Concept through `tagged_with`, `related_to` or `mentions`; accepted, rated References tagged with it through `tagged_with` or `related_to`; the order of the sections; ranking and prominence reuse; the `knowledge-concept-index` block and its `key`; strings; empty states; no cap; the new body template for editor concepts and the layout-only migration; other kinds unchanged). Update \"Front matter of an entity page\" body paragraph (it still says Related coverage).\n2. `docs/standard-site.md`: add `knowledge-concept-index` to the knowledge blocks list and a \"Concept page index\" subsection under \"Story prominence on index pages\" saying it uses block kind `listing` with every Story as a brief candidate; add the three interface string keys where `interface_strings` keys are listed.\n3. `docs/knowledge-snapshot.md`: note that `relatedItems` is no longer what a Concept page lists (it stays in the entity file for other kinds and for agents) and why: it holds baked addresses and is capped.\n4. `docs/quality-floor.md` \"Not covered here\": state that Concept index lists respect the floor for Stories (`listed`) and for References (the public snapshot), while the Concepts themselves stay unfloored.\n5. `docs/home-page.md`: the `only_keys` option of the references block is internal (not an include attribute); one sentence.\nAcceptance: each doc mentions the feature, links resolve, and a grep for \"Related coverage\" in docs shows only the other-kinds description.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ad23216f-dc93-4bc5-b03d-00208bf1ae5f",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-508cfa14-0ef0-42a7-82d1-b61ddbff58c6",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-13T15:54:29.647076Z",
+  "updated_at": "2026-12-13T15:54:58.625537Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

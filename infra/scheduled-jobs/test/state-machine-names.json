@@ -1,0 +1,13 @@
+[
+  { "brandId": "shipped", "siteId": "shipped", "stateMachineName": "papyrus-shipped-knowledge-run", "stackName": "papyrus-scheduled-job-knowledge-run-shipped" },
+  { "brandId": "anth-us", "siteId": "anth-us", "stateMachineName": "papyrus-anth-us-knowledge-run", "stackName": "papyrus-scheduled-job-knowledge-run-anth-us" },
+  { "brandId": "threat-intelligence", "siteId": "threat-intelligence", "stateMachineName": "papyrus-threat-intelligence-knowledge-run", "stackName": "papyrus-scheduled-job-knowledge-run-threat-intelligence" },
+  { "brandId": "distinctive", "siteId": "distinctive", "stateMachineName": "papyrus-distinctive-knowledge-run", "stackName": "papyrus-scheduled-job-knowledge-run-distinctive" },
+  { "brandId": "pilobol-us", "siteId": "pilobol-us", "stateMachineName": "papyrus-pilobol-us-knowledge-run", "stackName": "papyrus-scheduled-job-knowledge-run-pilobol-us" },
+  { "brandId": "p-apyr-us", "siteId": "p-apyr-us", "stateMachineName": "papyrus-p-apyr-us-knowledge-run", "stackName": "papyrus-scheduled-job-knowledge-run-p-apyr-us" },
+  { "brandId": "data-parade", "siteId": "dataparade", "stateMachineName": "papyrus-data-parade-knowledge-run", "stackName": "papyrus-scheduled-job-knowledge-run-dataparade" },
+  { "brandId": "machines-on-machines", "siteId": "machines-on-machines", "stateMachineName": "papyrus-machines-on-machines-knowledge-run", "stackName": "papyrus-scheduled-job-knowledge-run-machines-on-machines" },
+  { "brandId": "p.apyr.us", "siteId": "p-apyr-us", "stateMachineName": "papyrus-p-apyr-us-knowledge-run", "stackName": "papyrus-scheduled-job-knowledge-run-p-apyr-us" },
+  { "brandId": "Example.News_Site", "siteId": "example-news-site", "stateMachineName": "papyrus-example-news-site-knowledge-run", "stackName": "papyrus-scheduled-job-knowledge-run-example-news-site" },
+  { "brandId": "a-brand-id-that-is-longer-than-forty-characters", "siteId": "a-brand-id-that-is-longer-than-forty-characters", "stateMachineName": "papyrus-a-brand-id-that-is-longer-than-forty-cha-knowledge-run", "stackName": "papyrus-scheduled-job-knowledge-run-a-brand-id-that-is-longer-than-forty-characters" }
+]

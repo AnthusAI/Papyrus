@@ -1,0 +1,55 @@
+{
+  "id": "PPY-fc07f4ca-80b0-44e5-bf1f-e7b2b2d48736",
+  "title": "06 · Assemble an authorized chronological Spime",
+  "description": "Read a tenant and lineage using bounded queries. Merge versions with existing durable trail and new events. Group only records of the same operation, keep repeated independent edits, stabilize ordering for ties and page boundaries. Apply approved disclosure before public serialization. Test legacy gaps, unpublished and withdrawn stories, alternate-language lineages, private notes, cross-tenant IDs and repeated publish cycles. Start public history at first publication. Exclude unpublished drafts, private notes and private rating changes even after publication.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-bae61541-1c29-491f-9e00-f445a091659b",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "d5409a68-0e0a-4683-801d-ba76632cb4e0",
+      "author": "ryan",
+      "text": "Honor site rollout time for detailed comparisons. Provide stable public correction links and version identity. Retain the correction date and link after suppression. Filter evidence, reason and approval for public disclosure.",
+      "created_at": "2026-12-08T17:27:46.109955Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "05035a82-380f-4586-bc95-8d0d9e5ed928",
+      "author": "ryan",
+      "text": "Acceptance: one limited partition-key Query for each internal event-list page, newest first, no Scan or post-read filter. Verify a timestamp tie, retry, cursor isolation, identical local lineages in separate tenants, and constant per-page rows evaluated as unrelated data grows. The public page consumes the disclosure-filtered projection. Planning PR https://github.com/AnthusAI/Papyrus/pull/2232.",
+      "created_at": "2026-12-08T17:33:02.236089Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    }
+  ],
+  "created_at": "2026-12-08T17:22:39.896694Z",
+  "updated_at": "2026-12-09T01:04:51.264577Z",
+  "closed_at": "2026-12-09T01:04:51.264550Z",
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

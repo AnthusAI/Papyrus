@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "abf33d54-e3ac-42bb-87fd-4b22ea7cdd33",
+  "issue_id": "PPY-55814eec-1a6a-4842-b5bc-4de01a3d99ef",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T15:26:11.022Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "stories related link should also add the inline hyperlink to the copy (relation plus hyperlink in one command)",
+    "description": "Ryan 2026-12-13: 'link' means an inline hyperlink worked into the copy plus the stored relation. papyrus stories related link, papyrus_link_stories, link_suggestions printed commands, and any agent related-content step (Tactus/newsroom agents that run related_content) record only the relation. Design a way to do both: either a new draft version carrying a natural hyperlink built from story_public_path (never a slug), or an explicit prompt/next-step hint. Audit agents writing only the relation.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
