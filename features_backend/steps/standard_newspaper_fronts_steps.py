@@ -81,12 +81,21 @@ def blurb_colour(context) -> None:
     assert "color" not in _rule(".papyrus-brief-blurb").replace("line-clamp", "")
 
 
-@then("every font size in the front's layout rules is at least 14px, and a brief's blurb is 16.5px")
+@then("every font size in the front's layout rules is at least 14px")
 def font_floor(context) -> None:
     assert not re.search(r"font-size:\s*[\d.]+px", CSS), "sizes are in rem"
     sizes = [float(value) * 16 for value in re.findall(r"font-size:\s*([\d.]+)rem", CSS)]
     assert sizes and min(sizes) >= 14, sizes
-    assert "font-size: 1.03125rem" in _rule(".papyrus-brief-blurb")
+
+
+@then("a blurb is set at the size and line height of an article's own text in every tier, and a brief's headline is no smaller")
+def blurb_is_body_text(context) -> None:
+    body_size, body_line = "font-size: var(--papyrus-text-body-size", "line-height: var(--papyrus-text-body-line"
+    article = (CSS_PATH.parent / "papyrus-publication.css").read_text(encoding="utf-8")
+    assert body_size in article.split("body.markus-body {")[1].split("}")[0], "an article's text inherits the shared size from the page"
+    for selector in ('.papyrus-slot[data-tier="lead"] .markus-card-summary', '.papyrus-slot[data-tier="feature"] .markus-card-summary', ".papyrus-brief-blurb"):
+        assert body_size in _rule(selector) and body_line in _rule(selector), _rule(selector)
+    assert body_size in _rule(".markus-brief .markus-card-title")
 
 
 @then("no page of the site carries the front's script")

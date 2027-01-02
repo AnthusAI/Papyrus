@@ -214,7 +214,20 @@ def test_no_text_on_a_front_is_set_below_fourteen_pixels():
     sizes = [float(value) for value in re.findall(r"font-size:\s*([\d.]+)rem", css)]
     assert sizes and min(sizes) * 16 >= 14, sizes
     assert not re.search(r"font-size:\s*[\d.]+px", css)
-    assert _rule(css, ".papyrus-brief-blurb").count("1.03125rem") == 1, "a brief's blurb is 16.5px"
+
+
+def test_every_index_page_blurb_is_set_at_the_article_body_size():
+    assets = CSS_PATH.parent
+    blurb_rules = re.compile(r"[^{}]*(?:card-summary|brief-blurb|home-page-summary|home-page-excerpt)[^{}]*\{[^{}]*\}")
+    sized = [
+        (name, rule)
+        for name in ("papyrus-prominence.css", "papyrus-front-layout.css", "papyrus-home-page.css", "papyrus-publication.css")
+        for rule in blurb_rules.findall(re.sub(r"/\*.*?\*/", "", (assets / name).read_text(encoding="utf-8"), flags=re.S))
+        if "font-size" in rule
+    ]
+    assert {name for name, _ in sized} == {"papyrus-prominence.css", "papyrus-front-layout.css", "papyrus-home-page.css", "papyrus-publication.css"}
+    for name, rule in sized:
+        assert "font-size: var(--papyrus-text-body-size" in rule and "line-height: var(--papyrus-text-body-line" in rule, (name, rule)
 
 
 def test_the_layout_rules_and_the_side_column_script_ride_together():

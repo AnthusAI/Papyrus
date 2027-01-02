@@ -82,7 +82,7 @@ article.markus-document pre code { padding: 0; background: none; }
 .markus-card-title a { color: inherit; text-decoration: none; }
 .markus-card-title a:hover, .markus-card-title a:focus-visible { text-decoration: underline; }
 .markus-card .markus-byline { margin: 0; }
-.markus-card-summary { font-size: var(--papyrus-text-interface-size); line-height: var(--papyrus-text-interface-line); }
+.markus-card-summary { font-size: var(--papyrus-text-body-size); line-height: var(--papyrus-text-body-line); }
 .markus-section-lead .markus-card { background: var(--papyrus-band-bg); }
 .markus-section-more { margin: var(--papyrus-space-4) 0 0; font-size: var(--papyrus-text-interface-size); font-weight: 700; }
 .markus-section-icon { vertical-align: -.15em; }

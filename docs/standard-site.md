@@ -580,7 +580,7 @@ A site gets the Machines on Machines home and index layout, in its own theme, fr
 
 | Tier | The card |
 | --- | --- |
-| lead | The largest headline and blurb, over a picture that loads eagerly (`loading="eager" fetchpriority="high"`; only the first lead of a block). |
+| lead | The largest headline, over a picture that loads eagerly (`loading="eager" fetchpriority="high"`; only the first lead of a block). |
 | feature | A large card with its picture beside its words on a panel (from 56rem; one column on a phone). |
 | minimum | A brief: a small square picture, the headline, the date and the blurb, like a newspaper's short items. |
 
@@ -618,6 +618,7 @@ The other index pages use the same includes: point `urls.types.<type>.index.sour
 
 | Property | What it sets |
 | --- | --- |
+| `--papyrus-text-body-size`, `--papyrus-text-body-line` | Body text: an article's paragraphs and every blurb on the home, section and list pages, in every tier. A site with its own article type sets this pair to that type, so index pages and articles match (18px on a 1.6 line when nothing sets it) |
 | `--papyrus-layout-gap`, `--papyrus-layout-section-gap` | The space between columns, and above each section |
 | `--papyrus-layout-heading-font`, `-heading-size`, `-heading-weight`, `--papyrus-layout-panel-heading-size` | Section headings (the font also draws the top's headline) and the posts panel's heading |
 | `--papyrus-layout-top-size`, `-lead-size`, `-feature-size`, `-brief-size` | The headline of the top, and of each tier in a section |
