@@ -199,7 +199,7 @@ def adopt_legacy_item_family(client, tenant_id: str, item_id: str) -> int:
 
 
 CHECKLIST_STEP_ITEM_TYPE = "sub-task"
-INDEX_KEYS_THAT_CARRY_THE_TENANT = ("typeStatus", "sectionStatus", "headStageKey")
+INDEX_KEYS_THE_WHOLE_TABLE_READ_RETURNS = ("typeStatus", "sectionStatus")
 STORY_NAMES_NO_TENANT = "its Story names no tenant"
 STORY_NAMES_ANOTHER_TENANT = "its Story names another tenant"
 STORY_NOT_FOUND = "its Story was not found"
@@ -210,13 +210,15 @@ class RepairOfRowsOfTenantStories:
     """What ``content adopt-tenant-data --rows-of-tenant-stories`` would write, and what it leaves alone.
 
     A site can hold Items that rightly carry no tenant, so this repair never adopts a row for what the row is. It adopts a checklist step with no
-    tenant only when the Story it belongs to names the tenant, and it puts the tenant in front of an index key only on a row that already carries
-    that tenant. Everything else with no tenant is counted and left as it is."""
+    tenant only when the Story it belongs to names the tenant, and it puts the tenant in front of a type and status key or a section and status key
+    only on a row that already carries that tenant. Everything else with no tenant is counted and left as it is.
+
+    The head stage key is not this repair's: the read of the whole table does not return it, so a bare one cannot be seen here. That key is checked
+    and repaired by ``papyrus stories backfill-head-index``, run with the tenant set."""
 
     tenant_id: str
     steps_given_the_tenant: list[tuple[dict[str, Any], dict[str, Any]]] = field(default_factory=list)
     keys_given_the_tenant: list[tuple[dict[str, Any], dict[str, Any]]] = field(default_factory=list)
-    stories_the_rating_agent_may_then_judge: list[str] = field(default_factory=list)
     steps_left_alone: dict[str, int] = field(default_factory=dict)
     other_rows_with_no_tenant_by_type: dict[str, int] = field(default_factory=dict)
 
@@ -230,7 +232,6 @@ class RepairOfRowsOfTenantStories:
             "pendingWrites": self.pending_writes,
             "stepsGivenTheTenant": [_change_of(row, payload) for row, payload in self.steps_given_the_tenant],
             "keysGivenTheTenant": [_change_of(row, payload) for row, payload in self.keys_given_the_tenant],
-            "storiesTheRatingAgentMayThenJudge": list(self.stories_the_rating_agent_may_then_judge),
             "stepsWithNoTenantLeftAlone": dict(sorted(self.steps_left_alone.items())),
             "otherRowsWithNoTenantByType": dict(sorted(self.other_rows_with_no_tenant_by_type.items())),
         }
@@ -239,17 +240,6 @@ class RepairOfRowsOfTenantStories:
 def _change_of(row: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
     changed = {name: {"was": row.get(name), "willBe": value} for name, value in payload.items() if name not in ("id", "updatedAt") and row.get(name) != value}
     return {"id": row["id"], "story": row.get("parentLineageId") or row.get("lineageId") or row["id"], "changes": changed}
-
-
-def rating_agent_may_judge_once_keyed(tenant_id: str, row: dict[str, Any], keys_given_the_tenant: dict[str, str]) -> bool:
-    """The rating agent reads the published partition of the head stage index and judges each Story there that nobody has rated. A published head
-    row whose bare head stage key gets the tenant joins that partition. This says whether such a row is one the agent may judge: a Story type, with
-    no star rating, that is not a translation. A suggestion already waiting is not in the fields this read has, so the count is an upper bound."""
-    from .content_item_lifecycle import is_story_item_type
-    from .item_stars import item_stars
-
-    joins_the_published_partition = keys_given_the_tenant.get("headStageKey") == tenant_stamped_payload("Item", tenant_id, {"headStageKey": "published"})["headStageKey"]
-    return joins_the_published_partition and is_story_item_type(row.get("type")) and not row.get("sourceLineageId") and item_stars(row) is None
 
 
 def plan_repair_of_rows_of_tenant_stories(client, tenant_id: str, *, only_steps: bool = False) -> RepairOfRowsOfTenantStories:
@@ -267,13 +257,11 @@ def plan_repair_of_rows_of_tenant_stories(client, tenant_id: str, *, only_steps:
         if owner == tenant_id and only_steps:
             continue
         if owner == tenant_id:
-            bare_keys = {name: tenant_stamped_payload("Item", tenant_id, {name: row[name]})[name] for name in INDEX_KEYS_THAT_CARRY_THE_TENANT if isinstance(row.get(name), str)}
+            bare_keys = {name: tenant_stamped_payload("Item", tenant_id, {name: row[name]})[name] for name in INDEX_KEYS_THE_WHOLE_TABLE_READ_RETURNS if isinstance(row.get(name), str)}
             bare_keys = {name: value for name, value in bare_keys.items() if value != row[name]}
             if bare_keys:
                 kept_time = {"updatedAt": row["updatedAt"]} if isinstance(row.get("updatedAt"), str) else {}
                 plan.keys_given_the_tenant.append((row, {"id": row["id"], **bare_keys, **kept_time}))
-                if rating_agent_may_judge_once_keyed(tenant_id, row, bare_keys):
-                    plan.stories_the_rating_agent_may_then_judge.append(str(row.get("lineageId") or row["id"]))
         elif owner:
             continue
         elif not is_step:

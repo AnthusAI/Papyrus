@@ -85,9 +85,22 @@ def step_published_head_with_a_bare_key(context):
         "typeStatus": "mom#article#published", "headStageKey": "published", "updatedAt": "2026-10-30T10:00:00.000Z"}
 
 
-@then("it names that Story as one the rating agent may then judge")
-def step_names_the_story_for_the_rating_agent(context):
-    assert context.repair["storiesTheRatingAgentMayThenJudge"] == ["content-item-bridges"], context.repair
+@then("that head version still holds its head stage key as it was")
+def step_head_stage_key_untouched(context):
+    assert context.site.tables["Item"]["content-item-bridges-v3"]["headStageKey"] == "published"
+
+
+@then("the repair's report names the head index backfill as the command that checks head stage keys")
+def step_report_names_the_backfill(context):
+    import contextlib
+    import io
+
+    from papyrus_content.tenant_adoption_commands import report_repair_of_rows_of_tenant_stories
+
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed):
+        report_repair_of_rows_of_tenant_stories(tenant_client(context.site, None), "mom", apply=False, as_json=False)
+    assert "PAPYRUS_TENANT_ID=mom papyrus stories backfill-head-index --dry-run" in printed.getvalue(), printed.getvalue()
 
 
 @then("the Story version's type and status key is still without the tenant")

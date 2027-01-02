@@ -2,8 +2,8 @@ Feature: Repair checklist steps and index keys of Stories that name a tenant
   A site can hold Items that rightly carry no tenant next to Stories that carry one, so adopting every row with no tenant is wrong there.
   Sometimes a checklist step of a tenant's Story was saved with no tenant at all, and reads by tenant cannot find it. Sometimes a row
   that carries the tenant holds an index key without the tenant in front and has left the lists the site reads. The adoption command
-  can be asked to repair only those rows: a step is given the tenant only when its Story names it, and a key is given the tenant only
-  on a row that already carries it. The dry run lists every row it would change and counts the rows with no tenant it leaves alone.
+  can be asked to repair only those rows: a step is given the tenant only when its Story names it, and a type or section key is given
+  the tenant only on a row that already carries it. Head stage keys belong to the head index backfill. The dry run lists every row it would change and counts the rows with no tenant it leaves alone.
 
   Background:
     Given a site where the tenant "mom" has a published Story with a checklist
@@ -39,7 +39,9 @@ Feature: Repair checklist steps and index keys of Stories that name a tenant
     Then the step carries the tenant "mom" and its type and status key has the tenant in front
     And the Story version's type and status key is still without the tenant
 
-  Scenario: The dry run names the published Stories the rating agent may judge once their key is repaired
+  Scenario: The repair leaves a bare head stage key to the head index backfill
+    The read of the whole table does not return the head stage key, so this repair cannot see one. It says so and names the command that can.
     Given the head version of an unrated published Story of the tenant holds its head stage key without the tenant
-    When the repair of rows of tenant Stories is planned for the tenant "mom"
-    Then it names that Story as one the rating agent may then judge
+    When the repair of rows of tenant Stories is applied for the tenant "mom"
+    Then that head version still holds its head stage key as it was
+    And the repair's report names the head index backfill as the command that checks head stage keys

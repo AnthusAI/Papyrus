@@ -570,7 +570,7 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     "itemsByHeadStageForQuality": {"field": "listItemsByHeadStageAndUpdatedAt", "partitionKey": "headStageKey",
                                    "fields": "id tenantId lineageId versionState stage status type section title headline deck bodyMarkus sourceLineageId languageGroupId starRating starRatedBy starRatedAt updatedAt"},
     # The rows of one old stage partition with what `stories backfill-head-index` needs to pick each lineage's head.
-    "itemHeadFieldsWithKeyByStage": {"field": "listItemsByStageAndUpdatedAt", "partitionKey": "stage", "fields": f"{HEAD_INDEX_ROW_FIELDS} headStageKey"},
+    "itemHeadFieldsWithKeyByStage": {"field": "listItemsByStageAndUpdatedAt", "partitionKey": "stage", "fields": f"{HEAD_INDEX_ROW_FIELDS} headStageKey sourceLineageId languageGroupId starRating starSuggestion"},
     # A Story's language group: every version of the primary and of each localization, one language with sortEq (item_language.py). Tenant-prefixed.
     # Today (docs/design/always-on-agents-architecture.md section 7.1): the runs of one status inside a time range.
     "procedureRunsByStatus": {"field": "listProcedureRunsByStatusAndRequestedAt", "partitionKey": "runStatus", "sortKey": "requestedAt", "fields": PROCEDURE_RUN_TODAY_FIELDS},
